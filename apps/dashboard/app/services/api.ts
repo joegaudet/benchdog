@@ -28,16 +28,32 @@ export class ApiError extends Error {
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
+const DEMO = 'demo:memory'
+const meta = () =>
+  document.querySelector<HTMLMetaElement>('meta[name="benchdog-api"]')?.content ?? ''
+
 /** The API path: the `benchdog-api` meta tag, else `api/` next to the page. */
 const defaultBase = (): string => {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="benchdog-api"]')?.content
-  return new URL(meta || 'api/', document.baseURI.replace(/#.*$/, '')).href.replace(/\/$/, '')
+  const path = meta() === DEMO ? '' : meta()
+  return new URL(path || 'api/', document.baseURI.replace(/#.*$/, '')).href.replace(/\/$/, '')
 }
 
 /** The Benchdog admin API (`spec/openapi.yaml`). Every write records the dashboard as its source. */
 export default class ApiService extends Service {
   base = defaultBase()
   fetch: Fetch = (url, init) => globalThis.fetch(url, init)
+
+  /** Is this page the live demo (`<meta name="benchdog-api" content="demo:memory">`)? */
+  get demoRequested(): boolean {
+    return meta() === DEMO
+  }
+
+  /** Runs the real admin API on a store in memory in this page, with seeded flags. */
+  async startDemo(): Promise<void> {
+    const base = 'http://benchdog.demo/api'
+    const { demoFetch } = await import('../demo.ts')
+    this.use(await demoFetch(base), base)
+  }
 
   /** For tests and the guide's live demo: send requests to another handler. */
   use(fetch: Fetch, base = 'http://benchdog.test/api') {

@@ -40,3 +40,44 @@ test('the logo is a raised peg in a bench top', () => {
   assert.match(svg, /class="peg"/)
   assert.match(svg, /class="bench"/)
 })
+
+test('the landing page embeds the live demo and links the guide', () => {
+  const html = read('index.html')
+  assert.match(html, /<iframe[^>]+src="demo\/"[^>]+title="[^"]+"/)
+  assert.match(html, /href="guide\/"/)
+  for (const stack of ['Express', 'Prisma', 'Ember', 'Rails', 'Django'])
+    assert.match(html, new RegExp(stack))
+})
+
+test('the guide covers each part of the TypeScript slice', () => {
+  const html = read('guide/index.html')
+  assert.match(html, /<title>Benchdog guide<\/title>/)
+  for (const id of [
+    'install',
+    'flags',
+    'evaluation',
+    'express',
+    'prisma',
+    'redis',
+    'ember',
+    'browser',
+    'dashboard',
+    'audit',
+    'testing',
+    'flipper',
+  ]) {
+    assert.match(html, new RegExp(`id="${id}"`), `the guide has no section #${id}`)
+  }
+})
+
+test('scripts/build-site.mjs puts the dashboard in demo mode', async () => {
+  const { demoIndex } = await import('./build-site.mjs')
+  const out = demoIndex('<head><meta name="benchdog-api" content="" /></head>')
+  assert.match(out, /<meta name="benchdog-api" content="demo:memory" \/>/)
+  assert.throws(() => demoIndex('<head></head>'), /benchdog-api/)
+})
+
+test('demoIndex also reads the minified tag that Vite writes', async () => {
+  const { demoIndex } = await import('./build-site.mjs')
+  assert.match(demoIndex('<meta name="benchdog-api" content="">'), /content="demo:memory"/)
+})

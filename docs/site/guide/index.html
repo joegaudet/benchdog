@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Benchdog guide</title>
+    <meta
+      name="description"
+      content="How to install and use Benchdog: flags, evaluation, Express, Prisma, Redis, Ember, the browser client, the dashboard, the audit log, tests, and a move from Flipper."
+    />
+    <link rel="canonical" href="https://joegaudet.com/benchdog/guide/" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css"
+    />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap"
+    />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <nav class="container bd-topnav" aria-label="Site">
+      <a href="../" class="bd-topnav-brand"
+        ><img src="../logo.svg" alt="" width="28" height="28" />Benchdog</a
+      >
+      <a href="./" aria-current="page">Guide</a>
+      <a href="../demo/">Demo</a>
+      <a href="https://github.com/joegaudet/benchdog">GitHub</a>
+    </nav>
+    <div class="container bd-guide">
+      <aside aria-label="Contents">
+        <nav>
+          <ul>
+            <li><a href="#install">Install</a></li>
+            <li><a href="#flags">Flags</a></li>
+            <li><a href="#evaluation">Evaluation</a></li>
+            <li><a href="#express">Express</a></li>
+            <li><a href="#prisma">Prisma</a></li>
+            <li><a href="#redis">Redis</a></li>
+            <li><a href="#ember">Ember</a></li>
+            <li><a href="#browser">Browser client</a></li>
+            <li><a href="#dashboard">Dashboard</a></li>
+            <li><a href="#audit">Audit log</a></li>
+            <li><a href="#testing">Tests</a></li>
+            <li><a href="#flipper">From Flipper</a></li>
+          </ul>
+        </nav>
+      </aside>
+      <main>
+        <h1>Benchdog guide</h1>
+        <p>
+          This guide covers the TypeScript packages, the Ember addon and the dashboard. The Rails
+          and Django packages come later, and they follow the same spec. Benchdog is not released
+          yet, so the package names can change before 1.0.
+        </p>
+
+        <section id="install">
+          <h2>Install</h2>
+          <pre><code>pnpm add @benchdog-ts/core @benchdog-ts/prisma @benchdog-ts/express @benchdog-ts/dashboard
+pnpm add @benchdog-ts/ember        # an Ember app
+pnpm add @benchdog-ts/redis ioredis # more than one process</code></pre>
+          <p>Node 22.12 or later. The core also runs in browsers and edge runtimes.</p>
+        </section>
+
+        <section id="flags">
+          <h2>Flags</h2>
+          <p>
+            Declare the flags in code. Then a wrong key, or a default of the wrong type, is a
+            compile error.
+          </p>
+          <pre><code>import { defineFlags } from '@benchdog-ts/core'
+
+export const flags = defineFlags({
+  'new-checkout': { type: 'boolean' },
+  theme: { type: 'string', variations: ['classic', 'ocean'] },
+  price: { type: 'number' },
+})</code></pre>
+          <p>
+            A flag in the store has gates, rules and a fallthrough. A boolean flag needs only a key:
+            <code>{ "key": "new-checkout" }</code> is off for everyone.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Gate</th>
+                <th scope="col">On when</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>boolean</code></td>
+                <td>Always.</td>
+              </tr>
+              <tr>
+                <td><code>actors</code></td>
+                <td>The actor id is in the list.</td>
+              </tr>
+              <tr>
+                <td><code>groups</code></td>
+                <td>A group that your code registers is true for the actor.</td>
+              </tr>
+              <tr>
+                <td><code>expression</code></td>
+                <td>
+                  A Flipper expression is true, for example
+                  <code>{"Equal": [{"Property": "plan"}, "pro"]}</code>.
+                </td>
+              </tr>
+              <tr>
+                <td><code>percentageOfActors</code></td>
+                <td>
+                  The actor's bucket is below the percentage. The same actor always gets the same
+                  answer.
+                </td>
+              </tr>
+              <tr>
+                <td><code>percentageOfTime</code></td>
+                <td>A random number is below the percentage.</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="evaluation">
+          <h2>Evaluation</h2>
+          <p>
+            The order is: the kill switch (<code>enabled: false</code>), prerequisites, the boolean,
+            actor, group and expression gates, the rules, the percentage gates, and then the
+            fallthrough. The first step that decides gives the result. The result has the value, the
+            variation, an OpenFeature reason and the step that decided.
+          </p>
+          <pre><code>flagsClient.details('new-checkout', { id: 'user:42' })
+// { value: true, variation: 'on', reason: 'SPLIT', gate: 'percentageOfActors' }</code></pre>
+          <p>
+            The full rules are in
+            <a href="https://github.com/joegaudet/benchdog/blob/main/spec/SPEC.md">spec/SPEC.md</a>.
+            Evaluation does no I/O: the client keeps a snapshot of the environment in memory.
+          </p>
+        </section>
+
+        <section id="express">
+          <h2>Express</h2>
+          <p>
+            Mount the admin API and the dashboard. You give the sign-in (<code>authenticate</code>)
+            and the role in each environment (<code>roleFor</code>).
+          </p>
+          <pre><code>import express from 'express'
+import { dashboardDir } from '@benchdog-ts/dashboard'
+import { benchdog } from '@benchdog-ts/express'
+
+app.use(
+  '/benchdog/api',
+  benchdog({
+    store,
+    environments: [{ name: 'staging', promotesTo: 'production' }, { name: 'production' }],
+    authenticate: request =&gt; currentUser(request),
+    roleFor: (user, environment) =&gt; (user.isAdmin ? 'admin' : 'viewer'),
+    actorFor: (request, user) =&gt; (user ? { id: `user:${user.id}` } : undefined),
+  }),
+)
+app.use('/benchdog', express.static(dashboardDir))</code></pre>
+          <p>
+            The roles are <code>viewer</code>, <code>editor</code>, <code>approver</code> and
+            <code>admin</code>. Each write needs a reason. Send the <code>ETag</code> from a read as
+            <code>If-Match</code>, so a write does not undo a change by another user.
+          </p>
+        </section>
+
+        <section id="prisma">
+          <h2>Prisma</h2>
+          <p>
+            Copy <code>node_modules/@benchdog-ts/prisma/prisma/benchdog.prisma</code> (or
+            <code>benchdog.mysql.prisma</code>) into your Prisma schema folder, make a migration,
+            and give your client to the store.
+          </p>
+          <pre><code>import { PrismaStore } from '@benchdog-ts/prisma'
+
+const store = new PrismaStore(prisma)</code></pre>
+          <p>
+            Each write is one transaction: the change and its audit entry. PostgreSQL, MySQL and
+            SQLite pass the same store contract.
+          </p>
+        </section>
+
+        <section id="redis">
+          <h2>Redis</h2>
+          <p>
+            With more than one process, put Redis in front of the store and use its pub/sub as the
+            change feed.
+          </p>
+          <pre><code>import { Redis } from 'ioredis'
+import { RedisChangeFeed, cachedStore, fromIoredis, ioredisSubscriber } from '@benchdog-ts/redis'
+
+const redis = new Redis(process.env.REDIS_URL)
+const feed = new RedisChangeFeed(fromIoredis(redis), ioredisSubscriber(redis.duplicate()))
+const store = cachedStore(new PrismaStore(prisma), fromIoredis(redis), { feed })
+const flagsClient = createBenchdog({ store, environment: 'production', flags, feed })</code></pre>
+          <p>
+            In serverless functions with no long connection, use <code>pollIntervalMs</code> in
+            place of a feed.
+          </p>
+        </section>
+
+        <section id="ember">
+          <h2>Ember</h2>
+          <p>
+            The <code>benchdog</code> service reads <code>ENV.benchdog</code> and the payload in the
+            page. Templates render again when a value changes.
+          </p>
+          <pre><code>import { Flag, enabled, flagValue, BenchdogToolbar } from '@benchdog-ts/ember'
+
+&lt;template&gt;
+  {{#if (enabled "dark-mode")}}...{{/if}}
+  &lt;p class={{flagValue "theme" "classic"}}&gt;...&lt;/p&gt;
+  &lt;Flag @key="new-checkout"&gt;&lt;NewCheckout /&gt;&lt;/Flag&gt;
+&lt;/template&gt;</code></pre>
+          <p>
+            In a route: <code>await requireFlag(this, 'new-checkout', 'index')</code>. In
+            development, <code>&lt;BenchdogToolbar /&gt;</code> switches flags with local overrides.
+            For types, add your flags to <code>BenchdogRegistry</code>.
+          </p>
+        </section>
+
+        <section id="browser">
+          <h2>Browser client</h2>
+          <p>
+            The server evaluates the flags that have the <code>client</code> tag, and sends only the
+            results. Rules and other users stay on the server.
+          </p>
+          <pre><code>import { createClient, readPayload } from '@benchdog-ts/client'
+
+const client = createClient({ flags, payload: readPayload(), live: true })
+client.enabled('new-checkout')</code></pre>
+        </section>
+
+        <section id="dashboard">
+          <h2>Dashboard</h2>
+          <p>
+            The dashboard lists the flags of each environment, edits the gates, kills and promotes
+            flags, and shows the audit log. It uses only the admin API, so it works on every host.
+            <a href="../demo/">Try the demo</a>.
+          </p>
+        </section>
+
+        <section id="audit">
+          <h2>Audit log</h2>
+          <p>
+            Each change writes one entry: who, when, the action, the reason, the source, and the
+            flag before and after. Each entry holds the SHA-256 hash of the entry before it, so a
+            change to an old entry breaks the chain. <code>GET /audit/verify</code> and the
+            dashboard check the chain.
+          </p>
+        </section>
+
+        <section id="testing">
+          <h2>Tests</h2>
+          <pre><code>// Node: a store in memory
+const store = new MemoryStore()
+
+// Ember
+import { setFlag, setupBenchdog } from '@benchdog-ts/ember/test-support'
+setupBenchdog(hooks, { 'new-checkout': true })
+setFlag('new-checkout', false)</code></pre>
+        </section>
+
+        <section id="flipper">
+          <h2>From Flipper</h2>
+          <p>
+            Benchdog uses Flipper's bucket function (<code>crc32(key + id) % 100000</code>) and
+            Flipper's expression format. A 25% rollout in Flipper gives the flag to the same actors
+            in Benchdog. The Flipper backend, the importer and the Flipper API come with the Rails
+            phase.
+          </p>
+        </section>
+      </main>
+    </div>
+    <footer class="container">
+      Made by <a href="https://joegaudet.com/">Joe Gaudet</a>. Part of
+      <a href="https://joegaudet.com/ember-workbench/">Ember Workbench</a>. MIT licence.
+    </footer>
+  </body>
+</html>

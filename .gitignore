@@ -2,6 +2,7 @@ node_modules/
 dist/
 declarations/
 test-apps/*/tmp/
+_site/
 *.tsbuildinfo
 .DS_Store
 .idea/

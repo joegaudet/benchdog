@@ -21,7 +21,8 @@
     "ruby:check": "sh scripts/ruby-check.sh",
     "python:check": "sh scripts/python-check.sh",
     "test:ember": "pnpm --filter test-app test && pnpm --filter benchdog-dashboard test",
-    "dashboard:demo": "pnpm --filter benchdog-dashboard demo"
+    "dashboard:demo": "pnpm --filter benchdog-dashboard demo",
+    "site:build": "node scripts/build-site.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

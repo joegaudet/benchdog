@@ -6,7 +6,7 @@
     <title>Benchdog</title>
     <meta
       name="description"
-      content="Feature flags for Ember, Rails, Django and Node: gates, percentage rollouts, variants, an audit log and a control dashboard. Part of Ember Workbench."
+      content="Feature flags for Ember, Rails, Django and Node: Flipper-style gates, percentage rollouts, variants, an audit log with a hash chain, and a control dashboard. Part of Ember Workbench."
     />
     <link rel="canonical" href="https://joegaudet.com/benchdog/" />
     <meta property="og:type" content="website" />
@@ -32,6 +32,14 @@
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
   </head>
   <body>
+    <nav class="container bd-topnav" aria-label="Site">
+      <a href="./" class="bd-topnav-brand"
+        ><img src="logo.svg" alt="" width="28" height="28" />Benchdog</a
+      >
+      <a href="guide/">Guide</a>
+      <a href="demo/">Demo</a>
+      <a href="https://github.com/joegaudet/benchdog">GitHub</a>
+    </nav>
     <main>
       <section class="hero container" aria-labelledby="title">
         <div class="hero-mark">
@@ -48,10 +56,23 @@
           A bench dog is a peg that you raise or drop into a hole in the workbench. When it is up,
           it holds the work. When it is down, the bench is clear.
         </p>
-        <p><span class="status">On the bench: not released yet</span></p>
+        <p>
+          <a href="guide/" role="button">Read the guide</a>
+          <span class="status">On the bench: not released yet</span>
+        </p>
       </section>
 
-      <section class="features container" aria-label="What Benchdog will do">
+      <section class="container bd-demo" aria-labelledby="demo-title">
+        <h2 id="demo-title">Try the dashboard</h2>
+        <p>
+          This is the real dashboard and the real admin API, with a store in memory in your browser.
+          Ramp a flag, kill one, promote one to production, then read the audit log. Nothing leaves
+          the page.
+        </p>
+        <iframe src="demo/" title="Benchdog dashboard demo" loading="lazy"></iframe>
+      </section>
+
+      <section class="features container" aria-label="What Benchdog does">
         <article>
           <h3>Flipper-style gates</h3>
           <p>
@@ -60,26 +81,146 @@
           </p>
         </article>
         <article>
-          <h3>Every backend</h3>
-          <p>
-            Ember, Rails, Django, Express, Fastify, Hono, NestJS, Next.js and Remix, on Postgres,
-            MySQL, SQLite, Redis and serverless stores.
-          </p>
-        </article>
-        <article>
           <h3>Same answer everywhere</h3>
           <p>
-            One spec and shared test vectors. The TypeScript, Ruby and Python cores must give the
-            same result for each flag and actor.
+            One spec and shared test vectors. The real Flipper gem checks the vectors, and each core
+            must pass all of them.
           </p>
         </article>
         <article>
-          <h3>Audit and control</h3>
+          <h3>Audit you can trust</h3>
           <p>
-            An append-only, hash-chained audit log, approvals, scheduled ramps, and one dashboard
-            that every backend can mount.
+            Each change records who, when, why and from where, in a SHA-256 hash chain. The
+            dashboard checks the chain.
           </p>
         </article>
+        <article>
+          <h3>Fast reads</h3>
+          <p>
+            Each process keeps the flag set in memory. Redis shares it, and pub/sub tells every
+            process about a change.
+          </p>
+        </article>
+      </section>
+
+      <section class="container bd-code" aria-labelledby="code-title">
+        <h2 id="code-title">Node: Express and Prisma</h2>
+        <pre><code>import { createBenchdog, defineFlags } from '@benchdog-ts/core'
+import { PrismaStore } from '@benchdog-ts/prisma'
+import { benchdog } from '@benchdog-ts/express'
+
+const flags = defineFlags({ 'new-checkout': { type: 'boolean' } })
+const store = new PrismaStore(prisma)
+
+app.use('/benchdog/api', benchdog({ store, environments, authenticate, roleFor }))
+
+const flagsClient = createBenchdog({ store, environment: 'production', flags })
+await flagsClient.ready()
+flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
+
+        <h2>Ember</h2>
+        <pre><code>import { Flag, enabled } from '@benchdog-ts/ember'
+
+&lt;template&gt;
+  &lt;Flag @key="new-checkout"&gt;
+    &lt;:default&gt;&lt;NewCheckout /&gt;&lt;/:default&gt;
+    &lt;:off&gt;&lt;OldCheckout /&gt;&lt;/:off&gt;
+  &lt;/Flag&gt;
+&lt;/template&gt;</code></pre>
+      </section>
+
+      <section class="container" aria-labelledby="stacks-title">
+        <h2 id="stacks-title">On the bench</h2>
+        <div class="overflow-auto">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Part</th>
+                <th scope="col">State</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Spec, JSON Schemas, shared vectors</td>
+                <td>Written</td>
+              </tr>
+              <tr>
+                <td>TypeScript core, Express, Prisma (PostgreSQL, MySQL, SQLite), Redis</td>
+                <td>Written</td>
+              </tr>
+              <tr>
+                <td>Ember addon, browser client, dashboard</td>
+                <td>Written</td>
+              </tr>
+              <tr>
+                <td>Schedules, approvals, prerequisites, stale flags</td>
+                <td>Next</td>
+              </tr>
+              <tr>
+                <td>Rails and Django</td>
+                <td>Planned</td>
+              </tr>
+              <tr>
+                <td>Fastify, Hono, NestJS, Next.js, Remix; React, Vue, Svelte</td>
+                <td>Planned</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="container" aria-labelledby="compare-title">
+        <h2 id="compare-title">How it compares</h2>
+        <div class="overflow-auto">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col">Benchdog</th>
+                <th scope="col">Flipper</th>
+                <th scope="col">django-waffle</th>
+                <th scope="col">Hosted services</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Your own database</th>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <th scope="row">Ruby, Python and TypeScript</th>
+                <td>One spec</td>
+                <td>Ruby</td>
+                <td>Python</td>
+                <td>SDKs</td>
+              </tr>
+              <tr>
+                <th scope="row">Variants and JSON values</th>
+                <td>Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <th scope="row">Hash-chained audit log</th>
+                <td>Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Varies</td>
+              </tr>
+              <tr>
+                <th scope="row">First-class Ember</th>
+                <td>Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </main>
     <footer class="container">

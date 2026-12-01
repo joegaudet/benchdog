@@ -22,6 +22,7 @@ export default tseslint.config(
       'packages/admin-api/src/validators.js',
       '.claude/**',
       'docs/**',
+      '_site/**',
       // Ruby and Python have their own linters (RuboCop, Ruff).
       'ruby/**',
       'python/**',

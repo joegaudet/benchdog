@@ -334,6 +334,16 @@ Done in `feature/joe/dashboard` (2026-12-01):
 - Workbench card with status `bench`.
 - Release with the `oss-release` skill.
 
+Done in `feature/joe/site-guide` (2026-12-01):
+
+- The landing page embeds the live demo: the built dashboard in demo mode
+  (`<meta name="benchdog-api" content="demo:memory">`) runs the real admin API on a store in
+  memory in the browser. `scripts/build-site.mjs` builds `_site/` for Pages.
+- The guide is one static page (`docs/site/guide/`) for the TypeScript slice. Change from the
+  plan: a `docs-app` guide with live examples waits until the API is stable; the static page is
+  enough before 0.1.
+- The first release and the Workbench card wait for Joe (see Risks).
+
 ### Phase 8: Lifecycle
 
 - Scheduled changes and ramps, with the workers in this phase for Node and the cron route.
