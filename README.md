@@ -1,0 +1,34 @@
+# Benchdog
+
+<img src="docs/logo.svg" width="64" height="64" alt="" align="right" />
+
+Feature flags for Ember, Rails, Django and Node. Benchdog has Flipper-style gates (boolean,
+actors, groups, percentage of actors, percentage of time, expressions), variants and JSON values,
+segments, environments, scheduled changes, approvals, an audit log and a control dashboard.
+
+A bench dog is a peg that you raise or drop into a hole in the workbench. When it is up, it holds
+the work. When it is down, the bench is clear.
+
+**Status:** on the bench. Nothing is released yet. The plan is in
+[BENCHDOG_PLAN.md](BENCHDOG_PLAN.md). Benchdog is part of
+[Ember Workbench](https://joegaudet.com/ember-workbench/).
+
+**Website:** [joegaudet.com/benchdog](https://joegaudet.com/benchdog/)
+
+## Layout
+
+| Path              | What it holds                                                    |
+| ----------------- | ---------------------------------------------------------------- |
+| `spec/`           | The specification, the JSON schemas and the shared test vectors. |
+| `packages/`       | The TypeScript packages (`@benchdog-ts/*`), in a pnpm workspace. |
+| `ruby/benchdog`   | The Ruby gem.                                                    |
+| `python/benchdog` | The Python package.                                              |
+| `docs/site`       | The landing page.                                                |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
