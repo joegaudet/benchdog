@@ -10,10 +10,12 @@ export default class FlagRoute extends Route {
 
   async model({ key }: { key: string }) {
     const env = this.session.environment
-    const [{ flag, etag }, audit] = await Promise.all([
+    const [{ flag, etag }, audit, references] = await Promise.all([
       this.api.flag(env, key),
       this.api.audit(env, { flag: key, limit: 20 }),
+      // The references are optional. A failure must not hide the flag and its kill switch.
+      this.api.references().catch(() => 'failed' as const),
     ])
-    return { flag, etag, entries: audit.entries }
+    return { flag, etag, entries: audit.entries, references }
   }
 }

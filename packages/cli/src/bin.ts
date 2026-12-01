@@ -1,12 +1,16 @@
 #!/usr/bin/env node
+import { statSync } from 'node:fs'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { findReferences, flagKeys } from './index.js'
 
 const HELP = `benchdog: the Benchdog command line
 
-  benchdog refs --flags <flagset.json> [--dir <path>] [--check]
+  benchdog refs --flags <flagset.json> [--dir <path>] [--path <dir>]... [--json] [--check]
       Finds each flag key in the code. --check fails when a flag is not used in code.
+      --path limits the search to a directory under --dir (repeat it for more directories).
+      --json prints { root, generatedAt, references } for the admin API \`references\` option.
       Get a flag set from the API: GET /benchdog/api/environments/<env>/flags
 
   benchdog audit-verify --api <url> --env <name> [--token <token>]
@@ -24,21 +28,36 @@ async function refs(argv: string[]) {
     options: {
       flags: { type: 'string' },
       dir: { type: 'string', default: '.' },
+      path: { type: 'string', multiple: true },
+      json: { type: 'boolean' },
       check: { type: 'boolean' },
     },
   })
   if (!values.flags) fail('refs needs --flags <flagset.json>')
+  const root = resolve(values.dir!)
+  const paths = (values.path ?? ['.']).map(path => {
+    const rel = relative(root, resolve(root, path))
+    if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
+      fail(`--path ${path} is not under ${root}`)
+    if (!statSync(resolve(root, path), { throwIfNoEntry: false })?.isDirectory())
+      fail(`--path ${path} is not a directory`)
+    return rel || '.'
+  })
   const keys = await flagKeys(values.flags!)
-  const found = await findReferences(values.dir!, keys)
-  let unused = 0
-  for (const key of keys) {
-    const list = found[key]!
-    if (list.length === 0) {
-      unused++
-      process.stdout.write(`${key}  not used in code\n`)
-    } else {
-      process.stdout.write(`${key}  ${list.length} reference${list.length === 1 ? '' : 's'}\n`)
-      for (const r of list) process.stdout.write(`    ${r.file}:${r.line}  ${r.text}\n`)
+  const found = await findReferences(root, keys, paths)
+  const unused = keys.filter(key => found[key]!.length === 0).length
+  if (values.json) {
+    const report = { root, generatedAt: new Date().toISOString(), references: found }
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  } else {
+    for (const key of keys) {
+      const list = found[key]!
+      if (list.length === 0) {
+        process.stdout.write(`${key}  not used in code\n`)
+      } else {
+        process.stdout.write(`${key}  ${list.length} reference${list.length === 1 ? '' : 's'}\n`)
+        for (const r of list) process.stdout.write(`    ${r.file}:${r.line}  ${r.text}\n`)
+      }
     }
   }
   if (values.check && unused > 0) process.exit(1)

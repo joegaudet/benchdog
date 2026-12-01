@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
  *   - `amy`: `approver` in `regulated` only.
  * - The cron secret is `contract-cron`.
  * - The client actor (for `GET /client`) is the signed-in user: `{ id: "user:<id>" }`.
+ * - The `references` option is `CONTRACT_FIXTURE.references` (for `GET /references`).
  * - The store is empty, and each `makeHost()` call gives a new host with a new store.
  */
 export const CONTRACT_FIXTURE = {
@@ -27,6 +28,17 @@ export const CONTRACT_FIXTURE = {
     amy: { regulated: 'approver' },
   },
   cronSecret: 'contract-cron',
+  references: {
+    root: '/srv/app',
+    generatedAt: '2026-12-01T12:00:00.000Z',
+    references: {
+      'new-checkout': [
+        { file: 'app/checkout.ts', line: 12, text: "if (flags.enabled('new-checkout', actor)) {" },
+        { file: 'app/views/cart.gts', line: 3, text: '{{#if (enabled "new-checkout")}}' },
+      ],
+      'old-search': [],
+    },
+  },
 } as const
 
 /** A running host. `baseUrl` is the API root, for example `http://127.0.0.1:4000/benchdog/api`. */
@@ -146,6 +158,16 @@ export function adminApiContract(name: string, makeHost: () => Promise<Host>): v
           expect(r.status).toBe(200)
           expect(typeof r.json.backend).toBe('string')
           expect(r.json.capabilities).toEqual(expect.arrayContaining(['boolean', 'write']))
+        }),
+      )
+
+      it(
+        'gives the code references to each signed-in user',
+        withHost(async host => {
+          expect((await call(host, null, 'GET', '/references')).status).toBe(401)
+          const r = await call(host, 'val', 'GET', '/references')
+          expect(r.status).toBe(200)
+          expect(r.json).toEqual(CONTRACT_FIXTURE.references)
         }),
       )
 

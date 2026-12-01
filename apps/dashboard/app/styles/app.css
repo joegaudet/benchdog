@@ -607,6 +607,91 @@ h2 {
   line-height: 1.6;
 }
 
+/* Code references. */
+.bd-ref-settings {
+  align-items: end;
+}
+
+.bd-ref-setting {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.bd-ref-root {
+  flex: 1 1 18rem;
+  max-width: 32rem;
+}
+
+.bd-ref-root .jn-input {
+  background: var(--background);
+}
+
+.bd-select {
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.bd-select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.bd-ref-file + .bd-ref-file {
+  border-top: 1px solid var(--border);
+}
+
+.bd-ref-file-name {
+  padding: 0.625rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bd-canvas);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bd-ref-lines {
+  margin: 0;
+  padding: 0.375rem 0;
+  list-style: none;
+}
+
+.bd-ref-lines li {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.25rem 1.25rem;
+}
+
+.bd-ref-line {
+  flex: none;
+  min-width: 2.5rem;
+  color: var(--bd-green-text);
+  font-size: 0.8125rem;
+  text-align: right;
+  text-decoration: none;
+}
+
+.bd-ref-line:hover {
+  text-decoration: underline;
+}
+
+.bd-ref-text {
+  min-width: 0;
+  font-family: var(--bd-mono);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Empty states. */
 .bd-empty {
   margin: 0;

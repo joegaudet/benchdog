@@ -24,6 +24,12 @@ export function contractOptions() {
       return roles[environment] ?? null
     },
     cronSecret: CONTRACT_FIXTURE.cronSecret,
+    references: {
+      ...CONTRACT_FIXTURE.references,
+      references: Object.fromEntries(
+        Object.entries(CONTRACT_FIXTURE.references.references).map(([k, list]) => [k, [...list]]),
+      ),
+    },
     actorFor(_request: Request, user: { id: string } | null) {
       return user ? { id: `user:${user.id}` } : undefined
     },

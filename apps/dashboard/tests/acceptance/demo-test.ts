@@ -18,6 +18,13 @@ module('Acceptance | demo mode', function (hooks) {
     assert.dom('[data-test-flag="new-checkout"] [data-test-state]').hasText('25% of actors')
   })
 
+  test('shows code references for some flags, and none for others', async function (assert) {
+    await visit('/flags/new-checkout')
+    assert.ok(findAll('[data-test-ref]').length > 0, 'it shows the seeded references')
+    await visit('/flags/legacy-export')
+    assert.dom('[data-test-references-empty]').hasText('No references found')
+  })
+
   test('a change goes into the audit log', async function (assert) {
     await visit('/flags/new-checkout')
     await fillIn('[data-test-fw-field="percentageOfActors"] input', '75')

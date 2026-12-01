@@ -34,18 +34,20 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
  * Finds each flag key in quotes (`'key'`, `"key"` or `` `key` ``) in the source files under
- * `dir`. It skips dependency and build folders.
+ * `dir`. It skips dependency and build folders. `paths` (directories under `dir`) limit the
+ * search. Each file path stays relative to `dir`.
  */
 export async function findReferences(
   dir: string,
   keys: string[],
+  paths: string[] = ['.'],
 ): Promise<Record<string, Reference[]>> {
   const result: Record<string, Reference[]> = Object.fromEntries(keys.map(k => [k, []]))
   const patterns = keys.map(k => [k, new RegExp(`(['"\`])${escape(k)}\\1`)] as const)
-  const paths: string[] = []
-  for await (const path of files(dir)) paths.push(path)
-  paths.sort()
-  for (const path of paths) {
+  const found = new Set<string>()
+  for (const sub of paths) for await (const path of files(join(dir, sub))) found.add(path)
+  const sorted = [...found].sort()
+  for (const path of sorted) {
     const lines = (await readFile(path, 'utf8')).split('\n')
     lines.forEach((text, i) => {
       for (const [key, pattern] of patterns) {
