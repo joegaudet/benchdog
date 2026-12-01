@@ -407,6 +407,9 @@ Done in `feature/joe/ruby-python-cores` (2026-12-01), the first part of Phases 1
   concern for the actor, ActiveJob worker, generators for migrations.
 - `benchdog-sidekiq`. `benchdog-flipper`: backend, importer, and Flipper API compat.
 - The contract suite runs against a Rails test app.
+- Multi-database support (Flipper Pro parity): the ActiveRecord store takes an explicit writing
+  and reading connection (`connects_to`), works with read replicas and the `DatabaseSelector`
+  middleware, and reads its own writes after a change in the same request.
 
 ### Phase 12: Python and Django
 
@@ -452,6 +455,49 @@ Done in `feature/joe/frontends` (2026-12-01):
   (from the payload), tested with the real OpenFeature SDKs. This takes the TypeScript part of
   Phase 17's OpenFeature work.
 - The Jig panel waits until Jig has a public panel API.
+
+### Phase 16b: Flipper Pro parity
+
+Each feature on https://www.flippercloud.io/docs/pro/features that Benchdog did not have
+(checked 2026-12-01). The audit log, the self-hosted dashboard and Slack notices were already
+done. Multi-database support is in Phase 11.
+
+- **Feature owners.** An optional `owner` string on a flag (a team, a person or an email). The
+  spec, the schema and the TS type get the field. It has no effect on evaluation, so the Ruby and
+  Python cores need only a vector that shows that. The dashboard shows the owner in the flag list,
+  filters by owner, and edits it on the flag page and the new-flag form.
+- **Group preload (large actor sets).** The evaluation context gets an optional `memberOf`
+  array: the names of the groups that the actor is a member of. (It is not called `groups`,
+  because `groups` is already the registry of predicates.) When `memberOf` is present, the group
+  gate uses only that list and does not call the registered predicates (SPEC section 5.5). The
+  vectors fix these cases: in the list but the predicate is false → on; predicate true but not in
+  the list → off; an empty list → off; a list but no actor → off (the group gate needs an actor).
+  These vectors have `"flipper": false`, so the Flipper oracle skips them. New vectors and all
+  three cores change in the same PR. The TS client gets `client.groupsFor(actor)`, which runs
+  each registered predicate once, so an app can compute the memberships once for each request.
+  `spec/VERSION` stays at 1: nothing is published yet, and the field is optional.
+- **Call sites.** `benchdog refs` gets `--json` output and repeatable `--path` options (the search
+  paths). The admin API takes a `references` option (an array or an async function) and serves
+  `GET /references`. The dashboard shows the references on the flag page, with deep links for
+  VS Code, Cursor, Zed, RubyMine, WebStorm and Sublime Text. Each viewer selects the editor; the
+  browser keeps the choice.
+- **Rule editor (Expressions UI).** A visual editor in the dashboard for `gates.expression`, the
+  targeting rules and the segments: conditions (property, operator, value), `All` and `Any`
+  groups that can nest, segment references and percentage-of-actors conditions. An expression
+  that the editor cannot show opens in a JSON editor, so no data is lost. A segments page lists,
+  edits and deletes segments.
+- **Site and guide.** The landing page and the guide describe the four features. The comparison
+  shows Flipper Pro parity.
+
+Owners need no migration: the stores keep each flag as JSON. An owner change is a flag update, so
+it writes an audit entry. The deep links need an absolute path, so each viewer also sets the root
+of their local checkout in the dashboard. In production the source is usually not on the server,
+so the main way to supply references is `benchdog refs --json` at build time. The segment delete
+already refuses a segment that a flag uses (`409`).
+
+Four stacked PRs: (1) spec change: owners and `memberOf`, with vectors, the three cores, the
+schema, the validators and the owner in the dashboard; (2) call sites: CLI, API route, contract,
+dashboard; (3) rule editor and segments page; (4) site and guide.
 
 ### Phase 17: Foreign backends and OpenFeature
 
