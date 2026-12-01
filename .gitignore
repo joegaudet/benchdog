@@ -10,7 +10,6 @@ tmp/
 ruby/*/.bundle/
 ruby/*/vendor/
 ruby/*/pkg/
-ruby/*/Gemfile.lock
 
 # Python
 __pycache__/

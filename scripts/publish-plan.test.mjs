@@ -1,7 +1,5 @@
-// Unit tests for the publish plan: run with `pnpm test:scripts`.
-//
-// node:test rather than vitest because the repository root has no vitest of its
-// own -- each package brings its own -- and these scripts run under bare node.
+// Unit tests for the publish plan. `pnpm test` runs them with node:test, because the
+// publish scripts run under plain node.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 

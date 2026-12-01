@@ -137,9 +137,8 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
               $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)
 
-  # Rebuilds the API reference on the site from the release just published. Pages only deploys
-  # from main (the github-pages environment's branch policy), so this dispatches the pages
-  # workflow on main rather than running it on the tag; pages.yml builds from the latest tag.
+  # Deploys the site again after a release. Pages deploys only from main (the github-pages
+  # environment's branch policy), so this job starts pages.yml on main, not on the tag.
   pages:
     needs: publish
     runs-on: ubuntu-latest
