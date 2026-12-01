@@ -1,0 +1,810 @@
+{
+  "description": "The expression gate and the Flipper expression functions.",
+  "flagSet": {
+    "environment": "test",
+    "flags": {
+      "plan-pro": {
+        "key": "plan-pro",
+        "gates": {
+          "expression": {
+            "Equal": [
+              {
+                "Property": "plan"
+              },
+              "pro"
+            ]
+          }
+        }
+      },
+      "seats-gt-5": {
+        "key": "seats-gt-5",
+        "gates": {
+          "expression": {
+            "GreaterThan": [
+              {
+                "Property": "seats"
+              },
+              5
+            ]
+          }
+        }
+      },
+      "pro-or-team-3-seats": {
+        "key": "pro-or-team-3-seats",
+        "gates": {
+          "expression": {
+            "All": [
+              {
+                "Any": [
+                  {
+                    "Equal": [
+                      {
+                        "Property": "plan"
+                      },
+                      "pro"
+                    ]
+                  },
+                  {
+                    "Equal": [
+                      {
+                        "Property": "plan"
+                      },
+                      "team"
+                    ]
+                  }
+                ]
+              },
+              {
+                "GreaterThanOrEqualTo": [
+                  {
+                    "Property": "seats"
+                  },
+                  3
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "seats-as-number": {
+        "key": "seats-as-number",
+        "gates": {
+          "expression": {
+            "Equal": [
+              {
+                "Number": {
+                  "Property": "seats"
+                }
+              },
+              10
+            ]
+          }
+        }
+      },
+      "int-equals-float": {
+        "key": "int-equals-float",
+        "gates": {
+          "expression": {
+            "Equal": [
+              1,
+              1.5
+            ]
+          }
+        }
+      },
+      "zero-is-truthy": {
+        "key": "zero-is-truthy",
+        "gates": {
+          "expression": {
+            "All": [
+              0
+            ]
+          }
+        }
+      },
+      "empty-string-is-truthy": {
+        "key": "empty-string-is-truthy",
+        "gates": {
+          "expression": {
+            "All": [
+              ""
+            ]
+          }
+        }
+      },
+      "false-literal": {
+        "key": "false-literal",
+        "gates": {
+          "expression": {
+            "Any": [
+              false
+            ]
+          }
+        }
+      },
+      "beta-flag": {
+        "key": "beta-flag",
+        "gates": {
+          "expression": {
+            "Boolean": {
+              "Property": "beta"
+            }
+          }
+        }
+      },
+      "seats-as-string": {
+        "key": "seats-as-string",
+        "gates": {
+          "expression": {
+            "Equal": [
+              {
+                "String": {
+                  "Property": "seats"
+                }
+              },
+              "5"
+            ]
+          }
+        }
+      },
+      "ratio-as-string": {
+        "key": "ratio-as-string",
+        "gates": {
+          "expression": {
+            "Equal": [
+              {
+                "String": {
+                  "Property": "ratio"
+                }
+              },
+              "0.5"
+            ]
+          }
+        }
+      },
+      "after-launch": {
+        "key": "after-launch",
+        "gates": {
+          "expression": {
+            "GreaterThanOrEqualTo": [
+              {
+                "Now": []
+              },
+              {
+                "Time": "2026-06-01T00:00:00Z"
+              }
+            ]
+          }
+        }
+      },
+      "time-vs-number": {
+        "key": "time-vs-number",
+        "gates": {
+          "expression": {
+            "GreaterThan": [
+              {
+                "Now": []
+              },
+              0
+            ]
+          }
+        }
+      },
+      "epoch-time": {
+        "key": "epoch-time",
+        "gates": {
+          "expression": {
+            "LessThan": [
+              {
+                "Time": 0
+              },
+              {
+                "Now": []
+              }
+            ]
+          }
+        }
+      },
+      "name-before-m": {
+        "key": "name-before-m",
+        "gates": {
+          "expression": {
+            "LessThan": [
+              {
+                "Property": "name"
+              },
+              "m"
+            ]
+          }
+        }
+      },
+      "expr-pct": {
+        "key": "expr-pct",
+        "gates": {
+          "expression": {
+            "PercentageOfActors": [
+              {
+                "Property": "flipper_id"
+              },
+              10
+            ]
+          }
+        }
+      },
+      "not-pro": {
+        "key": "not-pro",
+        "gates": {
+          "expression": {
+            "NotEqual": [
+              {
+                "Property": "plan"
+              },
+              "pro"
+            ]
+          }
+        }
+      },
+      "lte-seats": {
+        "key": "lte-seats",
+        "gates": {
+          "expression": {
+            "LessThanOrEqualTo": [
+              {
+                "Property": "seats"
+              },
+              5
+            ]
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "Equal matches a property",
+      "flag": "plan-pro",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "plan": "pro"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "Equal does not match another value",
+      "flag": "plan-pro",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "plan": "basic"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "a missing property is null",
+      "flag": "plan-pro",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "no actor means null properties",
+      "flag": "plan-pro",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "GreaterThan with numbers",
+      "flag": "seats-gt-5",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "seats": 6
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "GreaterThan is strict",
+      "flag": "seats-gt-5",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "seats": 5
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "a string is not ordered against a number",
+      "flag": "seats-gt-5",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "seats": "6"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "All and Any",
+      "flag": "pro-or-team-3-seats",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "plan": "team",
+            "seats": 3
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "All fails on one false part",
+      "flag": "pro-or-team-3-seats",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "plan": "team",
+            "seats": 2
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "Number reads a numeric string",
+      "flag": "seats-as-number",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "seats": "10"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "Number of a word is null",
+      "flag": "seats-as-number",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "seats": "ten"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "1 is not 1.5",
+      "flag": "int-equals-float",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "All treats 0 as truthy",
+      "flag": "zero-is-truthy",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "All treats the empty string as truthy",
+      "flag": "empty-string-is-truthy",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "Any treats false as not truthy",
+      "flag": "false-literal",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "Boolean of \"1\" is true",
+      "flag": "beta-flag",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "beta": "1"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "Boolean of true is true",
+      "flag": "beta-flag",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "beta": true
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "Boolean of \"yes\" is false",
+      "flag": "beta-flag",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "beta": "yes"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "String of an integer has no decimals",
+      "flag": "seats-as-string",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "seats": 5
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "String of a fraction is the shortest form",
+      "flag": "ratio-as-string",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "ratio": 0.5
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "Now after a Time",
+      "flag": "after-launch",
+      "context": {
+        "now": "2026-07-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "Now before a Time",
+      "flag": "after-launch",
+      "context": {
+        "now": "2026-05-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "Now at the same Time",
+      "flag": "after-launch",
+      "context": {
+        "now": "2026-06-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "a time is not ordered against a number",
+      "flag": "time-vs-number",
+      "context": {
+        "now": "2026-07-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "Time of a number is seconds since the epoch",
+      "flag": "epoch-time",
+      "context": {
+        "now": "2026-07-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "strings are ordered by code point",
+      "flag": "name-before-m",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "name": "joe"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "strings after m",
+      "flag": "name-before-m",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "name": "sam"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "PercentageOfActors bucket 5410 is in 10%",
+      "flag": "expr-pct",
+      "context": {
+        "actor": {
+          "id": "user:2"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "PercentageOfActors bucket 41464 is not in 10%",
+      "flag": "expr-pct",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "PercentageOfActors without an actor uses the empty string",
+      "flag": "expr-pct",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "NotEqual of null and a string is true",
+      "flag": "not-pro",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    },
+    {
+      "name": "NotEqual of the same value is false",
+      "flag": "not-pro",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "plan": "pro"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "LessThanOrEqualTo includes the limit",
+      "flag": "lte-seats",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "seats": 5
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      }
+    }
+  ]
+}

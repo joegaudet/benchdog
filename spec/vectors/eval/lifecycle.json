@@ -1,0 +1,402 @@
+{
+  "description": "Prerequisites and scheduled changes.",
+  "flagSet": {
+    "environment": "test",
+    "flags": {
+      "base": {
+        "key": "base",
+        "gates": {
+          "boolean": true
+        }
+      },
+      "base-off": {
+        "key": "base-off"
+      },
+      "needs-base": {
+        "key": "needs-base",
+        "prerequisites": [
+          {
+            "flag": "base",
+            "variation": "on"
+          }
+        ],
+        "gates": {
+          "boolean": true
+        }
+      },
+      "needs-base-off": {
+        "key": "needs-base-off",
+        "prerequisites": [
+          {
+            "flag": "base-off",
+            "variation": "on"
+          }
+        ],
+        "gates": {
+          "boolean": true
+        }
+      },
+      "needs-missing": {
+        "key": "needs-missing",
+        "prerequisites": [
+          {
+            "flag": "nope",
+            "variation": "on"
+          }
+        ],
+        "gates": {
+          "boolean": true
+        }
+      },
+      "cycle-a": {
+        "key": "cycle-a",
+        "prerequisites": [
+          {
+            "flag": "cycle-b",
+            "variation": "on"
+          }
+        ],
+        "gates": {
+          "boolean": true
+        }
+      },
+      "cycle-b": {
+        "key": "cycle-b",
+        "prerequisites": [
+          {
+            "flag": "cycle-a",
+            "variation": "on"
+          }
+        ],
+        "gates": {
+          "boolean": true
+        }
+      },
+      "killed-with-prereq": {
+        "key": "killed-with-prereq",
+        "enabled": false,
+        "prerequisites": [
+          {
+            "flag": "nope",
+            "variation": "on"
+          }
+        ]
+      },
+      "scheduled-ramp": {
+        "key": "scheduled-ramp",
+        "schedule": [
+          {
+            "at": "2026-01-01T00:00:00Z",
+            "set": {
+              "gates": {
+                "percentageOfActors": 25
+              }
+            }
+          },
+          {
+            "at": "2026-02-01T00:00:00Z",
+            "set": {
+              "gates": {
+                "percentageOfActors": 100
+              }
+            }
+          }
+        ]
+      },
+      "scheduled-kill": {
+        "key": "scheduled-kill",
+        "gates": {
+          "boolean": true
+        },
+        "schedule": [
+          {
+            "at": "2026-03-01T00:00:00Z",
+            "set": {
+              "enabled": false
+            }
+          }
+        ]
+      },
+      "schedule-order": {
+        "key": "schedule-order",
+        "schedule": [
+          {
+            "at": "2026-02-01T00:00:00Z",
+            "set": {
+              "gates": {
+                "boolean": false
+              }
+            }
+          },
+          {
+            "at": "2026-01-01T00:00:00Z",
+            "set": {
+              "gates": {
+                "boolean": true
+              }
+            }
+          }
+        ]
+      },
+      "schedule-same-time": {
+        "key": "schedule-same-time",
+        "schedule": [
+          {
+            "at": "2026-01-01T00:00:00Z",
+            "set": {
+              "gates": {
+                "boolean": true
+              }
+            }
+          },
+          {
+            "at": "2026-01-01T00:00:00Z",
+            "set": {
+              "gates": {
+                "boolean": false,
+                "actors": [
+                  "user:1"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a met prerequisite lets the gates decide",
+      "flag": "needs-base",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "STATIC",
+        "gate": "boolean"
+      },
+      "flipper": false
+    },
+    {
+      "name": "an unmet prerequisite serves off",
+      "flag": "needs-base-off",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "PREREQUISITE_FAILED",
+        "gate": "prerequisite"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a missing prerequisite flag fails",
+      "flag": "needs-missing",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "PREREQUISITE_FAILED",
+        "gate": "prerequisite"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a prerequisite cycle fails",
+      "flag": "cycle-a",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "PREREQUISITE_FAILED",
+        "gate": "prerequisite"
+      },
+      "flipper": false
+    },
+    {
+      "name": "the kill switch comes before prerequisites",
+      "flag": "killed-with-prereq",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DISABLED",
+        "gate": "disabled"
+      },
+      "flipper": false
+    },
+    {
+      "name": "before the first step, the ramp is closed",
+      "flag": "scheduled-ramp",
+      "context": {
+        "actor": {
+          "id": "user:2"
+        },
+        "now": "2025-12-15T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "after step 1, bucket 6437 is in 25%",
+      "flag": "scheduled-ramp",
+      "context": {
+        "actor": {
+          "id": "user:2"
+        },
+        "now": "2026-01-15T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "SPLIT",
+        "gate": "percentageOfActors"
+      },
+      "flipper": false
+    },
+    {
+      "name": "after step 1, bucket 36191 is not in 25%",
+      "flag": "scheduled-ramp",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "now": "2026-01-15T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a step applies at its exact time",
+      "flag": "scheduled-ramp",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "now": "2026-02-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "SPLIT",
+        "gate": "percentageOfActors"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a scheduled kill is not active before its time",
+      "flag": "scheduled-kill",
+      "context": {
+        "now": "2026-02-28T23:59:59Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "STATIC",
+        "gate": "boolean"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a scheduled kill turns the flag off",
+      "flag": "scheduled-kill",
+      "context": {
+        "now": "2026-03-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DISABLED",
+        "gate": "disabled"
+      },
+      "flipper": false
+    },
+    {
+      "name": "steps apply in time order, not array order",
+      "flag": "schedule-order",
+      "context": {
+        "now": "2026-03-01T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "between two steps out of array order",
+      "flag": "schedule-order",
+      "context": {
+        "now": "2026-01-15T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "STATIC",
+        "gate": "boolean"
+      },
+      "flipper": false
+    },
+    {
+      "name": "steps at the same time apply in array order",
+      "flag": "schedule-same-time",
+      "context": {
+        "actor": {
+          "id": "user:2"
+        },
+        "now": "2026-01-02T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "gates merge one field at a time",
+      "flag": "schedule-same-time",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "now": "2026-01-02T00:00:00Z"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "actor"
+      },
+      "flipper": false
+    }
+  ]
+}

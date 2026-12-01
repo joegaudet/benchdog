@@ -28,6 +28,24 @@ Packages import the **built** output of other packages. Run `pnpm build` after a
 check the constant against that file. When you change the spec, change the version, the vectors and
 all three cores in the same PR.
 
+### The oracles
+
+The expected results in `spec/vectors/` do not come from Benchdog's own code:
+
+- `spec/tools/flipper-oracle.rb` checks each Flipper-compatible case against the real Flipper
+  gem, and writes `spec/vectors/bucket.json`. Run it after a change to `spec/vectors/eval/`:
+
+  ```bash
+  gem install flipper -v 1.5.1 --no-document --install-dir /tmp/flipper-gems
+  GEM_HOME=/tmp/flipper-gems ruby spec/tools/flipper-oracle.rb
+  ```
+
+- `spec/tools/audit-vectors.py` writes `spec/vectors/audit.json` with the Python standard
+  library: `python3 spec/tools/audit-vectors.py`.
+
+`scripts/spec.test.mjs` (in `pnpm test`) checks the vectors against the JSON Schemas, and checks
+`spec/openapi.yaml`.
+
 ## The website
 
 `docs/site` is the landing page. `pages.yml` publishes it to `joegaudet.com/benchdog/` after a

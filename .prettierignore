@@ -5,3 +5,4 @@ coverage/
 .claude/
 ruby/
 python/
+spec/vectors/

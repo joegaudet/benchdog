@@ -1,0 +1,394 @@
+{
+  "description": "String, number and object flags, rules, rollouts and segments.",
+  "flagSet": {
+    "environment": "test",
+    "segments": {
+      "beta-testers": {
+        "Equal": [
+          {
+            "Property": "beta"
+          },
+          true
+        ]
+      },
+      "loop-a": {
+        "Segment": "loop-b"
+      },
+      "loop-b": {
+        "Segment": "loop-a"
+      }
+    },
+    "flags": {
+      "theme": {
+        "key": "theme",
+        "type": "string",
+        "variations": [
+          {
+            "key": "classic",
+            "value": "classic"
+          },
+          {
+            "key": "ocean",
+            "value": "ocean"
+          },
+          {
+            "key": "forest",
+            "value": "forest"
+          }
+        ],
+        "offVariation": "classic",
+        "onVariation": "ocean",
+        "gates": {
+          "actors": [
+            "user:20"
+          ]
+        },
+        "rules": [
+          {
+            "id": "beta",
+            "expression": {
+              "Segment": "beta-testers"
+            },
+            "serve": {
+              "rollout": [
+                {
+                  "variation": "ocean",
+                  "weight": 50
+                },
+                {
+                  "variation": "forest",
+                  "weight": 50
+                }
+              ]
+            }
+          },
+          {
+            "id": "enterprise",
+            "expression": {
+              "Equal": [
+                {
+                  "Property": "plan"
+                },
+                "enterprise"
+              ]
+            },
+            "serve": {
+              "variation": "forest"
+            }
+          }
+        ],
+        "fallthrough": {
+          "rollout": [
+            {
+              "variation": "classic",
+              "weight": 34
+            },
+            {
+              "variation": "ocean",
+              "weight": 33
+            },
+            {
+              "variation": "forest",
+              "weight": 33
+            }
+          ]
+        },
+        "tags": [
+          "client"
+        ]
+      },
+      "price": {
+        "key": "price",
+        "type": "number",
+        "variations": [
+          {
+            "key": "low",
+            "value": 9
+          },
+          {
+            "key": "high",
+            "value": 19.5
+          }
+        ],
+        "offVariation": "low",
+        "onVariation": "high",
+        "gates": {
+          "boolean": true
+        }
+      },
+      "layout": {
+        "key": "layout",
+        "type": "object",
+        "variations": [
+          {
+            "key": "a",
+            "value": {
+              "columns": 2
+            }
+          },
+          {
+            "key": "b",
+            "value": {
+              "columns": 3,
+              "dense": true
+            }
+          }
+        ],
+        "offVariation": "a",
+        "onVariation": "b",
+        "rules": [
+          {
+            "id": "loop",
+            "expression": {
+              "Segment": "loop-a"
+            },
+            "serve": {
+              "variation": "b"
+            }
+          }
+        ]
+      },
+      "layout-on": {
+        "key": "layout-on",
+        "type": "object",
+        "variations": [
+          {
+            "key": "a",
+            "value": {
+              "columns": 2
+            }
+          },
+          {
+            "key": "b",
+            "value": {
+              "columns": 3,
+              "dense": true
+            }
+          }
+        ],
+        "offVariation": "a",
+        "onVariation": "b",
+        "fallthrough": {
+          "variation": "b"
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "actor gate serves onVariation",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:20"
+        }
+      },
+      "default": "none",
+      "type": "string",
+      "expect": {
+        "value": "ocean",
+        "variation": "ocean",
+        "reason": "TARGETING_MATCH",
+        "gate": "actor"
+      },
+      "flipper": false
+    },
+    {
+      "name": "rule rollout, bucket 31095 is in the first 50%",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:1",
+          "attributes": {
+            "beta": true
+          }
+        }
+      },
+      "default": "none",
+      "expect": {
+        "value": "ocean",
+        "variation": "ocean",
+        "reason": "SPLIT",
+        "gate": "rule",
+        "ruleId": "beta"
+      },
+      "flipper": false
+    },
+    {
+      "name": "rule rollout, bucket 61453 is in the second 50%",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:2",
+          "attributes": {
+            "beta": true
+          }
+        }
+      },
+      "default": "none",
+      "expect": {
+        "value": "forest",
+        "variation": "forest",
+        "reason": "SPLIT",
+        "gate": "rule",
+        "ruleId": "beta"
+      },
+      "flipper": false
+    },
+    {
+      "name": "second rule serves a variation",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:3",
+          "attributes": {
+            "plan": "enterprise"
+          }
+        }
+      },
+      "default": "none",
+      "expect": {
+        "value": "forest",
+        "variation": "forest",
+        "reason": "TARGETING_MATCH",
+        "gate": "rule",
+        "ruleId": "enterprise"
+      },
+      "flipper": false
+    },
+    {
+      "name": "fallthrough rollout, bucket 1522 is in the first 34%",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:4"
+        }
+      },
+      "default": "none",
+      "expect": {
+        "value": "classic",
+        "variation": "classic",
+        "reason": "SPLIT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "fallthrough rollout, bucket 52126 is in the second band",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:6"
+        }
+      },
+      "default": "none",
+      "expect": {
+        "value": "ocean",
+        "variation": "ocean",
+        "reason": "SPLIT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "fallthrough rollout, bucket 88708 is in the last band",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:5"
+        }
+      },
+      "default": "none",
+      "expect": {
+        "value": "forest",
+        "variation": "forest",
+        "reason": "SPLIT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a rollout without an actor serves offVariation",
+      "flag": "theme",
+      "context": {},
+      "default": "none",
+      "expect": {
+        "value": "classic",
+        "variation": "classic",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "asking for a boolean from a string flag",
+      "flag": "theme",
+      "context": {
+        "actor": {
+          "id": "user:4"
+        }
+      },
+      "default": false,
+      "type": "boolean",
+      "expect": {
+        "value": false,
+        "variation": null,
+        "reason": "ERROR",
+        "gate": null,
+        "errorCode": "TYPE_MISMATCH"
+      },
+      "flipper": false
+    },
+    {
+      "name": "number flag",
+      "flag": "price",
+      "context": {},
+      "default": 0,
+      "type": "number",
+      "expect": {
+        "value": 19.5,
+        "variation": "high",
+        "reason": "STATIC",
+        "gate": "boolean"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a segment cycle is null, so the rule does not match",
+      "flag": "layout",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": {},
+      "type": "object",
+      "expect": {
+        "value": {
+          "columns": 2
+        },
+        "variation": "a",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    },
+    {
+      "name": "object flag fallthrough to a variation",
+      "flag": "layout-on",
+      "context": {},
+      "default": {},
+      "type": "object",
+      "expect": {
+        "value": {
+          "columns": 3,
+          "dense": true
+        },
+        "variation": "b",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    }
+  ]
+}

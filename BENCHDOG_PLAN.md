@@ -237,6 +237,15 @@ conformance suites.
 - Vectors: bucket function (with Flipper's own results), evaluation, audit chain.
 - `openapi.yaml` for the admin and client API.
 
+Done in `feature/joe/spec-vectors` (2026-12-01):
+
+- Expressions use the Flipper expression JSON format, with one Benchdog extension (`Segment`).
+  A writer refuses an empty `All` or `Any`, as Flipper 1.5 does.
+- Percentage gates use Flipper's float comparison (`bucket < pct * 1000`) with no rounding.
+- `spec/tools/flipper-oracle.rb` checks the Flipper-compatible vectors against Flipper 1.5.1.
+  All 55 such cases agree. `spec/tools/audit-vectors.py` makes the audit vectors.
+- The spec version is 1.
+
 ### Phase 2: TypeScript core
 
 - Evaluator that passes all vectors. Memory store. Store, cache and sync interfaces.

@@ -1,0 +1,495 @@
+openapi: 3.1.0
+info:
+  title: Benchdog admin and client API
+  version: '1'
+  description: |
+    Every Benchdog host (the Rails engine, the Django app, the TypeScript middlewares and the
+    Benchdog server) serves this API under its mount path, for example `/benchdog/api`. The
+    dashboard uses only this API. The contract suite (Phase 4) runs against each host.
+
+    The host authenticates the request. Benchdog maps the user to a role for each environment:
+    `viewer` reads, `editor` writes, `approver` approves, and `admin` does all of these and
+    manages protected environments.
+
+    Each write takes a `reason`, which goes into the audit log (SPEC section 8).
+  license:
+    name: MIT
+servers:
+  - url: /benchdog/api
+tags:
+  - name: meta
+  - name: flags
+  - name: segments
+  - name: audit
+  - name: approvals
+  - name: client
+paths:
+  /capabilities:
+    get:
+      tags: [meta]
+      operationId: getCapabilities
+      summary: The capabilities of the backend
+      description: The dashboard hides the controls for capabilities that the backend does not have.
+      responses:
+        '200':
+          description: The capabilities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capabilities' }
+  /me:
+    get:
+      tags: [meta]
+      operationId: getMe
+      summary: The current user and the role in each environment
+      responses:
+        '200':
+          description: The current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /environments:
+    get:
+      tags: [meta]
+      operationId: listEnvironments
+      summary: The environments, in promotion order
+      responses:
+        '200':
+          description: The environments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [environments]
+                properties:
+                  environments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Environment' }
+  /environments/{env}/flags:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [flags]
+      operationId: getFlagSet
+      summary: The flag set of an environment
+      responses:
+        '200':
+          description: The flag set (SPEC section 2)
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: 'schema/flagset.schema.json' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/flags/{key}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - $ref: '#/components/parameters/key'
+    get:
+      tags: [flags]
+      operationId: getFlag
+      summary: One flag
+      responses:
+        '200':
+          description: The flag
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [flags]
+      operationId: putFlag
+      summary: Create or replace a flag
+      description: |
+        Send `If-Match` with the ETag from a read, so that a change from another user is not
+        lost. A protected environment answers `202` with an approval request.
+      parameters:
+        - $ref: '#/components/parameters/ifMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [flag, reason]
+              properties:
+                flag: { $ref: 'schema/flag.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The saved flag
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '202': { $ref: '#/components/responses/ApprovalPending' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [flags]
+      operationId: deleteFlag
+      summary: Delete a flag
+      parameters:
+        - $ref: '#/components/parameters/ifMatch'
+        - $ref: '#/components/parameters/reason'
+      responses:
+        '204': { description: Deleted }
+        '202': { $ref: '#/components/responses/ApprovalPending' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/flags/{key}/kill:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - $ref: '#/components/parameters/key'
+    post:
+      tags: [flags]
+      operationId: killFlag
+      summary: Turn the flag off in this environment, or in all environments
+      description: The kill switch never waits for an approval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+                allEnvironments: { type: boolean, default: false }
+      responses:
+        '200':
+          description: The flag after the change
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/flags/{key}/promote:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - $ref: '#/components/parameters/key'
+    post:
+      tags: [flags]
+      operationId: promoteFlag
+      summary: Copy the flag from this environment to another environment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, reason]
+              properties:
+                to: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The flag in the target environment
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '202': { $ref: '#/components/responses/ApprovalPending' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/segments/{name}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - name: name
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [segments]
+      operationId: putSegment
+      summary: Create or replace a segment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expression, reason]
+              properties:
+                expression: { $ref: 'schema/flag.schema.json#/$defs/expression' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: Saved }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [segments]
+      operationId: deleteSegment
+      summary: Delete a segment
+      description: A segment that a flag uses cannot be deleted (`409`).
+      parameters:
+        - $ref: '#/components/parameters/reason'
+      responses:
+        '204': { description: Deleted }
+        '409': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/audit:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [audit]
+      operationId: listAudit
+      summary: Audit entries, newest first
+      parameters:
+        - { name: flag, in: query, schema: { type: string } }
+        - { name: actor, in: query, schema: { type: string } }
+        - {
+            name: before,
+            in: query,
+            description: Entries with a lower seq,
+            schema: { type: integer },
+          }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 500, default: 50 },
+          }
+      responses:
+        '200':
+          description: A page of entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items: { $ref: 'schema/audit-entry.schema.json' }
+                  next:
+                    { type: [integer, 'null'], description: The `before` value for the next page }
+  /environments/{env}/audit/verify:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [audit]
+      operationId: verifyAudit
+      summary: Verify the hash chain (SPEC section 8)
+      responses:
+        '200':
+          description: The result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChainResult' }
+  /environments/{env}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [approvals]
+      operationId: listApprovals
+      summary: Open approval requests
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approvals]
+                properties:
+                  approvals:
+                    type: array
+                    items: { $ref: '#/components/schemas/Approval' }
+  /environments/{env}/approvals/{id}/{decision}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: decision, in: path, required: true, schema: { enum: [approve, reject] } }
+    post:
+      tags: [approvals]
+      operationId: decideApproval
+      summary: Approve or reject a request
+      description: The person who made the request cannot approve it (`403`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The request after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Approval' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /client:
+    get:
+      tags: [client]
+      operationId: getClientPayload
+      summary: The flag values for the current actor
+      description: |
+        The host finds the actor from the request (its session or token). Only flags with the
+        tag `client` are in the payload (SPEC section 9).
+      parameters:
+        - { name: env, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The payload
+          content:
+            application/json:
+              schema: { $ref: 'schema/client-payload.schema.json' }
+  /stream:
+    get:
+      tags: [client]
+      operationId: streamChanges
+      summary: Server-sent events for flag changes
+      description: |
+        Each event is `event: change` with `data: {"environment": "...", "flags": ["key", ...]}`.
+        A client then reads the payload again. A comment line every 25 seconds keeps the
+        connection open.
+      parameters:
+        - { name: env, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+components:
+  parameters:
+    env:
+      name: env
+      in: path
+      required: true
+      schema: { type: string }
+    key:
+      name: key
+      in: path
+      required: true
+      schema: { $ref: 'schema/flag.schema.json#/$defs/flagKey' }
+    ifMatch:
+      name: If-Match
+      in: header
+      schema: { type: string }
+    reason:
+      name: reason
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/Reason' }
+  headers:
+    ETag:
+      description: A version tag for optimistic writes
+      schema: { type: string }
+  responses:
+    Problem:
+      description: An error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ApprovalPending:
+      description: The environment is protected. The change waits for an approval.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Approval' }
+  schemas:
+    Reason:
+      type: string
+      minLength: 1
+      maxLength: 1000
+    Capability:
+      enum:
+        - boolean
+        - actors
+        - groups
+        - percentageOfActors
+        - percentageOfTime
+        - expressions
+        - variants
+        - jsonValues
+        - segments
+        - environments
+        - schedules
+        - approvals
+        - prerequisites
+        - nativeAudit
+        - write
+    Capabilities:
+      type: object
+      required: [backend, capabilities]
+      properties:
+        backend: { type: string, description: 'For example `benchdog-prisma` or `flipper`' }
+        capabilities:
+          type: array
+          items: { $ref: '#/components/schemas/Capability' }
+          uniqueItems: true
+    Role:
+      enum: [viewer, editor, approver, admin]
+    Me:
+      type: object
+      required: [user, roles]
+      properties:
+        user:
+          type: object
+          required: [id]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        roles:
+          type: object
+          description: The role for each environment name
+          additionalProperties: { $ref: '#/components/schemas/Role' }
+    Environment:
+      type: object
+      required: [name, protected]
+      properties:
+        name: { type: string }
+        protected: { type: boolean, description: A change needs an approval }
+        promotesTo: { type: [string, 'null'] }
+    ChainResult:
+      oneOf:
+        - type: object
+          required: [valid]
+          properties:
+            valid: { const: true }
+        - type: object
+          required: [valid, seq, error]
+          properties:
+            valid: { const: false }
+            seq: { type: integer }
+            error: { enum: [SEQ_GAP, PREV_HASH_MISMATCH, HASH_MISMATCH] }
+    Approval:
+      type: object
+      required: [id, environment, state, requestedBy, change]
+      properties:
+        id: { type: string }
+        environment: { type: string }
+        state: { enum: [pending, approved, rejected, applied, expired] }
+        requestedBy: { type: string }
+        decidedBy: { type: [string, 'null'] }
+        reason: { type: string }
+        change:
+          type: object
+          description: The request that waits, as its operation and body
+          required: [operation]
+          properties:
+            operation: { type: string }
+            key: { type: string }
+            body: { type: object }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          enum:
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - NOT_FOUND
+            - CONFLICT
+            - PRECONDITION_FAILED
+            - INVALID
+            - CAPABILITY_MISSING
