@@ -1,5 +1,5 @@
 import { MemoryStore, MemoryUsageStore } from '@benchdog-ts/core'
-import type { Flag } from '@benchdog-ts/core'
+import type { Expression, Flag } from '@benchdog-ts/core'
 import { createAdminApi } from '@benchdog-ts/admin-api'
 import type { References, Role } from '@benchdog-ts/admin-api'
 import type { TestContext } from '@ember/test-helpers'
@@ -15,6 +15,7 @@ export interface Backend {
   /** The code references for `GET /references`. Without them, the API gives 404. */
   references?: References
   seed(env: string, flag: Flag): Promise<void>
+  seedSegment(env: string, name: string, expression: Expression): Promise<void>
 }
 
 /** Points the dashboard at the real admin API handler, with a store in memory. */
@@ -37,6 +38,13 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
         await store.write(
           env,
           { kind: 'putFlag', flag },
+          { actor: { id: 'seed' }, source: 'code', reason: 'seed' },
+        )
+      },
+      seedSegment: async (env, name, expression) => {
+        await store.write(
+          env,
+          { kind: 'putSegment', name, expression },
           { actor: { id: 'seed' }, source: 'code', reason: 'seed' },
         )
       },

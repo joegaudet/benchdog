@@ -1,0 +1,322 @@
+// The rule editor's model: a Flipper expression (SPEC section 6) as a tree of editable nodes.
+// The tree holds the text that the user types. `toExpression` makes the JSON again. An expression
+// that the editor cannot show becomes a `Raw` node, which holds its JSON, so no data is lost.
+import { tracked } from '@glimmer/tracking'
+import type { Expression, FlagSet } from '@benchdog-ts/core'
+
+export const OPERATORS = [
+  'Equal',
+  'NotEqual',
+  'GreaterThan',
+  'GreaterThanOrEqualTo',
+  'LessThan',
+  'LessThanOrEqualTo',
+] as const
+export type Operator = (typeof OPERATORS)[number]
+export type ValueType = 'string' | 'number' | 'boolean'
+
+export const SYMBOLS: Record<Operator, string> = {
+  Equal: '=',
+  NotEqual: '≠',
+  GreaterThan: '>',
+  GreaterThanOrEqualTo: '≥',
+  LessThan: '<',
+  LessThanOrEqualTo: '≤',
+}
+
+const FUNCTIONS = new Set([
+  ...OPERATORS,
+  'All',
+  'Any',
+  'Property',
+  'Boolean',
+  'Number',
+  'String',
+  'Now',
+  'Time',
+  'PercentageOfActors',
+  'Segment',
+])
+
+/** JSON that the editor shows as it is. */
+export class Raw {
+  readonly kind = 'raw'
+  @tracked text: string
+  constructor(text: string) {
+    this.text = text
+  }
+}
+
+/** `All` or `Any` of the children. */
+export class Group {
+  readonly kind = 'group'
+  @tracked op: 'All' | 'Any'
+  @tracked children: Node[]
+  constructor(op: 'All' | 'Any', children: Node[]) {
+    this.op = op
+    this.children = children
+  }
+}
+
+/** An actor property compared with a value: `{"Equal": [{"Property": "plan"}, "pro"]}`. */
+export class Condition {
+  readonly kind = 'condition'
+  @tracked property: string
+  @tracked operator: Operator
+  @tracked type: ValueType
+  @tracked value: string
+  constructor(property: string, operator: Operator, type: ValueType, value: string) {
+    this.property = property
+    this.operator = operator
+    this.type = type
+    this.value = value
+  }
+}
+
+/** `{"Segment": "beta"}`. */
+export class SegmentRef {
+  readonly kind = 'segment'
+  @tracked name: string
+  constructor(name: string) {
+    this.name = name
+  }
+}
+
+/** `{"PercentageOfActors": [{"Property": "flipper_id"}, 25]}`. */
+export class Percentage {
+  readonly kind = 'percentage'
+  @tracked property: string
+  @tracked percentage: string
+  constructor(property: string, percentage: string) {
+    this.property = property
+    this.percentage = percentage
+  }
+}
+
+/** The evaluation time compared with a time: `{"LessThan": [{"Now": []}, {"Time": "…"}]}`. */
+export class TimeCondition {
+  readonly kind = 'time'
+  @tracked operator: Operator
+  @tracked at: string
+  constructor(operator: Operator, at: string) {
+    this.operator = operator
+    this.at = at
+  }
+}
+
+export type Node = Raw | Group | Condition | SegmentRef | Percentage | TimeCondition
+
+type Call = [string, unknown]
+
+/** The function name and argument of a call, or `null` if the value is not one call. */
+function call(e: unknown): Call | null {
+  if (e === null || typeof e !== 'object' || Array.isArray(e)) return null
+  const entries = Object.entries(e)
+  return entries.length === 1 ? entries[0]! : null
+}
+
+/** The property name of `{"Property": "name"}`. Other forms give `null`. */
+function property(e: unknown): string | null {
+  const c = call(e)
+  return c && c[0] === 'Property' && typeof c[1] === 'string' ? c[1] : null
+}
+
+const isOperator = (fn: string): fn is Operator => (OPERATORS as readonly string[]).includes(fn)
+const isNow = (e: unknown) => {
+  const c = call(e)
+  return c !== null && c[0] === 'Now' && Array.isArray(c[1]) && c[1].length === 0
+}
+
+/**
+ * The editor tree for an expression. Only the exact forms that `toExpression` writes are visual.
+ * A condition that `problems` refuses (a stored `{"Segment": ""}`, for example) stays JSON, so it
+ * does not stop a save of the other parts. An empty group stays visual: a writer must refuse it.
+ */
+export function fromExpression(expression: Expression): Node {
+  const node = visual(expression)
+  return node.kind !== 'group' && problems(node).length
+    ? new Raw(JSON.stringify(expression, null, 2))
+    : node
+}
+
+function visual(expression: Expression): Node {
+  const c = call(expression)
+  if (c) {
+    const [fn, args] = c
+    if ((fn === 'All' || fn === 'Any') && Array.isArray(args))
+      return new Group(
+        fn,
+        args.map(a => fromExpression(a as Expression)),
+      )
+    if (fn === 'Segment' && typeof args === 'string') return new SegmentRef(args)
+    if (Array.isArray(args) && args.length === 2) {
+      const [left, right] = args as unknown[]
+      const name = property(left)
+      if (isOperator(fn) && name !== null) {
+        if (typeof right === 'string') return new Condition(name, fn, 'string', right)
+        if (typeof right === 'number') return new Condition(name, fn, 'number', String(right))
+        if (typeof right === 'boolean') return new Condition(name, fn, 'boolean', String(right))
+      }
+      const time = call(right)
+      if (isOperator(fn) && isNow(left) && time?.[0] === 'Time' && typeof time[1] === 'string')
+        return new TimeCondition(fn, time[1])
+      if (fn === 'PercentageOfActors' && name !== null && typeof right === 'number')
+        return new Percentage(name, String(right))
+    }
+  }
+  return new Raw(JSON.stringify(expression, null, 2))
+}
+
+const number = (text: string): number | null =>
+  text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null
+
+/** The JSON of a tree. Call `problems` first: text that is not valid gives `null` in its place. */
+export function toExpression(node: Node): Expression {
+  switch (node.kind) {
+    case 'raw':
+      return parse(node.text)
+    case 'group':
+      return { [node.op]: node.children.map(toExpression) }
+    case 'condition': {
+      const value =
+        node.type === 'number'
+          ? number(node.value)
+          : node.type === 'boolean'
+            ? node.value === 'true'
+            : node.value
+      return { [node.operator]: [{ Property: node.property }, value] }
+    }
+    case 'segment':
+      return { Segment: node.name }
+    case 'percentage':
+      return { PercentageOfActors: [{ Property: node.property }, number(node.percentage)] }
+    case 'time':
+      return { [node.operator]: [{ Now: [] }, { Time: node.at }] }
+  }
+}
+
+function parse(text: string): Expression {
+  try {
+    return JSON.parse(text) as Expression
+  } catch {
+    return null
+  }
+}
+
+/** The JSON text as an expression, or the reason that it is not one. */
+export function readJson(text: string): { expression: Expression } | { error: string } {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return { error: 'The JSON is not valid.' }
+  }
+  const error = checkExpression(value)
+  return error ? { error } : { expression: value as Expression }
+}
+
+/** The first schema error in a value (`spec/schema/flag.schema.json`, `$defs/expression`). */
+export function checkExpression(value: unknown): string | null {
+  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return null
+  if (typeof value !== 'object' || Array.isArray(value))
+    return 'An expression is a value or a function call.'
+  const c = call(value)
+  if (!c) return 'A function call is an object with one key.'
+  const [fn, args] = c
+  if (!FUNCTIONS.has(fn)) return `Unknown function "${fn}".`
+  if ((fn === 'All' || fn === 'Any') && Array.isArray(args) && args.length === 0)
+    return `"${fn}" needs at least one argument.`
+  for (const arg of Array.isArray(args) ? args : [args]) {
+    const error = checkExpression(arg)
+    if (error) return error
+  }
+  return null
+}
+
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
+
+/** What a writer must refuse in a tree (SPEC 6.2), in words for the user. */
+export function problems(node: Node | null): string[] {
+  const found = new Set<string>()
+  const walk = (n: Node) => {
+    switch (n.kind) {
+      case 'raw': {
+        const read = readJson(n.text)
+        if ('error' in read) found.add(read.error)
+        return
+      }
+      case 'group':
+        if (n.children.length === 0) found.add('A group needs at least one condition.')
+        n.children.forEach(walk)
+        return
+      case 'condition':
+        if (!n.property.trim()) found.add('Each condition needs a property name.')
+        if (n.type === 'number' && number(n.value) === null)
+          found.add(`"${n.value.trim()}" is not a number.`)
+        return
+      case 'segment':
+        if (!n.name) found.add('Pick a segment.')
+        return
+      case 'percentage': {
+        if (!n.property.trim()) found.add('Each condition needs a property name.')
+        const pct = number(n.percentage)
+        if (pct === null || pct < 0 || pct > 100)
+          found.add('A percentage is a number from 0 to 100.')
+        return
+      }
+      case 'time':
+        if (!TIME.test(n.at.trim()) || Number.isNaN(Date.parse(n.at)))
+          found.add('Use a time like 2027-01-01T00:00:00Z.')
+        return
+    }
+  }
+  if (node) walk(node)
+  return [...found]
+}
+
+/** A short text for a tree, for lists: `plan = "pro" and seats ≥ 3`. */
+export function describe(node: Node): string {
+  const inner = (n: Node): string =>
+    n.kind === 'group' && n.children.length > 1 ? `(${describe(n)})` : describe(n)
+  switch (node.kind) {
+    case 'raw':
+      return 'a JSON expression'
+    case 'group':
+      return node.children.map(inner).join(node.op === 'All' ? ' and ' : ' or ')
+    case 'condition':
+      return `${node.property} ${SYMBOLS[node.operator]} ${
+        node.type === 'string' ? JSON.stringify(node.value) : node.value
+      }`
+    case 'segment':
+      return `in segment ${node.name}`
+    case 'percentage':
+      return `${node.percentage}% of ${node.property}`
+    case 'time':
+      return `now ${SYMBOLS[node.operator]} ${node.at}`
+  }
+}
+
+/** Does the expression call `Segment` with this name? The admin API uses the same test. */
+function uses(e: Expression | undefined, name: string): boolean {
+  const c = call(e)
+  if (!c) return false
+  const args = Array.isArray(c[1]) ? c[1] : [c[1]]
+  return (c[0] === 'Segment' && args[0] === name) || args.some(a => uses(a as Expression, name))
+}
+
+/** The flags and the other segments that use a segment. The admin API refuses to delete it (`409`). */
+export function segmentUsers(set: FlagSet, name: string): { flags: string[]; segments: string[] } {
+  const flags = Object.values(set.flags)
+    .filter(flag =>
+      [
+        flag.gates?.expression,
+        ...(flag.rules ?? []).map(r => r.expression),
+        ...(flag.schedule ?? []).map(s => s.set.gates?.expression),
+      ].some(e => uses(e, name)),
+    )
+    .map(flag => flag.key)
+  const segments = Object.entries(set.segments ?? {})
+    .filter(([other, e]) => other !== name && uses(e, name))
+    .map(([other]) => other)
+  return { flags, segments }
+}

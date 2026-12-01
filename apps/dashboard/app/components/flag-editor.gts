@@ -6,6 +6,7 @@ import { Form } from '@ember-formwright/ember'
 import { Alert, Button, Input } from '@ember-joinery/ember'
 import type { Flag, Gates } from '@benchdog-ts/core'
 
+import TargetingEditor from './targeting-editor.gts'
 import { ApiError } from '../services/api.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
@@ -75,10 +76,10 @@ const validate = (m: GateModel) => {
 }
 
 interface Signature {
-  Args: { flag: Flag; etag: string | null; onSaved: () => void }
+  Args: { flag: Flag; etag: string | null; segments: string[]; onSaved: () => void }
 }
 
-/** The gate form, and the kill and promote actions, for one flag. */
+/** The gate form, the targeting editor, and the kill and promote actions, for one flag. */
 export default class FlagEditor extends Component<Signature> {
   @service declare api: ApiService
   @service declare session: SessionService
@@ -123,13 +124,16 @@ export default class FlagEditor extends Component<Signature> {
     }
   }
 
-  save = (m: GateModel) =>
-    this.#run(async () => {
-      const { approval } = await this.api.putFlag(this.session.environment, m.apply(this.args.flag), m.reason, this.args.etag)
-      return approval
-        ? 'Sent for approval. A second person with the approver role must approve it.'
-        : 'Saved.'
-    })
+  #put = async (flag: Flag, reason: string) => {
+    const { approval } = await this.api.putFlag(this.session.environment, flag, reason, this.args.etag)
+    return approval
+      ? 'Sent for approval. A second person with the approver role must approve it.'
+      : 'Saved.'
+  }
+
+  save = (m: GateModel) => this.#run(() => this.#put(m.apply(this.args.flag), m.reason))
+
+  saveTargeting = (flag: Flag, reason: string) => this.#run(() => this.#put(flag, reason))
 
   setActionReason = (value: string) => (this.actionReason = value)
 
@@ -187,6 +191,8 @@ export default class FlagEditor extends Component<Signature> {
         {{/unless}}
       </Form>
     </section>
+
+    <TargetingEditor @flag={{@flag}} @segments={{@segments}} @readonly={{this.readonly}} @onSave={{this.saveTargeting}} />
 
     {{#unless this.readonly}}
       <section class="bd-card bd-card-padded bd-actions-card" aria-label="Actions">

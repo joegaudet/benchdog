@@ -1,6 +1,14 @@
 import Service from '@ember/service'
 import { waitForPromise } from '@ember/test-waiters'
-import type { Approval, AuditEntry, ChainResult, Flag, FlagSet, FlagUsage } from '@benchdog-ts/core'
+import type {
+  Approval,
+  AuditEntry,
+  ChainResult,
+  Expression,
+  Flag,
+  FlagSet,
+  FlagUsage,
+} from '@benchdog-ts/core'
 import type { References } from '@benchdog-ts/admin-api'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
@@ -49,11 +57,19 @@ export default class ApiService extends Service {
     return meta() === DEMO
   }
 
-  /** Runs the real admin API on a store in memory in this page, with seeded flags. */
-  async startDemo(): Promise<void> {
-    const base = 'http://benchdog.demo/api'
-    const { demoFetch } = await import('../demo.ts')
-    this.use(await demoFetch(base), base)
+  #demo: Promise<void> | undefined
+
+  /**
+   * Runs the real admin API on a store in memory in this page, with seeded flags. It starts one
+   * time only: the application route calls it again on each refresh, and the changes must stay.
+   */
+  startDemo(): Promise<void> {
+    this.#demo ??= (async () => {
+      const base = 'http://benchdog.demo/api'
+      const { demoFetch } = await import('../demo.ts')
+      this.use(await demoFetch(base), base)
+    })()
+    return this.#demo
   }
 
   /** For tests and the guide's live demo: send requests to another handler. */
@@ -144,6 +160,22 @@ export default class ApiService extends Service {
       'DELETE',
       `/environments/${env}/flags/${encodeURIComponent(key)}?reason=${encodeURIComponent(reason)}`,
     )
+  }
+  /** Saves a segment. In a protected environment, the result is an approval request. */
+  async putSegment(env: string, name: string, expression: Expression, reason: string) {
+    const { data, status } = await this.#call<Approval>(
+      'PUT',
+      `/environments/${env}/segments/${encodeURIComponent(name)}`,
+      { expression, reason },
+    )
+    return { approval: status === 202 ? data : undefined }
+  }
+  async deleteSegment(env: string, name: string, reason: string) {
+    const { data, status } = await this.#call<Approval>(
+      'DELETE',
+      `/environments/${env}/segments/${encodeURIComponent(name)}?reason=${encodeURIComponent(reason)}`,
+    )
+    return { approval: status === 202 ? data : undefined }
   }
   async kill(env: string, key: string, reason: string, allEnvironments = false) {
     return (

@@ -2,8 +2,23 @@
 // use it through `<meta name="benchdog-api" content="demo:memory">`. Nothing leaves the page.
 import { createAdminApi } from '@benchdog-ts/admin-api'
 import { MemoryStore } from '@benchdog-ts/core'
-import type { Flag } from '@benchdog-ts/core'
+import type { Expression, Flag } from '@benchdog-ts/core'
 import type { References } from '@benchdog-ts/admin-api'
+
+// Segments in staging. Rules and expression gates below use the first two.
+const SEGMENTS: [string, Expression][] = [
+  ['beta-testers', { Equal: [{ Property: 'beta' }, true] }],
+  [
+    'enterprise',
+    {
+      Any: [
+        { Equal: [{ Property: 'plan' }, 'enterprise'] },
+        { GreaterThanOrEqualTo: [{ Property: 'seats' }, 50] },
+      ],
+    },
+  ],
+  ['internal', { Equal: [{ Property: 'email_domain' }, 'example.com'] }],
+]
 
 const SEED: [string, Flag, string][] = [
   [
@@ -26,11 +41,30 @@ const SEED: [string, Flag, string][] = [
     {
       key: 'search-v2',
       owner: 'Search Team',
-      gates: { actors: ['user:1', 'user:7'], groups: ['staff'] },
+      gates: {
+        actors: ['user:1', 'user:7'],
+        groups: ['staff'],
+        expression: {
+          All: [
+            { Equal: [{ Property: 'country' }, 'CA'] },
+            { PercentageOfActors: [{ Property: 'flipper_id' }, 20] },
+          ],
+        },
+      },
     },
     'Staff first',
   ],
   ['staging', { key: 'legacy-export', enabled: false }, 'Incident 812'],
+  [
+    'staging',
+    {
+      key: 'bulk-import',
+      owner: 'Data Team',
+      // The visual editor cannot show `Number`, so this gate opens as JSON.
+      gates: { expression: { GreaterThan: [{ Number: { Property: 'account_age_days' } }, 30] } },
+    },
+    'Older accounts only',
+  ],
   [
     'staging',
     {
@@ -43,6 +77,24 @@ const SEED: [string, Flag, string][] = [
       ],
       offVariation: 'classic',
       onVariation: 'simple',
+      rules: [
+        { id: 'enterprise', expression: { Segment: 'enterprise' }, serve: { variation: 'simple' } },
+        {
+          id: 'beta-small-teams',
+          expression: {
+            All: [
+              { Segment: 'beta-testers' },
+              {
+                Any: [
+                  { Equal: [{ Property: 'plan' }, 'pro'] },
+                  { LessThan: [{ Property: 'seats' }, 5] },
+                ],
+              },
+            ],
+          },
+          serve: { variation: 'simple' },
+        },
+      ],
       fallthrough: {
         rollout: [
           { variation: 'classic', weight: 50 },
@@ -112,6 +164,13 @@ export async function demoFetch(
   base: string,
 ): Promise<(url: string, init: RequestInit) => Promise<Response>> {
   const store = new MemoryStore()
+  for (const [name, expression] of SEGMENTS) {
+    await store.write(
+      'staging',
+      { kind: 'putSegment', name, expression },
+      { actor: { id: 'demo', name: 'Demo' }, source: 'code', reason: 'Seed the segments' },
+    )
+  }
   for (const [env, flag, reason] of SEED) {
     await store.write(
       env,
