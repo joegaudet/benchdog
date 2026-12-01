@@ -15,6 +15,7 @@ pnpm build
 pnpm lint
 pnpm typecheck
 pnpm test            # Vitest for the packages, node:test for scripts/ (site and publish)
+pnpm test:ember      # QUnit in headless Chrome, through test-apps/ember
 pnpm ruby:check      # RuboCop, Steep, RSpec in ruby/benchdog (run bundle install first)
 pnpm python:check    # Ruff, mypy, pytest in python/benchdog
 ```

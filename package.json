@@ -9,17 +9,18 @@
   "license": "MIT",
   "scripts": {
     "build": "tsc --build --force && pnpm -r --filter './packages/*' --filter '!@benchdog-ts/store-tests' --filter '!@benchdog-ts/api-tests' run build",
-    "typecheck": "tsc --build && tsc -p tsconfig.tools.json",
+    "typecheck": "tsc --build && tsc -p tsconfig.tools.json && pnpm --filter @benchdog-ts/ember --filter test-app run typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run && node --test scripts/*.test.mjs",
     "test:databases": "pnpm -r --no-sort --if-present run test:databases",
-    "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
+    "clean": "rm -rf packages/*/dist packages/*/declarations packages/*/*.tsbuildinfo test-apps/*/dist test-apps/*/tmp",
     "release": "pnpm build && node scripts/publish.mjs",
     "ruby:check": "sh scripts/ruby-check.sh",
-    "python:check": "sh scripts/python-check.sh"
+    "python:check": "sh scripts/python-check.sh",
+    "test:ember": "pnpm --filter test-app test"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

@@ -1,4 +1,6 @@
 dist/
+declarations/
+test-apps/*/tmp/
 pnpm-lock.yaml
 .changeset/*.md
 coverage/

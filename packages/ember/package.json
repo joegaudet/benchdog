@@ -1,0 +1,103 @@
+{
+  "name": "@benchdog-ts/ember",
+  "version": "0.0.0",
+  "description": "Benchdog feature flags in Ember: a tracked service, helpers, a <Flag> component, route guards, test helpers and a dev toolbar.",
+  "keywords": [
+    "ember-addon",
+    "ember",
+    "feature-flags",
+    "benchdog"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/benchdog.git",
+    "directory": "packages/ember"
+  },
+  "homepage": "https://joegaudet.com/benchdog/",
+  "bugs": "https://github.com/joegaudet/benchdog/issues",
+  "exports": {
+    ".": {
+      "types": "./declarations/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test-support": {
+      "types": "./declarations/test-support.d.ts",
+      "default": "./dist/test-support.js"
+    },
+    "./services/benchdog": {
+      "types": "./declarations/services/benchdog.d.ts",
+      "default": "./dist/services/benchdog.js"
+    },
+    "./addon-main.js": "./addon-main.cjs",
+    "./_app_/*": "./dist/_app_/*"
+  },
+  "typesVersions": {
+    "*": {
+      "*": [
+        "declarations/*"
+      ]
+    }
+  },
+  "files": [
+    "addon-main.cjs",
+    "declarations",
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rollup --config",
+    "typecheck": "ember-tsc --noEmit"
+  },
+  "dependencies": {
+    "@benchdog-ts/client": "workspace:^",
+    "@embroider/addon-shim": "^1.10.3",
+    "decorator-transforms": "^2.4.0"
+  },
+  "peerDependencies": {
+    "@ember/test-helpers": ">= 4.0.0",
+    "ember-source": ">= 5.12.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "ember": {
+    "edition": "octane"
+  },
+  "ember-addon": {
+    "version": 2,
+    "type": "addon",
+    "main": "addon-main.cjs",
+    "app-js": {
+      "./services/benchdog.js": "./dist/_app_/services/benchdog.js"
+    }
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.13",
+    "@babel/plugin-transform-typescript": "^7.29.15",
+    "@babel/runtime": "^7.29.15",
+    "@benchdog-ts/core": "workspace:^",
+    "@ember/library-tsconfig": "^3.0.0",
+    "@ember/test-helpers": "^5.8.1",
+    "@embroider/addon-dev": "^8.5.0",
+    "@glimmer/component": "^2.2.1",
+    "@glimmer/tracking": "^1.1.2",
+    "@glint/ember-tsc": "^1.14.4",
+    "@glint/template": "^1.11.1",
+    "@rollup/plugin-babel": "^7.1.0",
+    "babel-plugin-ember-template-compilation": "^4.0.1",
+    "ember-source": "~7.3.1",
+    "rollup": "^4.68.7",
+    "typescript": "~6.0.3"
+  },
+  "peerDependenciesMeta": {
+    "@ember/test-helpers": {
+      "optional": true
+    }
+  }
+}

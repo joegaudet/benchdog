@@ -298,6 +298,16 @@ Done in `feature/joe/admin-api` (2026-12-01):
 - Vanilla client: payload in the page or from the endpoint, SSE updates.
 - `@benchdog-ts/ember`: service, helpers, `<Flag>`, route guards, test helpers.
 
+Done in `feature/joe/ember-client` (2026-12-01):
+
+- `@benchdog-ts/client`: payload from the page or `GET /client`, live updates on `GET /stream`,
+  overrides (optionally in `localStorage`).
+- `@benchdog-ts/ember`: the `benchdog` service (re-exported into the app), `enabled` and
+  `flagValue` helpers, `<Flag>`, `requireFlag`, `<BenchdogToolbar />` (the dev override toolbar
+  moved here from Phase 6), and `test-support`.
+- `test-apps/ember` runs the QUnit tests in headless Chrome. The root ESLint config does not lint
+  `.gts` or the Ember packages yet; `ember-tsc` type-checks them. Lint for them is an open item.
+
 ### Phase 6: Dashboard
 
 - Flag list and search, flag page (gates, variants, JSON values, rules), environments and
