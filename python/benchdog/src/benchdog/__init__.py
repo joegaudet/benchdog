@@ -2,7 +2,11 @@
 
 from typing import Final
 
-__all__ = ["SPEC_VERSION"]
+from . import audit
+from .bucket import bucket
+from .evaluate import Result, apply_schedule, evaluate
+
+__all__ = ["SPEC_VERSION", "Result", "apply_schedule", "audit", "bucket", "evaluate"]
 
 SPEC_VERSION: Final = "1"
 """The version of spec/VERSION that this package follows.
