@@ -1,30 +1,33 @@
 /* Additions on top of Pico; everything else is its defaults. */
 
-/* Brand palette, shared with logo.svg and favicon.svg. */
+/* Brand palette, shared with logo.svg. */
 :root {
   --brand-green: #15803d;
+  --brand-green-dark: #166534;
+  --brand-green-light: #4ade80;
+  --brand-green-lighter: #86efac;
   --brand-amber: #f59e0b;
-  --brand-ink: #0f172a;
-  --brand-ink-light: #f8fafc;
+  /* Amber-700: the brand amber is too light for small text on white. */
+  --eyebrow-color: #a16207;
   --pico-font-family-sans-serif:
     Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --pico-font-family: var(--pico-font-family-sans-serif);
   --space-gutter: clamp(1rem, 4vw, 2rem);
   --space-section: clamp(3rem, 8vw, 6rem);
   --measure: 42rem;
 }
 
-/* Same selectors as Pico so these win by source order. */
+/* Same selectors as Pico so these win by source order. Light values, and the values that both
+   themes share. */
 :root:not([data-theme='dark']),
 [data-theme='light'] {
-  --pico-primary: #15803d;
-  --pico-primary-background: #15803d;
-  --pico-primary-border: #15803d;
+  --pico-primary: var(--brand-green);
+  --pico-primary-background: var(--brand-green);
+  --pico-primary-border: var(--brand-green);
   --pico-primary-underline: rgb(21 128 61 / 0.5);
-  --pico-primary-hover: #166534;
-  --pico-primary-hover-background: #166534;
-  --pico-primary-hover-border: #166534;
-  --pico-primary-hover-underline: #166534;
+  --pico-primary-hover: var(--brand-green-dark);
+  --pico-primary-hover-background: var(--brand-green-dark);
+  --pico-primary-hover-border: var(--brand-green-dark);
+  --pico-primary-hover-underline: var(--brand-green-dark);
   --pico-primary-focus: rgb(21 128 61 / 0.4);
   --pico-primary-inverse: #fff;
   --pico-text-selection-color: rgb(21 128 61 / 0.25);
@@ -32,32 +35,14 @@
 
 @media only screen and (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --pico-primary: #4ade80;
-    --pico-primary-background: #15803d;
-    --pico-primary-border: #15803d;
+    --pico-primary: var(--brand-green-light);
     --pico-primary-underline: rgb(74 222 128 / 0.5);
-    --pico-primary-hover: #86efac;
-    --pico-primary-hover-background: #166534;
-    --pico-primary-hover-border: #166534;
-    --pico-primary-hover-underline: #86efac;
+    --pico-primary-hover: var(--brand-green-lighter);
+    --pico-primary-hover-underline: var(--brand-green-lighter);
     --pico-primary-focus: rgb(74 222 128 / 0.4);
-    --pico-primary-inverse: #fff;
     --pico-text-selection-color: rgb(74 222 128 / 0.3);
+    --eyebrow-color: var(--brand-amber);
   }
-}
-
-[data-theme='dark'] {
-  --pico-primary: #4ade80;
-  --pico-primary-background: #15803d;
-  --pico-primary-border: #15803d;
-  --pico-primary-underline: rgb(74 222 128 / 0.5);
-  --pico-primary-hover: #86efac;
-  --pico-primary-hover-background: #166534;
-  --pico-primary-hover-border: #166534;
-  --pico-primary-hover-underline: #86efac;
-  --pico-primary-focus: rgb(74 222 128 / 0.4);
-  --pico-primary-inverse: #fff;
-  --pico-text-selection-color: rgb(74 222 128 / 0.3);
 }
 
 .container {
@@ -71,18 +56,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  /* Amber-700 in the light theme: the brand amber is too light for small text on white. */
-  color: #a16207;
-}
-
-@media only screen and (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .eyebrow {
-    color: var(--brand-amber);
-  }
-}
-
-[data-theme='dark'] .eyebrow {
-  color: var(--brand-amber);
+  color: var(--eyebrow-color);
 }
 
 .hero {

@@ -1,6 +1,6 @@
 # Benchdog
 
-<img src="docs/logo.svg" width="64" height="64" alt="" align="right" />
+<img src="docs/site/logo.svg" width="64" height="64" alt="" align="right" />
 
 Feature flags for Ember, Rails, Django and Node. Benchdog has Flipper-style gates (boolean,
 actors, groups, percentage of actors, percentage of time, expressions), variants and JSON values,

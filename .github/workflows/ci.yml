@@ -55,9 +55,6 @@ jobs:
       fail-fast: false
       matrix:
         ruby: ['3.2', '3.3', '3.4']
-    defaults:
-      run:
-        working-directory: ruby/benchdog
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
@@ -65,9 +62,7 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           working-directory: ruby/benchdog
-      - run: bundle exec rubocop
-      - run: bundle exec steep check
-      - run: bundle exec rspec
+      - run: sh scripts/ruby-check.sh
 
   python:
     name: python ${{ matrix.python }}
@@ -76,18 +71,12 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.11', '3.12', '3.13']
-    defaults:
-      run:
-        working-directory: python/benchdog
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10
         with:
           python-version: ${{ matrix.python }}
-      - run: uv run ruff check
-      - run: uv run ruff format --check
-      - run: uv run mypy
-      - run: uv run pytest
+      - run: sh scripts/python-check.sh
 
   # The stores from Phase 3 on test against these databases. Until then, this job only makes
   # sure that each service starts and accepts a connection.

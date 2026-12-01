@@ -8,7 +8,6 @@ export default tseslint.config(
       '**/*.d.ts',
       '.claude/**',
       'docs/**',
-      '_site/**',
       // Ruby and Python have their own linters (RuboCop, Ruff).
       'ruby/**',
       'python/**',

@@ -6,8 +6,6 @@ export default defineConfig({
   // ESM only: every target loads it, Node 22 included (`require(esm)`).
   format: ['esm'],
   target: 'es2022',
-  dts: false,
   sourcemap: true,
-  clean: false,
   treeshake: true,
 })

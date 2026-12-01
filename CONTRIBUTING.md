@@ -24,8 +24,8 @@ Packages import the **built** output of other packages. Run `pnpm build` after a
 
 ## The spec and the vectors
 
-`spec/SPEC.md` has a version line. Each core has a `SPEC_VERSION` constant, and its tests check
-the constant against that line. When you change the spec, change the version, the vectors and
+`spec/VERSION` holds the spec version. Each core has a `SPEC_VERSION` constant, and its tests
+check the constant against that file. When you change the spec, change the version, the vectors and
 all three cores in the same PR.
 
 ## The website

@@ -1,5 +1,5 @@
 /**
- * The version of `spec/SPEC.md` that this package follows. The Ruby and Python cores have the
- * same constant, and each test suite checks it against the spec file.
+ * The version of `spec/VERSION` that this package follows. The Ruby and Python cores have the
+ * same constant, and each test suite checks it against that file.
  */
 export const SPEC_VERSION = '0'
