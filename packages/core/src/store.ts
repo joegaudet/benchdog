@@ -50,6 +50,8 @@ export interface AuditInput {
   actor: { id: string; name?: string }
   source: AuditSource
   reason?: string
+  /** The action, when it is not the plain one (`flag.kill`, `flag.promote`, `schedule.apply`). */
+  action?: AuditAction
 }
 
 /** Thrown when a change names a flag or segment that does not exist. */
@@ -162,7 +164,7 @@ export async function nextAuditEntry(
       environment,
       ...(flag === undefined ? {} : { flag }),
       ...(segment === undefined ? {} : { segment }),
-      action,
+      action: input.action ?? action,
       actor: input.actor,
       source: input.source,
       ...(input.reason === undefined ? {} : { reason: input.reason }),

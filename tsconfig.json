@@ -9,6 +9,12 @@
     },
     {
       "path": "./packages/redis"
+    },
+    {
+      "path": "./packages/admin-api"
+    },
+    {
+      "path": "./packages/express"
     }
   ]
 }

@@ -7,3 +7,4 @@ ruby/
 python/
 spec/vectors/
 packages/prisma/tests/.generated/
+packages/admin-api/src/validators.js

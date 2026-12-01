@@ -150,3 +150,18 @@ describe('clientPayload', () => {
     })
   })
 })
+
+describe('AuditInput.action', () => {
+  it('names the action, for a kill or a promotion', async () => {
+    const store = await seed({ key: 'a', gates: { boolean: true } })
+    await store.write(
+      'production',
+      { kind: 'putFlag', flag: { key: 'a', gates: { boolean: true }, enabled: false } },
+      { ...who, action: 'flag.kill' },
+    )
+    expect((await store.auditLog('production')).map(e => e.action)).toEqual([
+      'flag.create',
+      'flag.kill',
+    ])
+  })
+})

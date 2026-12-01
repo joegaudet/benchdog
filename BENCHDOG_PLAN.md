@@ -284,6 +284,15 @@ Done in `feature/joe/prisma-redis` (2026-12-01):
 - `admin-api` handlers, roles from a host hook, the audit writer (with the hash chain).
 - Express middleware. The contract suite runs against it.
 
+Done in `feature/joe/admin-api` (2026-12-01):
+
+- `packages/api-tests` is the HTTP contract (23 tests) with a fixed fixture of users, roles and
+  environments. It uses only `fetch`, so a Rails or Django test server can run it too.
+- `@benchdog-ts/admin-api` is one Fetch handler. Its validators are compiled from the spec at
+  build time (no `new Function`, for edge runtimes); a test fails if they drift from the spec.
+- `@benchdog-ts/express` passes the contract on plain Express and after `express.json()`.
+- Approvals (`202` on a protected environment) come in Phase 8.
+
 ### Phase 5: Ember and vanilla client
 
 - Vanilla client: payload in the page or from the endpoint, SSE updates.
