@@ -413,6 +413,13 @@ Done in `feature/joe/ruby-python-cores` (2026-12-01), the first part of Phases 1
 - Fastify, Hono, NestJS (module, service, guard decorator), Next.js (route handlers, server
   components), Remix. One PR for each.
 
+Done in `feature/joe/ts-hosts` (2026-12-01):
+
+- `@benchdog-ts/hono`, `fastify`, `next`, `remix` and `nestjs`. Each passes the full HTTP
+  contract (33 tests), with the fixture shared from `api-tests/fixture`.
+- NestJS: `useBenchdog(app, path, options)` mounts the Express middleware. A route guard needs
+  legacy decorators; the core packages use none, so it waits for a request from a Nest user.
+
 ### Phase 14: More stores
 
 - Drizzle (with the Neon, PlanetScale and Turso HTTP drivers), MongoDB, DynamoDB, Upstash,

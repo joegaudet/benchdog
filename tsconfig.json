@@ -21,6 +21,21 @@
     },
     {
       "path": "./packages/cli"
+    },
+    {
+      "path": "./packages/hono"
+    },
+    {
+      "path": "./packages/fastify"
+    },
+    {
+      "path": "./packages/next"
+    },
+    {
+      "path": "./packages/remix"
+    },
+    {
+      "path": "./packages/nestjs"
     }
   ]
 }

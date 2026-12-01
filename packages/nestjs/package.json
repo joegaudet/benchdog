@@ -1,0 +1,59 @@
+{
+  "name": "@benchdog-ts/nestjs",
+  "version": "0.0.0",
+  "description": "Benchdog for NestJS: mount the admin API on a Nest app.",
+  "keywords": [
+    "feature-flags",
+    "benchdog",
+    "nestjs"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/benchdog.git",
+    "directory": "packages/nestjs"
+  },
+  "homepage": "https://joegaudet.com/benchdog/",
+  "bugs": "https://github.com/joegaudet/benchdog/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "peerDependencies": {
+    "@benchdog-ts/admin-api": "workspace:^",
+    "@benchdog-ts/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@benchdog-ts/admin-api": "workspace:^",
+    "@benchdog-ts/api-tests": "workspace:*",
+    "@benchdog-ts/core": "workspace:^",
+    "@benchdog-ts/express": "workspace:^",
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  }
+}

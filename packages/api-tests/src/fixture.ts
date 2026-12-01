@@ -1,0 +1,52 @@
+import { createServer } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
+import { MemoryStore } from '@benchdog-ts/core'
+
+import { CONTRACT_FIXTURE } from './index.js'
+import type { Host } from './index.js'
+
+type Name = keyof typeof CONTRACT_FIXTURE.roles
+type Role = 'admin' | 'editor' | 'approver' | 'viewer'
+
+/** The admin API options for the contract fixture, with a new, empty store. */
+export function contractOptions() {
+  return {
+    store: new MemoryStore(),
+    environments: CONTRACT_FIXTURE.environments.map(e => ({ ...e })),
+    authenticate(request: Request) {
+      const id = request.headers.get('authorization')?.replace(/^Bearer /, '')
+      return id && id in CONTRACT_FIXTURE.roles ? { id } : null
+    },
+    roleFor(user: { id: string }, environment: string): Role | null {
+      const roles = CONTRACT_FIXTURE.roles[user.id as Name] as Record<string, Role>
+      return roles[environment] ?? null
+    },
+    cronSecret: CONTRACT_FIXTURE.cronSecret,
+    actorFor(_request: Request, user: { id: string } | null) {
+      return user ? { id: `user:${user.id}` } : undefined
+    },
+  }
+}
+
+/** Serves a Node request handler on a free port, for a contract run. */
+export function listenNode(
+  handler: (req: IncomingMessage, res: ServerResponse) => void,
+  mount: string,
+): Promise<Host> {
+  const server = createServer(handler)
+  return new Promise(resolve => {
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo
+      resolve({
+        baseUrl: `http://127.0.0.1:${port}${mount}`,
+        close: () =>
+          new Promise<void>(done => {
+            server.closeAllConnections()
+            server.close(() => done())
+          }),
+      })
+    })
+  })
+}
