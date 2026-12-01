@@ -48,6 +48,25 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Problem' }
+  /references:
+    get:
+      tags: [meta]
+      operationId: getReferences
+      summary: The places in the code that name each flag key
+      description: |
+        The host gives the output of `benchdog refs --json`. In production the source code is
+        usually not on the server, so the host makes this file at build time. Each signed-in user
+        with a role in at least one environment can read it. A host without references answers
+        `404` (`NOT_FOUND`). The dashboard then shows that references are not configured.
+      responses:
+        '200':
+          description: The code references
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/References' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /environments:
     get:
       tags: [meta]
@@ -490,6 +509,24 @@ components:
           uniqueItems: true
     Role:
       enum: [viewer, editor, approver, admin]
+    References:
+      type: object
+      required: [root, generatedAt, references]
+      properties:
+        root: { type: string, description: The absolute directory that the search started from }
+        generatedAt: { type: string, format: date-time }
+        references:
+          type: object
+          description: The references for each flag key. An empty list means no code uses the flag.
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required: [file, line, text]
+              properties:
+                file: { type: string, description: 'Relative to `root`, with `/`' }
+                line: { type: integer, minimum: 1 }
+                text: { type: string, description: The trimmed source line }
     Me:
       type: object
       required: [user, roles]

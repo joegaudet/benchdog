@@ -21,6 +21,42 @@ describe('createAdminApi', () => {
     expect(outside.status).toBe(404)
   })
 
+  it('reads the references from an async function at request time', async () => {
+    let calls = 0
+    const handle = createAdminApi({
+      store: new MemoryStore(),
+      environments: [{ name: 'production' }],
+      authenticate: () => ({ id: 'alice' }),
+      roleFor: () => 'viewer',
+      references: async () => {
+        calls++
+        return { root: '/srv/app', generatedAt: '2026-12-01T00:00:00.000Z', references: {} }
+      },
+    })
+    const r = await handle(new Request('http://x/references'))
+    expect(r.status).toBe(200)
+    expect((await r.json()).root).toBe('/srv/app')
+    await handle(new Request('http://x/references'))
+    expect(calls).toBe(2)
+  })
+
+  it('gives 404 for the references when they are not configured', async () => {
+    const r = await api()(new Request('http://x/references'))
+    expect(r.status).toBe(404)
+    expect(await r.json()).toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('refuses the references to a user with no role in any environment', async () => {
+    const handle = createAdminApi({
+      store: new MemoryStore(),
+      environments: [{ name: 'production' }],
+      authenticate: () => ({ id: 'mallory' }),
+      roleFor: () => null,
+      references: { root: '/srv/app', generatedAt: '2026-12-01T00:00:00.000Z', references: {} },
+    })
+    expect((await handle(new Request('http://x/references'))).status).toBe(403)
+  })
+
   it('gives a problem for an unknown route', async () => {
     const r = await api()(new Request('http://x/nope'))
     expect(r.status).toBe(404)

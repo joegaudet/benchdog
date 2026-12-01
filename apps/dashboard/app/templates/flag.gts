@@ -3,14 +3,18 @@ import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
 import type { AuditEntry, Flag } from '@benchdog-ts/core'
+import type { References } from '@benchdog-ts/admin-api'
 
 import FlagEditor from '../components/flag-editor.gts'
 import AuditTable from '../components/audit-table.gts'
+import CodeReferences from '../components/code-references.gts'
 import { summarize } from '../summary.ts'
 import type SessionService from '../services/session.ts'
 
 interface Signature {
-  Args: { model: { flag: Flag; etag: string | null; entries: AuditEntry[] } }
+  Args: {
+    model: { flag: Flag; etag: string | null; entries: AuditEntry[]; references: References | null | 'failed' }
+  }
 }
 
 export default class FlagPage extends Component<Signature> {
@@ -57,6 +61,8 @@ export default class FlagPage extends Component<Signature> {
         <pre class="bd-card bd-json" data-test-advanced>{{this.advanced}}</pre>
       </section>
     {{/if}}
+
+    <CodeReferences @flagKey={{@model.flag.key}} @references={{@model.references}} />
 
     <section class="bd-section">
       <div class="bd-section-header">

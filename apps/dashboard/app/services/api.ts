@@ -1,6 +1,7 @@
 import Service from '@ember/service'
 import { waitForPromise } from '@ember/test-waiters'
 import type { Approval, AuditEntry, ChainResult, Flag, FlagSet, FlagUsage } from '@benchdog-ts/core'
+import type { References } from '@benchdog-ts/admin-api'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
 
@@ -189,6 +190,15 @@ export default class ApiService extends Service {
     return (
       await this.#call<{ flags: Record<string, FlagUsage> }>('GET', `/environments/${env}/usage`)
     ).data.flags
+  }
+  /** The code references, or `null` when the host has none (`404`). */
+  async references(): Promise<References | null> {
+    try {
+      return (await this.#call<References>('GET', '/references')).data
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
   }
   async verify(env: string) {
     return (await this.#call<ChainResult>('GET', `/environments/${env}/audit/verify`)).data
