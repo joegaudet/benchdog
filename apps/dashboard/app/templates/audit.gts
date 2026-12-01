@@ -7,7 +7,12 @@ import AuditTable from '../components/audit-table.gts'
 const problem = (v: ChainResult) => (v.valid ? '' : `Entry ${v.seq}: ${v.error}.`)
 
 const AuditPage: TOC<{ Args: { model: { entries: AuditEntry[]; verification: ChainResult } } }> = <template>
-  <h1>Audit log</h1>
+  <div class="bd-page-header">
+    <div>
+      <h1>Audit log</h1>
+      <p class="bd-subtitle">Every change, in order, with who made it and why.</p>
+    </div>
+  </div>
   {{#if @model.verification.valid}}
     <Alert data-test-chain="valid" as |a|>
       <a.Title>The hash chain is valid</a.Title>

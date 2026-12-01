@@ -60,12 +60,18 @@ export default class ApprovalsPage extends Component<{ Args: { model: Approval[]
   }
 
   <template>
-    <h1>Approvals <small>in {{this.session.environment}}</small></h1>
+    <div class="bd-page-header">
+      <div>
+        <h1>Approvals</h1>
+        <p class="bd-subtitle">Changes in {{this.session.environment}} that wait for a second person.</p>
+      </div>
+    </div>
     {{#if this.error}}
       <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
     {{/if}}
     {{#if this.rows.length}}
       <Input
+        class="bd-reason"
         aria-label="Reason for the decision"
         placeholder="Reason for your decision"
         data-test-decision-reason
@@ -74,12 +80,14 @@ export default class ApprovalsPage extends Component<{ Args: { model: Approval[]
       />
       <ul class="bd-approvals">
         {{#each this.rows as |row|}}
-          <li data-test-approval={{row.approval.id}}>
-            <p><strong>{{row.text}}</strong> <Badge @variant="secondary">{{row.approval.state}}</Badge></p>
-            <p>Asked by {{row.approval.requestedBy}}: “{{row.approval.reason}}”</p>
+          <li class="bd-card bd-card-padded" data-test-approval={{row.approval.id}}>
+            <p class="bd-approval-title"><strong>{{row.text}}</strong> <Badge @variant="secondary">{{row.approval.state}}</Badge></p>
+            <p class="bd-muted">Asked by {{row.approval.requestedBy}}: “{{row.approval.reason}}”</p>
             {{#if row.canDecide}}
-              <Button data-test-approve {{on "click" (fn this.decide row.approval.id "approve")}}>Approve</Button>
-              <Button @variant="outline" data-test-reject {{on "click" (fn this.decide row.approval.id "reject")}}>Reject</Button>
+              <div class="bd-actions">
+                <Button data-test-approve {{on "click" (fn this.decide row.approval.id "approve")}}>Approve</Button>
+                <Button @variant="outline" data-test-reject {{on "click" (fn this.decide row.approval.id "reject")}}>Reject</Button>
+              </div>
             {{else if row.own}}
               <p class="bd-empty">Another person must decide your request.</p>
             {{else}}
@@ -89,7 +97,10 @@ export default class ApprovalsPage extends Component<{ Args: { model: Approval[]
         {{/each}}
       </ul>
     {{else}}
-      <p class="bd-empty" data-test-empty>No changes wait for an approval in {{this.session.environment}}.</p>
+      <div class="bd-card bd-empty-state">
+        <svg class="bd-empty-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5Z" /><path d="m7 10 2 2 4-4" /></svg>
+        <p class="bd-empty" data-test-empty>No changes wait for an approval in {{this.session.environment}}.</p>
+      </div>
     {{/if}}
   </template>
 }

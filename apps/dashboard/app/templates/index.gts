@@ -37,9 +37,21 @@ export default class Flags extends Component<Signature> {
   buttonClass = buttonClasses({})
 
   <template>
+    <div class="bd-page-header">
+      <div>
+        <h1>Flags</h1>
+        <p class="bd-subtitle">Feature flags in {{this.session.environment}}</p>
+      </div>
+      {{#if this.session.canWrite}}
+        <LinkTo @route="new-flag" class={{this.buttonClass}} data-test-new-flag>
+          <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+          New flag
+        </LinkTo>
+      {{/if}}
+    </div>
     <div class="bd-toolbar">
-      <h1>Flags <small>in {{this.session.environment}}</small></h1>
       <Input
+        class="bd-search"
         type="search"
         placeholder="Search flags or tags"
         aria-label="Search flags"
@@ -47,43 +59,51 @@ export default class Flags extends Component<Signature> {
         @value={{this.query}}
         @onValueChange={{this.search}}
       />
-      {{#if this.session.canWrite}}
-        <LinkTo @route="new-flag" class={{this.buttonClass}} data-test-new-flag>New flag</LinkTo>
-      {{/if}}
     </div>
 
     {{#if this.flags.length}}
-      <Table as |t|>
-        <t.Header>
-          <t.Row>
-            <t.Head>Flag</t.Head>
-            <t.Head>Type</t.Head>
-            <t.Head>Who gets it</t.Head>
-            <t.Head>Last used</t.Head>
-            <t.Head>Tags</t.Head>
-          </t.Row>
-        </t.Header>
-        <t.Body>
-          {{#each this.flags as |row|}}
-            <t.Row data-test-flag={{row.flag.key}}>
-              <t.Cell><LinkTo @route="flag" @model={{row.flag.key}}>{{row.flag.key}}</LinkTo></t.Cell>
-              <t.Cell>{{if row.flag.type row.flag.type "boolean"}}</t.Cell>
-              <t.Cell><span class="bd-state bd-state-{{row.summary.tone}}" data-test-state>{{row.summary.text}}</span></t.Cell>
-              <t.Cell>
-                <span data-test-last-used>{{ago row.usage.lastEvaluatedAt}}</span>
-                {{#if row.usage.stale}}
-                  <Badge @variant="outline" title={{row.usage.staleReason}} data-test-stale>Stale</Badge>
-                {{/if}}
-              </t.Cell>
-              <t.Cell>{{#each row.flag.tags as |tag|}}<Badge @variant="outline">{{tag}}</Badge> {{/each}}</t.Cell>
+      <div class="bd-card">
+        <Table as |t|>
+          <t.Header>
+            <t.Row>
+              <t.Head>Flag</t.Head>
+              <t.Head>Type</t.Head>
+              <t.Head>Who gets it</t.Head>
+              <t.Head>Last used</t.Head>
+              <t.Head>Tags</t.Head>
             </t.Row>
-          {{/each}}
-        </t.Body>
-      </Table>
+          </t.Header>
+          <t.Body>
+            {{#each this.flags as |row|}}
+              <t.Row data-test-flag={{row.flag.key}}>
+                <t.Cell><LinkTo class="bd-flag-key" @route="flag" @model={{row.flag.key}}>{{row.flag.key}}</LinkTo></t.Cell>
+                <t.Cell class="bd-muted">{{if row.flag.type row.flag.type "boolean"}}</t.Cell>
+                <t.Cell><span class="bd-state bd-state-{{row.summary.tone}}" data-test-state>{{row.summary.text}}</span></t.Cell>
+                <t.Cell>
+                  <span class="bd-muted" data-test-last-used>{{ago row.usage.lastEvaluatedAt}}</span>
+                  {{#if row.usage.stale}}
+                    <Badge @variant="outline" title={{row.usage.staleReason}} data-test-stale>Stale</Badge>
+                  {{/if}}
+                </t.Cell>
+                <t.Cell>{{#each row.flag.tags as |tag|}}<Badge @variant="outline">{{tag}}</Badge> {{/each}}</t.Cell>
+              </t.Row>
+            {{/each}}
+          </t.Body>
+        </Table>
+      </div>
     {{else}}
-      <p class="bd-empty" data-test-empty>
-        {{#if this.query}}No flag matches "{{this.query}}".{{else}}No flags in {{this.session.environment}} yet.{{/if}}
-      </p>
+      <div class="bd-card bd-empty-state">
+        <svg class="bd-empty-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3m0 1h9l-1.5 3L13 10H4" /></svg>
+        <p class="bd-empty" data-test-empty>
+          {{#if this.query}}No flag matches "{{this.query}}".{{else}}No flags in {{this.session.environment}} yet.{{/if}}
+        </p>
+        {{#if this.query}}
+          <p class="bd-empty-hint">Try another key or tag.</p>
+        {{else if this.session.canWrite}}
+          <p class="bd-empty-hint">Create a flag, then turn it on for the people who need it.</p>
+          <LinkTo @route="new-flag" class={{this.buttonClass}}>New flag</LinkTo>
+        {{/if}}
+      </div>
     {{/if}}
   </template>
 }

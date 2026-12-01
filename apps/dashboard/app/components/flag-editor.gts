@@ -156,39 +156,51 @@ export default class FlagEditor extends Component<Signature> {
       <Alert data-test-notice as |a|><a.Description>{{this.notice}}</a.Description></Alert>
     {{/if}}
 
-    <Form
-      @model={{this.model}}
-      @name="gates"
-      @validator={{validate}}
-      @onSubmit={{this.save}}
-      @disabled={{this.readonly}}
-      as |f|
-    >
-      <f.Field @for="enabled" @control="checkbox" @label="Enabled" @hint="Off is the kill switch: no one gets the flag." />
-      <f.Field @for="everyone" @control="checkbox" @label="On for everyone" />
-      <f.Field @for="actors" @control="textarea" @label="Actors" @hint="Actor ids, one on each line, for example user:42." />
-      <f.Field @for="groups" @control="textarea" @label="Groups" @hint="Groups that your app registers in code." />
-      <f.Field @for="percentageOfActors" @control="number" @label="Percentage of actors" @min={{0}} @max={{100}} @step={{0.001}} />
-      <f.Field @for="percentageOfTime" @control="number" @label="Percentage of time" @min={{0}} @max={{100}} @step={{0.001}} />
-      <f.Field @for="reason" @label="Reason" @placeholder="Why do you make this change?" />
-      {{#unless this.readonly}}
-        <f.Submit>Save</f.Submit>
-      {{/unless}}
-    </Form>
+    <section class="bd-card bd-card-padded">
+      <div class="bd-card-header">
+        <h2>Who gets it</h2>
+        <p class="bd-subtitle">Each change goes in the audit log with your reason.</p>
+      </div>
+      <Form
+        @model={{this.model}}
+        @name="gates"
+        @validator={{validate}}
+        @onSubmit={{this.save}}
+        @disabled={{this.readonly}}
+        as |f|
+      >
+        <f.Field @for="enabled" @control="checkbox" @label="Enabled" @hint="Off is the kill switch: no one gets the flag." />
+        <f.Field @for="everyone" @control="checkbox" @label="On for everyone" />
+        <f.Field @for="actors" @control="textarea" @label="Actors" @hint="Actor ids, one on each line, for example user:42." />
+        <f.Field @for="groups" @control="textarea" @label="Groups" @hint="Groups that your app registers in code." />
+        <f.Field @for="percentageOfActors" @control="number" @label="Percentage of actors" @min={{0}} @max={{100}} @step={{0.001}} />
+        <f.Field @for="percentageOfTime" @control="number" @label="Percentage of time" @min={{0}} @max={{100}} @step={{0.001}} />
+        <f.Field @for="reason" @label="Reason" @placeholder="Why do you make this change?" />
+        {{#unless this.readonly}}
+          <f.Submit>Save</f.Submit>
+        {{/unless}}
+      </Form>
+    </section>
 
     {{#unless this.readonly}}
-      <section class="bd-actions" aria-label="Actions">
-        <Input
-          aria-label="Reason for the action"
-          placeholder="Reason for a kill or a promotion"
-          data-test-action-reason
-          @value={{this.actionReason}}
-          @onValueChange={{this.setActionReason}}
-        />
-        <Button @variant="destructive" data-test-kill {{on "click" this.kill}}>Kill switch</Button>
-        {{#if this.promotesTo}}
-          <Button @variant="outline" data-test-promote {{on "click" this.promote}}>Promote to {{this.promotesTo}}</Button>
-        {{/if}}
+      <section class="bd-card bd-card-padded bd-actions-card" aria-label="Actions">
+        <div class="bd-card-header">
+          <h2>Actions</h2>
+          <p class="bd-subtitle">The kill switch turns the flag off at once. A promotion copies it to the next environment.</p>
+        </div>
+        <div class="bd-actions">
+          <Input
+            aria-label="Reason for the action"
+            placeholder="Reason for a kill or a promotion"
+            data-test-action-reason
+            @value={{this.actionReason}}
+            @onValueChange={{this.setActionReason}}
+          />
+          <Button @variant="destructive" data-test-kill {{on "click" this.kill}}>Kill switch</Button>
+          {{#if this.promotesTo}}
+            <Button @variant="outline" data-test-promote {{on "click" this.promote}}>Promote to {{this.promotesTo}}</Button>
+          {{/if}}
+        </div>
       </section>
     {{/unless}}
   </template>

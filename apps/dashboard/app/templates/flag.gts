@@ -32,19 +32,37 @@ export default class FlagPage extends Component<Signature> {
   refresh = () => void this.router.refresh()
 
   <template>
-    <p><LinkTo @route="index">← Flags</LinkTo></p>
-    <h1 data-test-flag-key>{{@model.flag.key}}</h1>
-    <p class="bd-state bd-state-{{this.summary.tone}}" data-test-state>{{this.summary.text}}</p>
+    <LinkTo class="bd-back" @route="index">
+      <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 15 7 10l5-5" /></svg>
+      Flags
+    </LinkTo>
+    <div class="bd-page-header">
+      <div>
+        <h1 class="bd-mono" data-test-flag-key>{{@model.flag.key}}</h1>
+        <p class="bd-subtitle">
+          <span class="bd-state bd-state-{{this.summary.tone}}" data-test-state>{{this.summary.text}}</span>
+          in {{this.session.environment}}
+        </p>
+      </div>
+    </div>
 
     <FlagEditor @flag={{@model.flag}} @etag={{@model.etag}} @onSaved={{this.refresh}} />
 
     {{#if this.advanced}}
-      <h2>Variations, rules and schedule</h2>
-      <p>Edit these through the API or the CLI for now.</p>
-      <pre class="bd-json" data-test-advanced>{{this.advanced}}</pre>
+      <section class="bd-section">
+        <div class="bd-section-header">
+          <h2>Variations, rules and schedule</h2>
+          <p class="bd-subtitle">Edit these through the API or the CLI for now.</p>
+        </div>
+        <pre class="bd-card bd-json" data-test-advanced>{{this.advanced}}</pre>
+      </section>
     {{/if}}
 
-    <h2>History</h2>
-    <AuditTable @entries={{@model.entries}} />
+    <section class="bd-section">
+      <div class="bd-section-header">
+        <h2>History</h2>
+      </div>
+      <AuditTable @entries={{@model.entries}} />
+    </section>
   </template>
 }

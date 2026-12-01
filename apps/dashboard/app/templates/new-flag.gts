@@ -42,15 +42,22 @@ export default class NewFlagPage extends Component {
   }
 
   <template>
-    <h1>New flag <small>in {{this.session.environment}}</small></h1>
+    <div class="bd-page-header">
+      <div>
+        <h1>New flag</h1>
+        <p class="bd-subtitle">Create a flag in {{this.session.environment}}. It starts off for everyone.</p>
+      </div>
+    </div>
     {{#if this.error}}
       <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
     {{/if}}
-    <Form @model={{this.model}} @name="new-flag" @validator={{validate}} @onSubmit={{this.create}} as |f|>
-      <f.Field @for="key" @label="Key" @placeholder="new-checkout" @hint="The name in your code. It cannot change later." />
-      <f.Field @for="client" @control="checkbox" @label="Visible to browsers" @hint="Adds the client tag, so the browser client gets its value." />
-      <f.Field @for="reason" @label="Reason" />
-      <f.Submit>Create flag</f.Submit>
-    </Form>
+    <section class="bd-card bd-card-padded bd-narrow">
+      <Form @model={{this.model}} @name="new-flag" @validator={{validate}} @onSubmit={{this.create}} as |f|>
+        <f.Field @for="key" @label="Key" @placeholder="new-checkout" @hint="The name in your code. It cannot change later." />
+        <f.Field @for="client" @control="checkbox" @label="Visible to browsers" @hint="Adds the client tag, so the browser client gets its value." />
+        <f.Field @for="reason" @label="Reason" />
+        <f.Submit>Create flag</f.Submit>
+      </Form>
+    </section>
   </template>
 }

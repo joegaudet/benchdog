@@ -328,6 +328,14 @@ Done in `feature/joe/dashboard` (2026-12-01):
   harnesses for the dashboard; Switchyard is not used yet (the approval flow in Phase 8 is the
   first machine).
 
+Done in `feature/joe/dashboard-design` (2026-12-01):
+
+- The dashboard has a new design in the style of the Stripe Dashboard: a sidebar with icons, cards
+  on a grey page, status pills with a dot, and an orange band and pill for production. On a phone
+  the sidebar becomes a top bar.
+- Formwright uses the brand green also in dark mode, and its fields have a focus ring.
+- The green and amber text in light mode uses darker colours, for WCAG AA contrast.
+
 ### Phase 7: Site, guide, first release (0.1, TypeScript slice)
 
 - `docs/site` landing page and `docs-app` guide (see Marketing site and guide).
