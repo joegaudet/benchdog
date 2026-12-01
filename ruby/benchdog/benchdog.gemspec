@@ -11,7 +11,7 @@ Gem::Specification.new do |spec|
   spec.summary = "Feature flags for Ruby: gates, rollouts, variants and audit."
   spec.homepage = "https://joegaudet.com/benchdog/"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.2"
+  spec.required_ruby_version = ">= 3.3"
 
   spec.metadata["source_code_uri"] = "https://github.com/joegaudet/benchdog/tree/main/ruby/benchdog"
   spec.metadata["bug_tracker_uri"] = "https://github.com/joegaudet/benchdog/issues"

@@ -1,7 +1,7 @@
 # Contributing
 
 Benchdog is one repo with three languages. The TypeScript packages use a pnpm workspace and
-Node 22.12 or later. The Ruby gem uses Bundler and Ruby 3.2 or later. The Python package uses
+Node 22.12 or later. The Ruby gem uses Bundler and Ruby 3.3 or later. The Python package uses
 uv and Python 3.11 or later.
 
 ## The gate

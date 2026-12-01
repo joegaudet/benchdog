@@ -18,7 +18,7 @@ the work. When it is down, the bench is clear. That is a feature flag.
 - PyPI: `benchdog`, `benchdog-django`, `benchdog-fastapi`, `benchdog-celery` (free, checked
   2026-12-01). `django-benchdog` is also free.
 - Baselines (proposed, Joe approves in Phase 0): Node 22.12+, Ember 6+ with Embroider + Vite and
-  `.gts`, Ruby 3.2+ and Rails 7.1+, Python 3.11+ and Django 4.2 LTS+.
+  `.gts`, Ruby 3.3+ and Rails 7.1+, Python 3.11+ and Django 4.2 LTS+.
 
 ## Examples that this plan follows
 
@@ -221,7 +221,7 @@ conformance suites.
   tools (RuboCop, Sorbet or Steep, RSpec; Ruff, mypy, pytest).
 - CI matrix: Node, Ruby, Python, and Postgres, MySQL, SQLite and Redis services.
 - Decided 2026-12-01:
-  - Baselines: as in the header (Node 22.12+, Ember 6+, Ruby 3.2+ / Rails 7.1+, Python 3.11+ /
+  - Baselines: as in the header (Node 22.12+, Ember 6+, Ruby 3.3+ / Rails 7.1+, Python 3.11+ /
     Django 4.2 LTS+).
   - Accent: green `#15803d`, dark-mode tint `#4ade80`, with the family amber. No sibling uses
     green. (Brass `#b45309` is the Joinery tint.)
