@@ -3,3 +3,32 @@
  * same constant, and each test suite checks it against that file.
  */
 export const SPEC_VERSION = '1'
+
+export * from './types.js'
+export { bucket, crc32 } from './bucket.js'
+export { evaluate } from './evaluate.js'
+export type { EvaluateOptions } from './evaluate.js'
+export {
+  GENESIS_HASH,
+  canonicalJson,
+  hashAuditEntry,
+  sealAuditEntry,
+  verifyAuditChain,
+} from './audit.js'
+export type { AuditAction, AuditEntry, AuditSource, ChainResult } from './audit.js'
+export { createBenchdog } from './client.js'
+export type { Benchdog, BenchdogOptions } from './client.js'
+export { defineFlags } from './define.js'
+export type { BooleanKey, FlagDeclaration, FlagDeclarations, ValueOf } from './define.js'
+export { CLIENT_TAG, clientPayload } from './payload.js'
+export type { ClientPayload } from './payload.js'
+export {
+  ALL_CAPABILITIES,
+  MemoryChangeFeed,
+  MemoryStore,
+  NotFoundError,
+  applyChange,
+  describeChange,
+  nextAuditEntry,
+} from './store.js'
+export type { AuditInput, Capability, Change, ChangeFeed, FlagStore } from './store.js'

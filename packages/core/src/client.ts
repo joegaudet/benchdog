@@ -1,0 +1,135 @@
+import type { BooleanKey, FlagDeclarations, ValueOf } from './define.js'
+import { evaluate } from './evaluate.js'
+import { clientPayload } from './payload.js'
+import type { ClientPayload } from './payload.js'
+import type { ChangeFeed, FlagStore } from './store.js'
+import type { Actor, Context, EvaluationResult, FlagSet, GroupRegistry } from './types.js'
+
+/** Options for {@link createBenchdog}. */
+export interface BenchdogOptions<D extends FlagDeclarations> {
+  store: FlagStore
+  environment: string
+  /** The flag declarations from {@link defineFlags}. They give types and type checks. */
+  flags?: D
+  groups?: GroupRegistry
+  /** Loads the flag set again when another process reports a change. */
+  feed?: ChangeFeed
+  /** Loads the flag set again at this interval, for hosts with no feed (serverless). */
+  pollIntervalMs?: number
+  clock?: () => number
+  random?: () => number
+}
+
+/** A Benchdog client: it keeps a snapshot of one environment and evaluates from it. */
+export interface Benchdog<D extends FlagDeclarations> {
+  /** Resolves after the first load. */
+  ready(): Promise<void>
+  /** Loads the flag set again now. */
+  refresh(): Promise<void>
+  /** Resolves when no load is in progress. */
+  settled(): Promise<void>
+  /** Is a boolean flag on for the actor? `false` before the first load. */
+  enabled(key: BooleanKey<D>, actor?: Actor, context?: Omit<Context, 'actor'>): boolean
+  /** The value of a flag, or `defaultValue` on an error. */
+  value<K extends keyof D & string>(
+    key: K,
+    actor: Actor | undefined,
+    defaultValue: ValueOf<D[K]>,
+    context?: Omit<Context, 'actor'>,
+  ): ValueOf<D[K]>
+  /** The full result (SPEC section 5.2). */
+  details<K extends keyof D & string>(
+    key: K,
+    actor?: Actor,
+    defaultValue?: ValueOf<D[K]>,
+    context?: Omit<Context, 'actor'>,
+  ): EvaluationResult<ValueOf<D[K]> | undefined>
+  /** The client payload for an actor (SPEC section 9). */
+  payload(actor?: Actor): ClientPayload
+  /** The current snapshot. */
+  readonly snapshot: FlagSet
+  /** Calls `listener` after each load. Returns a function that removes it. */
+  onChange(listener: () => void): () => void
+  /** Stops the feed subscription and the poll timer. */
+  close(): void
+}
+
+/**
+ * Creates a client for one environment:
+ *
+ * ```ts
+ * const benchdog = createBenchdog({ store, environment: 'production', flags })
+ * await benchdog.ready()
+ * if (benchdog.enabled('new-checkout', { id: `user:${user.id}` })) { ... }
+ * ```
+ */
+export function createBenchdog<D extends FlagDeclarations = FlagDeclarations>(
+  options: BenchdogOptions<D>,
+): Benchdog<D> {
+  const { store, environment, flags, groups, clock, random } = options
+  let snapshot: FlagSet = { environment, flags: {}, segments: {} }
+  let pending: Promise<void> = Promise.resolve()
+  const listeners = new Set<() => void>()
+
+  const load = async (): Promise<void> => {
+    snapshot = await store.load(environment)
+    for (const listener of listeners) listener()
+  }
+  const refresh = (): Promise<void> => {
+    const next = pending.then(load, load)
+    pending = next.catch(() => undefined)
+    return next
+  }
+  const first = refresh()
+
+  const unsubscribe = options.feed?.subscribe(environment, () => void refresh())
+  const timer =
+    options.pollIntervalMs === undefined
+      ? undefined
+      : setInterval(() => void refresh(), options.pollIntervalMs)
+  // In Node, a poll timer must not keep the process alive. Browsers return a number.
+  const handle: unknown = timer
+  if (
+    handle &&
+    typeof handle === 'object' &&
+    'unref' in handle &&
+    typeof handle.unref === 'function'
+  ) {
+    handle.unref()
+  }
+
+  const evaluateOptions = { groups, ...(clock ? { clock } : {}), ...(random ? { random } : {}) }
+
+  const details = <K extends keyof D & string>(
+    key: K,
+    actor?: Actor,
+    defaultValue?: ValueOf<D[K]>,
+    context: Omit<Context, 'actor'> = {},
+  ) =>
+    evaluate(snapshot, key, { ...context, ...(actor ? { actor } : {}) }, defaultValue, {
+      ...evaluateOptions,
+      expectedType: flags?.[key]?.type,
+    })
+
+  return {
+    ready: () => first,
+    refresh,
+    settled: () => pending,
+    enabled: (key, actor, context) => details(key, actor, false as never, context).value === true,
+    value: (key, actor, defaultValue, context) =>
+      details(key, actor, defaultValue, context).value as typeof defaultValue,
+    details,
+    payload: actor => clientPayload(snapshot, actor ? { actor } : {}, evaluateOptions),
+    get snapshot() {
+      return snapshot
+    },
+    onChange(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    close() {
+      unsubscribe?.()
+      if (timer) clearInterval(timer)
+    },
+  }
+}

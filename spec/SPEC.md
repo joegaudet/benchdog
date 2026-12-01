@@ -122,7 +122,7 @@ evaluator applies the steps at read time, so a late worker cannot leave a flag i
 | `reason`    | An OpenFeature reason: `STATIC`, `TARGETING_MATCH`, `SPLIT`, `DEFAULT`, `DISABLED`, `PREREQUISITE_FAILED` or `ERROR`.                                                                 |
 | `gate`      | The step that decided: `boolean`, `actor`, `group`, `expression`, `rule`, `percentageOfActors`, `percentageOfTime`, `fallthrough`, `disabled`, `prerequisite`, or `null` on an error. |
 | `ruleId`    | The rule id, only when `gate` is `rule`.                                                                                                                                              |
-| `errorCode` | Only when `reason` is `ERROR`: `FLAG_NOT_FOUND` or `TYPE_MISMATCH`.                                                                                                                   |
+| `errorCode` | Only when `reason` is `ERROR`: `FLAG_NOT_FOUND`, `TYPE_MISMATCH` or `INVALID_FLAG`.                                                                                                   |
 
 ### 5.3 Order
 
@@ -155,6 +155,10 @@ The evaluator does these steps in this order. The first step that decides gives 
     gate `percentageOfTime`.
 13. **Fallthrough.** Serve `fallthrough`, gate `fallthrough`. The reason is `DEFAULT` for a
     variation and `SPLIT` for a rollout.
+
+If a step decides on a variation key that the flag does not have, the result is `ERROR`,
+`INVALID_FLAG`, `defaultValue`. The JSON Schema cannot find this mistake, so a writer MUST check
+that each variation key in `offVariation`, `onVariation`, `fallthrough` and `rules` exists.
 
 Steps 6 to 12 are the Flipper gates. For a boolean flag, "a gate is open" in Flipper is the
 same as "the result is `on`" here.

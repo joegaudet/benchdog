@@ -1,0 +1,77 @@
+{
+  "description": "Flags that pass the JSON Schema but name a variation that they do not have.",
+  "flagSet": {
+    "environment": "test",
+    "flags": {
+      "bad-on": {
+        "key": "bad-on",
+        "onVariation": "yes",
+        "gates": {
+          "boolean": true
+        }
+      },
+      "bad-fallthrough": {
+        "key": "bad-fallthrough",
+        "type": "string",
+        "variations": [
+          {
+            "key": "a",
+            "value": "a"
+          }
+        ],
+        "offVariation": "a",
+        "onVariation": "a",
+        "fallthrough": {
+          "variation": "b"
+        }
+      },
+      "bad-but-unused": {
+        "key": "bad-but-unused",
+        "onVariation": "yes"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "an onVariation that does not exist",
+      "flag": "bad-on",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": null,
+        "reason": "ERROR",
+        "gate": null,
+        "errorCode": "INVALID_FLAG"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a fallthrough variation that does not exist",
+      "flag": "bad-fallthrough",
+      "context": {},
+      "default": "z",
+      "expect": {
+        "value": "z",
+        "variation": null,
+        "reason": "ERROR",
+        "gate": null,
+        "errorCode": "INVALID_FLAG"
+      },
+      "flipper": false
+    },
+    {
+      "name": "a bad variation is an error only when it is served",
+      "flag": "bad-but-unused",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    }
+  ]
+}

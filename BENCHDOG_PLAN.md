@@ -252,6 +252,15 @@ Done in `feature/joe/spec-vectors` (2026-12-01):
 - Typed flag declarations (`defineFlags`) so `enabled('nme')` is a type error.
 - Shared store-adapter test suite.
 
+Done in `feature/joe/ts-core` (2026-12-01):
+
+- `evaluate`, the expression functions, `bucket` and the audit chain pass all vectors.
+- `createBenchdog` keeps a snapshot of one environment and evaluates without I/O. A
+  `ChangeFeed` or a poll interval loads it again.
+- `FlagStore.write` applies a change and appends its audit entry in one step.
+- A flag that serves a variation that it does not have gives `INVALID_FLAG` (spec change, same
+  spec version, because version 1 is not released).
+
 ### Phase 3: Prisma store and cache
 
 - Prisma adapter, tested on Postgres, MySQL and SQLite.
