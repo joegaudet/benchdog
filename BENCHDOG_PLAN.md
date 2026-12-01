@@ -315,6 +315,19 @@ Done in `feature/joe/ember-client` (2026-12-01):
 - Dev override toolbar for Ember apps.
 - harnessed harnesses for the dashboard and for `<Flag>`. Dashboard tests use them.
 
+Done in `feature/joe/dashboard` (2026-12-01):
+
+- `apps/dashboard` (Joinery components, Formwright forms) builds into `@benchdog-ts/dashboard`:
+  static files with relative paths and hash routes, so any host can mount them.
+- Pages: flags by environment with search, the gate form, kill switch, promotion, the flag's
+  history, a new-flag form, and the audit log with chain verification. Roles hide or disable
+  what a user cannot do.
+- The tests run the real admin API handler on a `MemoryStore` inside the browser (13 tests).
+  `pnpm dashboard:demo` serves the dashboard on Express with seeded flags.
+- Open items: variations, rules and schedules show as JSON and are not editable yet; harnessed
+  harnesses for the dashboard; Switchyard is not used yet (the approval flow in Phase 8 is the
+  first machine).
+
 ### Phase 7: Site, guide, first release (0.1, TypeScript slice)
 
 - `docs/site` landing page and `docs-app` guide (see Marketing site and guide).

@@ -1,9 +1,14 @@
 packages:
   - 'packages/*'
   - 'test-apps/*'
+  - 'apps/*'
 
 allowBuilds:
   esbuild: true
   better-sqlite3: true
   prisma: true
   '@prisma/engines': true
+
+minimumReleaseAgeExclude:
+  - '@ember-joinery/ember@1.0.1'
+  - '@ember-joinery/primitives@1.0.1'

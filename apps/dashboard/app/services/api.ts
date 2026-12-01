@@ -1,0 +1,163 @@
+import Service from '@ember/service'
+import { waitForPromise } from '@ember/test-waiters'
+import type { AuditEntry, ChainResult, Flag, FlagSet } from '@benchdog-ts/core'
+
+export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
+
+export interface Environment {
+  name: string
+  protected: boolean
+  promotesTo: string | null
+}
+
+export interface Me {
+  user: { id: string; name?: string }
+  roles: Record<string, Role>
+}
+
+/** An error from the API (RFC 9457 problem). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+type Fetch = (url: string, init: RequestInit) => Promise<Response>
+
+/** The API path: the `benchdog-api` meta tag, else `api/` next to the page. */
+const defaultBase = (): string => {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="benchdog-api"]')?.content
+  return new URL(meta || 'api/', document.baseURI.replace(/#.*$/, '')).href.replace(/\/$/, '')
+}
+
+/** The Benchdog admin API (`spec/openapi.yaml`). Every write records the dashboard as its source. */
+export default class ApiService extends Service {
+  base = defaultBase()
+  fetch: Fetch = (url, init) => globalThis.fetch(url, init)
+
+  /** For tests and the guide's live demo: send requests to another handler. */
+  use(fetch: Fetch, base = 'http://benchdog.test/api') {
+    this.fetch = fetch
+    this.base = base
+  }
+
+  /** Each request is a test waiter, so tests wait for it to finish. */
+  #call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<{ data: T; etag: string | null }> {
+    return waitForPromise(this.#send<T>(method, path, body, headers))
+  }
+
+  async #send<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<{ data: T; etag: string | null }> {
+    const response = await this.fetch(`${this.base}${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        'x-benchdog-source': 'dashboard',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    const type = response.headers.get('content-type') ?? ''
+    const data = type.includes('json') ? await response.json() : undefined
+    if (!response.ok) {
+      const problem = (data ?? {}) as { code?: string; title?: string }
+      throw new ApiError(
+        response.status,
+        problem.code ?? 'ERROR',
+        problem.title ?? `Request failed (${response.status})`,
+      )
+    }
+    return { data: data as T, etag: response.headers.get('etag') }
+  }
+
+  async me() {
+    return (await this.#call<Me>('GET', '/me')).data
+  }
+  async environments() {
+    return (await this.#call<{ environments: Environment[] }>('GET', '/environments')).data
+      .environments
+  }
+  async capabilities() {
+    return (await this.#call<{ backend: string; capabilities: string[] }>('GET', '/capabilities'))
+      .data
+  }
+  async flagSet(env: string) {
+    const { data, etag } = await this.#call<FlagSet>('GET', `/environments/${env}/flags`)
+    return { set: data, etag }
+  }
+  async flag(env: string, key: string) {
+    const { data, etag } = await this.#call<Flag>(
+      'GET',
+      `/environments/${env}/flags/${encodeURIComponent(key)}`,
+    )
+    return { flag: data, etag }
+  }
+  async putFlag(env: string, flag: Flag, reason: string, etag?: string | null) {
+    const { data, etag: next } = await this.#call<Flag>(
+      'PUT',
+      `/environments/${env}/flags/${encodeURIComponent(flag.key)}`,
+      { flag, reason },
+      etag ? { 'if-match': etag } : {},
+    )
+    return { flag: data, etag: next }
+  }
+  async deleteFlag(env: string, key: string, reason: string) {
+    await this.#call(
+      'DELETE',
+      `/environments/${env}/flags/${encodeURIComponent(key)}?reason=${encodeURIComponent(reason)}`,
+    )
+  }
+  async kill(env: string, key: string, reason: string, allEnvironments = false) {
+    return (
+      await this.#call<Flag>('POST', `/environments/${env}/flags/${encodeURIComponent(key)}/kill`, {
+        reason,
+        allEnvironments,
+      })
+    ).data
+  }
+  async promote(env: string, key: string, to: string, reason: string) {
+    return (
+      await this.#call<Flag>(
+        'POST',
+        `/environments/${env}/flags/${encodeURIComponent(key)}/promote`,
+        { to, reason },
+      )
+    ).data
+  }
+  async audit(env: string, query: { flag?: string; limit?: number; before?: number } = {}) {
+    const q = new URLSearchParams(
+      Object.entries(query)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, String(v)]),
+    )
+    return (
+      await this.#call<{ entries: AuditEntry[]; next: number | null }>(
+        'GET',
+        `/environments/${env}/audit${q.size ? `?${q}` : ''}`,
+      )
+    ).data
+  }
+  async verify(env: string) {
+    return (await this.#call<ChainResult>('GET', `/environments/${env}/audit/verify`)).data
+  }
+}
+
+declare module '@ember/service' {
+  interface Registry {
+    api: ApiService
+  }
+}

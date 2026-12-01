@@ -1,0 +1,149 @@
+/* The dashboard layout. Joinery styles the components. */
+:root {
+  --bd-green: #15803d;
+  --bd-amber: #a16207;
+  /* Formwright's controls follow the Joinery tokens and the brand green. */
+  --fw-accent: var(--bd-green);
+  --fw-accent-fg: #fff;
+  --fw-bg: var(--background, #fff);
+  --fw-fg: var(--foreground, #0f172a);
+  --fw-border: var(--input, #e2e8f0);
+  --fw-muted: var(--muted-foreground, #64748b);
+  --fw-border-focus: var(--bd-green);
+  --fw-ring: color-mix(in srgb, var(--bd-green) 35%, transparent);
+}
+
+body {
+  background: var(--background, #fff);
+  color: var(--foreground, #0f172a);
+}
+
+a.jn-button {
+  text-decoration: none;
+}
+
+body {
+  margin: 0;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+.bd-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.bd-brand {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 800;
+  color: inherit;
+  text-decoration: none;
+}
+
+.bd-nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.bd-nav a.active {
+  font-weight: 700;
+  color: var(--bd-green);
+}
+
+.bd-env {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.bd-user {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.bd-main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.bd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.bd-toolbar h1 {
+  margin: 0 auto 0 0;
+}
+
+h1 small {
+  font-size: 0.6em;
+  font-weight: 400;
+  color: var(--muted-foreground, #64748b);
+}
+
+.bd-state {
+  font-size: 0.875rem;
+}
+
+.bd-state-on {
+  color: var(--bd-green);
+  font-weight: 600;
+}
+
+.bd-state-off {
+  color: var(--muted-foreground, #64748b);
+}
+
+.bd-state-partial {
+  color: var(--bd-amber);
+  font-weight: 600;
+}
+
+.bd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 1.5rem 0;
+}
+
+.bd-actions input {
+  flex: 1 1 16rem;
+}
+
+.bd-json {
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: var(--muted, #f1f5f9);
+  font-size: 0.8125rem;
+}
+
+.bd-empty {
+  color: var(--muted-foreground, #64748b);
+}
+
+.dark {
+  --bd-green: #4ade80;
+  --bd-amber: #f59e0b;
+  --fw-accent-fg: #052e16;
+}

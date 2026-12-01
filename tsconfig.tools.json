@@ -16,6 +16,7 @@
     "packages/store-tests/src/**/*.ts",
     "packages/*/vitest.*.config.ts",
     "packages/*/scripts/*.mjs",
-    "packages/api-tests/src/**/*.ts"
+    "packages/api-tests/src/**/*.ts",
+    "packages/dashboard/index.js"
   ]
 }
