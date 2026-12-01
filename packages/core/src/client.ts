@@ -52,6 +52,12 @@ export interface Benchdog<D extends FlagDeclarations> {
     defaultValue?: ValueOf<D[K]>,
     context?: Omit<Context, 'actor'>,
   ): EvaluationResult<ValueOf<D[K]> | undefined>
+  /**
+   * The names of the registered groups whose predicate is true for the actor. Each predicate runs
+   * once. Give the result as `memberOf` in the context, so that the next evaluations do not call
+   * the predicates again (SPEC section 5.5).
+   */
+  groupsFor(actor: Actor): string[]
   /** The client payload for an actor (SPEC section 9). */
   payload(actor?: Actor): ClientPayload
   /** The current snapshot. */
@@ -173,6 +179,10 @@ export function createBenchdog<D extends FlagDeclarations = FlagDeclarations>(
     value: (key, actor, defaultValue, context) =>
       details(key, actor, defaultValue, context).value as typeof defaultValue,
     details,
+    groupsFor: actor =>
+      Object.entries(groups ?? {})
+        .filter(([, predicate]) => predicate(actor) === true)
+        .map(([name]) => name),
     payload: actor => clientPayload(snapshot, actor ? { actor } : {}, evaluateOptions),
     get snapshot() {
       return snapshot

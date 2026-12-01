@@ -70,7 +70,9 @@ module Benchdog
       @actor = context["actor"]
       @now = start_time(context, options[:clock])
       @random = context.fetch("random") { (options[:random] || -> { Kernel.rand }).call }
-      @groups = options[:groups].to_h
+      # With `memberOf` in the context, only that list counts (SPEC section 5.5).
+      member_of = context["memberOf"]
+      @groups = member_of ? member_of.to_h { |g| [g, ->(_) { true }] } : options[:groups].to_h
     end
 
     def inner(flag, visiting)

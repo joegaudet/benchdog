@@ -7,13 +7,26 @@ import type { Flag } from '@benchdog-ts/core'
 const SEED: [string, Flag, string][] = [
   [
     'staging',
-    { key: 'new-checkout', gates: { percentageOfActors: 25 }, tags: ['client'] },
+    {
+      key: 'new-checkout',
+      owner: 'Payments Team',
+      gates: { percentageOfActors: 25 },
+      tags: ['client'],
+    },
     'Start the ramp',
   ],
-  ['staging', { key: 'dark-mode', gates: { boolean: true }, tags: ['client'] }, 'Ship dark mode'],
   [
     'staging',
-    { key: 'search-v2', gates: { actors: ['user:1', 'user:7'], groups: ['staff'] } },
+    { key: 'dark-mode', owner: 'ana@example.com', gates: { boolean: true }, tags: ['client'] },
+    'Ship dark mode',
+  ],
+  [
+    'staging',
+    {
+      key: 'search-v2',
+      owner: 'Search Team',
+      gates: { actors: ['user:1', 'user:7'], groups: ['staff'] },
+    },
     'Staff first',
   ],
   ['staging', { key: 'legacy-export', enabled: false }, 'Incident 812'],
@@ -21,6 +34,7 @@ const SEED: [string, Flag, string][] = [
     'staging',
     {
       key: 'pricing-page',
+      owner: 'Growth Team',
       type: 'string',
       variations: [
         { key: 'classic', value: 'classic' },

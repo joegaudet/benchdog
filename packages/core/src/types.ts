@@ -54,6 +54,8 @@ export interface Flag {
   prerequisites?: { flag: string; variation: string }[]
   schedule?: ScheduleStep[]
   tags?: string[]
+  /** The team, person or email that owns the flag. It has no effect on evaluation. */
+  owner?: string
 }
 
 /** All flags and segments of one environment (SPEC section 2). */
@@ -76,6 +78,11 @@ export interface Context {
   now?: string
   /** A number in [0, 1) for the percentage-of-time gate. A random number if missing. */
   random?: number
+  /**
+   * The names of the groups that the actor is a member of. When it is present, the group gate
+   * uses only this list and does not call the group predicates (SPEC section 5.5).
+   */
+  memberOf?: string[]
 }
 
 /** Group predicates that the host app registers in code (SPEC section 5.5). */

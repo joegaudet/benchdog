@@ -29,7 +29,13 @@ export default class Flags extends Component<Signature> {
   get flags() {
     const q = this.query.trim().toLowerCase()
     return this.args.model.flags
-      .filter(f => !q || f.key.includes(q) || (f.tags ?? []).some(t => t.includes(q)))
+      .filter(
+        f =>
+          !q ||
+          f.key.includes(q) ||
+          (f.tags ?? []).some(t => t.includes(q)) ||
+          (f.owner ?? '').toLowerCase().includes(q),
+      )
       .map(flag => ({ flag, summary: summarize(flag), usage: this.args.model.usage[flag.key] }))
   }
 
@@ -53,7 +59,7 @@ export default class Flags extends Component<Signature> {
       <Input
         class="bd-search"
         type="search"
-        placeholder="Search flags or tags"
+        placeholder="Search flags, tags or owners"
         aria-label="Search flags"
         data-test-search
         @value={{this.query}}
@@ -69,6 +75,7 @@ export default class Flags extends Component<Signature> {
               <t.Head>Flag</t.Head>
               <t.Head>Type</t.Head>
               <t.Head>Who gets it</t.Head>
+              <t.Head>Owner</t.Head>
               <t.Head>Last used</t.Head>
               <t.Head>Tags</t.Head>
             </t.Row>
@@ -79,6 +86,7 @@ export default class Flags extends Component<Signature> {
                 <t.Cell><LinkTo class="bd-flag-key" @route="flag" @model={{row.flag.key}}>{{row.flag.key}}</LinkTo></t.Cell>
                 <t.Cell class="bd-muted">{{if row.flag.type row.flag.type "boolean"}}</t.Cell>
                 <t.Cell><span class="bd-state bd-state-{{row.summary.tone}}" data-test-state>{{row.summary.text}}</span></t.Cell>
+                <t.Cell class="bd-muted" data-test-owner>{{row.flag.owner}}</t.Cell>
                 <t.Cell>
                   <span class="bd-muted" data-test-last-used>{{ago row.usage.lastEvaluatedAt}}</span>
                   {{#if row.usage.stale}}
@@ -98,7 +106,7 @@ export default class Flags extends Component<Signature> {
           {{#if this.query}}No flag matches "{{this.query}}".{{else}}No flags in {{this.session.environment}} yet.{{/if}}
         </p>
         {{#if this.query}}
-          <p class="bd-empty-hint">Try another key or tag.</p>
+          <p class="bd-empty-hint">Try another key, tag or owner.</p>
         {{else if this.session.canWrite}}
           <p class="bd-empty-hint">Create a flag, then turn it on for the people who need it.</p>
           <LinkTo @route="new-flag" class={{this.buttonClass}}>New flag</LinkTo>

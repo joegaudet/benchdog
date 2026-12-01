@@ -40,6 +40,30 @@ module('Acceptance | dashboard', function (hooks) {
     assert.dom('[data-test-empty]').hasText('No flag matches "nothing".')
   })
 
+  test('shows the owner of each flag, and searches by owner', async function (assert) {
+    await backend().seed('development', { key: 'new-checkout', owner: 'Payments Team' })
+    await backend().seed('development', { key: 'dark-mode', owner: 'ana@example.com' })
+    await backend().seed('development', { key: 'old-search' })
+    await visit('/')
+
+    assert.deepEqual(
+      findAll('[data-test-flag]').map(row => [
+        row.getAttribute('data-test-flag'),
+        row.querySelector('[data-test-owner]')!.textContent!.trim(),
+      ]),
+      [
+        ['dark-mode', 'ana@example.com'],
+        ['new-checkout', 'Payments Team'],
+        ['old-search', ''],
+      ],
+    )
+    await fillIn('[data-test-search]', 'payments')
+    assert.deepEqual(
+      findAll('[data-test-flag]').map(r => r.getAttribute('data-test-flag')),
+      ['new-checkout'],
+    )
+  })
+
   test('switches the environment', async function (assert) {
     await backend().seed('production', { key: 'prod-only' })
     await visit('/')
@@ -72,6 +96,49 @@ module('Acceptance | dashboard', function (hooks) {
       key: 'new-checkout',
       tags: ['client'],
     })
+  })
+
+  test('creates a flag with an owner', async function (assert) {
+    await visit('/new')
+    await fillIn(field('key'), 'new-checkout')
+    await fillIn(field('owner'), 'Payments Team')
+    await fillIn(field('reason'), 'Start the new checkout')
+    await click('[data-test-fw-submit]')
+
+    assert.strictEqual(currentRouteName(), 'flag')
+    assert.deepEqual((await backend().store.load('development')).flags['new-checkout'], {
+      key: 'new-checkout',
+      owner: 'Payments Team',
+    })
+  })
+
+  test('changes the owner on the flag page, with an audit entry', async function (assert) {
+    await backend().seed('development', {
+      key: 'a',
+      owner: 'Search Team',
+      gates: { boolean: true },
+    })
+    await visit('/flags/a')
+    assert.dom(field('owner')).hasValue('Search Team')
+
+    await fillIn(field('owner'), 'payments@example.com')
+    await fillIn(field('reason'), 'Payments owns it now')
+    await click('[data-test-fw-submit]')
+
+    assert.dom('[data-test-notice]').hasText('Saved.')
+    assert.deepEqual((await backend().store.load('development')).flags.a, {
+      key: 'a',
+      owner: 'payments@example.com',
+      gates: { boolean: true },
+    })
+    const entry = (await backend().store.auditLog('development')).at(-1)!
+    assert.strictEqual(entry.reason, 'Payments owns it now')
+    assert.strictEqual(entry.after?.owner, 'payments@example.com')
+
+    await fillIn(field('owner'), '')
+    await fillIn(field('reason'), 'No owner')
+    await click('[data-test-fw-submit]')
+    assert.notOk('owner' in (await backend().store.load('development')).flags.a!)
   })
 
   test('refuses a bad key before it calls the API', async function (assert) {

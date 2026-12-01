@@ -89,7 +89,11 @@ class _Run:
         self.flags: dict[str, Any] = flag_set.get("flags", {})
         self.segments: dict[str, Any] = flag_set.get("segments", {})
         self.actor: dict[str, Any] | None = context.get("actor")
-        self.groups = groups
+        member_of: list[str] | None = context.get("memberOf")
+        # With memberOf in the context, only that list counts (SPEC section 5.5).
+        self.groups: Groups = (
+            groups if member_of is None else {name: lambda _: True for name in member_of}
+        )
         self.now = now
         self.random = rand
 

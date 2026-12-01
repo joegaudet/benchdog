@@ -84,10 +84,13 @@ describe('flag schema refuses', () => {
     }))
   it('a flag key with capitals', () => refuses({ key: 'NewCheckout' }))
   it('an unknown field', () => refuses({ key: 'x', gate: {} }))
+  it('an empty owner', () => refuses({ key: 'x', owner: '' }))
+  it('an owner over 200 characters', () => refuses({ key: 'x', owner: 'a'.repeat(201) }))
 })
 
 describe('flag schema accepts', () => {
   it('the smallest flag', () => assert.ok(valid('flag', { key: 'x' }).ok))
+  it('an owner', () => assert.ok(valid('flag', { key: 'x', owner: 'payments@example.com' }).ok))
   it('a single argument that is not an array', () =>
     assert.ok(valid('flag', { key: 'x', gates: { expression: { Property: 'plan' } } }).ok))
 })

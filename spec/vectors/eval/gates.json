@@ -1,5 +1,5 @@
 {
-  "description": "The Flipper gates on boolean flags, the kill switch, and the errors.",
+  "description": "The Flipper gates on boolean flags, the kill switch, the errors, the owner (no effect) and memberOf.",
   "groups": {
     "admins": [
       "user:3"
@@ -70,6 +70,15 @@
             "admins"
           ],
           "percentageOfActors": 10
+        }
+      },
+      "owned": {
+        "key": "owned",
+        "owner": "team-payments@example.com",
+        "gates": {
+          "actors": [
+            "user:1"
+          ]
         }
       }
     }
@@ -450,6 +459,153 @@
         "variation": "on",
         "reason": "STATIC",
         "gate": "boolean"
+      }
+    },
+    {
+      "name": "owner has no effect: listed actor is on",
+      "flag": "owned",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "actor"
+      }
+    },
+    {
+      "name": "owner has no effect: other actor is off",
+      "flag": "owned",
+      "context": {
+        "actor": {
+          "id": "user:2"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: a listed group is on, the predicate is not called",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "memberOf": [
+          "admins"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "group"
+      }
+    },
+    {
+      "name": "memberOf: a true predicate does not count when the group is not listed",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:3"
+        },
+        "memberOf": [
+          "beta"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: an empty list is off",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:3"
+        },
+        "memberOf": []
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: no actor is off",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "memberOf": [
+          "admins"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: a name that is not in gates.groups is off",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "memberOf": [
+          "beta"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: an unregistered group in gates.groups is on",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "memberOf": [
+          "not-registered"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "group"
       }
     }
   ]

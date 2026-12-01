@@ -18,6 +18,7 @@ const lines = (text: string): string[] =>
 
 /** The editable gates of a flag, as form values. */
 class GateModel {
+  @tracked owner: string
   @tracked enabled: boolean
   @tracked everyone: boolean
   @tracked actors: string
@@ -28,6 +29,7 @@ class GateModel {
 
   constructor(flag: Flag) {
     const g = flag.gates ?? {}
+    this.owner = flag.owner ?? ''
     this.enabled = flag.enabled !== false
     this.everyone = g.boolean === true
     this.actors = (g.actors ?? []).join('\n')
@@ -36,7 +38,7 @@ class GateModel {
     this.percentageOfTime = g.percentageOfTime ?? 0
   }
 
-  /** The flag with these gates. Empty gates are left out, and other fields stay. */
+  /** The flag with this owner and these gates. Empty values are left out, and other fields stay. */
   apply(flag: Flag): Flag {
     const gates: Gates = { ...flag.gates }
     const set = <K extends keyof Gates>(key: K, value: Gates[K], empty: boolean) => {
@@ -50,9 +52,11 @@ class GateModel {
     set('groups', groups, groups.length === 0)
     set('percentageOfActors', this.percentageOfActors ?? 0, !this.percentageOfActors)
     set('percentageOfTime', this.percentageOfTime ?? 0, !this.percentageOfTime)
-    const { enabled: _enabled, gates: _gates, ...rest } = flag
+    const { enabled: _enabled, gates: _gates, owner: _owner, ...rest } = flag
+    const owner = this.owner.trim()
     return {
       ...rest,
+      ...(owner ? { owner } : {}),
       ...(this.enabled ? {} : { enabled: false }),
       ...(Object.keys(gates).length ? { gates } : {}),
     }
@@ -65,6 +69,7 @@ const validate = (m: GateModel) => {
     const n = m[key] ?? 0
     if (Number.isNaN(n) || n < 0 || n > 100) errors[key] = ['Use a number from 0 to 100']
   }
+  if (m.owner.trim().length > 200) errors.owner = ['Use 200 characters or fewer.']
   if (!m.reason.trim()) errors.reason = ['Say why you make this change. It goes in the audit log.']
   return errors
 }
@@ -169,6 +174,7 @@ export default class FlagEditor extends Component<Signature> {
         @disabled={{this.readonly}}
         as |f|
       >
+        <f.Field @for="owner" @label="Owner" @hint="A team, a person or an email. It does not change who gets the flag." />
         <f.Field @for="enabled" @control="checkbox" @label="Enabled" @hint="Off is the kill switch: no one gets the flag." />
         <f.Field @for="everyone" @control="checkbox" @label="On for everyone" />
         <f.Field @for="actors" @control="textarea" @label="Actors" @hint="Actor ids, one on each line, for example user:42." />

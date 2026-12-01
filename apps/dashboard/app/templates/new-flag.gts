@@ -11,6 +11,7 @@ import type SessionService from '../services/session.ts'
 class NewFlag {
   @tracked key = ''
   @tracked description = ''
+  @tracked owner = ''
   @tracked client = false
   @tracked reason = ''
 }
@@ -20,6 +21,7 @@ const KEY = /^[a-z0-9][a-z0-9_.:-]*$/
 const validate = (m: NewFlag) => {
   const errors: Record<string, string[]> = {}
   if (!KEY.test(m.key)) errors.key = ['Use lowercase letters, digits and . _ : - (for example new-checkout).']
+  if (m.owner.trim().length > 200) errors.owner = ['Use 200 characters or fewer.']
   if (!m.reason.trim()) errors.reason = ['Say why you add this flag.']
   return errors
 }
@@ -34,7 +36,9 @@ export default class NewFlagPage extends Component {
   create = async (m: NewFlag) => {
     this.error = ''
     try {
-      await this.api.putFlag(this.session.environment, { key: m.key, ...(m.client ? { tags: ['client'] } : {}) }, m.reason)
+      const owner = m.owner.trim()
+      const flag = { key: m.key, ...(owner ? { owner } : {}), ...(m.client ? { tags: ['client'] } : {}) }
+      await this.api.putFlag(this.session.environment, flag, m.reason)
       this.router.transitionTo('flag', m.key)
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e)
@@ -54,6 +58,7 @@ export default class NewFlagPage extends Component {
     <section class="bd-card bd-card-padded bd-narrow">
       <Form @model={{this.model}} @name="new-flag" @validator={{validate}} @onSubmit={{this.create}} as |f|>
         <f.Field @for="key" @label="Key" @placeholder="new-checkout" @hint="The name in your code. It cannot change later." />
+        <f.Field @for="owner" @label="Owner" @placeholder="payments-team" @hint="Optional. A team, a person or an email." />
         <f.Field @for="client" @control="checkbox" @label="Visible to browsers" @hint="Adds the client tag, so the browser client gets its value." />
         <f.Field @for="reason" @label="Reason" />
         <f.Submit>Create flag</f.Submit>

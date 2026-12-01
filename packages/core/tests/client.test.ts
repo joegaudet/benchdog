@@ -81,6 +81,30 @@ describe('createBenchdog', () => {
     expect(benchdog.enabled('new-checkout', { id: 'u', attributes: { admin: true } })).toBe(true)
   })
 
+  it('computes the groups of an actor once, for memberOf', async () => {
+    const store = await seed({ key: 'new-checkout', gates: { groups: ['admins'] } })
+    const calls: string[] = []
+    const benchdog = createBenchdog({
+      store,
+      environment: 'production',
+      flags,
+      groups: {
+        admins: actor => (calls.push('admins'), actor.attributes?.admin === true),
+        staff: () => (calls.push('staff'), true),
+        beta: () => (calls.push('beta'), false),
+      },
+    })
+    await benchdog.ready()
+    const admin = { id: 'u', attributes: { admin: true } }
+    const memberOf = benchdog.groupsFor(admin)
+    expect(memberOf).toEqual(['admins', 'staff'])
+    expect(calls).toEqual(['admins', 'staff', 'beta'])
+    expect(benchdog.enabled('new-checkout', admin, { memberOf })).toBe(true)
+    expect(benchdog.enabled('new-checkout', admin, { memberOf: [] })).toBe(false)
+    expect(calls).toHaveLength(3)
+    expect(createBenchdog({ store, environment: 'production' }).groupsFor(admin)).toEqual([])
+  })
+
   it('loads again when the change feed reports a change', async () => {
     const store = await seed({ key: 'new-checkout' })
     const feed = new MemoryChangeFeed()

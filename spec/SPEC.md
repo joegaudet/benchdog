@@ -42,20 +42,21 @@ Groups (section 5.5) are not data. The host app registers them in code.
 
 `schema/flag.schema.json` is the JSON Schema for one flag.
 
-| Field           | Type             | Default                         | Meaning                                                       |
-| --------------- | ---------------- | ------------------------------- | ------------------------------------------------------------- |
-| `key`           | string           | required                        | The flag key. It MUST be the same as the key in `flags`.      |
-| `type`          | string           | `"boolean"`                     | `boolean`, `string`, `number` or `object`.                    |
-| `variations`    | array            | see below                       | The possible values: `{ "key": string, "value": any }`.       |
-| `offVariation`  | string           | `"off"` for boolean flags       | The variation when the flag is off.                           |
-| `onVariation`   | string           | `"on"` for boolean flags        | The variation when a gate is open.                            |
-| `enabled`       | boolean          | `true`                          | The kill switch. `false` serves `offVariation` to all.        |
-| `gates`         | object           | all gates closed                | The Flipper-style gates (section 5).                          |
-| `rules`         | array            | `[]`                            | Ordered targeting rules (section 5.7).                        |
-| `fallthrough`   | serve            | `{ "variation": offVariation }` | What to serve when no gate or rule matches.                   |
-| `prerequisites` | array            | `[]`                            | `{ "flag": string, "variation": string }` items.              |
-| `schedule`      | array            | `[]`                            | Scheduled changes (section 4).                                |
-| `tags`          | array of strings | `[]`                            | Free tags. The tag `client` makes a flag visible to browsers. |
+| Field           | Type             | Default                         | Meaning                                                            |
+| --------------- | ---------------- | ------------------------------- | ------------------------------------------------------------------ |
+| `key`           | string           | required                        | The flag key. It MUST be the same as the key in `flags`.           |
+| `type`          | string           | `"boolean"`                     | `boolean`, `string`, `number` or `object`.                         |
+| `variations`    | array            | see below                       | The possible values: `{ "key": string, "value": any }`.            |
+| `offVariation`  | string           | `"off"` for boolean flags       | The variation when the flag is off.                                |
+| `onVariation`   | string           | `"on"` for boolean flags        | The variation when a gate is open.                                 |
+| `enabled`       | boolean          | `true`                          | The kill switch. `false` serves `offVariation` to all.             |
+| `gates`         | object           | all gates closed                | The Flipper-style gates (section 5).                               |
+| `rules`         | array            | `[]`                            | Ordered targeting rules (section 5.7).                             |
+| `fallthrough`   | serve            | `{ "variation": offVariation }` | What to serve when no gate or rule matches.                        |
+| `prerequisites` | array            | `[]`                            | `{ "flag": string, "variation": string }` items.                   |
+| `schedule`      | array            | `[]`                            | Scheduled changes (section 4).                                     |
+| `tags`          | array of strings | `[]`                            | Free tags. The tag `client` makes a flag visible to browsers.      |
+| `owner`         | string           | none                            | The team, person or email that owns the flag. 1 to 200 characters. |
 
 A **boolean** flag MAY leave out `variations`, `offVariation` and `onVariation`. Its defaults are
 `[{ "key": "off", "value": false }, { "key": "on", "value": true }]`, `"off"` and `"on"`.
@@ -102,10 +103,11 @@ evaluator applies the steps at read time, so a late worker cannot leave a flag i
 `evaluate(flagSet, key, context, defaultValue, expectedType?, groups?)`
 
 - `context` is `{ "actor"?: { "id": string, "attributes"?: object }, "now"?: string,
-"random"?: number }`.
+"random"?: number, "memberOf"?: [string] }`.
   - `now` is the evaluation time (RFC 3339). If it is missing, the core uses the clock.
   - `random` is a number in `[0, 1)` for the percentage-of-time gate. If it is missing, the core
     uses a random number generator. Vectors always give it.
+  - `memberOf` is the names of the groups that the actor is a member of. Section 5.5.
 - `groups` maps a group name to a predicate on the actor. Section 5.5.
 - `expectedType` is the type that the caller asks for (`boolean`, `string`, `number`, `object`).
 
@@ -140,9 +142,8 @@ The evaluator does these steps in this order. The first step that decides gives 
 6. **Boolean gate.** If `gates.boolean` is `true`: serve `onVariation`, `STATIC`, gate `boolean`.
 7. **Actor gate.** If there is an actor and `gates.actors` contains its `id`: serve
    `onVariation`, `TARGETING_MATCH`, gate `actor`.
-8. **Group gate.** If there is an actor and a group in `gates.groups` is registered and its
-   predicate is true for the actor: serve `onVariation`, `TARGETING_MATCH`, gate `group`. An
-   unregistered group name is false.
+8. **Group gate.** If there is an actor and the actor is a member of a group in `gates.groups`
+   (section 5.5): serve `onVariation`, `TARGETING_MATCH`, gate `group`.
 9. **Expression gate.** If `gates.expression` is not `null` and its result is truthy (section
    6.1): serve `onVariation`, `TARGETING_MATCH`, gate `expression`.
 10. **Rules.** For each rule in order, if its `expression` result is truthy: serve the rule's
@@ -160,6 +161,8 @@ If a step decides on a variation key that the flag does not have, the result is 
 `INVALID_FLAG`, `defaultValue`. The JSON Schema cannot find this mistake, so a writer MUST check
 that each variation key in `offVariation`, `onVariation`, `fallthrough` and `rules` exists.
 
+`owner` has no effect on evaluation.
+
 Steps 6 to 12 are the Flipper gates. For a boolean flag, "a gate is open" in Flipper is the
 same as "the result is `on`" here.
 
@@ -174,6 +177,17 @@ A group is a predicate that the host app registers in code, for example
 `register("admins", actor => actor.admin)`. The flag set holds only group names. Vectors give
 groups as `{ "<name>": ["<actor id>", ...] }`: the predicate is true when the list has the
 actor's id.
+
+If the context has no `memberOf`, the actor is a member of a group when the group is registered
+and its predicate is true for the actor. An unregistered group name is false.
+
+If the context has `memberOf`, the actor is a member of a group when `memberOf` contains the
+group name. The evaluator does not call the predicates, and it does not check that the group is
+registered. An empty `memberOf` matches no group. The group gate still needs an actor. Flipper has
+no `memberOf`, so its vectors have `"flipper": false`.
+
+A host can compute `memberOf` once for each request, for example with the TypeScript client's
+`groupsFor(actor)`, and give it to each evaluation. This is faster when the predicates are slow.
 
 ### 5.6 Actor properties
 

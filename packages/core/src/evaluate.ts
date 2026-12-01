@@ -170,7 +170,10 @@ export function evaluate<T = Json>(
     actor: context.actor,
     now,
     random: context.random ?? (options.random ?? Math.random)(),
-    groups: options.groups ?? {},
+    // With `memberOf` in the context, only that list counts (SPEC section 5.5).
+    groups: context.memberOf
+      ? Object.fromEntries(context.memberOf.map(name => [name, () => true]))
+      : (options.groups ?? {}),
   }
   try {
     const decision = inner(flag, run, new Set([key]))
