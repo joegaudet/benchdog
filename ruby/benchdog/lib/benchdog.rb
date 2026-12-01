@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 require_relative "benchdog/version"
+require_relative "benchdog/bucket"
+require_relative "benchdog/values"
+require_relative "benchdog/expression"
+require_relative "benchdog/schedule"
+require_relative "benchdog/evaluator"
+require_relative "benchdog/audit"
 
 # Feature flags for Ruby. See https://joegaudet.com/benchdog/.
 module Benchdog
