@@ -1,0 +1,4 @@
+module Benchdog
+  VERSION: String
+  SPEC_VERSION: String
+end
