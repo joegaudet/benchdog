@@ -266,6 +266,19 @@ Done in `feature/joe/ts-core` (2026-12-01):
 - Prisma adapter, tested on Postgres, MySQL and SQLite.
 - Memory cache and Redis cache, with Redis pub/sub invalidation.
 
+Done in `feature/joe/prisma-redis` (2026-12-01):
+
+- `packages/store-tests` is the shared store contract (9 tests). `MemoryStore`, `PrismaStore`
+  (SQLite, PostgreSQL, MySQL) and `cachedStore` (ioredis, node-redis) pass it.
+- `PrismaStore` ships its models as Prisma schema files that an app copies into its schema
+  folder. The audit primary key `(environment, seq)` serializes writers; the loser tries again.
+- `cachedStore` keeps the flag set in Redis with a random token for each write, so a slow reader
+  or two writes out of order cannot make other processes use an old set.
+- `pnpm test` needs no database. `pnpm test:databases` and the CI databases job run the
+  contract on real PostgreSQL, MySQL and Redis.
+- Prisma 7 refuses `db push --accept-data-loss` from an AI agent. The tests do not use that flag:
+  each run makes its tables in an empty database.
+
 ### Phase 4: Admin API and Express
 
 - `admin-api` handlers, roles from a host hook, the audit writer (with the hash chain).

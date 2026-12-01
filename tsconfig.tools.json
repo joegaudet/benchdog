@@ -12,6 +12,9 @@
     "packages/*/tsup.config.ts",
     "packages/*/vitest.config.ts",
     "packages/*/tests/**/*.ts",
-    "scripts/*.mjs"
+    "scripts/*.mjs",
+    "packages/store-tests/src/**/*.ts",
+    "packages/*/vitest.*.config.ts",
+    "packages/*/scripts/*.mjs"
   ]
 }

@@ -1,0 +1,33 @@
+// Benchdog models for PostgreSQL and SQLite. Copy this file into your Prisma schema folder.
+// For MySQL, use benchdog.mysql.prisma.
+
+model BenchdogFlag {
+  environment String
+  key         String
+  data        String
+
+  @@id([environment, key])
+  @@map("benchdog_flags")
+}
+
+model BenchdogSegment {
+  environment String
+  name        String
+  data        String
+
+  @@id([environment, name])
+  @@map("benchdog_segments")
+}
+
+model BenchdogAuditEntry {
+  environment String
+  seq         Int
+  hash        String
+  at          DateTime
+  flag        String?
+  data        String
+
+  @@id([environment, seq])
+  @@index([environment, flag])
+  @@map("benchdog_audit_entries")
+}

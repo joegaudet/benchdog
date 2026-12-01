@@ -78,10 +78,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: sh scripts/python-check.sh
 
-  # The stores from Phase 3 on test against these databases. Until then, this job only makes
-  # sure that each service starts and accepts a connection.
+  # The store and cache tests that need real databases.
   services:
-    name: services (postgres, mysql, redis)
+    name: databases (postgres, mysql, redis)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -108,12 +107,17 @@ jobs:
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s
           --health-retries 10
+    env:
+      BENCHDOG_TEST_POSTGRES_URL: postgresql://postgres:benchdog@127.0.0.1:5432/benchdog
+      BENCHDOG_TEST_MYSQL_URL: mysql://root:benchdog@127.0.0.1:3306/benchdog
+      BENCHDOG_TEST_REDIS_URL: redis://127.0.0.1:6379
     steps:
-      - run: pg_isready -h 127.0.0.1 -p 5432
-      - run: mysqladmin ping -h 127.0.0.1 -P 3306 -u root -pbenchdog
-      - run: |
-          exec 3<>/dev/tcp/127.0.0.1/6379
-          printf 'PING\r\n' >&3
-          read -r reply <&3
-          echo "redis: $reply"
-          [ "${reply%$'\r'}" = "+PONG" ]
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm -r --if-present run test:databases

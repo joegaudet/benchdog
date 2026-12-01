@@ -22,6 +22,27 @@ pnpm python:check    # Ruff, mypy, pytest in python/benchdog
 Packages import the **built** output of other packages. Run `pnpm build` after a change to
 `@benchdog-ts/core`, before you test a package that uses it.
 
+## Databases
+
+`pnpm test` needs no database: the Prisma store runs on SQLite, and the Redis cache runs on a
+stand-in. `pnpm test:databases` runs the same contract on real servers. Each URL is required:
+
+```bash
+export BENCHDOG_TEST_POSTGRES_URL=postgresql://localhost:5432/benchdog_test
+export BENCHDOG_TEST_MYSQL_URL=mysql://root:benchdog@127.0.0.1:33306/benchdog
+export BENCHDOG_TEST_REDIS_URL=redis://127.0.0.1:16379
+pnpm build && pnpm test:databases
+```
+
+To start MySQL and Redis for a test run:
+
+```bash
+docker run -d --rm --name benchdog-mysql -e MYSQL_ROOT_PASSWORD=benchdog -e MYSQL_DATABASE=benchdog -p 33306:3306 mysql:8.4
+redis-server --port 16379 --save '' --appendonly no
+```
+
+The tests create their tables with `prisma db push`. Use a database for tests only.
+
 ## The spec and the vectors
 
 `spec/VERSION` holds the spec version. Each core has a `SPEC_VERSION` constant, and its tests

@@ -6,76 +6,11 @@ import {
   clientPayload,
   createBenchdog,
   defineFlags,
-  verifyAuditChain,
 } from '../src/index.js'
 import type { AuditInput, Flag } from '../src/index.js'
 
 const who: AuditInput = { actor: { id: 'user:42', name: 'Joe' }, source: 'api', reason: 'test' }
 const at = (iso: string) => () => Date.parse(iso)
-
-describe('MemoryStore', () => {
-  it('writes a change and an audit entry in one step', async () => {
-    const store = new MemoryStore({ clock: at('2026-12-01T12:00:00Z') })
-    await store.write('production', { kind: 'putFlag', flag: { key: 'a' } }, who)
-    await store.write(
-      'production',
-      { kind: 'putFlag', flag: { key: 'a', gates: { boolean: true } } },
-      who,
-    )
-
-    expect((await store.load('production')).flags.a).toEqual({ key: 'a', gates: { boolean: true } })
-    const log = await store.auditLog('production')
-    expect(log.map(e => [e.seq, e.action])).toEqual([
-      [1, 'flag.create'],
-      [2, 'flag.update'],
-    ])
-    expect(log[1]!.before).toEqual({ key: 'a' })
-    expect(log[0]!.at).toBe('2026-12-01T12:00:00Z')
-    expect(await verifyAuditChain(log)).toEqual({ valid: true })
-  })
-
-  it('keeps each environment apart', async () => {
-    const store = new MemoryStore()
-    await store.write('staging', { kind: 'putFlag', flag: { key: 'a' } }, who)
-    expect((await store.load('production')).flags).toEqual({})
-    expect(await store.auditLog('production')).toEqual([])
-  })
-
-  it('changes the version on each write', async () => {
-    const store = new MemoryStore()
-    const v0 = await store.version('production')
-    await store.write('production', { kind: 'putFlag', flag: { key: 'a' } }, who)
-    expect(await store.version('production')).not.toBe(v0)
-  })
-
-  it('refuses to delete a flag that does not exist', async () => {
-    const store = new MemoryStore()
-    await expect(
-      store.write('production', { kind: 'deleteFlag', key: 'nope' }, who),
-    ).rejects.toThrow(/nope/)
-    expect(await store.auditLog('production')).toEqual([])
-  })
-
-  it('gives copies, so a caller cannot change the stored data', async () => {
-    const store = new MemoryStore()
-    await store.write('production', { kind: 'putFlag', flag: { key: 'a' } }, who)
-    const set = await store.load('production')
-    set.flags.a!.enabled = false
-    expect((await store.load('production')).flags.a!.enabled).toBeUndefined()
-  })
-
-  it('stores segments', async () => {
-    const store = new MemoryStore()
-    await store.write('production', { kind: 'putSegment', name: 'pro', expression: true }, who)
-    expect((await store.load('production')).segments).toEqual({ pro: true })
-    await store.write('production', { kind: 'deleteSegment', name: 'pro' }, who)
-    expect((await store.load('production')).segments).toEqual({})
-    expect((await store.auditLog('production')).map(e => e.action)).toEqual([
-      'segment.create',
-      'segment.delete',
-    ])
-  })
-})
 
 const flags = defineFlags({
   'new-checkout': { type: 'boolean' },

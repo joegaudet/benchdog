@@ -6,6 +6,8 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/*.d.ts',
+      // Generated Prisma clients for the tests.
+      '**/tests/.generated/**',
       '.claude/**',
       'docs/**',
       // Ruby and Python have their own linters (RuboCop, Ruff).
@@ -35,6 +37,9 @@ export default tseslint.config(
       'eslint.config.js',
       'packages/*/tsup.config.ts',
       'packages/*/vitest.config.ts',
+      'packages/*/vitest.*.config.ts',
+      'packages/*/scripts/*.mjs',
+      'packages/store-tests/src/**/*.ts',
       'packages/*/tests/**/*.ts',
       'scripts/*.mjs',
     ],
@@ -47,7 +52,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/*.mjs'],
+    files: ['scripts/*.mjs', 'packages/*/scripts/*.mjs'],
     languageOptions: {
       globals: { console: 'readonly', fetch: 'readonly', process: 'readonly' },
     },
