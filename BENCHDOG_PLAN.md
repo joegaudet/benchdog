@@ -385,6 +385,13 @@ Done in `feature/joe/audit-sinks` (2026-12-01):
 - Extend the `oss-release` skill (`~/.claude/skills/oss-release`) for RubyGems and PyPI trusted
   publishing. One `release.sh` command still releases all three registries.
 
+Done in `feature/joe/ruby-python-cores` (2026-12-01), the first part of Phases 11 and 12:
+
+- The Ruby gem and the Python package evaluate flags, compute buckets and check the audit chain.
+  Each passes every shared vector (Ruby 180 examples, Python 177 tests), with Steep and strict
+  mypy and no suppression comments. The three cores now give the same answers.
+- Python needs care: `True == 1`, so each number check excludes `bool`.
+
 ### Phase 11: Ruby and Rails
 
 - `benchdog` gem core (passes all vectors), ActiveRecord store, Redis cache.
