@@ -1,0 +1,155 @@
+/* Additions on top of Pico; everything else is its defaults. */
+
+/* Brand palette, shared with logo.svg and favicon.svg. */
+:root {
+  --brand-green: #15803d;
+  --brand-amber: #f59e0b;
+  --brand-ink: #0f172a;
+  --brand-ink-light: #f8fafc;
+  --pico-font-family-sans-serif:
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --pico-font-family: var(--pico-font-family-sans-serif);
+  --space-gutter: clamp(1rem, 4vw, 2rem);
+  --space-section: clamp(3rem, 8vw, 6rem);
+  --measure: 42rem;
+}
+
+/* Same selectors as Pico so these win by source order. */
+:root:not([data-theme='dark']),
+[data-theme='light'] {
+  --pico-primary: #15803d;
+  --pico-primary-background: #15803d;
+  --pico-primary-border: #15803d;
+  --pico-primary-underline: rgb(21 128 61 / 0.5);
+  --pico-primary-hover: #166534;
+  --pico-primary-hover-background: #166534;
+  --pico-primary-hover-border: #166534;
+  --pico-primary-hover-underline: #166534;
+  --pico-primary-focus: rgb(21 128 61 / 0.4);
+  --pico-primary-inverse: #fff;
+  --pico-text-selection-color: rgb(21 128 61 / 0.25);
+}
+
+@media only screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --pico-primary: #4ade80;
+    --pico-primary-background: #15803d;
+    --pico-primary-border: #15803d;
+    --pico-primary-underline: rgb(74 222 128 / 0.5);
+    --pico-primary-hover: #86efac;
+    --pico-primary-hover-background: #166534;
+    --pico-primary-hover-border: #166534;
+    --pico-primary-hover-underline: #86efac;
+    --pico-primary-focus: rgb(74 222 128 / 0.4);
+    --pico-primary-inverse: #fff;
+    --pico-text-selection-color: rgb(74 222 128 / 0.3);
+  }
+}
+
+[data-theme='dark'] {
+  --pico-primary: #4ade80;
+  --pico-primary-background: #15803d;
+  --pico-primary-border: #15803d;
+  --pico-primary-underline: rgb(74 222 128 / 0.5);
+  --pico-primary-hover: #86efac;
+  --pico-primary-hover-background: #166534;
+  --pico-primary-hover-border: #166534;
+  --pico-primary-hover-underline: #86efac;
+  --pico-primary-focus: rgb(74 222 128 / 0.4);
+  --pico-primary-inverse: #fff;
+  --pico-text-selection-color: rgb(74 222 128 / 0.3);
+}
+
+.container {
+  max-width: calc(1100px + 2 * var(--space-gutter));
+  padding-inline: var(--space-gutter);
+}
+
+.eyebrow {
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  /* Amber-700 in the light theme: the brand amber is too light for small text on white. */
+  color: #a16207;
+}
+
+@media only screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .eyebrow {
+    color: var(--brand-amber);
+  }
+}
+
+[data-theme='dark'] .eyebrow {
+  color: var(--brand-amber);
+}
+
+.hero {
+  padding-block: var(--space-section);
+}
+
+.hero-mark {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.hero-mark img {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.hero-mark h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 7vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.hero p {
+  max-width: var(--measure);
+}
+
+.lede {
+  font-size: 1.2rem;
+}
+
+.status {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--pico-primary);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--pico-primary);
+}
+
+.features {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  padding-bottom: var(--space-section);
+}
+
+.features article {
+  margin: 0;
+}
+
+.features h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.05rem;
+}
+
+.features p {
+  margin: 0;
+  color: var(--pico-muted-color);
+}
+
+footer.container {
+  padding-block: 2rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+  font-size: 0.9rem;
+  color: var(--pico-muted-color);
+}
