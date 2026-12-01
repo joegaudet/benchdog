@@ -435,6 +435,16 @@ Done in `feature/joe/ts-hosts` (2026-12-01):
 
 - React, Vue and Svelte packages. OpenFeature web provider. Jig panel.
 
+Done in `feature/joe/frontends` (2026-12-01):
+
+- `@benchdog-ts/react` (provider and hooks on `useSyncExternalStore`), `@benchdog-ts/vue`
+  (`createBenchdogPlugin` and composables), `@benchdog-ts/svelte` (stores). Each keeps the app's
+  flag types.
+- `@benchdog-ts/openfeature`: the server provider (from a client snapshot) and the web provider
+  (from the payload), tested with the real OpenFeature SDKs. This takes the TypeScript part of
+  Phase 17's OpenFeature work.
+- The Jig panel waits until Jig has a public panel API.
+
 ### Phase 17: Foreign backends and OpenFeature
 
 - OpenFeature server providers in TS, Ruby and Python.
