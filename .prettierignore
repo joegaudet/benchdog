@@ -1,0 +1,7 @@
+dist/
+pnpm-lock.yaml
+.changeset/*.md
+coverage/
+.claude/
+ruby/
+python/

@@ -22,17 +22,17 @@ the work. When it is down, the bench is clear. That is a feature flag.
 
 ## Examples that this plan follows
 
-| Example                      | Where                                                     | What Benchdog takes from it                                                                                                                  |
-| ---------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Flipper                      | `github.com/flippercloud/flipper`                         | The gate model, the adapter and cache layers, the UI mounted by the host, the HTTP API shape, and the CRC32 bucket function. Ideas only.     |
-| django-waffle                | `github.com/django-waffle/django-waffle`                  | Flags, switches and samples, template tags, and test overrides on the Django side.                                                          |
-| OpenFeature                  | `openfeature.dev`                                         | Value types (boolean, string, number, object), evaluation context, evaluation details and reasons, the provider interface.                   |
-| Unleash, LaunchDarkly        | their public docs                                         | Environments, segments, prerequisites, scheduled changes, approvals, streaming, stale-flag reports.                                          |
-| Switchyard                   | `~/dev/switchyard`                                        | The repo template (pnpm workspace, changesets, `ci.yml`, `pages.yml`, `release.yml`, `docs/site`, `docs-app`, `packages/skills`).            |
-| Jig                          | `~/dev/jig`, `JIG_PLAN.md`                                | The plan shape, and the Jig panel API for the Benchdog panel.                                                                                |
-| Formwright, Joinery          | `~/dev/sy-formwright`, `~/dev/sy-joinery`                 | Site layout and type. Joinery builds the dashboard shell. Formwright builds the dashboard forms.                                             |
-| harnessed                    | `~/dev/harnessed`                                         | Harnesses for the dashboard and the Ember components, so tests read the same in QUnit, Playwright and Jig.                                    |
-| Workbench site               | `~/dev/wt-site-workbench`                                 | The tool card, the fit diagram, `_tests/tools.mjs` and the release gates (links, Lighthouse, screenshots).                                   |
+| Example               | Where                                     | What Benchdog takes from it                                                                                                              |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Flipper               | `github.com/flippercloud/flipper`         | The gate model, the adapter and cache layers, the UI mounted by the host, the HTTP API shape, and the CRC32 bucket function. Ideas only. |
+| django-waffle         | `github.com/django-waffle/django-waffle`  | Flags, switches and samples, template tags, and test overrides on the Django side.                                                       |
+| OpenFeature           | `openfeature.dev`                         | Value types (boolean, string, number, object), evaluation context, evaluation details and reasons, the provider interface.               |
+| Unleash, LaunchDarkly | their public docs                         | Environments, segments, prerequisites, scheduled changes, approvals, streaming, stale-flag reports.                                      |
+| Switchyard            | `~/dev/switchyard`                        | The repo template (pnpm workspace, changesets, `ci.yml`, `pages.yml`, `release.yml`, `docs/site`, `docs-app`, `packages/skills`).        |
+| Jig                   | `~/dev/jig`, `JIG_PLAN.md`                | The plan shape, and the Jig panel API for the Benchdog panel.                                                                            |
+| Formwright, Joinery   | `~/dev/sy-formwright`, `~/dev/sy-joinery` | Site layout and type. Joinery builds the dashboard shell. Formwright builds the dashboard forms.                                         |
+| harnessed             | `~/dev/harnessed`                         | Harnesses for the dashboard and the Ember components, so tests read the same in QUnit, Playwright and Jig.                               |
+| Workbench site        | `~/dev/wt-site-workbench`                 | The tool card, the fit diagram, `_tests/tools.mjs` and the release gates (links, Lighthouse, screenshots).                               |
 
 ## Decisions (from the 20-question intake, 2026-12-01)
 
@@ -131,11 +131,11 @@ set of capabilities:
 
 Three Flipper features are separate. Do not mix them:
 
-| Feature            | What it does                                                             | Package                      |
-| ------------------ | ------------------------------------------------------------------------ | ---------------------------- |
-| Flipper backend    | Benchdog reads and writes Flipper's tables or Flipper Cloud.             | `benchdog-flipper` (gem), TS |
-| Flipper importer   | A one-time copy of Flipper data into the Benchdog store.                 | `benchdog` CLI               |
-| Flipper API compat | Benchdog serves the Flipper HTTP API, so Flipper clients can connect.    | admin API, each host         |
+| Feature            | What it does                                                          | Package                      |
+| ------------------ | --------------------------------------------------------------------- | ---------------------------- |
+| Flipper backend    | Benchdog reads and writes Flipper's tables or Flipper Cloud.          | `benchdog-flipper` (gem), TS |
+| Flipper importer   | A one-time copy of Flipper data into the Benchdog store.              | `benchdog` CLI               |
+| Flipper API compat | Benchdog serves the Flipper HTTP API, so Flipper clients can connect. | admin API, each host         |
 
 ### Conformance (three suites)
 

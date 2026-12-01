@@ -1,0 +1,17 @@
+{
+  "$comment": "Not part of the solution build. Covers tests and build tools, which the publishable tsconfigs exclude: type-aware lint uses it as their project, and `pnpm typecheck` typechecks them.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "types": ["node"]
+  },
+  "include": [
+    "eslint.config.js",
+    "*.config.ts",
+    "packages/*/tsup.config.ts",
+    "packages/*/vitest.config.ts",
+    "packages/*/tests/**/*.ts",
+    "scripts/*.mjs"
+  ]
+}

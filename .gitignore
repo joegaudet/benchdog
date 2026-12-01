@@ -1,0 +1,23 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+.idea/
+coverage/
+tmp/
+_site/
+
+# Ruby
+ruby/*/.bundle/
+ruby/*/vendor/
+ruby/*/pkg/
+ruby/*/Gemfile.lock
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+python/*/dist/
