@@ -1,0 +1,53 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/core"
+    },
+    {
+      "path": "./packages/client"
+    },
+    {
+      "path": "./packages/prisma"
+    },
+    {
+      "path": "./packages/redis"
+    },
+    {
+      "path": "./packages/admin-api"
+    },
+    {
+      "path": "./packages/express"
+    },
+    {
+      "path": "./packages/cli"
+    },
+    {
+      "path": "./packages/hono"
+    },
+    {
+      "path": "./packages/fastify"
+    },
+    {
+      "path": "./packages/next"
+    },
+    {
+      "path": "./packages/remix"
+    },
+    {
+      "path": "./packages/nestjs"
+    },
+    {
+      "path": "./packages/react"
+    },
+    {
+      "path": "./packages/vue"
+    },
+    {
+      "path": "./packages/svelte"
+    },
+    {
+      "path": "./packages/openfeature"
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+{
+  "description": "bucket(text) = crc32(utf8(text)) mod 100000, from Flipper 1.5.1's Zlib.crc32.",
+  "cases": [
+    {
+      "text": "rampuser:1",
+      "bucket": 57460
+    },
+    {
+      "text": "rampuser:2",
+      "bucket": 77230
+    },
+    {
+      "text": "rampuser:3",
+      "bucket": 57432
+    },
+    {
+      "text": "rampuser:4",
+      "bucket": 19035
+    },
+    {
+      "text": "rampuser:5",
+      "bucket": 50413
+    },
+    {
+      "text": "rampuser:6",
+      "bucket": 71511
+    },
+    {
+      "text": "rampuser:7",
+      "bucket": 17057
+    },
+    {
+      "text": "rampuser:8",
+      "bucket": 73904
+    },
+    {
+      "text": "rampuser:9",
+      "bucket": 21862
+    },
+    {
+      "text": "rampuser:10",
+      "bucket": 6402
+    },
+    {
+      "text": "rampuser:11",
+      "bucket": 33236
+    },
+    {
+      "text": "rampuser:12",
+      "bucket": 12142
+    },
+    {
+      "text": "ramp-preciseuser:1",
+      "bucket": 54387
+    },
+    {
+      "text": "ramp-preciseuser:2",
+      "bucket": 30377
+    },
+    {
+      "text": "ramp-preciseuser:3",
+      "bucket": 98655
+    },
+    {
+      "text": "ramp-preciseuser:4",
+      "bucket": 25756
+    },
+    {
+      "text": "ramp-preciseuser:5",
+      "bucket": 20906
+    },
+    {
+      "text": "ramp-preciseuser:6",
+      "bucket": 63760
+    },
+    {
+      "text": "ramp-preciseuser:7",
+      "bucket": 61926
+    },
+    {
+      "text": "ramp-preciseuser:8",
+      "bucket": 97047
+    },
+    {
+      "text": "ramp-preciseuser:9",
+      "bucket": 33057
+    },
+    {
+      "text": "ramp-preciseuser:10",
+      "bucket": 71553
+    },
+    {
+      "text": "ramp-preciseuser:11",
+      "bucket": 59671
+    },
+    {
+      "text": "ramp-preciseuser:12",
+      "bucket": 46477
+    },
+    {
+      "text": "theme:variantuser:1",
+      "bucket": 56381
+    },
+    {
+      "text": "theme:variantuser:2",
+      "bucket": 61767
+    },
+    {
+      "text": "theme:variantuser:3",
+      "bucket": 21617
+    },
+    {
+      "text": "theme:variantuser:4",
+      "bucket": 1522
+    },
+    {
+      "text": "theme:variantuser:5",
+      "bucket": 88708
+    },
+    {
+      "text": "theme:variantuser:6",
+      "bucket": 52126
+    },
+    {
+      "text": "theme:variantuser:7",
+      "bucket": 50728
+    },
+    {
+      "text": "theme:variantuser:8",
+      "bucket": 89401
+    },
+    {
+      "text": "theme:variantuser:9",
+      "bucket": 84303
+    },
+    {
+      "text": "theme:variantuser:10",
+      "bucket": 10421
+    },
+    {
+      "text": "theme:variantuser:11",
+      "bucket": 71203
+    },
+    {
+      "text": "theme:variantuser:12",
+      "bucket": 86553
+    },
+    {
+      "text": "theme:betauser:1",
+      "bucket": 31095
+    },
+    {
+      "text": "theme:betauser:2",
+      "bucket": 61453
+    },
+    {
+      "text": "theme:betauser:3",
+      "bucket": 56411
+    },
+    {
+      "text": "theme:betauser:4",
+      "bucket": 33528
+    },
+    {
+      "text": "theme:betauser:5",
+      "bucket": 68398
+    },
+    {
+      "text": "theme:betauser:6",
+      "bucket": 6324
+    },
+    {
+      "text": "theme:betauser:7",
+      "bucket": 11042
+    },
+    {
+      "text": "theme:betauser:8",
+      "bucket": 30451
+    },
+    {
+      "text": "theme:betauser:9",
+      "bucket": 6181
+    },
+    {
+      "text": "theme:betauser:10",
+      "bucket": 38715
+    },
+    {
+      "text": "theme:betauser:11",
+      "bucket": 29101
+    },
+    {
+      "text": "theme:betauser:12",
+      "bucket": 29559
+    },
+    {
+      "text": "scheduled-rampuser:1",
+      "bucket": 36191
+    },
+    {
+      "text": "scheduled-rampuser:2",
+      "bucket": 6437
+    },
+    {
+      "text": "scheduled-rampuser:3",
+      "bucket": 98483
+    },
+    {
+      "text": "scheduled-rampuser:4",
+      "bucket": 48112
+    },
+    {
+      "text": "scheduled-rampuser:5",
+      "bucket": 74918
+    },
+    {
+      "text": "scheduled-rampuser:6",
+      "bucket": 14908
+    },
+    {
+      "text": "scheduled-rampuser:7",
+      "bucket": 23722
+    },
+    {
+      "text": "scheduled-rampuser:8",
+      "bucket": 21755
+    },
+    {
+      "text": "scheduled-rampuser:9",
+      "bucket": 16557
+    },
+    {
+      "text": "scheduled-rampuser:10",
+      "bucket": 67721
+    },
+    {
+      "text": "scheduled-rampuser:11",
+      "bucket": 76639
+    },
+    {
+      "text": "scheduled-rampuser:12",
+      "bucket": 87557
+    },
+    {
+      "text": "expr-pctuser:1",
+      "bucket": 41464
+    },
+    {
+      "text": "expr-pctuser:2",
+      "bucket": 5410
+    },
+    {
+      "text": "expr-pctuser:3",
+      "bucket": 4052
+    },
+    {
+      "text": "expr-pctuser:4",
+      "bucket": 22103
+    },
+    {
+      "text": "expr-pctuser:5",
+      "bucket": 1345
+    },
+    {
+      "text": "expr-pctuser:6",
+      "bucket": 7355
+    },
+    {
+      "text": "expr-pctuser:7",
+      "bucket": 67181
+    },
+    {
+      "text": "expr-pctuser:8",
+      "bucket": 49980
+    },
+    {
+      "text": "expr-pctuser:9",
+      "bucket": 97226
+    },
+    {
+      "text": "expr-pctuser:10",
+      "bucket": 43425
+    },
+    {
+      "text": "expr-pctuser:11",
+      "bucket": 83095
+    },
+    {
+      "text": "expr-pctuser:12",
+      "bucket": 9485
+    },
+    {
+      "text": "",
+      "bucket": 0
+    },
+    {
+      "text": "a",
+      "bucket": 55907
+    },
+    {
+      "text": "expr-pct",
+      "bucket": 97766
+    },
+    {
+      "text": "ünïcödé",
+      "bucket": 9067
+    },
+    {
+      "text": "flag🚩user:1",
+      "bucket": 57842
+    }
+  ]
+}

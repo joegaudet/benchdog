@@ -1,0 +1,53 @@
+{
+  "description": "Flag sets that a writer must refuse (SPEC 6.2). The evaluator still gives a defined result for them, for flag sets from other sources.",
+  "schemaValid": false,
+  "flagSet": {
+    "environment": "test",
+    "flags": {
+      "all-empty": {
+        "key": "all-empty",
+        "gates": {
+          "expression": {
+            "All": []
+          }
+        }
+      },
+      "any-empty": {
+        "key": "any-empty",
+        "gates": {
+          "expression": {
+            "Any": []
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "All of nothing is true",
+      "flag": "all-empty",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "expression"
+      },
+      "flipper": false
+    },
+    {
+      "name": "Any of nothing is false",
+      "flag": "any-empty",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      },
+      "flipper": false
+    }
+  ]
+}

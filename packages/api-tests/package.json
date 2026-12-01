@@ -1,0 +1,15 @@
+{
+  "name": "@benchdog-ts/api-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The HTTP contract that every Benchdog host (Node, Rails, Django, the server) must pass.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fixture": "./src/fixture.ts"
+  },
+  "peerDependencies": {
+    "vitest": "*",
+    "@benchdog-ts/core": "workspace:*"
+  }
+}

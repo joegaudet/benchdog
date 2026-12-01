@@ -1,0 +1,66 @@
+{
+  "name": "@benchdog-ts/openfeature",
+  "version": "0.0.0",
+  "description": "OpenFeature providers for Benchdog: a server provider and a web provider.",
+  "keywords": [
+    "feature-flags",
+    "benchdog",
+    "openfeature"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/benchdog.git",
+    "directory": "packages/openfeature"
+  },
+  "homepage": "https://joegaudet.com/benchdog/",
+  "bugs": "https://github.com/joegaudet/benchdog/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@openfeature/core": "^1.12.0",
+    "@openfeature/server-sdk": "^1.23.0",
+    "@openfeature/web-sdk": "^1.10.0"
+  },
+  "dependencies": {
+    "@benchdog-ts/client": "workspace:^",
+    "@benchdog-ts/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "@openfeature/server-sdk": "^1.23.0",
+    "@openfeature/web-sdk": "^1.10.0",
+    "@openfeature/core": "^1.12.0"
+  },
+  "peerDependenciesMeta": {
+    "@openfeature/server-sdk": {
+      "optional": true
+    },
+    "@openfeature/web-sdk": {
+      "optional": true
+    }
+  }
+}

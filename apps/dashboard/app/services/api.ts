@@ -1,0 +1,202 @@
+import Service from '@ember/service'
+import { waitForPromise } from '@ember/test-waiters'
+import type { Approval, AuditEntry, ChainResult, Flag, FlagSet, FlagUsage } from '@benchdog-ts/core'
+
+export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
+
+export interface Environment {
+  name: string
+  protected: boolean
+  promotesTo: string | null
+}
+
+export interface Me {
+  user: { id: string; name?: string }
+  roles: Record<string, Role>
+}
+
+/** An error from the API (RFC 9457 problem). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+type Fetch = (url: string, init: RequestInit) => Promise<Response>
+
+const DEMO = 'demo:memory'
+const meta = () =>
+  document.querySelector<HTMLMetaElement>('meta[name="benchdog-api"]')?.content ?? ''
+
+/** The API path: the `benchdog-api` meta tag, else `api/` next to the page. */
+const defaultBase = (): string => {
+  const path = meta() === DEMO ? '' : meta()
+  return new URL(path || 'api/', document.baseURI.replace(/#.*$/, '')).href.replace(/\/$/, '')
+}
+
+/** The Benchdog admin API (`spec/openapi.yaml`). Every write records the dashboard as its source. */
+export default class ApiService extends Service {
+  base = defaultBase()
+  fetch: Fetch = (url, init) => globalThis.fetch(url, init)
+
+  /** Is this page the live demo (`<meta name="benchdog-api" content="demo:memory">`)? */
+  get demoRequested(): boolean {
+    return meta() === DEMO
+  }
+
+  /** Runs the real admin API on a store in memory in this page, with seeded flags. */
+  async startDemo(): Promise<void> {
+    const base = 'http://benchdog.demo/api'
+    const { demoFetch } = await import('../demo.ts')
+    this.use(await demoFetch(base), base)
+  }
+
+  /** For tests and the guide's live demo: send requests to another handler. */
+  use(fetch: Fetch, base = 'http://benchdog.test/api') {
+    this.fetch = fetch
+    this.base = base
+  }
+
+  /** Each request is a test waiter, so tests wait for it to finish. */
+  #call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<{ data: T; etag: string | null; status: number }> {
+    return waitForPromise(this.#send<T>(method, path, body, headers))
+  }
+
+  async #send<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<{ data: T; etag: string | null; status: number }> {
+    const response = await this.fetch(`${this.base}${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        'x-benchdog-source': 'dashboard',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    const type = response.headers.get('content-type') ?? ''
+    const data = type.includes('json') ? await response.json() : undefined
+    if (!response.ok) {
+      const problem = (data ?? {}) as { code?: string; title?: string }
+      throw new ApiError(
+        response.status,
+        problem.code ?? 'ERROR',
+        problem.title ?? `Request failed (${response.status})`,
+      )
+    }
+    return { data: data as T, etag: response.headers.get('etag'), status: response.status }
+  }
+
+  async me() {
+    return (await this.#call<Me>('GET', '/me')).data
+  }
+  async environments() {
+    return (await this.#call<{ environments: Environment[] }>('GET', '/environments')).data
+      .environments
+  }
+  async capabilities() {
+    return (await this.#call<{ backend: string; capabilities: string[] }>('GET', '/capabilities'))
+      .data
+  }
+  async flagSet(env: string) {
+    const { data, etag } = await this.#call<FlagSet>('GET', `/environments/${env}/flags`)
+    return { set: data, etag }
+  }
+  async flag(env: string, key: string) {
+    const { data, etag } = await this.#call<Flag>(
+      'GET',
+      `/environments/${env}/flags/${encodeURIComponent(key)}`,
+    )
+    return { flag: data, etag }
+  }
+  /** Saves a flag. In a protected environment, the result is an approval request. */
+  async putFlag(env: string, flag: Flag, reason: string, etag?: string | null) {
+    const {
+      data,
+      etag: next,
+      status,
+    } = await this.#call<Flag | Approval>(
+      'PUT',
+      `/environments/${env}/flags/${encodeURIComponent(flag.key)}`,
+      { flag, reason },
+      etag ? { 'if-match': etag } : {},
+    )
+    return status === 202
+      ? { flag, etag: next, approval: data as Approval }
+      : { flag: data as Flag, etag: next, approval: undefined }
+  }
+  async deleteFlag(env: string, key: string, reason: string) {
+    await this.#call(
+      'DELETE',
+      `/environments/${env}/flags/${encodeURIComponent(key)}?reason=${encodeURIComponent(reason)}`,
+    )
+  }
+  async kill(env: string, key: string, reason: string, allEnvironments = false) {
+    return (
+      await this.#call<Flag>('POST', `/environments/${env}/flags/${encodeURIComponent(key)}/kill`, {
+        reason,
+        allEnvironments,
+      })
+    ).data
+  }
+  async promote(env: string, key: string, to: string, reason: string) {
+    return (
+      await this.#call<Flag>(
+        'POST',
+        `/environments/${env}/flags/${encodeURIComponent(key)}/promote`,
+        { to, reason },
+      )
+    ).data
+  }
+  async audit(env: string, query: { flag?: string; limit?: number; before?: number } = {}) {
+    const q = new URLSearchParams(
+      Object.entries(query)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, String(v)]),
+    )
+    return (
+      await this.#call<{ entries: AuditEntry[]; next: number | null }>(
+        'GET',
+        `/environments/${env}/audit${q.size ? `?${q}` : ''}`,
+      )
+    ).data
+  }
+  async approvals(env: string) {
+    return (await this.#call<{ approvals: Approval[] }>('GET', `/environments/${env}/approvals`))
+      .data.approvals
+  }
+  async decide(env: string, id: string, decision: 'approve' | 'reject', reason: string) {
+    return (
+      await this.#call<Approval>('POST', `/environments/${env}/approvals/${id}/${decision}`, {
+        reason,
+      })
+    ).data
+  }
+  async usage(env: string) {
+    return (
+      await this.#call<{ flags: Record<string, FlagUsage> }>('GET', `/environments/${env}/usage`)
+    ).data.flags
+  }
+  async verify(env: string) {
+    return (await this.#call<ChainResult>('GET', `/environments/${env}/audit/verify`)).data
+  }
+}
+
+declare module '@ember/service' {
+  interface Registry {
+    api: ApiService
+  }
+}

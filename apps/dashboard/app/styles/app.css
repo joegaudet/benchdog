@@ -1,0 +1,762 @@
+/* The dashboard layout and theme. Joinery styles the components through its tokens. */
+:root {
+  --bd-green: #15803d;
+  --bd-amber: #a16207;
+  /* Darker text on the tinted pills, for 4.5:1 contrast. */
+  --bd-green-text: #166534;
+  --bd-amber-text: #854d0e;
+  --bd-canvas: #f6f8fa;
+  --bd-live: #c2410c;
+  --bd-live-soft: #fff4ed;
+  --bd-shadow: 0 1px 2px rgb(16 24 40 / 5%), 0 1px 3px rgb(16 24 40 / 6%);
+  --bd-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Joinery tokens: brand green for primary actions and focus. */
+  --primary: var(--bd-green);
+  --primary-foreground: #fff;
+  --ring: var(--bd-green);
+  --radius: 0.5rem;
+  --border: #e3e8ee;
+  --input: #d5dbe1;
+  --muted-foreground: #5f6b7a;
+  --foreground: #1a1f36;
+}
+
+.dark {
+  --bd-green: #4ade80;
+  --bd-amber: #f59e0b;
+  --bd-green-text: var(--bd-green);
+  --bd-amber-text: var(--bd-amber);
+  --bd-canvas: #0d1117;
+  --bd-live: #fb923c;
+  --bd-live-soft: rgb(251 146 60 / 12%);
+  --bd-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+
+  --primary: var(--bd-green);
+  --primary-foreground: #052e16;
+  --ring: var(--bd-green);
+  --background: #161b22;
+  --card: #161b22;
+  --foreground: #e6edf3;
+  --border: #2a313c;
+  --input: #3a424e;
+  --muted: #21262d;
+  --muted-foreground: #8b949e;
+  --secondary: #21262d;
+  --sidebar: #11161d;
+}
+
+/*
+ * Formwright's controls follow the Joinery tokens, so one block serves both schemes. The doubled
+ * :root beats Formwright's own dark block, :root:not([data-fw-scheme='light']).
+ */
+:root:root {
+  --fw-accent: var(--bd-green);
+  --fw-accent-fg: var(--primary-foreground);
+  --fw-bg: var(--background);
+  --fw-fg: var(--foreground);
+  --fw-border: var(--input);
+  --fw-muted: var(--muted-foreground);
+  --fw-border-focus: var(--bd-green);
+  --fw-ring: 0 0 0 3px color-mix(in srgb, var(--bd-green) 30%, transparent);
+  --fw-radius: var(--radius);
+  --fw-field-gap: 1.25rem;
+}
+
+html {
+  background: var(--bd-canvas);
+}
+
+body {
+  margin: 0;
+  background: var(--bd-canvas);
+  color: var(--foreground);
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Joinery's rules are in a cascade layer, so this rule must skip links that are buttons. */
+:where(a:not(.jn-button)) {
+  color: var(--bd-green);
+}
+
+a.jn-button {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bd-green);
+  outline-offset: 2px;
+}
+
+.bd-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bd-mono {
+  font-family: var(--bd-mono);
+}
+
+.bd-muted {
+  color: var(--muted-foreground);
+}
+
+/* The shell: a sidebar and the page. */
+.bd-shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.bd-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 1.25rem 0.75rem;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar, var(--background));
+}
+
+.bd-brand {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.bd-brand img {
+  border-radius: 6px;
+}
+
+.bd-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.bd-nav a {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0.4375rem 0.625rem;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+
+.bd-nav svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bd-nav a:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.bd-nav a.active {
+  background: color-mix(in srgb, var(--bd-green) 10%, transparent);
+  color: var(--bd-green-text);
+}
+
+.bd-sidebar-foot {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.bd-env {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0 0.5rem;
+}
+
+.bd-env-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+/* The environment pill: a native select with a dot and a chevron. */
+.bd-env-select {
+  --bd-env-color: var(--bd-green);
+  position: relative;
+  display: block;
+}
+
+.bd-env-select::before,
+.bd-env-select::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  pointer-events: none;
+}
+
+.bd-env-select::before {
+  left: 0.75rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border-radius: 50%;
+  background: var(--bd-env-color);
+}
+
+.bd-env-select::after {
+  right: 0.75rem;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-top: -0.3rem;
+  border-right: 1.5px solid var(--muted-foreground);
+  border-bottom: 1.5px solid var(--muted-foreground);
+  transform: rotate(45deg);
+}
+
+.bd-env-select select {
+  width: 100%;
+  padding: 0.4375rem 2rem 0.4375rem 1.625rem;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  text-transform: capitalize;
+  appearance: none;
+  cursor: pointer;
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-env-select select:focus-visible {
+  outline: none;
+  border-color: var(--bd-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-green) 30%, transparent);
+}
+
+[data-live] .bd-env-select {
+  --bd-env-color: var(--bd-live);
+}
+
+[data-live] .bd-env-select select {
+  border-color: color-mix(in srgb, var(--bd-live) 55%, transparent);
+  background: var(--bd-live-soft);
+  color: var(--bd-live);
+}
+
+.bd-user {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0.5rem;
+}
+
+.bd-user-id {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bd-avatar {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bd-green) 15%, transparent);
+  color: var(--bd-green-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.bd-user .jn-badge {
+  margin-left: auto;
+  text-transform: capitalize;
+}
+
+/* The content column. Production gets a band, like a test-mode band. */
+.bd-content {
+  min-width: 0;
+}
+
+.bd-live-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.25rem 1rem;
+  border-bottom: 2px solid var(--bd-live);
+  background: var(--bd-live-soft);
+  color: var(--bd-live);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.bd-main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 2rem 2.5rem 4rem;
+}
+
+/* Page and section headers. */
+.bd-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+h1,
+h2 {
+  margin: 0;
+  color: var(--foreground);
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h1.bd-mono {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.bd-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.25rem 0 0;
+  color: var(--muted-foreground);
+}
+
+.bd-back {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.bd-back:hover {
+  color: var(--foreground);
+}
+
+.bd-section {
+  margin-top: 2.5rem;
+}
+
+.bd-section-header {
+  margin-bottom: 0.75rem;
+}
+
+.bd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.bd-search {
+  max-width: 22rem;
+  background: var(--background);
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-reason {
+  max-width: 32rem;
+  margin-bottom: 1rem;
+  background: var(--background);
+}
+
+/* Cards. */
+.bd-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card, var(--background));
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-card-padded {
+  padding: 1.5rem;
+}
+
+.bd-card-header {
+  margin: -1.5rem -1.5rem 1.5rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-card + .bd-card {
+  margin-top: 1.5rem;
+}
+
+.bd-narrow {
+  max-width: 36rem;
+}
+
+.jn-alert {
+  margin-bottom: 1rem;
+  box-shadow: var(--bd-shadow);
+}
+
+/* Tables sit in a card, with a quiet header and a hover row. */
+.bd-card .jn-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-card .jn-table-head {
+  height: 2.25rem;
+  padding-inline: 1rem;
+  background: var(--bd-canvas);
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bd-card .jn-table-header tr {
+  border-color: var(--border);
+}
+
+.bd-card .jn-table-row {
+  border-color: var(--border);
+}
+
+.bd-card .jn-table-body .jn-table-row:hover {
+  background: color-mix(in srgb, var(--bd-canvas) 70%, transparent);
+}
+
+.bd-card .jn-table-cell {
+  height: 3rem;
+  padding: 0.5rem 1rem;
+}
+
+.bd-card .jn-table-cell .jn-badge + .jn-badge {
+  margin-left: 0.25rem;
+}
+
+.bd-card .jn-table-cell.bd-wrap {
+  min-width: 12rem;
+  white-space: normal;
+}
+
+.bd-card .jn-table-container {
+  border-radius: var(--radius);
+}
+
+.bd-flag-key {
+  color: var(--foreground);
+  font-family: var(--bd-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bd-flag-key:hover {
+  color: var(--bd-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Status pills with a coloured dot. */
+.bd-state {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.125rem 0.625rem 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.bd-state::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bd-dot, currentColor);
+}
+
+.bd-state-on {
+  --bd-dot: var(--bd-green);
+  background: color-mix(in srgb, var(--bd-green) 12%, transparent);
+  color: var(--bd-green-text);
+}
+
+.bd-state-partial {
+  --bd-dot: var(--bd-amber);
+  background: color-mix(in srgb, var(--bd-amber) 13%, transparent);
+  color: var(--bd-amber-text);
+}
+
+.bd-state-off {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+/* Forms. */
+.fw-label {
+  font-size: 0.8125rem;
+}
+
+.fw-input,
+.fw-textarea,
+.fw-select {
+  padding: 0.5rem 0.75rem;
+  box-shadow: var(--bd-shadow);
+}
+
+.fw-textarea {
+  min-height: 4.5rem;
+}
+
+.fw-button--submit {
+  justify-self: start;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  box-shadow: var(--bd-shadow);
+}
+
+.fw-button--submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fw-accent) 88%, black);
+}
+
+.bd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.bd-actions .jn-input {
+  flex: 1 1 16rem;
+  width: auto;
+}
+
+.bd-json {
+  overflow-x: auto;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  font-family: var(--bd-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+/* Empty states. */
+.bd-empty {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.bd-empty-state {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.bd-empty-state .bd-empty {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.bd-empty-hint {
+  margin: 0 0 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.bd-empty-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.625rem;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bd-green) 12%, transparent);
+  fill: none;
+  stroke: var(--bd-green);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Approvals. */
+.bd-approvals {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-approvals .bd-card + .bd-card {
+  margin-top: 0;
+}
+
+.bd-approvals p {
+  margin: 0 0 0.75rem;
+}
+
+.bd-approvals p:last-child,
+.bd-approvals .bd-actions {
+  margin-bottom: 0;
+}
+
+.bd-approval-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.9375rem;
+}
+
+/* Narrow screens: the sidebar becomes a top bar. */
+@media (max-width: 48rem) {
+  .bd-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .bd-sidebar {
+    position: static;
+    flex-flow: row wrap;
+    gap: 0.5rem;
+    align-items: center;
+    height: auto;
+    padding: 0.625rem 1rem 0.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bd-brand {
+    padding: 0;
+  }
+
+  .bd-sidebar-foot {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .bd-env {
+    padding: 0;
+  }
+
+  .bd-env-select select {
+    width: auto;
+    box-shadow: none;
+  }
+
+  .bd-env-label,
+  .bd-user-id {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bd-user {
+    padding: 0;
+  }
+
+  .bd-nav {
+    flex-direction: row;
+    order: 3;
+    width: 100%;
+  }
+
+  .bd-nav a {
+    padding: 0.375rem 0.625rem;
+  }
+
+  .bd-main {
+    padding: 1.25rem 1rem 3rem;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  .bd-search {
+    max-width: none;
+  }
+
+  .bd-card-padded {
+    padding: 1.25rem;
+  }
+
+  .bd-card-header {
+    margin: -1.25rem -1.25rem 1.25rem;
+    padding: 1rem 1.25rem;
+  }
+}

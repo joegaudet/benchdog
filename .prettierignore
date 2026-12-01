@@ -1,0 +1,12 @@
+dist/
+declarations/
+test-apps/*/tmp/
+pnpm-lock.yaml
+.changeset/*.md
+coverage/
+.claude/
+ruby/
+python/
+spec/vectors/
+packages/prisma/tests/.generated/
+packages/admin-api/src/validators.js

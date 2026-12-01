@@ -18,21 +18,21 @@ the work. When it is down, the bench is clear. That is a feature flag.
 - PyPI: `benchdog`, `benchdog-django`, `benchdog-fastapi`, `benchdog-celery` (free, checked
   2026-12-01). `django-benchdog` is also free.
 - Baselines (proposed, Joe approves in Phase 0): Node 22.12+, Ember 6+ with Embroider + Vite and
-  `.gts`, Ruby 3.2+ and Rails 7.1+, Python 3.11+ and Django 4.2 LTS+.
+  `.gts`, Ruby 3.3+ and Rails 7.1+, Python 3.11+ and Django 4.2 LTS+.
 
 ## Examples that this plan follows
 
-| Example                      | Where                                                     | What Benchdog takes from it                                                                                                                  |
-| ---------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Flipper                      | `github.com/flippercloud/flipper`                         | The gate model, the adapter and cache layers, the UI mounted by the host, the HTTP API shape, and the CRC32 bucket function. Ideas only.     |
-| django-waffle                | `github.com/django-waffle/django-waffle`                  | Flags, switches and samples, template tags, and test overrides on the Django side.                                                          |
-| OpenFeature                  | `openfeature.dev`                                         | Value types (boolean, string, number, object), evaluation context, evaluation details and reasons, the provider interface.                   |
-| Unleash, LaunchDarkly        | their public docs                                         | Environments, segments, prerequisites, scheduled changes, approvals, streaming, stale-flag reports.                                          |
-| Switchyard                   | `~/dev/switchyard`                                        | The repo template (pnpm workspace, changesets, `ci.yml`, `pages.yml`, `release.yml`, `docs/site`, `docs-app`, `packages/skills`).            |
-| Jig                          | `~/dev/jig`, `JIG_PLAN.md`                                | The plan shape, and the Jig panel API for the Benchdog panel.                                                                                |
-| Formwright, Joinery          | `~/dev/sy-formwright`, `~/dev/sy-joinery`                 | Site layout and type. Joinery builds the dashboard shell. Formwright builds the dashboard forms.                                             |
-| harnessed                    | `~/dev/harnessed`                                         | Harnesses for the dashboard and the Ember components, so tests read the same in QUnit, Playwright and Jig.                                    |
-| Workbench site               | `~/dev/wt-site-workbench`                                 | The tool card, the fit diagram, `_tests/tools.mjs` and the release gates (links, Lighthouse, screenshots).                                   |
+| Example               | Where                                     | What Benchdog takes from it                                                                                                              |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Flipper               | `github.com/flippercloud/flipper`         | The gate model, the adapter and cache layers, the UI mounted by the host, the HTTP API shape, and the CRC32 bucket function. Ideas only. |
+| django-waffle         | `github.com/django-waffle/django-waffle`  | Flags, switches and samples, template tags, and test overrides on the Django side.                                                       |
+| OpenFeature           | `openfeature.dev`                         | Value types (boolean, string, number, object), evaluation context, evaluation details and reasons, the provider interface.               |
+| Unleash, LaunchDarkly | their public docs                         | Environments, segments, prerequisites, scheduled changes, approvals, streaming, stale-flag reports.                                      |
+| Switchyard            | `~/dev/switchyard`                        | The repo template (pnpm workspace, changesets, `ci.yml`, `pages.yml`, `release.yml`, `docs/site`, `docs-app`, `packages/skills`).        |
+| Jig                   | `~/dev/jig`, `JIG_PLAN.md`                | The plan shape, and the Jig panel API for the Benchdog panel.                                                                            |
+| Formwright, Joinery   | `~/dev/sy-formwright`, `~/dev/sy-joinery` | Site layout and type. Joinery builds the dashboard shell. Formwright builds the dashboard forms.                                         |
+| harnessed             | `~/dev/harnessed`                         | Harnesses for the dashboard and the Ember components, so tests read the same in QUnit, Playwright and Jig.                               |
+| Workbench site        | `~/dev/wt-site-workbench`                 | The tool card, the fit diagram, `_tests/tools.mjs` and the release gates (links, Lighthouse, screenshots).                               |
 
 ## Decisions (from the 20-question intake, 2026-12-01)
 
@@ -131,11 +131,11 @@ set of capabilities:
 
 Three Flipper features are separate. Do not mix them:
 
-| Feature            | What it does                                                             | Package                      |
-| ------------------ | ------------------------------------------------------------------------ | ---------------------------- |
-| Flipper backend    | Benchdog reads and writes Flipper's tables or Flipper Cloud.             | `benchdog-flipper` (gem), TS |
-| Flipper importer   | A one-time copy of Flipper data into the Benchdog store.                 | `benchdog` CLI               |
-| Flipper API compat | Benchdog serves the Flipper HTTP API, so Flipper clients can connect.    | admin API, each host         |
+| Feature            | What it does                                                          | Package                      |
+| ------------------ | --------------------------------------------------------------------- | ---------------------------- |
+| Flipper backend    | Benchdog reads and writes Flipper's tables or Flipper Cloud.          | `benchdog-flipper` (gem), TS |
+| Flipper importer   | A one-time copy of Flipper data into the Benchdog store.              | `benchdog` CLI               |
+| Flipper API compat | Benchdog serves the Flipper HTTP API, so Flipper clients can connect. | admin API, each host         |
 
 ### Conformance (three suites)
 
@@ -221,7 +221,7 @@ conformance suites.
   tools (RuboCop, Sorbet or Steep, RSpec; Ruff, mypy, pytest).
 - CI matrix: Node, Ruby, Python, and Postgres, MySQL, SQLite and Redis services.
 - Decided 2026-12-01:
-  - Baselines: as in the header (Node 22.12+, Ember 6+, Ruby 3.2+ / Rails 7.1+, Python 3.11+ /
+  - Baselines: as in the header (Node 22.12+, Ember 6+, Ruby 3.3+ / Rails 7.1+, Python 3.11+ /
     Django 4.2 LTS+).
   - Accent: green `#15803d`, dark-mode tint `#4ade80`, with the family amber. No sibling uses
     green. (Brass `#b45309` is the Joinery tint.)
@@ -237,26 +237,76 @@ conformance suites.
 - Vectors: bucket function (with Flipper's own results), evaluation, audit chain.
 - `openapi.yaml` for the admin and client API.
 
+Done in `feature/joe/spec-vectors` (2026-12-01):
+
+- Expressions use the Flipper expression JSON format, with one Benchdog extension (`Segment`).
+  A writer refuses an empty `All` or `Any`, as Flipper 1.5 does.
+- Percentage gates use Flipper's float comparison (`bucket < pct * 1000`) with no rounding.
+- `spec/tools/flipper-oracle.rb` checks the Flipper-compatible vectors against Flipper 1.5.1.
+  All 55 such cases agree. `spec/tools/audit-vectors.py` makes the audit vectors.
+- The spec version is 1.
+
 ### Phase 2: TypeScript core
 
 - Evaluator that passes all vectors. Memory store. Store, cache and sync interfaces.
 - Typed flag declarations (`defineFlags`) so `enabled('nme')` is a type error.
 - Shared store-adapter test suite.
 
+Done in `feature/joe/ts-core` (2026-12-01):
+
+- `evaluate`, the expression functions, `bucket` and the audit chain pass all vectors.
+- `createBenchdog` keeps a snapshot of one environment and evaluates without I/O. A
+  `ChangeFeed` or a poll interval loads it again.
+- `FlagStore.write` applies a change and appends its audit entry in one step.
+- A flag that serves a variation that it does not have gives `INVALID_FLAG` (spec change, same
+  spec version, because version 1 is not released).
+
 ### Phase 3: Prisma store and cache
 
 - Prisma adapter, tested on Postgres, MySQL and SQLite.
 - Memory cache and Redis cache, with Redis pub/sub invalidation.
+
+Done in `feature/joe/prisma-redis` (2026-12-01):
+
+- `packages/store-tests` is the shared store contract (9 tests). `MemoryStore`, `PrismaStore`
+  (SQLite, PostgreSQL, MySQL) and `cachedStore` (ioredis, node-redis) pass it.
+- `PrismaStore` ships its models as Prisma schema files that an app copies into its schema
+  folder. The audit primary key `(environment, seq)` serializes writers; the loser tries again.
+- `cachedStore` keeps the flag set in Redis with a random token for each write, so a slow reader
+  or two writes out of order cannot make other processes use an old set.
+- `pnpm test` needs no database. `pnpm test:databases` and the CI databases job run the
+  contract on real PostgreSQL, MySQL and Redis.
+- Prisma 7 refuses `db push --accept-data-loss` from an AI agent. The tests do not use that flag:
+  each run makes its tables in an empty database.
 
 ### Phase 4: Admin API and Express
 
 - `admin-api` handlers, roles from a host hook, the audit writer (with the hash chain).
 - Express middleware. The contract suite runs against it.
 
+Done in `feature/joe/admin-api` (2026-12-01):
+
+- `packages/api-tests` is the HTTP contract (23 tests) with a fixed fixture of users, roles and
+  environments. It uses only `fetch`, so a Rails or Django test server can run it too.
+- `@benchdog-ts/admin-api` is one Fetch handler. Its validators are compiled from the spec at
+  build time (no `new Function`, for edge runtimes); a test fails if they drift from the spec.
+- `@benchdog-ts/express` passes the contract on plain Express and after `express.json()`.
+- Approvals (`202` on a protected environment) come in Phase 8.
+
 ### Phase 5: Ember and vanilla client
 
 - Vanilla client: payload in the page or from the endpoint, SSE updates.
 - `@benchdog-ts/ember`: service, helpers, `<Flag>`, route guards, test helpers.
+
+Done in `feature/joe/ember-client` (2026-12-01):
+
+- `@benchdog-ts/client`: payload from the page or `GET /client`, live updates on `GET /stream`,
+  overrides (optionally in `localStorage`).
+- `@benchdog-ts/ember`: the `benchdog` service (re-exported into the app), `enabled` and
+  `flagValue` helpers, `<Flag>`, `requireFlag`, `<BenchdogToolbar />` (the dev override toolbar
+  moved here from Phase 6), and `test-support`.
+- `test-apps/ember` runs the QUnit tests in headless Chrome. The root ESLint config does not lint
+  `.gts` or the Ember packages yet; `ember-tsc` type-checks them. Lint for them is an open item.
 
 ### Phase 6: Dashboard
 
@@ -265,11 +315,42 @@ conformance suites.
 - Dev override toolbar for Ember apps.
 - harnessed harnesses for the dashboard and for `<Flag>`. Dashboard tests use them.
 
+Done in `feature/joe/dashboard` (2026-12-01):
+
+- `apps/dashboard` (Joinery components, Formwright forms) builds into `@benchdog-ts/dashboard`:
+  static files with relative paths and hash routes, so any host can mount them.
+- Pages: flags by environment with search, the gate form, kill switch, promotion, the flag's
+  history, a new-flag form, and the audit log with chain verification. Roles hide or disable
+  what a user cannot do.
+- The tests run the real admin API handler on a `MemoryStore` inside the browser (13 tests).
+  `pnpm dashboard:demo` serves the dashboard on Express with seeded flags.
+- Open items: variations, rules and schedules show as JSON and are not editable yet; harnessed
+  harnesses for the dashboard; Switchyard is not used yet (the approval flow in Phase 8 is the
+  first machine).
+
+Done in `feature/joe/dashboard-design` (2026-12-01):
+
+- The dashboard has a new design in the style of the Stripe Dashboard: a sidebar with icons, cards
+  on a grey page, status pills with a dot, and an orange band and pill for production. On a phone
+  the sidebar becomes a top bar.
+- Formwright uses the brand green also in dark mode, and its fields have a focus ring.
+- The green and amber text in light mode uses darker colours, for WCAG AA contrast.
+
 ### Phase 7: Site, guide, first release (0.1, TypeScript slice)
 
 - `docs/site` landing page and `docs-app` guide (see Marketing site and guide).
 - Workbench card with status `bench`.
 - Release with the `oss-release` skill.
+
+Done in `feature/joe/site-guide` (2026-12-01):
+
+- The landing page embeds the live demo: the built dashboard in demo mode
+  (`<meta name="benchdog-api" content="demo:memory">`) runs the real admin API on a store in
+  memory in the browser. `scripts/build-site.mjs` builds `_site/` for Pages.
+- The guide is one static page (`docs/site/guide/`) for the TypeScript slice. Change from the
+  plan: a `docs-app` guide with live examples waits until the API is stable; the static page is
+  enough before 0.1.
+- The first release and the Workbench card wait for Joe (see Risks).
 
 ### Phase 8: Lifecycle
 
@@ -279,15 +360,45 @@ conformance suites.
 - Stale flags: last-evaluated data (sampled, written in batches), dashboard report,
   `benchdog refs` CLI that finds flag keys in code.
 
+Done in `feature/joe/lifecycle` (2026-12-01):
+
+- Schedules: `applyDueSchedules` writes due steps with a `schedule.apply` entry (the evaluator
+  already applies them at read time, so no result changes); `startScheduler` for Node;
+  `POST /cron/schedules` with a secret for serverless.
+- Approvals: in a protected environment a change answers `202` and waits; a second person with
+  the approver role approves (`approval.approve` in the audit log) or rejects it. The kill switch
+  never waits. `ApprovalStore` with a memory version; the database versions come with the stores.
+  Change from the plan: the server uses a small state check, not a Switchyard machine.
+- Prerequisites: the API refuses a prerequisite on a missing flag or variation.
+- Stale flags: the client counts evaluations in memory and writes them to a `UsageStore` at an
+  interval; `GET /usage` and the dashboard show the last use and mark stale flags.
+- `@benchdog-ts/cli`: `benchdog refs` and `benchdog audit-verify`.
+- The dashboard has an Approvals page and shows "sent for approval".
+
 ### Phase 9: Audit extras
 
 - `benchdog audit verify`, webhooks (signed), Slack and Teams, CSV and JSON export, log sinks
   (Datadog, S3, a generic HTTP sink).
 
+Done in `feature/joe/audit-sinks` (2026-12-01):
+
+- `withAuditSinks(store, sinks)` sends each new entry to each sink after the write; a failing
+  sink reports to `onError` and never fails the write.
+- Sinks: `webhookSink` (HMAC-SHA256 signature, `verifyWebhookSignature` for receivers),
+  `slackSink`, `teamsSink`, `httpSink` (Datadog, an S3 gateway, any JSON endpoint).
+- `GET /audit/export?format=csv|json` and `auditCsv`.
+
 ### Phase 10: Release pipeline for gems and wheels
 
 - Extend the `oss-release` skill (`~/.claude/skills/oss-release`) for RubyGems and PyPI trusted
   publishing. One `release.sh` command still releases all three registries.
+
+Done in `feature/joe/ruby-python-cores` (2026-12-01), the first part of Phases 11 and 12:
+
+- The Ruby gem and the Python package evaluate flags, compute buckets and check the audit chain.
+  Each passes every shared vector (Ruby 180 examples, Python 177 tests), with Steep and strict
+  mypy and no suppression comments. The three cores now give the same answers.
+- Python needs care: `True == 1`, so each number check excludes `bool`.
 
 ### Phase 11: Ruby and Rails
 
@@ -296,6 +407,9 @@ conformance suites.
   concern for the actor, ActiveJob worker, generators for migrations.
 - `benchdog-sidekiq`. `benchdog-flipper`: backend, importer, and Flipper API compat.
 - The contract suite runs against a Rails test app.
+- Multi-database support (Flipper Pro parity): the ActiveRecord store takes an explicit writing
+  and reading connection (`connects_to`), works with read replicas and the `DatabaseSelector`
+  middleware, and reads its own writes after a change in the same request.
 
 ### Phase 12: Python and Django
 
@@ -309,6 +423,13 @@ conformance suites.
 
 - Fastify, Hono, NestJS (module, service, guard decorator), Next.js (route handlers, server
   components), Remix. One PR for each.
+
+Done in `feature/joe/ts-hosts` (2026-12-01):
+
+- `@benchdog-ts/hono`, `fastify`, `next`, `remix` and `nestjs`. Each passes the full HTTP
+  contract (33 tests), with the fixture shared from `api-tests/fixture`.
+- NestJS: `useBenchdog(app, path, options)` mounts the Express middleware. A route guard needs
+  legacy decorators; the core packages use none, so it waits for a request from a Nest user.
 
 ### Phase 14: More stores
 
@@ -324,6 +445,59 @@ conformance suites.
 ### Phase 16: More front ends
 
 - React, Vue and Svelte packages. OpenFeature web provider. Jig panel.
+
+Done in `feature/joe/frontends` (2026-12-01):
+
+- `@benchdog-ts/react` (provider and hooks on `useSyncExternalStore`), `@benchdog-ts/vue`
+  (`createBenchdogPlugin` and composables), `@benchdog-ts/svelte` (stores). Each keeps the app's
+  flag types.
+- `@benchdog-ts/openfeature`: the server provider (from a client snapshot) and the web provider
+  (from the payload), tested with the real OpenFeature SDKs. This takes the TypeScript part of
+  Phase 17's OpenFeature work.
+- The Jig panel waits until Jig has a public panel API.
+
+### Phase 16b: Flipper Pro parity
+
+Each feature on https://www.flippercloud.io/docs/pro/features that Benchdog did not have
+(checked 2026-12-01). The audit log, the self-hosted dashboard and Slack notices were already
+done. Multi-database support is in Phase 11.
+
+- **Feature owners.** An optional `owner` string on a flag (a team, a person or an email). The
+  spec, the schema and the TS type get the field. It has no effect on evaluation, so the Ruby and
+  Python cores need only a vector that shows that. The dashboard shows the owner in the flag list,
+  filters by owner, and edits it on the flag page and the new-flag form.
+- **Group preload (large actor sets).** The evaluation context gets an optional `memberOf`
+  array: the names of the groups that the actor is a member of. (It is not called `groups`,
+  because `groups` is already the registry of predicates.) When `memberOf` is present, the group
+  gate uses only that list and does not call the registered predicates (SPEC section 5.5). The
+  vectors fix these cases: in the list but the predicate is false → on; predicate true but not in
+  the list → off; an empty list → off; a list but no actor → off (the group gate needs an actor).
+  These vectors have `"flipper": false`, so the Flipper oracle skips them. New vectors and all
+  three cores change in the same PR. The TS client gets `client.groupsFor(actor)`, which runs
+  each registered predicate once, so an app can compute the memberships once for each request.
+  `spec/VERSION` stays at 1: nothing is published yet, and the field is optional.
+- **Call sites.** `benchdog refs` gets `--json` output and repeatable `--path` options (the search
+  paths). The admin API takes a `references` option (an array or an async function) and serves
+  `GET /references`. The dashboard shows the references on the flag page, with deep links for
+  VS Code, Cursor, Zed, RubyMine, WebStorm and Sublime Text. Each viewer selects the editor; the
+  browser keeps the choice.
+- **Rule editor (Expressions UI).** A visual editor in the dashboard for `gates.expression`, the
+  targeting rules and the segments: conditions (property, operator, value), `All` and `Any`
+  groups that can nest, segment references and percentage-of-actors conditions. An expression
+  that the editor cannot show opens in a JSON editor, so no data is lost. A segments page lists,
+  edits and deletes segments.
+- **Site and guide.** The landing page and the guide describe the four features. The comparison
+  shows Flipper Pro parity.
+
+Owners need no migration: the stores keep each flag as JSON. An owner change is a flag update, so
+it writes an audit entry. The deep links need an absolute path, so each viewer also sets the root
+of their local checkout in the dashboard. In production the source is usually not on the server,
+so the main way to supply references is `benchdog refs --json` at build time. The segment delete
+already refuses a segment that a flag uses (`409`).
+
+Four stacked PRs: (1) spec change: owners and `memberOf`, with vectors, the three cores, the
+schema, the validators and the owner in the dashboard; (2) call sites: CLI, API route, contract,
+dashboard; (3) rule editor and segments page; (4) site and guide.
 
 ### Phase 17: Foreign backends and OpenFeature
 

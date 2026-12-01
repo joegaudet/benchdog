@@ -1,0 +1,123 @@
+module Benchdog
+  VERSION: String
+  SPEC_VERSION: String
+
+  type json = untyped
+  type json_hash = Hash[String, json]
+  type decision = { variation: String?, reason: String, gate: String?, rule_id: String?, error_code: String? }
+
+  BOOLEAN_VARIATIONS: Array[json_hash]
+
+  def self.bucket: (untyped text) -> Integer
+  def self.evaluate: (json_hash flag_set, String key, json_hash context, json default, ?Hash[Symbol, untyped] options) -> Result
+  def self.check: (json_hash? flag, String? expected_type) -> String?
+  def self.variation_value: (json_hash flag, String? key) -> json
+  def self.apply_schedule: (json_hash flag, Numeric now) -> json_hash
+  def self.due_steps: (json_hash flag, Numeric now) -> Array[json_hash]
+  def self.apply_step: (json_hash flag, json_hash set) -> json_hash
+
+  class InvalidFlag < StandardError
+  end
+
+  class Result
+    attr_reader value: json
+    attr_reader variation: String?
+    attr_reader reason: String
+    attr_reader gate: String?
+    attr_reader rule_id: String?
+    attr_reader error_code: String?
+    def initialize: (json value, Hash[Symbol, untyped] decision) -> void
+    def self.error: (json default, String code) -> Result
+    def to_h: () -> json_hash
+  end
+
+  class Evaluator
+    STEPS: Array[Symbol]
+    @set: json_hash
+    @actor: json_hash?
+    @now: Numeric
+    @random: Numeric
+    @groups: Hash[String, ^(json_hash) -> untyped]
+    @flag: json_hash
+    @visiting: Array[String]
+
+    def initialize: (json_hash flag_set, json_hash context, Hash[Symbol, untyped] options) -> void
+    def inner: (json_hash flag, Array[String] visiting) -> Hash[Symbol, untyped]
+
+    private
+
+    def start_time: (json_hash context, (^() -> Numeric)? clock) -> Numeric
+    def gates: () -> json_hash
+    def off: () -> String
+    def on: () -> String
+    def decide: (String variation, String reason, String gate, ?String? rule_id) -> Hash[Symbol, untyped]
+    def truthy?: (json expression) -> bool
+    def kill_switch: () -> Hash[Symbol, untyped]?
+    def prerequisites: () -> Hash[Symbol, untyped]?
+    def met?: (json_hash pre) -> bool
+    def boolean_gate: () -> Hash[Symbol, untyped]?
+    def actor_gate: () -> Hash[Symbol, untyped]?
+    def group_gate: () -> Hash[Symbol, untyped]?
+    def expression_gate: () -> Hash[Symbol, untyped]?
+    def rules: () -> Hash[Symbol, untyped]?
+    def percentage_of_actors: () -> Hash[Symbol, untyped]?
+    def percentage_of_time: () -> Hash[Symbol, untyped]?
+    def fallthrough: () -> Hash[Symbol, untyped]
+    def serve: (json_hash target, String gate, String? rule_id) -> Hash[Symbol, untyped]
+    def rollout: (Array[json_hash] items, String salt, json_hash actor) -> String
+  end
+
+  module Values
+    class TimeValue
+      attr_reader seconds: Numeric
+      def initialize: (Numeric seconds) -> void
+    end
+
+    DECIMAL: Regexp
+
+    def self?.to_number: (json value) -> Numeric?
+    def self?.to_time: (json value) -> TimeValue?
+    def self?.string_of: (json value) -> String
+  end
+
+  module Expression
+    TimeValue: singleton(Values::TimeValue)
+    TRUTHY_BOOLEANS: Array[json]
+
+    class Scope
+      attr_reader flag_key: String
+      attr_reader actor: json_hash?
+      attr_reader now: Numeric
+      attr_reader segments: json_hash
+      def initialize: (String flag_key, json_hash? actor, Numeric now, json_hash segments) -> void
+    end
+
+    type function = ^(Array[json] args, Scope scope, Array[String] visiting) -> json
+
+    FUNCTIONS: Hash[String, [Integer?, function]]
+
+    def self?.truthy?: (json value) -> bool
+    def self?.evaluate: (json expression, Scope scope) -> json
+    def self?.run: (json expression, Scope scope, Array[String] visiting) -> json
+    def self?.call: (String name, Array[json] args, Scope scope, Array[String] visiting) -> json
+    def self?.number?: (json value) -> bool
+    def self?.equal?: (json left, json right) -> bool
+    def self?.time_equal?: (json left, json right) -> bool
+    def self?.compare: (json left, json right) -> Integer?
+    def self?.ordered: (Array[json] args) { (Integer diff) -> bool } -> bool
+    def self?.property: (Scope scope, String name) -> json
+    def self?.in_percentage?: (Scope scope, json text, json pct) -> bool
+    def self?.segment: (Scope scope, String name, Array[String] visiting) -> json
+  end
+
+  module Audit
+    GENESIS_HASH: String
+
+    def self?.canonical_json: (json value) -> String
+    def self?.canonical_object: (json_hash hash) -> String
+    def self?.canonical_float: (Float value) -> String
+    def self?.hash_entry: (json_hash entry) -> String
+    def self?.verify_chain: (Array[json_hash] entries) -> json_hash
+    def self?.entry_error: (json_hash entry, Integer index, String prev) -> String?
+  end
+end

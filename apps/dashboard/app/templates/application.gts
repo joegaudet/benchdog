@@ -1,0 +1,74 @@
+import Component from '@glimmer/component'
+import { service } from '@ember/service'
+import { on } from '@ember/modifier'
+import { LinkTo } from '@ember/routing'
+import { Badge } from '@ember-joinery/ember'
+import type RouterService from '@ember/routing/router-service'
+
+import type SessionService from '../services/session.ts'
+
+export default class Application extends Component {
+  @service declare session: SessionService
+  @service declare router: RouterService
+
+  switchEnvironment = (event: Event) => {
+    this.session.environment = (event.target as HTMLSelectElement).value
+    void this.router.refresh()
+  }
+
+  /** Production, or an environment that needs approvals: the shell marks it, so no one edits it by accident. */
+  get isLive() {
+    return this.session.current?.protected === true || /^prod/.test(this.session.environment)
+  }
+
+  <template>
+    <div class="bd-shell" data-live={{if this.isLive "true"}}>
+      <aside class="bd-sidebar">
+        <a class="bd-brand" href="#/"><img src="./favicon.svg" alt="" width="28" height="28" />Benchdog</a>
+        <nav class="bd-nav" aria-label="Main">
+          <LinkTo @route="index">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3m0 1h9l-1.5 3L13 10H4" /></svg>
+            Flags
+          </LinkTo>
+          <LinkTo @route="approvals">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5Z" /><path d="m7 10 2 2 4-4" /></svg>
+            Approvals
+          </LinkTo>
+          <LinkTo @route="audit">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z" /><path d="M8 9h5M8 12h5M8 15h3" /></svg>
+            Audit log
+          </LinkTo>
+        </nav>
+        <div class="bd-sidebar-foot">
+          <label class="bd-env">
+            <span class="bd-env-label">Environment</span>
+            <span class="bd-env-select">
+              <select data-test-environment {{on "change" this.switchEnvironment}}>
+                {{#each this.session.environments as |e|}}
+                  <option value={{e.name}} selected={{if (eq e.name this.session.environment) true}}>{{e.name}}</option>
+                {{/each}}
+              </select>
+            </span>
+          </label>
+          <span class="bd-user" data-test-user>
+            <span class="bd-avatar" aria-hidden="true">{{initial this.session.me.user.id}}</span>
+            <span class="bd-user-id">{{this.session.me.user.id}}</span>
+            <Badge @variant="secondary">{{this.session.currentRole}}</Badge>
+          </span>
+        </div>
+      </aside>
+      <div class="bd-content">
+        {{#if this.isLive}}
+          <div class="bd-live-banner">{{this.session.environment}}</div>
+        {{/if}}
+        <main class="bd-main">{{outlet}}</main>
+      </div>
+    </div>
+  </template>
+}
+
+function eq(a: unknown, b: unknown) {
+  return a === b
+}
+
+const initial = (id: string | undefined) => (id ?? '?').charAt(0).toUpperCase()

@@ -1,0 +1,193 @@
+/* Additions on top of Pico; everything else is its defaults. */
+
+/* Brand palette, shared with logo.svg. */
+:root {
+  --brand-green: #15803d;
+  --brand-green-dark: #166534;
+  --brand-green-light: #4ade80;
+  --brand-green-lighter: #86efac;
+  --brand-amber: #f59e0b;
+  /* Amber-700: the brand amber is too light for small text on white. */
+  --eyebrow-color: #a16207;
+  --pico-font-family-sans-serif:
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --space-gutter: clamp(1rem, 4vw, 2rem);
+  --space-section: clamp(3rem, 8vw, 6rem);
+  --measure: 42rem;
+}
+
+/* Same selectors as Pico so these win by source order. Light values, and the values that both
+   themes share. */
+:root:not([data-theme='dark']),
+[data-theme='light'] {
+  --pico-primary: var(--brand-green);
+  --pico-primary-background: var(--brand-green);
+  --pico-primary-border: var(--brand-green);
+  --pico-primary-underline: rgb(21 128 61 / 0.5);
+  --pico-primary-hover: var(--brand-green-dark);
+  --pico-primary-hover-background: var(--brand-green-dark);
+  --pico-primary-hover-border: var(--brand-green-dark);
+  --pico-primary-hover-underline: var(--brand-green-dark);
+  --pico-primary-focus: rgb(21 128 61 / 0.4);
+  --pico-primary-inverse: #fff;
+  --pico-text-selection-color: rgb(21 128 61 / 0.25);
+}
+
+@media only screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --pico-primary: var(--brand-green-light);
+    --pico-primary-underline: rgb(74 222 128 / 0.5);
+    --pico-primary-hover: var(--brand-green-lighter);
+    --pico-primary-hover-underline: var(--brand-green-lighter);
+    --pico-primary-focus: rgb(74 222 128 / 0.4);
+    --pico-text-selection-color: rgb(74 222 128 / 0.3);
+    --eyebrow-color: var(--brand-amber);
+  }
+}
+
+.container {
+  max-width: calc(1100px + 2 * var(--space-gutter));
+  padding-inline: var(--space-gutter);
+}
+
+.eyebrow {
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--eyebrow-color);
+}
+
+.hero {
+  padding-block: var(--space-section);
+}
+
+.hero-mark {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.hero-mark img {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.hero-mark h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 7vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.hero p {
+  max-width: var(--measure);
+}
+
+.lede {
+  font-size: 1.2rem;
+}
+
+.status {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--pico-primary);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--pico-primary);
+}
+
+.features {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  padding-bottom: var(--space-section);
+}
+
+.features article {
+  margin: 0;
+}
+
+.features h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.05rem;
+}
+
+.features p {
+  margin: 0;
+  color: var(--pico-muted-color);
+}
+
+footer.container {
+  padding-block: 2rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+  font-size: 0.9rem;
+  color: var(--pico-muted-color);
+}
+
+.bd-topnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  padding-block: 1rem;
+}
+
+.bd-topnav-brand {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-right: auto;
+  font-weight: 800;
+  color: inherit;
+  text-decoration: none;
+}
+
+.hero .status {
+  margin-left: 1rem;
+}
+
+.bd-demo {
+  padding-bottom: var(--space-section);
+}
+
+.bd-demo iframe {
+  width: 100%;
+  height: 42rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 0.75rem;
+  background: var(--pico-background-color);
+}
+
+.bd-code pre {
+  margin-bottom: 2rem;
+}
+
+.bd-guide {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: 1fr;
+  padding-block: 1rem var(--space-section);
+}
+
+.bd-guide section {
+  scroll-margin-top: 1rem;
+}
+
+.bd-guide main {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .bd-guide {
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+
+  .bd-guide aside nav {
+    position: sticky;
+    top: 1rem;
+  }
+}

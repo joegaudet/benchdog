@@ -1,0 +1,32 @@
+// Benchdog models for MySQL and MariaDB. Copy this file into your Prisma schema folder.
+
+model BenchdogFlag {
+  environment String @db.VarChar(191)
+  key         String @db.VarChar(191)
+  data        String @db.LongText
+
+  @@id([environment, key])
+  @@map("benchdog_flags")
+}
+
+model BenchdogSegment {
+  environment String @db.VarChar(191)
+  name        String @db.VarChar(191)
+  data        String @db.LongText
+
+  @@id([environment, name])
+  @@map("benchdog_segments")
+}
+
+model BenchdogAuditEntry {
+  environment String   @db.VarChar(191)
+  seq         Int
+  hash        String   @db.Char(64)
+  at          DateTime
+  flag        String?  @db.VarChar(191)
+  data        String   @db.LongText
+
+  @@id([environment, seq])
+  @@index([environment, flag])
+  @@map("benchdog_audit_entries")
+}

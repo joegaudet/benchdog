@@ -1,0 +1,25 @@
+node_modules/
+dist/
+declarations/
+test-apps/*/tmp/
+_site/
+*.tsbuildinfo
+.DS_Store
+.idea/
+coverage/
+tmp/
+
+# Ruby
+ruby/*/.bundle/
+ruby/*/vendor/
+ruby/*/pkg/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+python/*/dist/
+packages/prisma/tests/.generated/

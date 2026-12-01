@@ -1,0 +1,14 @@
+{
+  "name": "@benchdog-ts/store-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The contract suite that every Benchdog FlagStore must pass.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@benchdog-ts/core": "workspace:*",
+    "vitest": "*"
+  }
+}

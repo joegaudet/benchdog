@@ -1,0 +1,612 @@
+{
+  "description": "The Flipper gates on boolean flags, the kill switch, the errors, the owner (no effect) and memberOf.",
+  "groups": {
+    "admins": [
+      "user:3"
+    ]
+  },
+  "flagSet": {
+    "environment": "test",
+    "flags": {
+      "off-flag": {
+        "key": "off-flag"
+      },
+      "on-flag": {
+        "key": "on-flag",
+        "gates": {
+          "boolean": true
+        }
+      },
+      "killed": {
+        "key": "killed",
+        "enabled": false,
+        "gates": {
+          "boolean": true
+        }
+      },
+      "actors": {
+        "key": "actors",
+        "gates": {
+          "actors": [
+            "user:1",
+            "user:2"
+          ]
+        }
+      },
+      "groups": {
+        "key": "groups",
+        "gates": {
+          "groups": [
+            "admins",
+            "not-registered"
+          ]
+        }
+      },
+      "ramp": {
+        "key": "ramp",
+        "gates": {
+          "percentageOfActors": 25
+        }
+      },
+      "ramp-precise": {
+        "key": "ramp-precise",
+        "gates": {
+          "percentageOfActors": 25.756
+        }
+      },
+      "time": {
+        "key": "time",
+        "gates": {
+          "percentageOfTime": 30
+        }
+      },
+      "mixed": {
+        "key": "mixed",
+        "gates": {
+          "actors": [
+            "user:9"
+          ],
+          "groups": [
+            "admins"
+          ],
+          "percentageOfActors": 10
+        }
+      },
+      "owned": {
+        "key": "owned",
+        "owner": "team-payments@example.com",
+        "gates": {
+          "actors": [
+            "user:1"
+          ]
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "closed flag is off",
+      "flag": "off-flag",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "closed flag without an actor is off",
+      "flag": "off-flag",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "boolean gate is on without an actor",
+      "flag": "on-flag",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "STATIC",
+        "gate": "boolean"
+      }
+    },
+    {
+      "name": "kill switch wins over the boolean gate",
+      "flag": "killed",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DISABLED",
+        "gate": "disabled"
+      },
+      "flipper": false
+    },
+    {
+      "name": "listed actor is on",
+      "flag": "actors",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "actor"
+      }
+    },
+    {
+      "name": "other actor is off",
+      "flag": "actors",
+      "context": {
+        "actor": {
+          "id": "user:3"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "actor gate without an actor is off",
+      "flag": "actors",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "group member is on",
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:3"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "group"
+      }
+    },
+    {
+      "name": "non-member is off",
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "bucket 19035 is in 25%",
+      "flag": "ramp",
+      "context": {
+        "actor": {
+          "id": "user:4"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "SPLIT",
+        "gate": "percentageOfActors"
+      }
+    },
+    {
+      "name": "bucket 6402 is in 25%",
+      "flag": "ramp",
+      "context": {
+        "actor": {
+          "id": "user:10"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "SPLIT",
+        "gate": "percentageOfActors"
+      }
+    },
+    {
+      "name": "bucket 57460 is not in 25%",
+      "flag": "ramp",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "bucket 33236 is not in 25%",
+      "flag": "ramp",
+      "context": {
+        "actor": {
+          "id": "user:11"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "percentage of actors without an actor is off",
+      "flag": "ramp",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "bucket 25756 is not below 25.756 * 1000",
+      "flag": "ramp-precise",
+      "context": {
+        "actor": {
+          "id": "user:4"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "bucket 20906 is in 25.756%",
+      "flag": "ramp-precise",
+      "context": {
+        "actor": {
+          "id": "user:5"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "SPLIT",
+        "gate": "percentageOfActors"
+      }
+    },
+    {
+      "name": "bucket 30377 is not in 25.756%",
+      "flag": "ramp-precise",
+      "context": {
+        "actor": {
+          "id": "user:2"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "random 0.29 is in 30% of time",
+      "flag": "time",
+      "context": {
+        "random": 0.29
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "SPLIT",
+        "gate": "percentageOfTime"
+      }
+    },
+    {
+      "name": "random 0 is in 30% of time",
+      "flag": "time",
+      "context": {
+        "random": 0
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "SPLIT",
+        "gate": "percentageOfTime"
+      }
+    },
+    {
+      "name": "random 0.3 is not in 30% of time",
+      "flag": "time",
+      "context": {
+        "random": 0.3
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "actor gate comes before the other gates",
+      "flag": "mixed",
+      "context": {
+        "actor": {
+          "id": "user:9"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "actor"
+      }
+    },
+    {
+      "name": "group gate comes before percentage",
+      "flag": "mixed",
+      "context": {
+        "actor": {
+          "id": "user:3"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "group"
+      }
+    },
+    {
+      "name": "missing flag gives the default",
+      "flag": "nope",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": true,
+      "expect": {
+        "value": true,
+        "variation": null,
+        "reason": "ERROR",
+        "gate": null,
+        "errorCode": "FLAG_NOT_FOUND"
+      },
+      "flipper": false
+    },
+    {
+      "name": "wrong type gives the default",
+      "flag": "on-flag",
+      "context": {},
+      "default": "fallback",
+      "type": "string",
+      "expect": {
+        "value": "fallback",
+        "variation": null,
+        "reason": "ERROR",
+        "gate": null,
+        "errorCode": "TYPE_MISMATCH"
+      },
+      "flipper": false
+    },
+    {
+      "name": "right type is evaluated",
+      "flag": "on-flag",
+      "context": {},
+      "default": false,
+      "type": "boolean",
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "STATIC",
+        "gate": "boolean"
+      }
+    },
+    {
+      "name": "owner has no effect: listed actor is on",
+      "flag": "owned",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "actor"
+      }
+    },
+    {
+      "name": "owner has no effect: other actor is off",
+      "flag": "owned",
+      "context": {
+        "actor": {
+          "id": "user:2"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: a listed group is on, the predicate is not called",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "memberOf": [
+          "admins"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "group"
+      }
+    },
+    {
+      "name": "memberOf: a true predicate does not count when the group is not listed",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:3"
+        },
+        "memberOf": [
+          "beta"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: an empty list is off",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:3"
+        },
+        "memberOf": []
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: no actor is off",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "memberOf": [
+          "admins"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: a name that is not in gates.groups is off",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "memberOf": [
+          "beta"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "variation": "off",
+        "reason": "DEFAULT",
+        "gate": "fallthrough"
+      }
+    },
+    {
+      "name": "memberOf: an unregistered group in gates.groups is on",
+      "flipper": false,
+      "flag": "groups",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        },
+        "memberOf": [
+          "not-registered"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "variation": "on",
+        "reason": "TARGETING_MATCH",
+        "gate": "group"
+      }
+    }
+  ]
+}
