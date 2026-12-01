@@ -2,6 +2,7 @@ import {
   MemoryApprovalStore,
   MemoryChangeFeed,
   applyDueSchedules,
+  auditCsv,
   clientPayload,
   staleFlags,
   verifyAuditChain,
@@ -528,6 +529,29 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           .filter(e => !q.has('actor') || e.actor.id === q.get('actor'))
         const entries = matching.slice(0, limit)
         return json({ entries, next: matching.length > limit ? entries.at(-1)!.seq : null })
+      },
+    ],
+    [
+      'GET',
+      /^\/environments\/([^/]+)\/audit\/export$/,
+      async (request, [name], url) => {
+        const user = await signedIn(request)
+        const env = environment(name!)
+        await need(user, env, 'viewer')
+        const entries = await store.auditLog(env)
+        const format = url.searchParams.get('format') ?? 'json'
+        if (format === 'csv') {
+          return new Response(auditCsv(entries), {
+            headers: {
+              'content-type': 'text/csv; charset=utf-8',
+              'content-disposition': `attachment; filename="benchdog-audit-${env}.csv"`,
+            },
+          })
+        }
+        if (format !== 'json') throw invalid('"format" must be csv or json')
+        return json(entries, 200, {
+          'content-disposition': `attachment; filename="benchdog-audit-${env}.json"`,
+        })
       },
     ],
     [

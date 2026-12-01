@@ -39,3 +39,14 @@ export { MemoryApprovalStore } from './approvals.js'
 export type { Approval, ApprovalState, ApprovalStore } from './approvals.js'
 export { MemoryUsageStore, mergeUsage, staleFlags } from './usage.js'
 export type { FlagUsage, UsageEntry, UsageStore } from './usage.js'
+export {
+  auditCsv,
+  describeEntry,
+  httpSink,
+  slackSink,
+  teamsSink,
+  verifyWebhookSignature,
+  webhookSink,
+  withAuditSinks,
+} from './sinks.js'
+export type { AuditSink, SinkedStore } from './sinks.js'

@@ -372,6 +372,14 @@ Done in `feature/joe/lifecycle` (2026-12-01):
 - `benchdog audit verify`, webhooks (signed), Slack and Teams, CSV and JSON export, log sinks
   (Datadog, S3, a generic HTTP sink).
 
+Done in `feature/joe/audit-sinks` (2026-12-01):
+
+- `withAuditSinks(store, sinks)` sends each new entry to each sink after the write; a failing
+  sink reports to `onError` and never fails the write.
+- Sinks: `webhookSink` (HMAC-SHA256 signature, `verifyWebhookSignature` for receivers),
+  `slackSink`, `teamsSink`, `httpSink` (Datadog, an S3 gateway, any JSON endpoint).
+- `GET /audit/export?format=csv|json` and `auditCsv`.
+
 ### Phase 10: Release pipeline for gems and wheels
 
 - Extend the `oss-release` skill (`~/.claude/skills/oss-release`) for RubyGems and PyPI trusted

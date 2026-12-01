@@ -600,6 +600,36 @@ export function adminApiContract(name: string, makeHost: () => Promise<Host>): v
       )
     })
 
+    describe('audit export', () => {
+      it(
+        'exports the log as CSV and as JSON, oldest first',
+        withHost(async host => {
+          await put(host, 'alice', 'development', { key: 'a' })
+          await put(host, 'alice', 'development', { key: 'b' })
+          const csv = await fetch(
+            `${host.baseUrl}/environments/development/audit/export?format=csv`,
+            {
+              headers: { authorization: 'Bearer val' },
+            },
+          )
+          expect(csv.status).toBe(200)
+          expect(csv.headers.get('content-type')).toContain('text/csv')
+          expect(csv.headers.get('content-disposition')).toContain('benchdog-audit-development.csv')
+          const lines = (await csv.text()).split('\r\n')
+          expect(lines[0]).toBe('seq,at,environment,flag,segment,action,actor,source,reason,hash')
+          expect(lines.slice(1).map(l => l.split(',')[0])).toEqual(['1', '2'])
+
+          const json = await call(
+            host,
+            'val',
+            'GET',
+            '/environments/development/audit/export?format=json',
+          )
+          expect(json.json.map((e: { seq: number }) => e.seq)).toEqual([1, 2])
+        }),
+      )
+    })
+
     describe('client payload', () => {
       it(
         'evaluates the client flags for the signed-in user',

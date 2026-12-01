@@ -264,6 +264,23 @@ paths:
                     items: { $ref: 'schema/audit-entry.schema.json' }
                   next:
                     { type: [integer, 'null'], description: The `before` value for the next page }
+  /environments/{env}/audit/export:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [audit]
+      operationId: exportAudit
+      summary: The whole audit log, oldest first, as a file
+      parameters:
+        - { name: format, in: query, schema: { enum: [json, csv], default: json } }
+      responses:
+        '200':
+          description: The log
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: 'schema/audit-entry.schema.json' } }
+            text/csv:
+              schema: { type: string }
   /environments/{env}/audit/verify:
     parameters:
       - $ref: '#/components/parameters/env'
