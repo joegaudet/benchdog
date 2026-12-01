@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest'
 /**
  * The fixture that a host MUST set up for the contract:
  *
- * - Environments, in this order: `development` (promotes to `production`) and `production`.
+ * - Environments, in this order: `development` (promotes to `production`), `production`, and
+ *   `regulated` (protected: a change needs an approval).
  * - Users, sent as `Authorization: Bearer <id>`. No header, or an unknown id, is not signed in.
- *   - `alice`: `admin` in both environments.
- *   - `eve`: `editor` in `development`, `viewer` in `production`.
- *   - `val`: `viewer` in both environments.
+ *   - `alice`: `admin` in each environment.
+ *   - `eve`: `editor` in `development` and `regulated`, `viewer` in `production`.
+ *   - `val`: `viewer` in each environment.
+ *   - `amy`: `approver` in `regulated` only.
+ * - The cron secret is `contract-cron`.
  * - The client actor (for `GET /client`) is the signed-in user: `{ id: "user:<id>" }`.
  * - The store is empty, and each `makeHost()` call gives a new host with a new store.
  */
@@ -15,12 +18,15 @@ export const CONTRACT_FIXTURE = {
   environments: [
     { name: 'development', protected: false, promotesTo: 'production' },
     { name: 'production', protected: false, promotesTo: null },
+    { name: 'regulated', protected: true, promotesTo: null },
   ],
   roles: {
-    alice: { development: 'admin', production: 'admin' },
-    eve: { development: 'editor', production: 'viewer' },
-    val: { development: 'viewer', production: 'viewer' },
+    alice: { development: 'admin', production: 'admin', regulated: 'admin' },
+    eve: { development: 'editor', production: 'viewer', regulated: 'editor' },
+    val: { development: 'viewer', production: 'viewer', regulated: 'viewer' },
+    amy: { regulated: 'approver' },
   },
+  cronSecret: 'contract-cron',
 } as const
 
 /** A running host. `baseUrl` is the API root, for example `http://127.0.0.1:4000/benchdog/api`. */
@@ -29,7 +35,7 @@ export interface Host {
   close(): Promise<void>
 }
 
-type User = 'alice' | 'eve' | 'val' | null
+type User = 'alice' | 'eve' | 'val' | 'amy' | null
 
 export function adminApiContract(name: string, makeHost: () => Promise<Host>): void {
   const call = async (
@@ -98,7 +104,7 @@ export function adminApiContract(name: string, makeHost: () => Promise<Host>): v
           expect(r.status).toBe(200)
           expect(r.json).toEqual({
             user: { id: 'eve' },
-            roles: { development: 'editor', production: 'viewer' },
+            roles: { development: 'editor', production: 'viewer', regulated: 'editor' },
           })
         }),
       )
@@ -326,6 +332,191 @@ export function adminApiContract(name: string, makeHost: () => Promise<Host>): v
             reason: 'ship',
           })
           expect(r.status).toBe(403)
+        }),
+      )
+    })
+
+    describe('prerequisites', () => {
+      it(
+        'refuses a prerequisite on a flag that does not exist',
+        withHost(async host => {
+          const r = await put(host, 'alice', 'development', {
+            key: 'a',
+            prerequisites: [{ flag: 'nope', variation: 'on' }],
+          })
+          expect(r.status).toBe(422)
+        }),
+      )
+
+      it(
+        'refuses a prerequisite variation that the other flag does not have',
+        withHost(async host => {
+          await put(host, 'alice', 'development', { key: 'base' })
+          const r = await put(host, 'alice', 'development', {
+            key: 'a',
+            prerequisites: [{ flag: 'base', variation: 'maybe' }],
+          })
+          expect(r.status).toBe(422)
+          expect(
+            (
+              await put(host, 'alice', 'development', {
+                key: 'a',
+                prerequisites: [{ flag: 'base', variation: 'on' }],
+              })
+            ).status,
+          ).toBe(200)
+        }),
+      )
+    })
+
+    describe('approvals', () => {
+      const request = async (host: Host) => {
+        const r = await put(host, 'eve', 'regulated', { key: 'a', gates: { boolean: true } })
+        expect(r.status).toBe(202)
+        return r.json as { id: string; state: string; requestedBy: string }
+      }
+
+      it(
+        'holds a change in a protected environment until an approver approves it',
+        withHost(async host => {
+          const approval = await request(host)
+          expect(approval.state).toBe('pending')
+          expect(approval.requestedBy).toBe('eve')
+          expect((await call(host, 'val', 'GET', '/environments/regulated/flags/a')).status).toBe(
+            404,
+          )
+
+          const list = await call(host, 'val', 'GET', '/environments/regulated/approvals')
+          expect(list.json.approvals.map((a: { id: string }) => a.id)).toEqual([approval.id])
+
+          const approved = await call(
+            host,
+            'amy',
+            'POST',
+            `/environments/regulated/approvals/${approval.id}/approve`,
+            { reason: 'looks right' },
+          )
+          expect(approved.status).toBe(200)
+          expect(approved.json.state).toBe('applied')
+          expect(approved.json.decidedBy).toBe('amy')
+
+          const flag = await call(host, 'val', 'GET', '/environments/regulated/flags/a')
+          expect(flag.json).toEqual({ key: 'a', gates: { boolean: true } })
+          const log = await call(host, 'val', 'GET', '/environments/regulated/audit')
+          expect(log.json.entries[0]).toMatchObject({
+            action: 'approval.approve',
+            actor: { id: 'amy' },
+          })
+          expect(
+            (await call(host, 'val', 'GET', '/environments/regulated/approvals')).json.approvals,
+          ).toEqual([])
+        }),
+      )
+
+      it(
+        'does not let a user approve their own request',
+        withHost(async host => {
+          const approval = await request(host)
+          const r = await call(
+            host,
+            'eve',
+            'POST',
+            `/environments/regulated/approvals/${approval.id}/approve`,
+            { reason: 'mine' },
+          )
+          expect(r.status).toBe(403)
+        }),
+      )
+
+      it(
+        'needs the approver role',
+        withHost(async host => {
+          const approval = await request(host)
+          const r = await call(
+            host,
+            'val',
+            'POST',
+            `/environments/regulated/approvals/${approval.id}/approve`,
+            { reason: 'x' },
+          )
+          expect(r.status).toBe(403)
+        }),
+      )
+
+      it(
+        'rejects a request, and a decided request cannot change again',
+        withHost(async host => {
+          const approval = await request(host)
+          const rejected = await call(
+            host,
+            'amy',
+            'POST',
+            `/environments/regulated/approvals/${approval.id}/reject`,
+            { reason: 'not now' },
+          )
+          expect(rejected.json.state).toBe('rejected')
+          const again = await call(
+            host,
+            'alice',
+            'POST',
+            `/environments/regulated/approvals/${approval.id}/approve`,
+            { reason: 'x' },
+          )
+          expect(again.status).toBe(409)
+          expect((await call(host, 'val', 'GET', '/environments/regulated/flags/a')).status).toBe(
+            404,
+          )
+        }),
+      )
+
+      it(
+        'does not hold the kill switch',
+        withHost(async host => {
+          const approval = await request(host)
+          await call(
+            host,
+            'amy',
+            'POST',
+            `/environments/regulated/approvals/${approval.id}/approve`,
+            { reason: 'ok' },
+          )
+          const r = await call(host, 'eve', 'POST', '/environments/regulated/flags/a/kill', {
+            reason: 'incident',
+          })
+          expect(r.status).toBe(200)
+          expect(r.json.enabled).toBe(false)
+        }),
+      )
+    })
+
+    describe('usage', () => {
+      it(
+        'reports each flag with its usage and stale state',
+        withHost(async host => {
+          await put(host, 'alice', 'development', { key: 'a', gates: { percentageOfActors: 10 } })
+          const r = await call(host, 'val', 'GET', '/environments/development/usage')
+          expect(r.status).toBe(200)
+          expect(r.json.flags.a).toMatchObject({ stale: false, count: expect.any(Number) })
+        }),
+      )
+    })
+
+    describe('cron', () => {
+      it(
+        'applies the due schedule steps with the cron secret',
+        withHost(async host => {
+          await put(host, 'alice', 'development', {
+            key: 'ramp',
+            schedule: [{ at: '2020-01-01T00:00:00Z', set: { gates: { percentageOfActors: 50 } } }],
+          })
+          expect((await call(host, null, 'POST', '/cron/schedules')).status).toBe(401)
+          const r = await call(host, null, 'POST', '/cron/schedules', undefined, {
+            authorization: 'Bearer contract-cron',
+          })
+          expect(r.status).toBe(200)
+          expect(r.json.applied).toEqual({ development: ['ramp'], production: [], regulated: [] })
+          const flag = await call(host, 'val', 'GET', '/environments/development/flags/ramp')
+          expect(flag.json).toEqual({ key: 'ramp', gates: { percentageOfActors: 50 } })
         }),
       )
     })

@@ -1,0 +1,49 @@
+{
+  "name": "@benchdog-ts/cli",
+  "version": "0.0.0",
+  "description": "The Benchdog command line: find flag keys in code, and check the audit chain.",
+  "keywords": [
+    "feature-flags",
+    "benchdog",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/benchdog.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://joegaudet.com/benchdog/",
+  "bugs": "https://github.com/joegaudet/benchdog/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup src/index.ts src/bin.ts --format esm --target es2022 --sourcemap",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {},
+  "bin": {
+    "benchdog": "./dist/bin.js"
+  },
+  "dependencies": {}
+}

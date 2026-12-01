@@ -1,6 +1,6 @@
 import Service from '@ember/service'
 import { waitForPromise } from '@ember/test-waiters'
-import type { AuditEntry, ChainResult, Flag, FlagSet } from '@benchdog-ts/core'
+import type { Approval, AuditEntry, ChainResult, Flag, FlagSet, FlagUsage } from '@benchdog-ts/core'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
 
@@ -67,7 +67,7 @@ export default class ApiService extends Service {
     path: string,
     body?: unknown,
     headers: Record<string, string> = {},
-  ): Promise<{ data: T; etag: string | null }> {
+  ): Promise<{ data: T; etag: string | null; status: number }> {
     return waitForPromise(this.#send<T>(method, path, body, headers))
   }
 
@@ -76,7 +76,7 @@ export default class ApiService extends Service {
     path: string,
     body: unknown,
     headers: Record<string, string>,
-  ): Promise<{ data: T; etag: string | null }> {
+  ): Promise<{ data: T; etag: string | null; status: number }> {
     const response = await this.fetch(`${this.base}${path}`, {
       method,
       credentials: 'same-origin',
@@ -97,7 +97,7 @@ export default class ApiService extends Service {
         problem.title ?? `Request failed (${response.status})`,
       )
     }
-    return { data: data as T, etag: response.headers.get('etag') }
+    return { data: data as T, etag: response.headers.get('etag'), status: response.status }
   }
 
   async me() {
@@ -122,14 +122,21 @@ export default class ApiService extends Service {
     )
     return { flag: data, etag }
   }
+  /** Saves a flag. In a protected environment, the result is an approval request. */
   async putFlag(env: string, flag: Flag, reason: string, etag?: string | null) {
-    const { data, etag: next } = await this.#call<Flag>(
+    const {
+      data,
+      etag: next,
+      status,
+    } = await this.#call<Flag | Approval>(
       'PUT',
       `/environments/${env}/flags/${encodeURIComponent(flag.key)}`,
       { flag, reason },
       etag ? { 'if-match': etag } : {},
     )
-    return { flag: data, etag: next }
+    return status === 202
+      ? { flag, etag: next, approval: data as Approval }
+      : { flag: data as Flag, etag: next, approval: undefined }
   }
   async deleteFlag(env: string, key: string, reason: string) {
     await this.#call(
@@ -166,6 +173,22 @@ export default class ApiService extends Service {
         `/environments/${env}/audit${q.size ? `?${q}` : ''}`,
       )
     ).data
+  }
+  async approvals(env: string) {
+    return (await this.#call<{ approvals: Approval[] }>('GET', `/environments/${env}/approvals`))
+      .data.approvals
+  }
+  async decide(env: string, id: string, decision: 'approve' | 'reject', reason: string) {
+    return (
+      await this.#call<Approval>('POST', `/environments/${env}/approvals/${id}/${decision}`, {
+        reason,
+      })
+    ).data
+  }
+  async usage(env: string) {
+    return (
+      await this.#call<{ flags: Record<string, FlagUsage> }>('GET', `/environments/${env}/usage`)
+    ).data.flags
   }
   async verify(env: string) {
     return (await this.#call<ChainResult>('GET', `/environments/${env}/audit/verify`)).data

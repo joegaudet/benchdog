@@ -22,6 +22,7 @@ export default class Application extends Component {
         <a class="bd-brand" href="#/"><img src="./favicon.svg" alt="" width="28" height="28" />Benchdog</a>
         <nav class="bd-nav" aria-label="Main">
           <LinkTo @route="index">Flags</LinkTo>
+          <LinkTo @route="approvals">Approvals</LinkTo>
           <LinkTo @route="audit">Audit log</LinkTo>
         </nav>
         <label class="bd-env">

@@ -10,4 +10,5 @@ Router.map(function () {
   this.route('flag', { path: '/flags/:key' })
   this.route('new-flag', { path: '/new' })
   this.route('audit')
+  this.route('approvals')
 })

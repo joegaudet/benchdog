@@ -9,7 +9,8 @@ export default class IndexRoute extends Route {
   @service declare session: SessionService
 
   async model() {
-    const { set } = await this.api.flagSet(this.session.environment)
-    return Object.values(set.flags).sort((a, b) => a.key.localeCompare(b.key))
+    const env = this.session.environment
+    const [{ set }, usage] = await Promise.all([this.api.flagSet(env), this.api.usage(env)])
+    return { flags: Object.values(set.flags).sort((a, b) => a.key.localeCompare(b.key)), usage }
   }
 }

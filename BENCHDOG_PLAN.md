@@ -352,6 +352,21 @@ Done in `feature/joe/site-guide` (2026-12-01):
 - Stale flags: last-evaluated data (sampled, written in batches), dashboard report,
   `benchdog refs` CLI that finds flag keys in code.
 
+Done in `feature/joe/lifecycle` (2026-12-01):
+
+- Schedules: `applyDueSchedules` writes due steps with a `schedule.apply` entry (the evaluator
+  already applies them at read time, so no result changes); `startScheduler` for Node;
+  `POST /cron/schedules` with a secret for serverless.
+- Approvals: in a protected environment a change answers `202` and waits; a second person with
+  the approver role approves (`approval.approve` in the audit log) or rejects it. The kill switch
+  never waits. `ApprovalStore` with a memory version; the database versions come with the stores.
+  Change from the plan: the server uses a small state check, not a Switchyard machine.
+- Prerequisites: the API refuses a prerequisite on a missing flag or variation.
+- Stale flags: the client counts evaluations in memory and writes them to a `UsageStore` at an
+  interval; `GET /usage` and the dashboard show the last use and mark stale flags.
+- `@benchdog-ts/cli`: `benchdog refs` and `benchdog audit-verify`.
+- The dashboard has an Approvals page and shows "sent for approval".
+
 ### Phase 9: Audit extras
 
 - `benchdog audit verify`, webhooks (signed), Slack and Teams, CSV and JSON export, log sinks

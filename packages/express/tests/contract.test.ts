@@ -18,10 +18,11 @@ const fixture = () => ({
   roleFor(user: { id: string }, environment: string) {
     const roles = CONTRACT_FIXTURE.roles[user.id as Name] as Record<
       string,
-      'admin' | 'editor' | 'viewer'
+      'admin' | 'editor' | 'approver' | 'viewer'
     >
     return roles[environment] ?? null
   },
+  cronSecret: CONTRACT_FIXTURE.cronSecret,
   actorFor(_request: Request, user: { id: string } | null) {
     return user ? { id: `user:${user.id}` } : undefined
   },

@@ -32,3 +32,10 @@ export {
   nextAuditEntry,
 } from './store.js'
 export type { AuditInput, Capability, Change, ChangeFeed, FlagStore } from './store.js'
+export { applySchedule } from './evaluate.js'
+export { SCHEDULER_ACTOR, applyDueSchedules, startScheduler } from './schedule.js'
+export type { SchedulerOptions } from './schedule.js'
+export { MemoryApprovalStore } from './approvals.js'
+export type { Approval, ApprovalState, ApprovalStore } from './approvals.js'
+export { MemoryUsageStore, mergeUsage, staleFlags } from './usage.js'
+export type { FlagUsage, UsageEntry, UsageStore } from './usage.js'

@@ -120,8 +120,10 @@ export default class FlagEditor extends Component<Signature> {
 
   save = (m: GateModel) =>
     this.#run(async () => {
-      await this.api.putFlag(this.session.environment, m.apply(this.args.flag), m.reason, this.args.etag)
-      return 'Saved.'
+      const { approval } = await this.api.putFlag(this.session.environment, m.apply(this.args.flag), m.reason, this.args.etag)
+      return approval
+        ? 'Sent for approval. A second person with the approver role must approve it.'
+        : 'Saved.'
     })
 
   setActionReason = (value: string) => (this.actionReason = value)

@@ -13,6 +13,7 @@ import type {
   GroupRegistry,
   Json,
   Reason,
+  ScheduleStep,
   Serve,
   Variation,
 } from './types.js'
@@ -52,15 +53,20 @@ interface Run {
   groups: GroupRegistry
 }
 
-/** The flag with each schedule step at or before `now` applied (SPEC section 4). */
-function scheduled(flag: Flag, now: number): Flag {
-  const steps = (flag.schedule ?? [])
-    .map((step, index) => ({ step, index, at: Date.parse(step.at) }))
-    .filter(s => s.at <= now)
-    .sort((a, b) => a.at - b.at || a.index - b.index)
-  if (steps.length === 0) return flag
+/**
+ * The flag with each schedule step at or before `now` applied (SPEC section 4). The steps that
+ * are not due stay in `schedule`, in their order; with none left, `schedule` is removed.
+ */
+export function applySchedule(flag: Flag, now: number): { flag: Flag; applied: ScheduleStep[] } {
+  const steps = (flag.schedule ?? []).map((step, index) => ({
+    step,
+    index,
+    at: Date.parse(step.at),
+  }))
+  const due = steps.filter(s => s.at <= now).sort((a, b) => a.at - b.at || a.index - b.index)
+  if (due.length === 0) return { flag, applied: [] }
   let result: Flag = { ...flag, gates: { ...flag.gates } }
-  for (const { step } of steps) {
+  for (const { step } of due) {
     const { enabled, gates, fallthrough } = step.set
     result = {
       ...result,
@@ -69,7 +75,12 @@ function scheduled(flag: Flag, now: number): Flag {
       gates: { ...result.gates, ...gates },
     }
   }
-  return result
+  const later = steps.filter(s => s.at > now).map(s => s.step)
+  const { schedule: _schedule, ...rest } = result
+  return {
+    flag: later.length ? { ...rest, schedule: later } : rest,
+    applied: due.map(s => s.step),
+  }
 }
 
 function decide(flag: Flag, run: Run, visiting: Set<string>): Omit<EvaluationResult, 'value'> {
@@ -133,7 +144,7 @@ function decide(flag: Flag, run: Run, visiting: Set<string>): Omit<EvaluationRes
 }
 
 function inner(flag: Flag, run: Run, visiting: Set<string>): Omit<EvaluationResult, 'value'> {
-  return decide(scheduled(flag, run.now), run, visiting)
+  return decide(applySchedule(flag, run.now).flag, run, visiting)
 }
 
 /**

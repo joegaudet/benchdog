@@ -3,6 +3,8 @@ import { evaluate } from './evaluate.js'
 import { clientPayload } from './payload.js'
 import type { ClientPayload } from './payload.js'
 import type { ChangeFeed, FlagStore } from './store.js'
+import { mergeUsage } from './usage.js'
+import type { UsageEntry, UsageStore } from './usage.js'
 import type { Actor, Context, EvaluationResult, FlagSet, GroupRegistry } from './types.js'
 
 /** Options for {@link createBenchdog}. */
@@ -18,6 +20,12 @@ export interface BenchdogOptions<D extends FlagDeclarations> {
   pollIntervalMs?: number
   clock?: () => number
   random?: () => number
+  /**
+   * Records when each flag was last evaluated, for the stale-flag report. The client counts in
+   * memory and writes to the store every `flushIntervalMs` (default 60 seconds), so evaluation
+   * does no I/O. Call `flushUsage()` before the process ends.
+   */
+  usage?: { store: UsageStore; flushIntervalMs?: number }
 }
 
 /** A Benchdog client: it keeps a snapshot of one environment and evaluates from it. */
@@ -50,7 +58,9 @@ export interface Benchdog<D extends FlagDeclarations> {
   readonly snapshot: FlagSet
   /** Calls `listener` after each load. Returns a function that removes it. */
   onChange(listener: () => void): () => void
-  /** Stops the feed subscription and the poll timer. */
+  /** Writes the usage counts to the usage store now. */
+  flushUsage(): Promise<void>
+  /** Stops the feed subscription and the poll and flush timers. */
   close(): void
 }
 
@@ -100,16 +110,60 @@ export function createBenchdog<D extends FlagDeclarations = FlagDeclarations>(
 
   const evaluateOptions = { groups, ...(clock ? { clock } : {}), ...(random ? { random } : {}) }
 
+  const counts = new Map<string, UsageEntry>()
+  const record = (key: string, variation: string | null) => {
+    const now = new Date((clock ?? Date.now)()).toISOString()
+    counts.set(
+      key,
+      mergeUsage(counts.get(key), {
+        flag: key,
+        lastEvaluatedAt: now,
+        lastVariation: variation,
+        count: 1,
+      }),
+    )
+  }
+  const flushUsage = async () => {
+    if (!options.usage || counts.size === 0) return
+    const entries = [...counts.values()]
+    counts.clear()
+    await options.usage.store.record(environment, entries)
+  }
+  const flushTimer = options.usage
+    ? setInterval(
+        () => void flushUsage().catch(() => undefined),
+        options.usage.flushIntervalMs ?? 60_000,
+      )
+    : undefined
+  const flushHandle: unknown = flushTimer
+  if (
+    flushHandle &&
+    typeof flushHandle === 'object' &&
+    'unref' in flushHandle &&
+    typeof flushHandle.unref === 'function'
+  ) {
+    flushHandle.unref()
+  }
+
   const details = <K extends keyof D & string>(
     key: K,
     actor?: Actor,
     defaultValue?: ValueOf<D[K]>,
     context: Omit<Context, 'actor'> = {},
-  ) =>
-    evaluate(snapshot, key, { ...context, ...(actor ? { actor } : {}) }, defaultValue, {
-      ...evaluateOptions,
-      expectedType: flags?.[key]?.type,
-    })
+  ) => {
+    const result = evaluate(
+      snapshot,
+      key,
+      { ...context, ...(actor ? { actor } : {}) },
+      defaultValue,
+      {
+        ...evaluateOptions,
+        expectedType: flags?.[key]?.type,
+      },
+    )
+    if (options.usage && result.reason !== 'ERROR') record(key, result.variation)
+    return result
+  }
 
   return {
     ready: () => first,
@@ -127,9 +181,11 @@ export function createBenchdog<D extends FlagDeclarations = FlagDeclarations>(
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
+    flushUsage,
     close() {
       unsubscribe?.()
       if (timer) clearInterval(timer)
+      if (flushTimer) clearInterval(flushTimer)
     },
   }
 }

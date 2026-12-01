@@ -1,6 +1,16 @@
-import { MemoryChangeFeed, clientPayload, verifyAuditChain } from '@benchdog-ts/core'
+import {
+  MemoryApprovalStore,
+  MemoryChangeFeed,
+  applyDueSchedules,
+  clientPayload,
+  staleFlags,
+  verifyAuditChain,
+} from '@benchdog-ts/core'
 import type {
   Actor,
+  Approval,
+  ApprovalStore,
+  UsageStore,
   AuditAction,
   AuditInput,
   AuditSource,
@@ -50,6 +60,17 @@ export interface AdminApiOptions {
   backend?: string
   /** The interval of the keep-alive comment on `GET /stream`. Default 25 seconds. */
   keepAliveMs?: number
+  /** Where approval requests for protected environments are kept. Default: in memory. */
+  approvals?: ApprovalStore
+  /**
+   * The secret for `POST /cron/schedules` (`Authorization: Bearer <secret>`). Without it, the
+   * cron route is off.
+   */
+  cronSecret?: string
+  /** Where flag usage is kept, for `GET /usage` and the stale-flag report. */
+  usage?: UsageStore
+  /** A flag is stale after this many days. Default 30. */
+  staleDays?: number
 }
 
 type Code =
@@ -122,6 +143,17 @@ function checkVariations(flag: Flag): void {
   }
 }
 
+/** Each prerequisite must name a flag of the set, and a variation of that flag. */
+function checkPrerequisites(flag: Flag, set: FlagSet): void {
+  for (const { flag: key, variation } of flag.prerequisites ?? []) {
+    const other = set.flags[key]
+    if (!other) throw invalid(`The prerequisite flag "${key}" does not exist`)
+    const keys = (other.variations ?? [{ key: 'off' }, { key: 'on' }]).map(v => v.key)
+    if (!keys.includes(variation))
+      throw invalid(`The flag "${key}" has no variation "${variation}"`)
+  }
+}
+
 const serveKeys = (serve: Flag['fallthrough']): string[] =>
   !serve ? [] : 'variation' in serve ? [serve.variation] : serve.rollout.map(r => r.variation)
 
@@ -159,6 +191,7 @@ function segmentUsers(set: FlagSet, name: string): string[] {
 export function createAdminApi(options: AdminApiOptions): (request: Request) => Promise<Response> {
   const { store, environments } = options
   const feed = options.feed ?? new MemoryChangeFeed()
+  const approvals = options.approvals ?? new MemoryApprovalStore()
   const basePath = (options.basePath ?? '').replace(/\/$/, '')
   const keepAliveMs = options.keepAliveMs ?? 25_000
   const known = new Map(environments.map(e => [e.name, e]))
@@ -214,6 +247,37 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       throw e
     }
     await feed.publish(env)
+  }
+
+  /**
+   * Applies a change, or, in a protected environment, keeps it as an approval request and
+   * answers 202. The kill switch does not use this: it never waits.
+   */
+  const change = async (
+    request: Request,
+    user: User,
+    env: string,
+    next: Change,
+    reason: string,
+    done: () => Promise<Response>,
+    action?: AuditAction,
+  ): Promise<Response> => {
+    if (known.get(env)?.protected) {
+      const approval: Approval = {
+        id: globalThis.crypto.randomUUID(),
+        environment: env,
+        state: 'pending',
+        requestedBy: user.id,
+        requestedAt: new Date().toISOString(),
+        reason,
+        decidedBy: null,
+        change: next,
+      }
+      await approvals.create(approval)
+      return json(approval, 202)
+    }
+    await write(env, next, auditInput(request, user, reason, action))
+    return done()
   }
 
   const flagIn = async (env: string, key: string): Promise<Flag> => {
@@ -327,9 +391,11 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         if (flag.key !== key)
           throw invalid(`The body key "${flag.key}" is not the path key "${key}"`)
         checkVariations(flag)
+        checkPrerequisites(flag, await store.load(env))
         await checkIfMatch(request, env)
-        await write(env, { kind: 'putFlag', flag }, auditInput(request, user, reason))
-        return json(flag, 200, { etag: await etag(env) })
+        return change(request, user, env, { kind: 'putFlag', flag }, reason, async () =>
+          json(flag, 200, { etag: await etag(env) }),
+        )
       },
     ],
     [
@@ -341,8 +407,15 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         await need(user, env, 'editor')
         const reason = readReason(url.searchParams.get('reason'))
         await checkIfMatch(request, env)
-        await write(env, { kind: 'deleteFlag', key: key! }, auditInput(request, user, reason))
-        return new Response(null, { status: 204 })
+        await flagIn(env, key!)
+        return change(
+          request,
+          user,
+          env,
+          { kind: 'deleteFlag', key: key! },
+          reason,
+          async () => new Response(null, { status: 204 }),
+        )
       },
     ],
     [
@@ -385,12 +458,15 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           throw invalid('"to" must be an environment')
         await need(user, body.to, 'editor')
         const flag = await flagIn(env, key!)
-        await write(
+        return change(
+          request,
+          user,
           body.to,
           { kind: 'putFlag', flag },
-          auditInput(request, user, reason, 'flag.promote'),
+          reason,
+          async () => json(flag),
+          'flag.promote',
         )
-        return json(flag)
       },
     ],
     [
@@ -404,12 +480,14 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const reason = readReason(body.reason)
         if (!('expression' in body) || !validateExpression(body.expression))
           throw invalid('The expression is not valid')
-        await write(
+        return change(
+          request,
+          user,
           env,
           { kind: 'putSegment', name: segment!, expression: body.expression as Expression },
-          auditInput(request, user, reason),
+          reason,
+          async () => json({ name: segment, expression: body.expression }),
         )
-        return json({ name: segment, expression: body.expression })
       },
     ],
     [
@@ -423,12 +501,14 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const users = segmentUsers(await store.load(env), segment!)
         if (users.length > 0)
           throw new Problem(409, 'CONFLICT', `The segment is in use: ${users.join(', ')}`)
-        await write(
+        return change(
+          request,
+          user,
           env,
           { kind: 'deleteSegment', name: segment! },
-          auditInput(request, user, reason),
+          reason,
+          async () => new Response(null, { status: 204 }),
         )
-        return new Response(null, { status: 204 })
       },
     ],
     [
@@ -458,6 +538,85 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const env = environment(name!)
         await need(user, env, 'viewer')
         return json(await verifyAuditChain(await store.auditLog(env)))
+      },
+    ],
+    [
+      'GET',
+      /^\/environments\/([^/]+)\/approvals$/,
+      async (request, [name]) => {
+        const user = await signedIn(request)
+        const env = environment(name!)
+        await need(user, env, 'viewer')
+        return json({ approvals: await approvals.list(env, 'pending') })
+      },
+    ],
+    [
+      'POST',
+      /^\/environments\/([^/]+)\/approvals\/([^/]+)\/(approve|reject)$/,
+      async (request, [name, id, decision]) => {
+        const user = await signedIn(request)
+        const env = environment(name!)
+        await need(user, env, 'approver')
+        const reason = readReason((await readBody(request)).reason)
+        const approval = await approvals.get(env, id!)
+        if (!approval) throw new Problem(404, 'NOT_FOUND', `No approval "${id}"`)
+        if (approval.requestedBy === user.id) {
+          throw new Problem(403, 'FORBIDDEN', 'A second person must decide a request')
+        }
+        const decided = await approvals.decide(env, id!, {
+          state: decision === 'approve' ? 'approved' : 'rejected',
+          decidedBy: user.id,
+          decisionReason: reason,
+        })
+        if (!decided) throw new Problem(409, 'CONFLICT', `The request is already ${approval.state}`)
+        if (decision === 'reject') return json(decided)
+        await write(
+          env,
+          decided.change,
+          auditInput(
+            request,
+            user,
+            `${approval.reason} (asked by ${approval.requestedBy}; approved: ${reason})`,
+            'approval.approve',
+          ),
+        )
+        await approvals.setState(env, id!, 'applied')
+        return json({ ...decided, state: 'applied' })
+      },
+    ],
+    [
+      'GET',
+      /^\/environments\/([^/]+)\/usage$/,
+      async (request, [name]) => {
+        const user = await signedIn(request)
+        const env = environment(name!)
+        await need(user, env, 'viewer')
+        const [set, log, usage] = await Promise.all([
+          store.load(env),
+          store.auditLog(env),
+          options.usage?.list(env) ?? Promise.resolve([]),
+        ])
+        const lastChanged: Record<string, string> = {}
+        for (const entry of log) if (entry.flag) lastChanged[entry.flag] = entry.at
+        return json({
+          flags: staleFlags(set, usage, lastChanged, { days: options.staleDays ?? 30 }),
+        })
+      },
+    ],
+    [
+      'POST',
+      /^\/cron\/schedules$/,
+      async request => {
+        const secret = options.cronSecret
+        if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+          throw new Problem(401, 'UNAUTHENTICATED', 'The cron secret is wrong or not set')
+        }
+        const applied: Record<string, string[]> = {}
+        for (const e of environments) {
+          applied[e.name] = await applyDueSchedules(store, e.name)
+          if (applied[e.name]!.length) await feed.publish(e.name)
+        }
+        return json({ applied })
       },
     ],
     [
