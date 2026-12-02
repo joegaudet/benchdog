@@ -46,20 +46,29 @@ percentage of time to `percentageOfTime`. Each flag gets an audit entry with the
 ## The Flipper HTTP API
 
 A Flipper client (`Flipper::Adapters::Http`) can use a Benchdog store as its server. Mount one app
-for each environment. The app has no authentication, so mount it behind your own:
+for each environment. The app has no authentication. A Flipper client is a server and has no
+session, so put the app behind a token check of your own:
 
 ```ruby
 # config/routes.rb
-authenticate :user, ->(user) { user.admin? } do
-  mount Benchdog::Flipper::Api.new(store: Benchdog::Rails::ActiveRecordStore.new, environment: "production"),
-        at: "/flipper/api"
+flipper_token = lambda { |request|
+  ActiveSupport::SecurityUtils.secure_compare(
+    request.headers["Benchdog-Token"].to_s, ENV.fetch("FLIPPER_API_TOKEN")
+  )
+}
+constraints(flipper_token) do
+  mount Benchdog::Flipper::Api.new(store: Benchdog::Rails::ActiveRecordStore.new,
+                                   environment: "production"), at: "/flipper/api"
 end
 ```
 
 ```ruby
 # In the Flipper client app
 Flipper.configure do |config|
-  config.adapter { Flipper::Adapters::Http.new(url: "https://app.example.com/flipper/api") }
+  config.adapter do
+    Flipper::Adapters::Http.new(url: "https://app.example.com/flipper/api",
+                                headers: { "Benchdog-Token" => ENV.fetch("FLIPPER_API_TOKEN") })
+  end
 end
 ```
 
