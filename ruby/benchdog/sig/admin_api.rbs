@@ -1,0 +1,202 @@
+module Benchdog
+  type rack_env = Hash[String, untyped]
+  type rack_response = [Integer, Hash[String, String], untyped]
+
+  CAPABILITIES: Array[String]
+  CLIENT_TAG: String
+  SCHEDULER_ACTOR: json_hash
+
+  class NotFoundError < StandardError
+  end
+
+  class CapabilityMissing < StandardError
+    attr_reader capability: String?
+    def initialize: (String? capability, String message) -> void
+  end
+
+  module Store
+    EMPTY_SET: json_hash
+
+    def self?.empty_set: (String environment) -> json_hash
+    def self?.copy: (untyped value) -> untyped
+    def self?.iso_time: (Time time) -> String
+    def self?.describe_change: (json_hash set, json_hash change) -> json_hash
+    def self?.describe_put_flag: (json_hash set, json_hash flag) -> json_hash
+    def self?.describe_delete_flag: (json_hash set, String key) -> json_hash
+    def self?.describe_put_segment: (json_hash set, String name, json expression) -> json_hash
+    def self?.describe_delete_segment: (json_hash set, String name) -> json_hash
+    def self?.apply_change: (json_hash set, json_hash change) -> json_hash
+    def self?.next_audit_entry: (String environment, json_hash? last, json_hash set, json_hash change, json_hash input, ?Time now) -> json_hash
+  end
+
+  interface _Store
+    def capabilities: () -> Array[String]
+    def load: (String environment) -> json_hash
+    def version: (String environment) -> String
+    def write: (String environment, json_hash change, json_hash audit) -> json_hash
+    def audit_log: (String environment) -> Array[json_hash]
+  end
+
+  class MemoryStore
+    include _Store
+    @sets: Hash[String, json_hash]
+    @logs: Hash[String, Array[json_hash]]
+    @versions: Hash[String, Integer]
+    @lock: Thread::Mutex
+    def initialize: () -> void
+  end
+
+  class Client
+    @store: _Store
+    @environment: String
+    @groups: Hash[String, ^(json_hash) -> untyped]
+    attr_reader snapshot: json_hash
+    def initialize: (store: _Store, environment: String, ?groups: Hash[String, ^(json_hash) -> untyped]) -> void
+    def refresh: () -> nil
+    def details: (String key, ?json_hash? actor, ?json default, ?json_hash context) -> Result
+    def enabled?: (String key, ?json_hash? actor, ?json_hash context) -> bool
+    def value: (String key, json_hash? actor, json default, ?json_hash context) -> json
+  end
+
+  module Validation
+    SCHEMA_PATH: String
+    FLAG: JSONSchemer::Schema
+    EXPRESSION: JSONSchemer::Schema
+    def self?.flag_error: (json flag) -> String?
+    def self?.expression?: (json expression) -> bool
+  end
+
+  def self.client_payload: (json_hash flag_set, json_hash context, ?groups: Hash[String, untyped], ?now: Time) -> json_hash
+  def self.stale_flags: (json_hash flag_set, Hash[String, String] last_changed, ?days: Integer, ?now: Time) -> json_hash
+  def self.uniform?: (json_hash flag) -> bool
+  def self.targeted?: (json_hash flag, json_hash gates) -> bool
+  def self.apply_due_schedules: (_Store store, String environment, ?Time now) -> Array[String]
+  def self.scheduled: (json_hash flag, Rational now) -> json_hash
+
+  class MemoryApprovalStore
+    @items: Hash[[String, String], json_hash]
+    @lock: Thread::Mutex
+    def initialize: () -> void
+    def create: (json_hash approval) -> json_hash
+    def get: (String environment, String id) -> json_hash?
+    def list: (String environment, ?String? state) -> Array[json_hash]
+    def decide: (String environment, String id, json_hash decision) -> json_hash?
+    def set_state: (String environment, String id, String state) -> void
+  end
+
+  class MemoryChangeFeed
+    @listeners: Hash[String, Array[^() -> void]]
+    @lock: Thread::Mutex
+    def initialize: () -> void
+    def subscribe: (String environment) { () -> void } -> ^() -> void
+    def publish: (String environment) -> void
+  end
+
+  class AdminApi
+    class Problem < StandardError
+      attr_reader status: Integer
+      attr_reader code: String
+      def initialize: (Integer status, String code, String message) -> void
+    end
+
+    class Request
+      @query: Hash[String, String]?
+      @body: json_hash?
+      attr_reader env: rack_env
+      def initialize: (rack_env env) -> void
+      def method: () -> String
+      def path: () -> String
+      def header: (String name) -> String?
+      def query: () -> Hash[String, String]
+      def body: () -> json_hash
+    end
+
+    class EventStream
+      @queue: Thread::Queue
+      @unsubscribe: ^() -> void
+      @keep_alive: Float
+      def initialize: (MemoryChangeFeed feed, String env, Float keep_alive) -> void
+      def each: () { (String chunk) -> void } -> void
+      def close: () -> void
+    end
+
+    RANK: Hash[String, Integer]
+    SOURCES: Array[String]
+    ROUTES: Array[[String, Regexp, Symbol]]
+    CHECK_REASONS: Hash[String, String]
+
+    @options: Hash[Symbol, untyped]
+    @store: _Store
+    @environments: Array[Hash[Symbol, untyped]]
+    @known: Hash[String, Hash[Symbol, untyped]]
+    @feed: MemoryChangeFeed
+    @approvals: MemoryApprovalStore
+
+    def initialize: (**untyped options) -> void
+    def call: (rack_env env) -> rack_response
+
+    private
+
+    def json: (untyped body, ?Integer status, ?Hash[String, String] headers) -> rack_response
+    def no_content: () -> rack_response
+    def problem: (Problem error) -> rack_response
+    def invalid: (String message) -> Problem
+    def not_found: (String message) -> Problem
+    def read_reason: (untyped value) -> String
+    def environment: (String name) -> String
+    def signed_in: (Request request) -> json_hash
+    def role: (json_hash user, String env) -> String?
+    def need: (json_hash user, String env, String role) -> void
+    def any_role: (json_hash user) -> void
+    def authorize: (Request request, String name, String role) -> [json_hash, String]
+    def etag: (String env) -> String
+    def check_if_match: (Request request, String env) -> void
+    def audit_input: (Request request, json_hash user, String reason, ?String? action) -> json_hash
+    def write: (String env, json_hash change, json_hash input) -> void
+    def change: (Request request, json_hash user, String env, json_hash next_change, String reason, ?String? action) { () -> rack_response } -> rack_response
+    def flag_in: (String env, String key) -> json_hash
+    def query_environment: (Request request) -> String
+
+    # meta_routes.rb
+    def groups: () -> Hash[String, ^(json_hash) -> untyped]
+    def capabilities: (Request request) -> rack_response
+    def me: (Request request) -> rack_response
+    def references: (Request request) -> rack_response
+    def environments: (Request request) -> rack_response
+    def client: (Request request) -> rack_response
+    def audience: (Request request) -> rack_response
+    def flags_by_group: (String env) -> Hash[String, Array[String]]
+    def audience_group: (String key, String? description, Hash[String, Array[String]] flags) -> json_hash
+    def actors: (Request request) -> rack_response
+    def actor_query: (Hash[String, String] params) -> Hash[Symbol, untyped]
+    def check: (Request request, String key) -> rack_response
+    def check_reason: (Result result, json_hash flag, json_hash actor) -> String
+    def stream: (Request request) -> rack_response
+
+    # flag_routes.rb
+    def flag_set: (Request request, String name) -> rack_response
+    def get_flag: (Request request, String name, String key) -> rack_response
+    def put_flag: (Request request, String name, String key) -> rack_response
+    def delete_flag: (Request request, String name, String key) -> rack_response
+    def kill: (Request request, String name, String key) -> rack_response
+    def promote: (Request request, String name, String key) -> rack_response
+    def put_segment: (Request request, String name, String segment) -> rack_response
+    def delete_segment: (Request request, String name, String segment) -> rack_response
+    def check_variations: (json_hash flag) -> void
+    def check_prerequisites: (json_hash flag, json_hash set) -> void
+    def variation_keys: (json_hash flag) -> Array[String]
+    def serve_keys: (json_hash? serve) -> Array[String]
+    def uses_segment?: (json expression, String name) -> bool
+    def segment_users: (json_hash set, String name) -> Array[String]
+
+    # audit_routes.rb
+    def audit: (Request request, String name) -> rack_response
+    def number: (String? text, Float default) -> Float
+    def audit_export: (Request request, String name) -> rack_response
+    def audit_verify: (Request request, String name) -> rack_response
+    def approvals: (Request request, String name) -> rack_response
+    def decide: (Request request, String name, String id, String decision) -> rack_response
+    def usage: (Request request, String name) -> rack_response
+    def cron: (Request request) -> rack_response
+  end
+end

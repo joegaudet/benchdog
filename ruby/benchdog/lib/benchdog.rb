@@ -7,6 +7,13 @@ require_relative "benchdog/expression"
 require_relative "benchdog/schedule"
 require_relative "benchdog/evaluator"
 require_relative "benchdog/audit"
+require_relative "benchdog/store"
+require_relative "benchdog/client"
+require_relative "benchdog/validation"
+require_relative "benchdog/payload"
+require_relative "benchdog/usage"
+require_relative "benchdog/approvals"
+require_relative "benchdog/admin_api"
 
 # Feature flags for Ruby. See https://joegaudet.com/benchdog/.
 module Benchdog

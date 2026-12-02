@@ -17,6 +17,8 @@ Gem::Specification.new do |spec|
   spec.metadata["bug_tracker_uri"] = "https://github.com/joegaudet/benchdog/issues"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "LICENSE", "README.md"]
+  spec.files = Dir["lib/**/*.rb", "lib/**/*.json", "sig/**/*.rbs", "LICENSE", "README.md"]
   spec.require_paths = ["lib"]
+
+  spec.add_dependency "json_schemer", "~> 2.4"
 end

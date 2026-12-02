@@ -49,6 +49,23 @@ module Benchdog
       { "valid" => true }
     end
 
+    CSV_COLUMNS = %w[seq at environment flag segment action actor source reason hash].freeze
+
+    # The entries as CSV (RFC 4180). The actor column has the name, or the id.
+    def csv(entries)
+      rows = entries.map do |entry|
+        CSV_COLUMNS.map do |c|
+          csv_cell(c == "actor" ? entry["actor"]["name"] || entry["actor"]["id"] : entry[c])
+        end.join(",")
+      end
+      [CSV_COLUMNS.join(","), *rows].join("\r\n")
+    end
+
+    def csv_cell(value)
+      text = value.to_s
+      text.match?(/[",\r\n]/) ? "\"#{text.gsub('"', '""')}\"" : text
+    end
+
     def entry_error(entry, index, prev)
       return "SEQ_GAP" unless entry["seq"] == index + 1
       return "PREV_HASH_MISMATCH" unless entry["prevHash"] == prev

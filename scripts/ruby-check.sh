@@ -1,7 +1,12 @@
 #!/bin/sh
-# The Ruby gate. `pnpm ruby:check` and CI both run this file.
+# The Ruby gate. `pnpm ruby:check` and CI both run this file. It needs `bundle install` in each
+# gem directory and `pnpm install` at the root (for the contract runs).
 set -eu
-cd "$(dirname "$0")/../ruby/benchdog"
-bundle exec rubocop
-bundle exec steep check
-bundle exec rspec
+root="$(cd "$(dirname "$0")/.." && pwd)"
+for gem in benchdog; do
+  echo "== ruby/$gem"
+  (cd "$root/ruby/$gem" && bundle exec rubocop && bundle exec steep check && bundle exec rspec)
+done
+# The admin API contract (packages/api-tests) against the Ruby hosts.
+cd "$root"
+BENCHDOG_RUBY_CONTRACT=1 pnpm exec vitest run packages/api-tests/tests/ruby-

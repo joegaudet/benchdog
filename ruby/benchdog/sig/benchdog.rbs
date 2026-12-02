@@ -118,6 +118,10 @@ module Benchdog
     def self?.canonical_float: (Float value) -> String
     def self?.hash_entry: (json_hash entry) -> String
     def self?.verify_chain: (Array[json_hash] entries) -> json_hash
+    CSV_COLUMNS: Array[String]
+
+    def self?.csv: (Array[json_hash] entries) -> String
+    def self?.csv_cell: (json value) -> String
     def self?.entry_error: (json_hash entry, Integer index, String prev) -> String?
   end
 end

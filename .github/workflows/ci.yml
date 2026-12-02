@@ -77,6 +77,13 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           working-directory: ruby/benchdog
+      # The contract runs use Vitest from the workspace. They import no built package.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: sh scripts/ruby-check.sh
 
   python:

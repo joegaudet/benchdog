@@ -3,5 +3,7 @@
 target :lib do
   signature "sig"
   check "lib"
-  library "time", "json", "digest", "zlib"
+  # The shared RSpec examples use the RSpec DSL, as the files in spec/ do.
+  ignore "lib/benchdog/spec"
+  library "time", "json", "digest", "zlib", "securerandom", "uri", "pathname"
 end
