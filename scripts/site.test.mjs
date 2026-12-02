@@ -1,5 +1,5 @@
-// Checks the static landing page in docs/site: the parts that Pages and link previews need, and
-// the brand colours from BENCHDOG_PLAN.md (Phase 0).
+// Checks the static landing page in docs/site (the parts that Pages and link previews need, and
+// the brand colours from BENCHDOG_PLAN.md, Phase 0), the guide's docs-app sources and the site build.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -57,25 +57,71 @@ test('the landing page embeds the live demo and links the guide', () => {
     assert.match(html, new RegExp(stack))
 })
 
-test('the guide covers each part of the TypeScript slice', () => {
-  const html = read('guide/index.html')
-  assert.match(html, /<title>Benchdog guide<\/title>/)
-  for (const id of [
-    'install',
-    'flags',
-    'evaluation',
-    'express',
-    'prisma',
-    'redis',
-    'ember',
-    'browser',
-    'dashboard',
-    'audit',
-    'testing',
-    'flipper',
-  ]) {
-    assert.match(html, new RegExp(`id="${id}"`), `the guide has no section #${id}`)
+test('the landing page has the sibling nav and footer', () => {
+  const html = read('index.html')
+  assert.match(html, /<nav class="site-nav"[^>]*>/)
+  assert.match(html, /<li class="brand">/)
+  assert.match(html, /More open source from <a href="https:\/\/joegaudet\.com\/">Joe Gaudet<\/a>/)
+  assert.match(html, /href="https:\/\/joegaudet\.com\/benchdog\/" aria-current="page">Benchdog</)
+  for (const sibling of [
+    'harnessed',
+    'real-enums',
+    'ember-formwright',
+    'ember-joinery',
+    'switchyard',
+  ])
+    assert.match(html, new RegExp(`href="https://joegaudet\\.com/${sibling}/"`))
+})
+
+// The guide is the docs-app (Kolay), as in the sibling projects. Its build writes
+// docs/site/guide/, which is not in git, so these tests read the sources.
+const docsApp = new URL('../docs-app/', import.meta.url)
+const readApp = file => readFileSync(new URL(file, docsApp), 'utf8')
+
+test('the guide is a docs-app with a page for each topic, in sections', () => {
+  const order = JSON.parse(readApp('app/templates/meta.json')).order
+  assert.deepEqual(order, [
+    'getting-started',
+    'concepts',
+    'servers',
+    'front-ends',
+    'operations',
+    'more',
+  ])
+  const pages = {
+    'getting-started': ['introduction', 'installation'],
+    concepts: ['flags', 'evaluation'],
+    servers: ['express', 'hono', 'fastify', 'next', 'remix', 'nestjs', 'prisma', 'redis'],
+    'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
+    operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
+    more: ['from-flipper'],
   }
+  for (const [section, names] of Object.entries(pages)) {
+    assert.deepEqual(JSON.parse(readApp(`app/templates/${section}/meta.json`)).order, names)
+    for (const name of names) {
+      const md = readApp(`app/templates/${section}/${name}.md`)
+      assert.match(md, /^# \S/, `${section}/${name}.md has no title`)
+    }
+  }
+})
+
+test('the guide builds into docs/site/guide with a 404 fallback, as the siblings do', () => {
+  const pkg = JSON.parse(readApp('package.json'))
+  assert.equal(
+    pkg.scripts.build,
+    'BENCHDOG_GUIDE=1 vite build --outDir ../docs/site/guide --emptyOutDir && cp ../docs/site/guide/index.html ../docs/site/404.html',
+  )
+  const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(root.scripts['guide:build'], 'pnpm --filter docs-app run build')
+  assert.match(root.scripts.typecheck, /--filter docs-app/)
+  const ignored = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8')
+  assert.match(ignored, /^docs\/site\/guide\/$/m)
+  assert.match(ignored, /^docs\/site\/404\.html$/m)
+})
+
+test('the guide has a live evaluator on the real core', () => {
+  assert.match(readApp('app/templates/concepts/evaluation.md'), /<LiveEvaluator \/>/)
+  assert.match(readApp('app/components/live-evaluator.gts'), /from '@benchdog-ts\/core'/)
 })
 
 test('scripts/build-site.mjs puts the dashboard in demo mode', async () => {
@@ -88,4 +134,16 @@ test('scripts/build-site.mjs puts the dashboard in demo mode', async () => {
 test('demoIndex also reads the minified tag that Vite writes', async () => {
   const { demoIndex } = await import('./build-site.mjs')
   assert.match(demoIndex('<meta name="benchdog-api" content="">'), /content="demo:memory"/)
+})
+
+test('scripts/build-site.mjs needs the built guide', async () => {
+  const { missingParts } = await import('./build-site.mjs')
+  assert.deepEqual(
+    missingParts(() => true),
+    [],
+  )
+  assert.deepEqual(
+    missingParts(() => false),
+    ['Run pnpm build first: no dashboard build', 'Run pnpm guide:build first: no guide build'],
+  )
 })

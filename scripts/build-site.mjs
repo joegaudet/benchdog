@@ -1,6 +1,7 @@
-// Puts the website together in _site/: docs/site, plus the built dashboard in demo mode at
+// Puts the website together in _site/: docs/site (the landing page, and the guide that
+// `pnpm guide:build` writes into docs/site/guide), plus the built dashboard in demo mode at
 // _site/demo/. In demo mode the dashboard runs the real admin API on a store in memory in the
-// browser. Run `pnpm build` first.
+// browser. Run `pnpm build` and `pnpm guide:build` first.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -12,14 +13,23 @@ export function demoIndex(html) {
   return html.replace(META, '<meta name="benchdog-api" content="demo:memory" />')
 }
 
+/** The builds that the site needs and that are not there, as messages. */
+export function missingParts(exists, root = '') {
+  return [
+    [`${root}packages/dashboard/dist/index.html`, 'Run pnpm build first: no dashboard build'],
+    [`${root}docs/site/guide/index.html`, 'Run pnpm guide:build first: no guide build'],
+  ]
+    .filter(([file]) => !exists(file))
+    .map(([, message]) => message)
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  const dashboard = `${root}packages/dashboard/dist`
-  if (!existsSync(`${dashboard}/index.html`))
-    throw new Error('Run pnpm build first: no dashboard build')
+  const missing = missingParts(existsSync, root)
+  if (missing.length > 0) throw new Error(missing.join('\n'))
   rmSync(`${root}_site`, { recursive: true, force: true })
   cpSync(`${root}docs/site`, `${root}_site`, { recursive: true })
-  cpSync(dashboard, `${root}_site/demo`, { recursive: true })
+  cpSync(`${root}packages/dashboard/dist`, `${root}_site/demo`, { recursive: true })
   writeFileSync(
     `${root}_site/demo/index.html`,
     demoIndex(readFileSync(`${root}_site/demo/index.html`, 'utf8')),

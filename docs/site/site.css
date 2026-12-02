@@ -121,28 +121,62 @@
   color: var(--pico-muted-color);
 }
 
-footer.container {
-  padding-block: 2rem;
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--pico-background-color);
+  background: color-mix(in srgb, var(--pico-background-color) 80%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+
+.site-nav > .container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.site-nav a {
+  color: var(--pico-muted-color);
+  font-weight: 500;
+}
+
+.site-nav a:hover {
+  color: var(--pico-color);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.brand-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: inherit;
+}
+
+body > footer {
   border-top: 1px solid var(--pico-muted-border-color);
-  font-size: 0.9rem;
+  padding-block: 2.5rem;
   color: var(--pico-muted-color);
 }
 
-.bd-topnav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  align-items: center;
-  padding-block: 1rem;
+body > footer a {
+  color: inherit;
 }
 
-.bd-topnav-brand {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin-right: auto;
-  font-weight: 800;
-  color: inherit;
+/* The row of sibling projects under the footer's own links. */
+body > footer .family {
+  margin: 0.5rem 0 0;
+}
+
+body > footer [aria-current='page'] {
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -164,30 +198,4 @@ footer.container {
 
 .bd-code pre {
   margin-bottom: 2rem;
-}
-
-.bd-guide {
-  display: grid;
-  gap: 2rem;
-  grid-template-columns: 1fr;
-  padding-block: 1rem var(--space-section);
-}
-
-.bd-guide section {
-  scroll-margin-top: 1rem;
-}
-
-.bd-guide main {
-  min-width: 0;
-}
-
-@media (min-width: 900px) {
-  .bd-guide {
-    grid-template-columns: 12rem minmax(0, 1fr);
-  }
-
-  .bd-guide aside nav {
-    position: sticky;
-    top: 1rem;
-  }
 }

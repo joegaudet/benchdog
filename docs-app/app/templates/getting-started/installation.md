@@ -1,0 +1,45 @@
+# Installation
+
+Benchdog needs Node 22.12 or later. The core also runs in browsers and edge runtimes.
+
+## A Node app
+
+```bash
+pnpm add @benchdog-ts/core @benchdog-ts/prisma @benchdog-ts/express @benchdog-ts/dashboard
+```
+
+Use the package of your server in place of `@benchdog-ts/express`: `hono`, `fastify`, `next`,
+`remix` or `nestjs`.
+
+## More than one process
+
+```bash
+pnpm add @benchdog-ts/redis ioredis
+```
+
+## A front end
+
+```bash
+pnpm add @benchdog-ts/ember        # an Ember app
+pnpm add @benchdog-ts/client       # any other browser app
+pnpm add @benchdog-ts/react        # or vue, svelte, openfeature
+```
+
+## A first flag
+
+Declare the flags, give a store to a client, and ask the client:
+
+```ts
+import { createBenchdog, defineFlags } from '@benchdog-ts/core'
+import { PrismaStore } from '@benchdog-ts/prisma'
+
+const flags = defineFlags({ 'new-checkout': { type: 'boolean' } })
+const store = new PrismaStore(prisma)
+
+const flagsClient = createBenchdog({ store, environment: 'production', flags })
+await flagsClient.ready()
+flagsClient.enabled('new-checkout', { id: `user:${user.id}` })
+```
+
+Next, read about [flags](/concepts/flags.md), then mount the admin API on
+[your server](/servers/express.md).

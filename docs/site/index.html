@@ -32,13 +32,21 @@
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
   </head>
   <body>
-    <nav class="container bd-topnav" aria-label="Site">
-      <a href="./" class="bd-topnav-brand"
-        ><img src="logo.svg" alt="" width="28" height="28" />Benchdog</a
-      >
-      <a href="guide/">Guide</a>
-      <a href="demo/">Demo</a>
-      <a href="https://github.com/joegaudet/benchdog">GitHub</a>
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <ul>
+          <li class="brand">
+            <a href="https://joegaudet.com/" class="brand-link"
+              ><img src="logo.svg" alt="" width="28" height="28" /><strong>Benchdog</strong></a
+            >
+          </li>
+        </ul>
+        <ul>
+          <li><a href="guide/">Guide</a></li>
+          <li><a href="#demo-title">Demo</a></li>
+          <li><a href="https://github.com/joegaudet/benchdog">GitHub</a></li>
+        </ul>
+      </div>
     </nav>
     <main>
       <section class="hero container" aria-labelledby="title">
@@ -231,9 +239,25 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
       </section>
     </main>
     <footer class="container">
-      Made by <a href="https://joegaudet.com/">Joe Gaudet</a>. Part of
-      <a href="https://joegaudet.com/ember-workbench/">Ember Workbench</a>. Source on
-      <a href="https://github.com/joegaudet/benchdog">GitHub</a>. MIT licence.
+      <small>
+        MIT © Joe Gaudet · Part of
+        <a href="https://joegaudet.com/ember-workbench/">Ember Workbench</a> ·
+        <a href="guide/">Guide</a> ·
+        <a href="https://github.com/joegaudet/benchdog#readme">README</a> ·
+        <a href="https://github.com/joegaudet/benchdog/blob/main/CONTRIBUTING.md">Contributing</a>
+      </small>
+      <p class="family">
+        <small>
+          More open source from <a href="https://joegaudet.com/">Joe Gaudet</a>:
+          <a href="https://joegaudet.com/harnessed/">harnessed</a> ·
+          <a href="https://joegaudet.com/ember-formwright/">Formwright</a> ·
+          <a href="https://joegaudet.com/real-enums/">real-enums</a> ·
+          <a href="https://joegaudet.com/ember-joinery/">Joinery</a> ·
+          <a href="https://joegaudet.com/ember-marquetry/">Marquetry</a> ·
+          <a href="https://joegaudet.com/switchyard/">switchyard</a> ·
+          <a href="https://joegaudet.com/benchdog/" aria-current="page">Benchdog</a>
+        </small>
+      </p>
     </footer>
   </body>
 </html>

@@ -15,13 +15,26 @@ pnpm build
 pnpm lint
 pnpm typecheck
 pnpm test            # Vitest for the packages, node:test for scripts/ (site and publish)
-pnpm test:ember      # QUnit in headless Chrome, through test-apps/ember
+pnpm test:ember      # QUnit in headless Chrome: test-apps/ember, the dashboard and docs-app
 pnpm ruby:check      # RuboCop, Steep, RSpec in ruby/benchdog (run bundle install first)
 pnpm python:check    # Ruff, mypy, pytest in python/benchdog
 ```
 
 Packages import the **built** output of other packages. Run `pnpm build` after a change to
 `@benchdog-ts/core`, before you test a package that uses it.
+
+## The site and the guide
+
+The guide is `docs-app` (Ember and Kolay). Its scripts run on Node 24 (`devEngines` in its
+`package.json`); pnpm downloads that Node. To build the site in `_site/`:
+
+```bash
+pnpm build
+pnpm guide:build     # docs-app into docs/site/guide and docs/site/404.html
+pnpm site:build      # docs/site and the dashboard demo into _site/
+```
+
+`pnpm guide:start` serves the guide with live reload.
 
 ## Databases
 
