@@ -34,6 +34,10 @@ export default class Application extends Component {
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.5" cy="8" r="2.5" /><circle cx="13" cy="8" r="2.5" /><path d="M3 16c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5M11 12.6c.6-.1 1.3-.1 2 0 2.1.3 3.5 1.5 4 3.4" /></svg>
             Segments
           </LinkTo>
+          <LinkTo @route="audience" data-test-nav-audience>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3" /><path d="M4 17c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5" /></svg>
+            Audience
+          </LinkTo>
           <LinkTo @route="approvals">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5Z" /><path d="m7 10 2 2 4-4" /></svg>
             Approvals
