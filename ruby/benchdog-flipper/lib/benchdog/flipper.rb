@@ -4,6 +4,7 @@ require "benchdog"
 require "flipper"
 require_relative "flipper/mapping"
 require_relative "flipper/store"
+require_relative "flipper/api"
 
 module Benchdog
   # Benchdog on Flipper data. Inside this module, `::Flipper` is the Flipper gem.

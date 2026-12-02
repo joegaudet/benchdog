@@ -37,6 +37,45 @@ module Benchdog
       def put: (json_hash flag) -> void
     end
 
+    class Api
+      ACTOR: json_hash
+      MORE_INFO: String
+      ERRORS: Hash[Symbol, [Integer, Integer, String]]
+      GATES: Array[[String, String, String]]
+
+      class Halt < StandardError
+        attr_reader error: Symbol
+        def initialize: (Symbol error) -> void
+      end
+
+      @store: _Store
+      @environment: String
+
+      def initialize: (store: _Store, environment: String) -> void
+      def call: (rack_env env) -> rack_response
+
+      private
+
+      def json: (untyped body, ?Integer status) -> rack_response
+      def flags: () -> Hash[String, json_hash]
+      def shown?: (json_hash flag) -> bool
+      def features: (AdminApi::Request request) -> rack_response
+      def feature: (AdminApi::Request request, String key, String? gate) -> rack_response
+      def read_or_remove: (AdminApi::Request request, String key, json_hash? flag) -> rack_response
+      def clear: (AdminApi::Request request, String key, json_hash? flag) -> rack_response
+      def gates: (AdminApi::Request request, String gate, json_hash current) -> json_hash
+      def gate_update: (String gate, json_hash params, bool enable, json_hash current) -> json_hash
+      def member: (Array[String]? list, untyped value, bool enable, Symbol error) -> Array[String]
+      def percentage: (json_hash params, bool enable) -> Numeric
+      def expression: (json_hash params) -> json_hash
+      def change: (String key, String route) { (json_hash flag) -> json_hash } -> json_hash
+      def write: (json_hash change, String route) -> json_hash
+      def body: (AdminApi::Request request) -> json_hash
+      def feature_json: (json_hash flag, bool exclude_names) -> json_hash
+      def gate_value: (String gate, json value) -> json
+      def state: (json_hash gates) -> String
+    end
+
     class MemoryAuditLog
       include _AuditLog
 

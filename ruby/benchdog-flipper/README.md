@@ -5,6 +5,7 @@ gem has:
 
 - `Benchdog::Flipper::Store`: a Benchdog store that reads and writes through a Flipper adapter.
 - `Benchdog::Flipper.import`: a one-time copy of Flipper features into a Benchdog store.
+- `Benchdog::Flipper::Api`: the Flipper HTTP API on a Benchdog store, for Flipper clients.
 
 Benchdog uses Flipper's bucket function, so a percentage of actors gives the same actors in
 Flipper and in Benchdog. The Flipper actor id (`flipper_id`) is the Benchdog actor id.
@@ -41,6 +42,34 @@ Benchdog::Flipper.import(Flipper.instance, store: Benchdog::Rails::ActiveRecordS
 Each gate goes to the gate with the same function: boolean to `boolean`, actors to `actors`,
 groups to `groups`, expression to `expression`, percentage of actors to `percentageOfActors`, and
 percentage of time to `percentageOfTime`. Each flag gets an audit entry with the source `external`.
+
+## The Flipper HTTP API
+
+A Flipper client (`Flipper::Adapters::Http`) can use a Benchdog store as its server. Mount one app
+for each environment. The app has no authentication, so mount it behind your own:
+
+```ruby
+# config/routes.rb
+authenticate :user, ->(user) { user.admin? } do
+  mount Benchdog::Flipper::Api.new(store: Benchdog::Rails::ActiveRecordStore.new, environment: "production"),
+        at: "/flipper/api"
+end
+```
+
+```ruby
+# In the Flipper client app
+Flipper.configure do |config|
+  config.adapter { Flipper::Adapters::Http.new(url: "https://app.example.com/flipper/api") }
+end
+```
+
+The app serves the features list, one feature, add, remove, clear, and enable and disable for each
+gate. Each write makes a Benchdog audit entry with the actor `flipper-api`.
+
+A Benchdog flag that Flipper cannot show (variants, rules, prerequisites, a schedule, segments or
+the kill switch) is not in the features list. A read or a write of that flag gives `422` with the
+code `100`, so a Flipper client never gets wrong data. Tags and the owner do not change an
+evaluation, so a flag with them shows, and a write keeps them.
 
 ## Checks
 
