@@ -1,5 +1,12 @@
 # @benchdog-ts/openfeature
 
+## 0.4.0
+
+### Patch Changes
+
+- @benchdog-ts/client@0.4.0
+  - @benchdog-ts/core@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes
