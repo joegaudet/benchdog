@@ -91,6 +91,13 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.1
         with:
           python-version: ${{ matrix.python }}
+      # The HTTP contract suite (Vitest) runs against the Python hosts.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: sh scripts/python-check.sh
 
   # The store and cache tests that need real databases.

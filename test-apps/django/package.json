@@ -1,0 +1,16 @@
+{
+  "name": "test-django",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The HTTP contract against the Python admin API handler and the Django app. scripts/python-check.sh runs it.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@benchdog-ts/api-tests": "workspace:*",
+    "@benchdog-ts/core": "workspace:*",
+    "vitest": "^5.0.4"
+  }
+}

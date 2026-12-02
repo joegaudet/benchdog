@@ -4,11 +4,13 @@ from typing import Final
 
 from . import audit
 from .bucket import bucket
+from .client import Client, client_payload
 from .evaluate import Result, apply_schedule, evaluate
 from .store import FlagStore, MemoryStore, NotFoundError
 
 __all__ = [
     "SPEC_VERSION",
+    "Client",
     "FlagStore",
     "MemoryStore",
     "NotFoundError",
@@ -16,6 +18,7 @@ __all__ = [
     "apply_schedule",
     "audit",
     "bucket",
+    "client_payload",
     "evaluate",
 ]
 
