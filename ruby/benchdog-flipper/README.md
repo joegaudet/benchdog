@@ -18,6 +18,7 @@ store = Benchdog::Flipper::Store.new(Flipper.adapter, environment: "production")
 Benchdog::Rails.configure do |config|
   config.store = store
   config.environments = [{ name: "production" }]
+  config.environment = "production"
   # ...
 end
 ```

@@ -28,6 +28,7 @@ bin/rails db:migrate
 Benchdog::Rails.configure do |config|
   config.store = Benchdog::Rails::ActiveRecordStore.new
   config.environments = [{ name: "staging", promotes_to: "production" }, { name: "production", protected: true }]
+  config.environment = ENV.fetch("BENCHDOG_ENVIRONMENT", "staging") # one of the environments; default: Rails.env
   config.authenticate = lambda { |env|
     user = env["warden"]&.user
     user && { "id" => user.id.to_s, "name" => user.name }

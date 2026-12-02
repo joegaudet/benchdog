@@ -33,6 +33,7 @@ Benchdog::Rails.configure do |config|
     { name: "staging", promotes_to: "production" },
     { name: "production", protected: true },
   ]
+  config.environment = ENV.fetch("BENCHDOG_ENVIRONMENT", "staging")
   config.authenticate = lambda { |env|
     user = env["warden"]&.user
     user && { "id" => user.id.to_s, "name" => user.name }
@@ -45,8 +46,9 @@ end
 
 The options are the options of the [Express](/servers/express.md) host, in snake case:
 `actor_for`, `cron_secret`, `references` and `audience` are also available. `authenticate` and
-`actor_for` get the Rack env. `config.environment` is the environment of the app's own client;
-the default is `Rails.env`. A protected environment needs an approval for a change.
+`actor_for` get the Rack env. `config.environment` is the environment of the app's own client.
+It must be one of `config.environments`. The default is `Rails.env`, so set it when your
+environment names are not the Rails environment names. A protected environment needs an approval for a change.
 
 `dashboard_dir` is the `dist/` folder of the npm package `@benchdog-ts/dashboard`. The gem does
 not include the dashboard files yet.

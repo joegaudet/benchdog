@@ -39,6 +39,7 @@ The store reads and writes the flags through a Flipper adapter. The
 Benchdog::Rails.configure do |config|
   config.store = Benchdog::Flipper::Store.new(Flipper.adapter, environment: "production")
   config.environments = [{ name: "production" }]
+  config.environment = "production"
   # ...
 end
 ```
