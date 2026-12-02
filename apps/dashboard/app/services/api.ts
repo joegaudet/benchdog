@@ -24,6 +24,33 @@ export interface Me {
   roles: Record<string, Role>
 }
 
+/** A group that a flag can name. `registered` says that the app has it in code. */
+export interface AudienceGroup {
+  key: string
+  description?: string
+  registered: boolean
+  flags: string[]
+}
+
+export interface AudienceActorType {
+  type: string
+  label?: string
+  lookup: boolean
+}
+
+export interface Audience {
+  groups: AudienceGroup[]
+  actorTypes: AudienceActorType[]
+  actorLookup: boolean
+}
+
+/** An actor that the lookup of the host found. */
+export interface ActorMatch {
+  id: string
+  name?: string
+  note?: string
+}
+
 /** An error from the API (RFC 9457 problem). */
 export class ApiError extends Error {
   constructor(
@@ -125,8 +152,31 @@ export default class ApiService extends Service {
       .environments
   }
   async capabilities() {
-    return (await this.#call<{ backend: string; capabilities: string[] }>('GET', '/capabilities'))
+    return (
+      await this.#call<{ backend: string; capabilities: string[]; audience?: boolean }>(
+        'GET',
+        '/capabilities',
+      )
+    ).data
+  }
+  async audience(env: string) {
+    return (await this.#call<Audience>('GET', `/audience?environment=${encodeURIComponent(env)}`))
       .data
+  }
+  /** Finds actors by text (`q`) or by exact ids (`ids`). A host with no lookup gives an empty list. */
+  async actors(query: { q: string } | { ids: string[] }) {
+    const q = new URLSearchParams('ids' in query ? { ids: query.ids.join(',') } : query)
+    return (await this.#call<{ actors: ActorMatch[] }>('GET', `/actors?${q}`)).data.actors
+  }
+  /** Is the flag on for this actor? The API knows the actor id only. */
+  async check(env: string, key: string, actor: string) {
+    const q = new URLSearchParams({ environment: env, actor })
+    return (
+      await this.#call<{ enabled: boolean; reason: string }>(
+        'GET',
+        `/flags/${encodeURIComponent(key)}/check?${q}`,
+      )
+    ).data
   }
   async flagSet(env: string) {
     const { data, etag } = await this.#call<FlagSet>('GET', `/environments/${env}/flags`)

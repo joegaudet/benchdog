@@ -2,7 +2,7 @@ import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { click, currentRouteName, fillIn, find, findAll, select, visit } from '@ember/test-helpers'
 
-import { field, setupBackend } from '../helpers.ts'
+import { addActor, field, setupBackend } from '../helpers.ts'
 
 module('Acceptance | dashboard', function (hooks) {
   setupApplicationTest(hooks)
@@ -165,7 +165,7 @@ module('Acceptance | dashboard', function (hooks) {
     await visit('/flags/theme')
     assert.dom('[data-test-advanced]').includesText('"variations"')
 
-    await fillIn(field('actors'), 'user:1\nuser:2')
+    await addActor('user:2')
     await fillIn(field('percentageOfActors'), '25')
     await fillIn(field('reason'), 'Ramp to 25%')
     await click('[data-test-fw-submit]')
@@ -181,7 +181,7 @@ module('Acceptance | dashboard', function (hooks) {
   test('needs a reason to save', async function (assert) {
     await backend().seed('development', { key: 'a' })
     await visit('/flags/a')
-    await click(field('everyone', 'input'))
+    await click(field('everyone', '[role="switch"]'))
     await click('[data-test-fw-submit]')
     assert.dom('[data-test-fw-field="reason"] [data-test-fw-error]').exists()
     assert.strictEqual((await backend().store.auditLog('development')).length, 1)

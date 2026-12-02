@@ -7,6 +7,7 @@ import type { Flag, Gates, Rule, Serve } from '@benchdog-ts/core'
 
 import ExpressionEditor from './expression-editor.gts'
 import { Condition, Group, fromExpression, problems, toExpression } from '../expression-model.ts'
+import { inWords } from '../summary.ts'
 import type { Node } from '../expression-model.ts'
 
 /** A rule as the editor holds it. */
@@ -14,10 +15,13 @@ class RuleDraft {
   @tracked id: string
   @tracked expression: Node | null
   @tracked serve: Serve
-  constructor(id: string, expression: Node | null, serve: Serve) {
+  /** Does the row show the editor of the rule? */
+  @tracked open: boolean
+  constructor(id: string, expression: Node | null, serve: Serve, open = false) {
     this.id = id
     this.expression = expression
     this.serve = serve
+    this.open = open
   }
 }
 
@@ -74,6 +78,7 @@ const rollout = (serve: Serve) =>
 const eq = (a: unknown, b: unknown) => a === b
 const isRollout = (serve: Serve) => 'rollout' in serve
 const first = (i: number) => i === 0
+const words = (node: Node | null) => (node ? inWords(node) : 'No conditions.')
 const plusOne = (i: number) => i + 1
 
 interface Signature {
@@ -124,7 +129,7 @@ export default class TargetingEditor extends Component<Signature> {
     while (ids.has(`rule-${n}`)) n++
     const serve = { variation: this.args.flag.onVariation ?? 'on' }
     const expression = new Group('All', [new Condition('', 'Equal', 'string', '')])
-    this.model.rules = [...this.model.rules, new RuleDraft(`rule-${n}`, expression, serve)]
+    this.model.rules = [...this.model.rules, new RuleDraft(`rule-${n}`, expression, serve, true)]
   }
 
   removeRule = (rule: RuleDraft) => {
@@ -140,6 +145,20 @@ export default class TargetingEditor extends Component<Signature> {
 
   isLast = (i: number) => i === this.model.rules.length - 1
 
+  toggleOpen = (rule: RuleDraft) => (rule.open = !rule.open)
+
+  get off(): string {
+    return this.args.flag.offVariation ?? 'off'
+  }
+
+  /** `off` for the off variation, `on` for each other variation: the colour of the pill. */
+  tone = (key: string) => (key === this.off ? 'off' : 'on')
+
+  /** What the flag serves when no rule matches: the fallthrough, else the off variation. */
+  get fallthrough(): Serve {
+    return this.args.flag.fallthrough ?? { variation: this.off }
+  }
+
   save = async () => {
     const model = this.model
     model.shown = model.problems()
@@ -148,75 +167,121 @@ export default class TargetingEditor extends Component<Signature> {
   }
 
   <template>
-    <section class="bd-card bd-card-padded" data-test-targeting aria-labelledby="bd-targeting-title">
-      <div class="bd-card-header">
-        <h2 id="bd-targeting-title">Targeting</h2>
-        <p class="bd-subtitle">Conditions on actor properties. The expression gate turns the flag on; each rule serves a variation. The first rule that matches wins.</p>
-      </div>
-      <fieldset class="bd-fieldset" disabled={{@readonly}}>
-        <div class="bd-targeting-block" data-test-expression-gate>
-          <h3>Expression gate</h3>
-          <p class="bd-subtitle">The flag is on for actors who match.</p>
+    <div class="bd-targeting" data-test-targeting>
+      <section class="bd-card" data-test-expression-gate aria-labelledby="bd-gate-title">
+        <fieldset class="bd-fieldset" disabled={{@readonly}}>
           <ExpressionEditor
             @root={{this.model.expression}}
             @onChange={{this.setExpression}}
             @segments={{@segments}}
             @readonly={{@readonly}}
             @empty="No expression gate."
-          />
-        </div>
+          >
+            <:title>
+              <h2 id="bd-gate-title">Expression gate</h2>
+              <p class="bd-subtitle">The flag is on for actors who match.</p>
+            </:title>
+          </ExpressionEditor>
+        </fieldset>
+      </section>
 
-        <div class="bd-targeting-block">
-          <h3>Rules</h3>
-          <p class="bd-subtitle">Checked in order, after the gates.</p>
-          <ol class="bd-rules">
-            {{#each this.model.rules as |rule i|}}
-              <li class="bd-rule" data-test-rule={{i}}>
-                <div class="bd-rule-head">
-                  <span class="bd-rule-number" aria-hidden="true">{{plusOne i}}</span>
-                  <Input
-                    class="bd-mono bd-rule-id"
-                    aria-label="Rule id"
-                    spellcheck="false"
-                    data-test-rule-id
-                    @value={{rule.id}}
-                    @onValueChange={{fn this.setId rule}}
-                  />
-                  <span class="bd-expr-lead">serves</span>
+      <section class="bd-card" aria-labelledby="bd-rules-title">
+        <div class="bd-card-head bd-card-head-row">
+          <div>
+            <h2 id="bd-rules-title">Rules</h2>
+            <p class="bd-subtitle">Checked in order, after the gates. The first rule that matches gives the answer.</p>
+          </div>
+          {{#unless @readonly}}
+            <Button @variant="outline" data-test-add-rule {{on "click" this.addRule}}>
+              <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+              Add a rule
+            </Button>
+          {{/unless}}
+        </div>
+        <ol class="bd-rules">
+          {{#each this.model.rules as |rule i|}}
+            <li class="bd-rule" data-test-rule={{i}}>
+              <div class="bd-rule-row">
+                {{#unless @readonly}}
+                  <span class="bd-rule-move">
+                    <Button class="bd-icon-button" @variant="ghost" @size="icon-sm" aria-label="Move rule {{rule.id}} up" disabled={{first i}} data-test-move-up {{on "click" (fn this.move i -1)}}>
+                      <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5" /></svg>
+                    </Button>
+                    <Button class="bd-icon-button" @variant="ghost" @size="icon-sm" aria-label="Move rule {{rule.id}} down" disabled={{this.isLast i}} data-test-move-down {{on "click" (fn this.move i 1)}}>
+                      <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg>
+                    </Button>
+                  </span>
+                {{/unless}}
+                <span class="bd-rule-number" aria-hidden="true">{{plusOne i}}</span>
+                <div class="bd-rule-text">
+                  <div class="bd-mono bd-rule-name" data-test-rule-name>{{rule.id}}</div>
+                  <div class="bd-muted" data-test-rule-words>{{words rule.expression}}</div>
+                </div>
+                <span class="bd-rule-serves">
+                  <span class="bd-muted">serves</span>
                   {{#if (isRollout rule.serve)}}
                     <code class="bd-rollout" data-test-rollout title="Edit a rollout through the API or the CLI.">Rollout: {{rollout rule.serve}}</code>
                   {{else}}
-                    <select class="bd-select" aria-label="Variation to serve" data-test-serve {{on "change" (fn this.setServe rule)}}>
-                      {{#each (this.serveOptions rule.serve) as |key|}}
-                        <option value={{key}} selected={{eq (this.servedKey rule.serve) key}}>{{key}}</option>
-                      {{/each}}
-                    </select>
+                    <span class="bd-pill" data-tone={{this.tone (this.servedKey rule.serve)}} data-test-rule-serves>{{this.servedKey rule.serve}}</span>
                   {{/if}}
-                  {{#unless @readonly}}
-                    <span class="bd-rule-tools">
-                      <Button @variant="ghost" @size="sm" aria-label="Move rule {{rule.id}} up" disabled={{first i}} data-test-move-up {{on "click" (fn this.move i -1)}}>↑</Button>
-                      <Button @variant="ghost" @size="sm" aria-label="Move rule {{rule.id}} down" disabled={{this.isLast i}} data-test-move-down {{on "click" (fn this.move i 1)}}>↓</Button>
-                      <Button @variant="ghost" @size="sm" aria-label="Remove rule {{rule.id}}" data-test-remove-rule {{on "click" (fn this.removeRule rule)}}>Remove rule</Button>
-                    </span>
-                  {{/unless}}
-                </div>
-                <ExpressionEditor
-                  @root={{rule.expression}}
-                  @onChange={{fn this.setRuleExpression rule}}
-                  @segments={{@segments}}
-                  @readonly={{@readonly}}
-                  @empty="This rule has no conditions."
-                />
-              </li>
+                </span>
+                <Button @variant="outline" @size="sm" aria-expanded={{if rule.open "true" "false"}} aria-label="{{if rule.open 'Close' (if @readonly 'View' 'Edit')}} rule {{rule.id}}" data-test-edit-rule {{on "click" (fn this.toggleOpen rule)}}>
+                  {{if rule.open "Close" (if @readonly "View" "Edit")}}
+                </Button>
+                {{#unless @readonly}}
+                  <Button class="bd-icon-button" @variant="ghost" @size="icon-sm" aria-label="Remove rule {{rule.id}}" data-test-remove-rule {{on "click" (fn this.removeRule rule)}}>
+                    <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+                  </Button>
+                {{/unless}}
+              </div>
+              {{#if rule.open}}
+                <fieldset class="bd-fieldset bd-rule-editor" disabled={{@readonly}}>
+                  <ExpressionEditor
+                    @root={{rule.expression}}
+                    @onChange={{fn this.setRuleExpression rule}}
+                    @segments={{@segments}}
+                    @readonly={{@readonly}}
+                    @empty="This rule has no conditions."
+                  >
+                    <:title>
+                      <div class="bd-rule-fields">
+                        <label class="bd-ref-setting">
+                          <span>Name</span>
+                          <Input
+                            class="bd-mono bd-rule-id"
+                            spellcheck="false"
+                            data-test-rule-id
+                            @value={{rule.id}}
+                            @onValueChange={{fn this.setId rule}}
+                          />
+                        </label>
+                        {{#unless (isRollout rule.serve)}}
+                          <label class="bd-ref-setting">
+                            <span>Serves</span>
+                            <select class="bd-select" data-test-serve {{on "change" (fn this.setServe rule)}}>
+                              {{#each (this.serveOptions rule.serve) as |key|}}
+                                <option value={{key}} selected={{eq (this.servedKey rule.serve) key}}>{{key}}</option>
+                              {{/each}}
+                            </select>
+                          </label>
+                        {{/unless}}
+                      </div>
+                    </:title>
+                  </ExpressionEditor>
+                </fieldset>
+              {{/if}}
+            </li>
+          {{/each}}
+          <li class="bd-rule bd-rule-row bd-rule-default" data-test-rule-default>
+            <span class="bd-muted bd-rule-text">{{if this.model.rules.length "If no rule matches, the flag serves" "No rules. The flag serves"}}</span>
+            {{#if (isRollout this.fallthrough)}}
+              <code class="bd-rollout">Rollout: {{rollout this.fallthrough}}</code>
             {{else}}
-              <li class="bd-empty">No rules.</li>
-            {{/each}}
-          </ol>
-          {{#unless @readonly}}
-            <Button @variant="outline" @size="sm" data-test-add-rule {{on "click" this.addRule}}>+ Add rule</Button>
-          {{/unless}}
-        </div>
-      </fieldset>
+              <span class="bd-pill" data-tone={{this.tone (this.servedKey this.fallthrough)}}>{{this.servedKey this.fallthrough}}</span>
+            {{/if}}
+          </li>
+        </ol>
+      </section>
 
       {{#if this.model.shown.length}}
         <ul class="bd-problems" role="alert" data-test-problems>
@@ -225,17 +290,19 @@ export default class TargetingEditor extends Component<Signature> {
       {{/if}}
 
       {{#unless @readonly}}
-        <div class="bd-actions bd-targeting-save">
-          <Input
-            aria-label="Reason for the targeting change"
-            placeholder="Why do you make this change?"
-            data-test-targeting-reason
-            @value={{this.model.reason}}
-            @onValueChange={{this.setReason}}
-          />
+        <section class="bd-card bd-savebar" aria-label="Save the targeting">
+          <label class="bd-savebar-reason bd-ref-setting">
+            <span class="fw-label">Reason</span>
+            <Input
+              placeholder="Why do you make this change?"
+              data-test-targeting-reason
+              @value={{this.model.reason}}
+              @onValueChange={{this.setReason}}
+            />
+          </label>
           <Button data-test-save-targeting {{on "click" this.save}}>Save targeting</Button>
-        </div>
+        </section>
       {{/unless}}
-    </section>
+    </div>
   </template>
 }

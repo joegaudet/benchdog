@@ -9,6 +9,7 @@ import FlagEditor from '../components/flag-editor.gts'
 import AuditTable from '../components/audit-table.gts'
 import CodeReferences from '../components/code-references.gts'
 import { summarize } from '../summary.ts'
+import type { Audience } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
 interface Signature {
@@ -19,6 +20,7 @@ interface Signature {
       segments: string[]
       entries: AuditEntry[]
       references: References | null | 'failed'
+      audience: Audience | null
     }
   }
 }
@@ -52,11 +54,15 @@ export default class FlagPage extends Component<Signature> {
         <p class="bd-subtitle">
           <span class="bd-state bd-state-{{this.summary.tone}}" data-test-state>{{this.summary.text}}</span>
           in {{this.session.environment}}
+          {{#if @model.flag.owner}}
+            <span aria-hidden="true">·</span>
+            <span data-test-flag-owner>owner: {{@model.flag.owner}}</span>
+          {{/if}}
         </p>
       </div>
     </div>
 
-    <FlagEditor @flag={{@model.flag}} @etag={{@model.etag}} @segments={{@model.segments}} @onSaved={{this.refresh}} />
+    <FlagEditor @flag={{@model.flag}} @etag={{@model.etag}} @segments={{@model.segments}} @audience={{@model.audience}} @onSaved={{this.refresh}} />
 
     {{#if this.advanced}}
       <section class="bd-section">

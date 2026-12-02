@@ -336,6 +336,23 @@ Done in `feature/joe/dashboard-design` (2026-12-01):
 - Formwright uses the brand green also in dark mode, and its fields have a focus ring.
 - The green and amber text in light mode uses darker colours, for WCAG AA contrast.
 
+Done in `feature/joe/audience` (2026-12-02):
+
+- The admin API takes an `audience` option: `groups` (key and description), `actorTypes` (type
+  and label) and `lookupActors(query, user)`. It adds `GET /audience`, `GET /actors` and
+  `GET /flags/<key>/check`, and `GET /capabilities` has `audience: true`. Evaluation does not
+  change. The routes are in `spec/openapi.yaml`, and the guide has a section on them.
+- The dashboard flag page uses the API: a chip field with a name lookup for actors, a check box
+  list of the known groups, sliders for the percentages, one save bar with the reason, and a side
+  panel that says who gets the flag and checks one actor. A new Audience page lists the groups
+  and the actor types. It is read-only. The expression gate and the rules use a row form for each
+  condition, and a switch between the visual editor and JSON.
+- **Decision (made by the assistant on 2026-12-02; Joe has not confirmed it, so he can reverse
+  it):** a group that a user keeps in the dashboard with a list of members is NOT in this
+  change. The reasons: it needs storage for the members in each store, and a change in each host
+  to read that storage. A segment already gives an audience that a user edits in the dashboard.
+  Groups stay as functions that the app registers in code.
+
 ### Phase 7: Site, guide, first release (0.1, TypeScript slice)
 
 - `docs/site` landing page and `docs-app` guide (see Marketing site and guide).

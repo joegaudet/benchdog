@@ -42,3 +42,41 @@ createAdminApi({
 
 Without the `references` option, `GET /references` gives `404`, and the dashboard shows that
 references are not configured.
+
+## Groups and actors
+
+A group stays a predicate that the app registers in code (`groups`), or a name in
+`context.memberOf`. The `audience` option does not change evaluation. It tells the dashboard
+which groups and actor types exist, and how to find an actor by name:
+
+```ts
+createAdminApi({
+  // ...
+  groups: { staff: actor => actor.attributes?.staff === true },
+  audience: {
+    groups: [{ key: 'staff', description: 'The employees' }],
+    actorTypes: [{ type: 'user', label: 'A person' }],
+    lookupActors: async ({ q, ids, type, limit }, user) =>
+      ids ? usersByActorId(ids) : searchUsers(q, { type, limit }),
+  },
+})
+```
+
+Each part of `audience` is optional. `lookupActors` gets `q` (a text search) or `ids` (exact
+actor ids), and gives `{ id, name?, note? }` objects, where `id` is a full actor id such as
+`user:42`.
+
+- `GET /audience?environment=<name>` gives `{ groups, actorTypes, actorLookup }`. A group has
+  `key`, `description`, `registered` (the key is in `groups`) and `flags` (the flags of that
+  environment with the key in `gates.groups`). The list has the groups of `audience.groups`, the
+  keys of `groups`, and each name that only a flag uses. It needs a role in the environment.
+- `GET /actors?q=<text>&type=<type>&limit=<n>` and `GET /actors?ids=<id>,<id>` give
+  `{ actors }`. The limit is 1 through 50, and 10 if it is not given. Without `lookupActors`, the
+  list is empty. A request with no `q` and no `ids` gives `422`. It needs a role in one
+  environment or more.
+- `GET /flags/<key>/check?environment=<name>&actor=<actorId>` gives `{ enabled, reason }`: the
+  result of the flag for that actor, and the gate that decided it. The actor has an id only, so
+  an expression or a group predicate that reads an attribute sees no attribute. It needs a role in
+  the environment.
+
+`GET /capabilities` has `audience: true` when the API has these routes.

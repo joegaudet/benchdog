@@ -2,8 +2,8 @@
 // use it through `<meta name="benchdog-api" content="demo:memory">`. Nothing leaves the page.
 import { createAdminApi } from '@benchdog-ts/admin-api'
 import { MemoryStore } from '@benchdog-ts/core'
-import type { Expression, Flag } from '@benchdog-ts/core'
-import type { References } from '@benchdog-ts/admin-api'
+import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
+import type { ActorMatch, AudienceOptions, References } from '@benchdog-ts/admin-api'
 
 // Segments in staging. Rules and expression gates below use the first two.
 const SEGMENTS: [string, Expression][] = [
@@ -107,6 +107,60 @@ const SEED: [string, Flag, string][] = [
   ['production', { key: 'dark-mode', gates: { boolean: true } }, 'Ship dark mode'],
 ]
 
+// The groups that the app registers in code. Each predicate reads the actor id only.
+const STAFF = ['user:1', 'user:7', 'user:42']
+const GROUPS: GroupRegistry = {
+  staff: actor => STAFF.includes(actor.id),
+  admins: actor => actor.id === 'user:1',
+  'beta-testers': actor => ['user:3', 'user:7', 'user:12', 'org:2'].includes(actor.id),
+  trial: actor => ['org:4', 'org:6'].includes(actor.id),
+}
+
+// The actors that the actor field of the dashboard can find. The names are invented.
+const ACTORS: ActorMatch[] = [
+  { id: 'user:1', name: 'Ana Ferreira', note: 'ana@example.com' },
+  { id: 'user:2', name: 'Bram de Vries', note: 'bram@example.com' },
+  { id: 'user:3', name: 'Chidi Okafor', note: 'chidi@example.com' },
+  { id: 'user:4', name: 'Dalia Haddad', note: 'dalia@example.com' },
+  { id: 'user:5', name: 'Emil Lindqvist', note: 'emil@example.com' },
+  { id: 'user:7', name: 'Farah Siddiqui', note: 'farah@example.com' },
+  { id: 'user:9', name: 'Goro Tanaka', note: 'goro@example.com' },
+  { id: 'user:12', name: 'Hana Novak', note: 'hana@example.com' },
+  { id: 'user:18', name: 'Iker Mendoza', note: 'iker@example.com' },
+  { id: 'user:23', name: 'Jude Abara', note: 'jude@example.com' },
+  { id: 'user:31', name: 'Kiri Waititi', note: 'kiri@example.com' },
+  { id: 'user:42', name: 'Lena Fischer', note: 'lena@example.com' },
+  { id: 'org:1', name: 'Alder Bakery', note: 'Pro plan' },
+  { id: 'org:2', name: 'Birch Logistics', note: 'Enterprise plan' },
+  { id: 'org:3', name: 'Cedar Clinic', note: 'Pro plan' },
+  { id: 'org:4', name: 'Dune Robotics', note: 'Trial' },
+  { id: 'org:5', name: 'Elm Street Books', note: 'Free plan' },
+  { id: 'org:6', name: 'Fjord Studio', note: 'Trial' },
+]
+
+const AUDIENCE: AudienceOptions = {
+  groups: [
+    { key: 'staff', description: 'The people who work at the shop' },
+    { key: 'admins', description: 'The staff who can change each setting' },
+    { key: 'beta-testers', description: 'The customers who asked for early features' },
+    { key: 'trial', description: 'The accounts in a free trial' },
+  ],
+  actorTypes: [
+    { type: 'user', label: 'A person' },
+    { type: 'org', label: 'A customer account' },
+    { type: 'device', label: 'A device' },
+  ],
+  lookupActors({ q = '', ids, type, limit }) {
+    const text = q.toLowerCase()
+    return ACTORS.filter(a =>
+      ids
+        ? ids.includes(a.id)
+        : (!type || a.id.startsWith(`${type}:`)) &&
+          (a.id.toLowerCase().includes(text) || a.name!.toLowerCase().includes(text)),
+    ).slice(0, limit)
+  },
+}
+
 // What `benchdog refs --json` prints for a small shop. No code uses `legacy-export`.
 const REFERENCES: References = {
   root: '/Users/you/code/shop',
@@ -184,6 +238,8 @@ export async function demoFetch(
     authenticate: () => ({ id: 'you', name: 'You' }),
     roleFor: () => 'admin',
     references: REFERENCES,
+    groups: GROUPS,
+    audience: AUDIENCE,
     basePath: new URL(base).pathname,
   })
   return (url, init) => handle(new Request(url, init))
