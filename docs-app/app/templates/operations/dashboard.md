@@ -18,3 +18,30 @@ the admin API, as in the [Express](/servers/express.md) example.
 - The approvals that wait in a protected environment (see [lifecycle](/operations/lifecycle.md)).
 - The last use of each flag, and the stale flags.
 - The [audit log](/operations/audit-log.md), and a check of its hash chain.
+- The owner of each flag. You can search the flags by owner.
+- The segments, and a rule editor that builds an expression without JSON.
+- The [groups and actors](/operations/audience.md) that your app gives it.
+- Where your code uses each flag, if you give it the code references.
+
+## Code references
+
+`benchdog refs --json` finds each flag key in your source code and prints the file and the line of
+each use. In production the source code is usually not on the server, so run it at build time:
+
+```sh
+npx @benchdog-ts/cli refs --json > benchdog-refs.json
+```
+
+Then give the file to the admin API. The dashboard links each use to your editor.
+
+```ts
+import { readFile } from 'node:fs/promises'
+
+createAdminApi({
+  // ...
+  references: async () => JSON.parse(await readFile('benchdog-refs.json', 'utf8')),
+})
+```
+
+Without the `references` option, `GET /references` gives 404 and the dashboard does not show the
+uses.

@@ -38,4 +38,18 @@ const groups = { staff: actor => actor.id.endsWith('@example.com') }
 const flagsClient = createBenchdog({ store, environment: 'production', flags, groups })
 ```
 
+If the predicates are slow, compute the groups of the actor once for each request with
+`groupsFor(actor)`, and give them to each evaluation as `memberOf`. With `memberOf`, the evaluator
+does not call the predicates.
+
+```ts
+const memberOf = flagsClient.groupsFor(actor)
+flagsClient.enabled('new-checkout', actor, { memberOf })
+```
+
+## Owners
+
+A flag can have an `owner`: the team, person or email that owns it, from 1 to 200 characters. The
+owner has no effect on evaluation. The dashboard shows it, and you can search the flags by owner.
+
 The full rules are in [spec/SPEC.md](https://github.com/joegaudet/benchdog/blob/main/spec/SPEC.md).

@@ -1,0 +1,58 @@
+# Groups and actors
+
+The `audience` option of `createAdminApi` tells the dashboard which groups and actor types exist.
+It also gives the dashboard a way to find an actor by name. The option does not change how a flag
+is evaluated.
+
+With the option, the flag page shows a name lookup for actors, a list of the known groups with
+their meaning, and a panel that says in plain words who gets the flag. An _Audience_ page lists the
+groups and the actor types. That page is read-only.
+
+A group is still a function that your app registers in code, in `groups`. The `audience.groups`
+list only gives each group a description for the dashboard. A group name that only a flag uses
+still shows in the dashboard, marked as not registered.
+
+## Configure it
+
+**Warning:** each signed-in user with a role can search for actors, a viewer included. Benchdog
+does not filter the result. Your `lookupActors` function must decide which actors the user can see.
+
+```ts
+import { createAdminApi } from '@benchdog-ts/admin-api'
+
+createAdminApi({
+  store,
+  environments: [{ name: 'staging', promotesTo: 'production' }, { name: 'production' }],
+  authenticate: request => currentUser(request),
+  roleFor: (user, environment) => (user.isAdmin ? 'admin' : 'viewer'),
+  groups: { staff: actor => actor.attributes?.staff === true },
+  audience: {
+    groups: [{ key: 'staff', description: 'The employees' }],
+    actorTypes: [{ type: 'user', label: 'A person' }],
+    lookupActors: async ({ q, ids, type, limit }, user) =>
+      ids ? usersByActorId(ids, user) : searchUsers(q, { type, limit, user }),
+  },
+})
+```
+
+In the example, `usersByActorId` and `searchUsers` are your own functions. Each part of `audience`
+is optional. Without `lookupActors`, the dashboard shows that actors take ids only.
+
+The function gets the query and the signed-in user. The query has `q` (a text search) or `ids`
+(exact actor ids), and never both. If a request has both, `ids` wins. The query also has an
+optional `type` and a `limit` from 1 to 50. The function returns objects with an `id` (a full actor
+id, for example `user:42`) and an optional `name` and `note`.
+
+## The actor check
+
+The actor check in the dashboard answers one question: is the flag on for this actor, and which
+step decided? It has two limits:
+
+- The check knows only the id of the actor. A gate that reads an attribute, such as an expression
+  or a group function, can give a different answer than in production.
+- The percentage-of-time gate is random, so the answer can change on the next check.
+
+## Groups and segments
+
+An audience that a user edits in the dashboard and saves is a segment. A segment is not a group.
+The dashboard does not edit groups, because they come from the code of your app.

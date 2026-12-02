@@ -1,1 +1,1 @@
-{ "order": ["dashboard", "audit-log", "lifecycle", "testing"] }
+{ "order": ["dashboard", "audience", "audit-log", "lifecycle", "testing"] }
