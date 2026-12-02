@@ -1,0 +1,37 @@
+# The parts of the flipper gem that Benchdog uses. Flipper has no RBS of its own.
+module Flipper
+  def self.new: (untyped adapter) -> DSL
+
+  class DSL
+    def adapter: () -> untyped
+    def []: (String | Symbol name) -> Feature
+    def remove: (String | Symbol name) -> bool
+  end
+
+  class Feature
+    def add: () -> bool
+    def clear: () -> bool
+    def enable: (*untyped) -> bool
+    def disable: (*untyped) -> bool
+    def enable_actor: (untyped actor) -> bool
+    def enable_group: (String | Symbol group) -> bool
+    def enable_expression: (untyped expression) -> bool
+    def enable_percentage_of_actors: (Numeric percentage) -> bool
+    def enable_percentage_of_time: (Numeric percentage) -> bool
+    def gate_values: () -> GateValues
+  end
+
+  class GateValues
+    attr_reader boolean: bool
+    attr_reader actors: Set[String]
+    attr_reader groups: Set[String]
+    attr_reader expression: Hash[String, untyped]?
+    attr_reader percentage_of_actors: Numeric
+    attr_reader percentage_of_time: Numeric
+    def initialize: (Hash[Symbol, untyped] adapter_values) -> void
+  end
+
+  class Actor
+    def initialize: (String flipper_id) -> void
+  end
+end
