@@ -45,6 +45,7 @@
             <li><a href="#ember">Ember</a></li>
             <li><a href="#browser">Browser client</a></li>
             <li><a href="#dashboard">Dashboard</a></li>
+            <li><a href="#audience">Groups and actors</a></li>
             <li><a href="#audit">Audit log</a></li>
             <li><a href="#testing">Tests</a></li>
             <li><a href="#flipper">From Flipper</a></li>
@@ -244,6 +245,71 @@ client.enabled('new-checkout')</code></pre>
             The dashboard lists the flags of each environment, edits the gates, kills and promotes
             flags, and shows the audit log. It uses only the admin API, so it works on every host.
             <a href="../demo/">Try the demo</a>.
+          </p>
+        </section>
+
+        <section id="audience">
+          <h2>Groups and actors in the dashboard</h2>
+          <p>
+            The <code>audience</code> option of <code>createAdminApi</code> tells the dashboard
+            which groups and actor types exist. It also gives the dashboard a way to find an actor
+            by name. The option does not change how a flag is evaluated.
+          </p>
+          <p>
+            With the option, the flag page shows a name lookup for actors, a list of the known
+            groups with their meaning, and a panel that says in plain words who gets the flag. An
+            <em>Audience</em> page lists the groups and the actor types. That page is read-only.
+          </p>
+          <p>
+            A group is still a function that your app registers in code, in
+            <code>groups</code>. The <code>audience.groups</code> list only gives each group a
+            description for the dashboard. A group name that only a flag uses still shows in the
+            dashboard, marked as not registered.
+          </p>
+          <p>
+            <strong>Warning:</strong> each signed-in user with a role can search for actors, a
+            viewer included. Benchdog does not filter the result. Your
+            <code>lookupActors</code> function must decide which actors the user can see.
+          </p>
+          <p>
+            The function gets the query and the signed-in user. The query has <code>q</code> (a text
+            search) or <code>ids</code> (exact actor ids), and never both. If a request has both,
+            <code>ids</code> wins. The query also has an optional <code>type</code> and a
+            <code>limit</code> from 1 to 50. The function returns objects with an <code>id</code> (a
+            full actor id, for example <code>user:42</code>) and an optional <code>name</code> and
+            <code>note</code>.
+          </p>
+          <pre><code>import { createAdminApi } from '@benchdog-ts/admin-api'
+
+createAdminApi({
+  store,
+  environments: [{ name: 'staging', promotesTo: 'production' }, { name: 'production' }],
+  authenticate: request =&gt; currentUser(request),
+  roleFor: (user, environment) =&gt; (user.isAdmin ? 'admin' : 'viewer'),
+  groups: { staff: actor =&gt; actor.attributes?.staff === true },
+  audience: {
+    groups: [{ key: 'staff', description: 'The employees' }],
+    actorTypes: [{ type: 'user', label: 'A person' }],
+    lookupActors: async ({ q, ids, type, limit }, user) =&gt;
+      ids ? usersByActorId(ids, user) : searchUsers(q, { type, limit, user }),
+  },
+})</code></pre>
+          <p>
+            Each part of <code>audience</code> is optional. Without <code>lookupActors</code>, the
+            dashboard shows that actors take ids only. In the example,
+            <code>usersByActorId</code> and <code>searchUsers</code> are your own functions.
+          </p>
+          <p>
+            The actor check in the dashboard answers one question: is the flag on for this actor,
+            and which step decided? It has two limits. First, the check knows only the id of the
+            actor. A gate that reads an attribute, such as an expression or a group function, can
+            give a different answer than in production. Second, the percentage-of-time gate is
+            random, so the answer can change on the next check.
+          </p>
+          <p>
+            An audience that a user edits in the dashboard and saves is a segment. A segment is not
+            a group. The dashboard does not edit groups, because they come from the code of your
+            app.
           </p>
         </section>
 

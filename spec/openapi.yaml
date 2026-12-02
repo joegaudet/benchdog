@@ -21,6 +21,7 @@ tags:
   - name: flags
   - name: segments
   - name: audit
+  - name: audience
   - name: approvals
   - name: client
 paths:
@@ -407,6 +408,106 @@ paths:
                         count: { type: integer }
                         stale: { type: boolean }
                         staleReason: { type: string }
+  /audience:
+    get:
+      tags: [audience]
+      operationId: getAudience
+      summary: The groups and the actor types that the dashboard shows
+      description: |
+        The list of groups has the keys of `audience.groups`, the keys of the group registry of the
+        host, and each group name that only a flag of the environment uses. The list is in key
+        order. The user needs a role in the environment (`viewer` or higher). A host with no
+        `audience` option gives empty lists and `actorLookup: false`.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The audience
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Audience' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /actors:
+    get:
+      tags: [audience]
+      operationId: findActors
+      summary: Find actors by text or by exact ids
+      description: |
+        The host decides which actors the user can see, because each user with a role can call this
+        route. Send `q` or `ids`. If both are present, `ids` wins and `q` is not used. A request
+        with neither gives `422` (`INVALID`). An empty `q` is valid. The user needs a role in at
+        least one environment. A host with no `lookupActors` function gives an empty list.
+      parameters:
+        - name: q
+          in: query
+          description: A text search
+          schema: { type: string }
+        - name: ids
+          in: query
+          description: Exact actor ids, separated by commas. The host reads the first 50 ids only.
+          schema: { type: string, example: 'user:1,user:2' }
+        - name: type
+          in: query
+          description: Only actors of this type
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: |
+            A value outside 1 through 50 is moved to the nearest limit. A value that is not a
+            number is the default. With `ids`, the default is the number of ids.
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: The actors that the lookup found, cut to the limit
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actors]
+                properties:
+                  actors:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActorMatch' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /flags/{key}/check:
+    parameters:
+      - $ref: '#/components/parameters/key'
+    get:
+      tags: [audience]
+      operationId: checkFlag
+      summary: Say if a flag is on for one actor, and why
+      description: |
+        The check evaluates the flag with an actor that has an id only. An expression or a group
+        predicate that reads an attribute sees no attribute, so the answer can differ from
+        production. A percentage-of-time gate is random. The user needs a role in the environment
+        (`viewer` or higher).
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - name: actor
+          in: query
+          required: true
+          description: A full actor id, for example `user:42`
+          schema: { type: string }
+      responses:
+        '200':
+          description: The result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, reason]
+                properties:
+                  enabled: { type: boolean }
+                  reason: { type: string, description: The step that decided, in words }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /client:
     get:
       tags: [client]
@@ -455,6 +556,12 @@ components:
     ifMatch:
       name: If-Match
       in: header
+      schema: { type: string }
+    environmentQuery:
+      name: environment
+      in: query
+      required: true
+      description: The environment name. An unknown name gives `404`.
       schema: { type: string }
     reason:
       name: reason
@@ -507,6 +614,44 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Capability' }
           uniqueItems: true
+        audience:
+          type: boolean
+          description: The API has `/audience`, `/actors` and `/flags/{key}/check`
+    Audience:
+      type: object
+      required: [groups, actorTypes, actorLookup]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, registered, flags]
+            properties:
+              key: { type: string }
+              description: { type: string }
+              registered:
+                { type: boolean, description: The key is in the group registry of the host }
+              flags:
+                type: array
+                description: The flags of the environment that have the key in `gates.groups`
+                items: { type: string }
+        actorTypes:
+          type: array
+          items:
+            type: object
+            required: [type, lookup]
+            properties:
+              type: { type: string, description: 'The part of an actor id before the colon' }
+              label: { type: string }
+              lookup: { type: boolean, description: The host has a lookup function }
+        actorLookup: { type: boolean, description: The host has a lookup function }
+    ActorMatch:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, description: 'A full actor id, for example `user:42`' }
+        name: { type: string }
+        note: { type: string }
     Role:
       enum: [viewer, editor, approver, admin]
     References:

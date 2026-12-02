@@ -5,6 +5,8 @@
 Feature flags for Ember, Rails, Django and Node. Benchdog has Flipper-style gates (boolean,
 actors, groups, percentage of actors, percentage of time, expressions), variants and JSON values,
 segments, environments, scheduled changes, approvals, an audit log and a control dashboard.
+The dashboard knows the groups of your app, and it finds actors by name through a lookup
+function that your host gives (the `audience` option of `@benchdog-ts/admin-api`).
 
 A bench dog is a peg that you raise or drop into a hole in the workbench. When it is up, it holds
 the work. When it is down, the bench is clear.
