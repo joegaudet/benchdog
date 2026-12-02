@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+# Steep checks the files that do not use the Rails DSL. The engine, the concern, the helper, the
+# records and the generator are Rails DSL code: the specs and the contract run test them.
+target :lib do
+  signature "sig", "../benchdog/sig"
+  check "lib/benchdog/rails/configuration.rb", "lib/benchdog/rails/active_record_store.rb"
+  library "time", "json", "digest", "zlib", "securerandom", "uri", "pathname"
+end

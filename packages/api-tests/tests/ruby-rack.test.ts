@@ -4,7 +4,7 @@ import { adminApiContract } from '../src/index.js'
 import { RUBY_CONTRACT, rubyHost } from './ruby-host.js'
 
 if (RUBY_CONTRACT) {
-  // Each test starts a new Ruby process.
+  // The first test boots the Ruby server.
   vi.setConfig({ testTimeout: 30_000 })
   adminApiContract(
     'Ruby Rack app',
