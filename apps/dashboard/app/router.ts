@@ -9,6 +9,7 @@ export default class Router extends EmberRouter {
 Router.map(function () {
   this.route('flag', { path: '/flags/:key' })
   this.route('new-flag', { path: '/new' })
+  this.route('segments')
   this.route('audit')
   this.route('approvals')
 })

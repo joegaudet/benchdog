@@ -477,8 +477,9 @@ done. Multi-database support is in Phase 11.
   each registered predicate once, so an app can compute the memberships once for each request.
   `spec/VERSION` stays at 1: nothing is published yet, and the field is optional.
 - **Call sites.** `benchdog refs` gets `--json` output and repeatable `--path` options (the search
-  paths). The admin API takes a `references` option (an array or an async function) and serves
-  `GET /references`. The dashboard shows the references on the flag page, with deep links for
+  paths). The admin API takes a `references` option (the object that `benchdog refs --json`
+  prints, or an async function that gives it) and serves `GET /references`. Without the option,
+  the route gives `404`, the same as a host that does not have the route yet (Rails, Django). The dashboard shows the references on the flag page, with deep links for
   VS Code, Cursor, Zed, RubyMine, WebStorm and Sublime Text. Each viewer selects the editor; the
   browser keeps the choice.
 - **Rule editor (Expressions UI).** A visual editor in the dashboard for `gates.expression`, the

@@ -18,6 +18,13 @@ module('Acceptance | demo mode', function (hooks) {
     assert.dom('[data-test-flag="new-checkout"] [data-test-state]').hasText('25% of actors')
   })
 
+  test('shows code references for some flags, and none for others', async function (assert) {
+    await visit('/flags/new-checkout')
+    assert.ok(findAll('[data-test-ref]').length > 0, 'it shows the seeded references')
+    await visit('/flags/legacy-export')
+    assert.dom('[data-test-references-empty]').hasText('No references found')
+  })
+
   test('a change goes into the audit log', async function (assert) {
     await visit('/flags/new-checkout')
     await fillIn('[data-test-fw-field="percentageOfActors"] input', '75')
@@ -27,5 +34,26 @@ module('Acceptance | demo mode', function (hooks) {
     await visit('/audit')
     assert.dom('[data-test-chain="valid"]').exists()
     assert.dom('[data-test-entry]').includesText('Try the demo')
+  })
+
+  test('shows segments, rules and an expression gate', async function (assert) {
+    await visit('/segments')
+    assert.ok(findAll('[data-test-segment-row]').length >= 2, 'it shows the seeded segments')
+    await visit('/flags/pricing-page')
+    assert.ok(findAll('[data-test-rule]').length >= 2, 'it shows the seeded rules')
+    assert.dom('[data-test-rule="1"] [data-test-node="root.1"] [data-test-match]').hasValue('Any')
+    await visit('/flags/search-v2')
+    assert.dom('[data-test-expression-gate] [data-test-node="root"]').exists()
+  })
+
+  test('keeps the changes when the routes load again', async function (assert) {
+    await visit('/flags/new-checkout')
+    await fillIn('[data-test-fw-field="percentageOfActors"] input', '75')
+    await fillIn('[data-test-fw-field="reason"] input', 'Keep it')
+    await click('[data-test-fw-submit]')
+    // The application route starts the demo on each refresh. It must keep the store.
+    await (this.owner.lookup('service:api') as ApiService).startDemo()
+    await visit('/')
+    assert.dom('[data-test-flag="new-checkout"] [data-test-state]').hasText('75% of actors')
   })
 })

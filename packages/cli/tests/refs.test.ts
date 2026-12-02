@@ -47,6 +47,15 @@ describe('findReferences', () => {
     writeFileSync(join(dir, 'a.ts'), "enabled('new-checkout-v2')\n")
     expect((await findReferences(dir, ['new-checkout']))['new-checkout']).toEqual([])
   })
+
+  it('searches only the given paths, and keeps each file relative to the root', async () => {
+    const dir = project()
+    mkdirSync(join(dir, 'lib'))
+    writeFileSync(join(dir, 'lib', 'flags.ts'), "enabled('dark-mode')\n")
+    writeFileSync(join(dir, 'other.ts'), "enabled('dark-mode')\n")
+    const refs = await findReferences(dir, ['dark-mode'], ['lib', 'app', 'app/'])
+    expect(refs['dark-mode']!.map(r => r.file)).toEqual(['app/billing.rb', 'lib/flags.ts'])
+  })
 })
 
 describe('benchdog refs (the command)', () => {
@@ -69,5 +78,49 @@ describe('benchdog refs (the command)', () => {
 
     const check = run(['refs', '--flags', join(dir, 'flags.json'), '--dir', dir, '--check'])
     expect(check.code).toBe(1)
+  })
+
+  it('prints JSON with the absolute root, and limits the search with --path', () => {
+    const dir = project()
+    writeFileSync(join(dir, 'other.ts'), "enabled('new-checkout')\n")
+    const report = run([
+      'refs',
+      '--flags',
+      join(dir, 'flags.json'),
+      '--dir',
+      dir,
+      '--json',
+      '--path',
+      'app',
+    ])
+    expect(report.code).toBe(0)
+    const json = JSON.parse(report.out)
+    expect(json.root).toBe(dir)
+    expect(Number.isNaN(Date.parse(json.generatedAt))).toBe(false)
+    expect(json.references['new-checkout']).toEqual([
+      { file: 'app/checkout.ts', line: 1, text: "if (flags.enabled('new-checkout', actor)) {}" },
+      {
+        file: 'app/page.gts',
+        line: 1,
+        text: '<template>{{#if (enabled "new-checkout")}}{{/if}}</template>',
+      },
+    ])
+    expect(json.references['old-search']).toEqual([])
+
+    const absolute = run(
+      ['refs', '--flags', join(dir, 'flags.json'), '--dir', dir, '--json'].concat([
+        '--path',
+        join(dir, 'app'),
+      ]),
+    )
+    expect(absolute.code).toBe(0)
+    expect(JSON.parse(absolute.out).references).toEqual(json.references)
+  })
+
+  it('refuses a --path outside the root, or one that does not exist', () => {
+    const dir = project()
+    const flags = join(dir, 'flags.json')
+    expect(run(['refs', '--flags', flags, '--dir', dir, '--path', '..']).code).toBe(2)
+    expect(run(['refs', '--flags', flags, '--dir', dir, '--path', 'nope']).code).toBe(2)
   })
 })

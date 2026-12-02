@@ -42,6 +42,22 @@ export interface EnvironmentConfig {
   promotesTo?: string | null
 }
 
+/** One place where code names a flag key. `file` is relative to the root, with `/`. */
+export interface Reference {
+  file: string
+  line: number
+  text: string
+}
+
+/** The code references, as `benchdog refs --json` prints them. */
+export interface References {
+  /** The absolute directory that the search started from. */
+  root: string
+  generatedAt: string
+  /** The references for each flag key. An empty list means that no code uses the flag. */
+  references: Record<string, Reference[]>
+}
+
 /** Options for {@link createAdminApi}. */
 export interface AdminApiOptions {
   store: FlagStore
@@ -72,6 +88,14 @@ export interface AdminApiOptions {
   usage?: UsageStore
   /** A flag is stale after this many days. Default 30. */
   staleDays?: number
+  /**
+   * The code references for `GET /references`: the object that `benchdog refs --json` prints,
+   * or an async function that gives it at request time (for example, it reads a file). In
+   * production the source code is usually not on the server, so run
+   * `benchdog refs --json > benchdog-refs.json` at build time. Without it, `GET /references`
+   * gives 404.
+   */
+  references?: References | (() => Promise<References>)
 }
 
 type Code =
@@ -337,6 +361,18 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           if (role) roles[e.name] = role
         }
         return json({ user, roles })
+      },
+    ],
+    [
+      'GET',
+      /^\/references$/,
+      async request => {
+        const user = await signedIn(request)
+        const roles = await Promise.all(environments.map(e => options.roleFor(user, e.name)))
+        if (!roles.some(Boolean)) throw new Problem(403, 'FORBIDDEN', 'This needs a role')
+        const { references } = options
+        if (!references) throw new Problem(404, 'NOT_FOUND', 'Code references are not configured')
+        return json(typeof references === 'function' ? await references() : references)
       },
     ],
     [
