@@ -34,11 +34,11 @@ test('site.css has the green accent for light and dark themes', () => {
   )
 })
 
-test('the logo is a raised peg in a bench top', () => {
+test('the logo is two dogs that hold a board on a bench top', () => {
   const svg = read('logo.svg')
   assert.match(svg, /<title id="t">Benchdog<\/title>/)
-  assert.match(svg, /class="peg"/)
-  assert.match(svg, /class="bench"/)
+  // The two dogs are the only parts in the accent paint.
+  assert.equal(svg.match(/<rect[^>]+fill="url\(#o\)"/g)?.length, 2)
 })
 
 test('the landing page embeds the live demo and links the guide', () => {
