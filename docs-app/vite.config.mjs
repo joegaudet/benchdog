@@ -3,6 +3,12 @@ import { extensions, classicEmberSupport, ember } from '@embroider/vite'
 import { babel } from '@rollup/plugin-babel'
 import { kolay } from 'kolay/vite'
 
+// Kolay's markdown plugin calls RegExp.escape, which Node has only from version 24. Benchdog
+// supports Node 22, so the guide adds it here and does not pin a Node version (a devEngines
+// runtime made pnpm build native modules for that Node in the whole workspace).
+// shortcut: escapes only the regex syntax characters; remove it when Node 22 is no longer supported.
+RegExp.escape ??= text => text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
+
 export default defineConfig({
   // The guide is served from joegaudet.com/benchdog/guide/.
   base: process.env.BENCHDOG_GUIDE ? '/benchdog/guide/' : '/',
