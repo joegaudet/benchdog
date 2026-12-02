@@ -18,7 +18,7 @@ module('Acceptance | lifecycle', function (hooks) {
     await visit('/')
     await select('[data-test-environment]', 'regulated')
     await click('[data-test-flag="a"] a')
-    await click(field('everyone', 'input'))
+    await click(field('everyone', '[role="switch"]'))
     await fillIn(field('reason'), 'Open it up')
     await click('[data-test-fw-submit]')
     assert.dom('[data-test-notice]').includesText('approval')
