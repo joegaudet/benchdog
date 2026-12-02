@@ -41,6 +41,14 @@ test('the logo is two dogs that hold a board on a bench top', () => {
   assert.equal(svg.match(/<rect[^>]+fill="url\(#o\)"/g)?.length, 2)
 })
 
+test('the landing page says that Benchdog is released on npm', () => {
+  const html = read('index.html')
+  assert.doesNotMatch(html, /On the bench: not released yet/)
+  assert.match(html, /class="status"[^>]*>[\s\S]*?npmjs\.com\/package\/@benchdog-ts\/core/)
+  // The Ruby and Python packages are not on their registries, and the page says so.
+  assert.match(html, /Ruby and Python cores<\/td>\s*<td>Written, not released yet/)
+})
+
 test('the landing page embeds the live demo and links the guide', () => {
   const html = read('index.html')
   assert.match(html, /<iframe[^>]+src="demo\/"[^>]+title="[^"]+"/)
