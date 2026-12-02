@@ -434,6 +434,20 @@ Done in `feature/joe/ruby-python-cores` (2026-12-01), the first part of Phases 1
   and reading connection (`connects_to`), works with read replicas and the `DatabaseSelector`
   middleware, and reads its own writes after a change in the same request.
 
+Done in `feature/joe/rails` (2026-12-02): the Ruby core has the store, the client and the admin
+API as a Rack app. `benchdog-rails` has the ActiveRecord store, the engine, the generator, the
+controller concern and the helpers. `benchdog-flipper` has the Flipper store, the importer and the
+Flipper HTTP API (so the Flipper API compat is done for Ruby only). The contract passes on the Rack
+app and on `test-apps/rails` (38 of 38 each). Decisions:
+
+- `CAPABILITY_MISSING` is status `422`. The Flipper store has `boolean`, `actors`, `groups`,
+  `percentageOfActors`, `percentageOfTime`, `expressions` and `write`.
+- The Flipper HTTP API leaves out a flag that Flipper cannot show, and a read of it gives `422`
+  with the code `100`. Each write has the audit actor `flipper-api`.
+- Still open: multi-database support, the ActiveJob worker, `benchdog-sidekiq`, an audit side
+  store in the database, "external" marks for changes outside Benchdog, and approvals and the
+  stream feed across processes. The gem does not include the dashboard until Phase 10.
+
 ### Phase 12: Python and Django
 
 - `benchdog` core (passes all vectors), Redis cache.
