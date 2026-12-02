@@ -35,6 +35,9 @@ module Benchdog
 
       def check: (String environment, json_hash change) -> void
       def put: (json_hash flag) -> void
+      def gates_of: (::Flipper::Feature feature) -> json_hash
+      def put_lists: (::Flipper::Feature feature, json_hash now, json_hash want) -> void
+      def put_values: (::Flipper::Feature feature, json_hash now, json_hash want) -> void
     end
 
     class Api

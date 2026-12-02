@@ -61,17 +61,39 @@ module Benchdog
         raise CapabilityMissing.new(capability, message.to_s) if message
       end
 
+      # Changes only the gates that differ, so a reader never sees the feature off for a moment.
       def put(flag)
         feature = @flipper[flag["key"]]
         feature.add
-        feature.clear
-        gates = Mapping.open_gates(flag["gates"].to_h)
-        feature.enable if gates["boolean"]
-        gates["actors"].to_a.each { |id| feature.enable_actor(::Flipper::Actor.new(id)) }
-        gates["groups"].to_a.each { |name| feature.enable_group(name) }
-        feature.enable_expression(gates["expression"]) if gates.key?("expression")
-        feature.enable_percentage_of_actors(gates["percentageOfActors"]) if gates.key?("percentageOfActors")
-        feature.enable_percentage_of_time(gates["percentageOfTime"]) if gates.key?("percentageOfTime")
+        now = gates_of(feature)
+        want = Mapping.open_gates(flag["gates"].to_h)
+        # Flipper turns the boolean gate off with a clear of each gate.
+        if now["boolean"] && !want["boolean"]
+          feature.clear
+          now = gates_of(feature)
+        end
+        feature.enable if want["boolean"] && !now["boolean"]
+        put_lists(feature, now, want)
+        put_values(feature, now, want)
+      end
+
+      def gates_of(feature) = Mapping.flag(feature.key, feature.gate_values)["gates"].to_h
+
+      def put_lists(feature, now, want)
+        (want["actors"].to_a - now["actors"].to_a).each { |id| feature.enable_actor(::Flipper::Actor.new(id)) }
+        (now["actors"].to_a - want["actors"].to_a).each { |id| feature.disable_actor(::Flipper::Actor.new(id)) }
+        (want["groups"].to_a - now["groups"].to_a).each { |name| feature.enable_group(name) }
+        (now["groups"].to_a - want["groups"].to_a).each { |name| feature.disable_group(name) }
+      end
+
+      def put_values(feature, now, want)
+        if want["expression"] != now["expression"]
+          want["expression"] ? feature.enable_expression(want["expression"]) : feature.disable_expression
+        end
+        percentage = want.fetch("percentageOfActors", 0)
+        feature.enable_percentage_of_actors(percentage) if percentage != now.fetch("percentageOfActors", 0)
+        percentage = want.fetch("percentageOfTime", 0)
+        feature.enable_percentage_of_time(percentage) if percentage != now.fetch("percentageOfTime", 0)
       end
     end
 

@@ -45,6 +45,15 @@ RSpec.describe Benchdog::Flipper::Store do
     expect(values.expression).to eq("Equal" => [{ "Property" => ["plan"] }, "pro"])
   end
 
+  it "changes only the gates that differ, so the feature is never off for a moment" do
+    put({ "key" => "a", "gates" => { "actors" => %w[user:1 user:2], "percentageOfActors" => 10 } })
+    allow(adapter).to receive(:clear).and_call_original
+    put({ "key" => "a", "gates" => { "actors" => %w[user:2 user:3], "percentageOfActors" => 10 } })
+    expect(adapter).not_to have_received(:clear)
+    expect(store.load("production")["flags"]["a"]).to eq("key" => "a", "gates" => { "actors" => %w[user:2 user:3],
+                                                                                    "percentageOfActors" => 10 })
+  end
+
   it "keeps a closed gate as no gate" do
     put({ "key" => "a",
           "gates" => { "boolean" => false, "actors" => [], "percentageOfActors" => 0, "expression" => nil } })

@@ -13,7 +13,11 @@ module Flipper
     def clear: () -> bool
     def enable: (*untyped) -> bool
     def disable: (*untyped) -> bool
+    def key: () -> String
     def enable_actor: (untyped actor) -> bool
+    def disable_actor: (untyped actor) -> bool
+    def disable_group: (String | Symbol group) -> bool
+    def disable_expression: () -> bool
     def enable_group: (String | Symbol group) -> bool
     def enable_expression: (untyped expression) -> bool
     def enable_percentage_of_actors: (Numeric percentage) -> bool

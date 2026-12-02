@@ -3,6 +3,11 @@ module Rails
   def self.env: () -> String
 end
 
+module ActiveRecord
+  class Base
+  end
+end
+
 module Benchdog
   module Rails
     class Configuration
@@ -48,6 +53,8 @@ module Benchdog
 
       private
 
+      def environments: () -> singleton(EnvironmentRecord)
+      def audits: () -> singleton(AuditRecord)
       def write_locked: (String environment, json_hash change, json_hash audit) -> json_hash
     end
   end
