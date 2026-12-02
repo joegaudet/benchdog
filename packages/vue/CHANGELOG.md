@@ -1,5 +1,11 @@
 # @benchdog-ts/vue
 
+## 0.2.0
+
+### Patch Changes
+
+- @benchdog-ts/client@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
