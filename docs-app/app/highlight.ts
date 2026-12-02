@@ -7,6 +7,9 @@ import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
  */
 export const THEMES = { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' }
 
+/** Shiki has no Django template grammar; Jinja is the closest. */
+export const LANG_ALIAS = { django: 'jinja' }
+
 let instance: Promise<HighlighterCore> | undefined
 
 /** One Shiki instance for the pages and the example frames. */
@@ -29,6 +32,10 @@ export function highlighter(): Promise<HighlighterCore> {
       import('shiki/langs/html.mjs'),
       import('shiki/langs/bash.mjs'),
       import('shiki/langs/json.mjs'),
+      import('shiki/langs/python.mjs'),
+      import('shiki/langs/ruby.mjs'),
+      import('shiki/langs/erb.mjs'),
+      import('shiki/langs/jinja.mjs'),
     ],
     engine: createOnigurumaEngine(() => import('shiki/wasm')),
   }))

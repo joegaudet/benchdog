@@ -1,1 +1,1 @@
-{ "order": ["express", "hono", "fastify", "next", "remix", "nestjs", "prisma", "redis"] }
+{ "order": ["express", "hono", "fastify", "next", "remix", "nestjs", "django", "prisma", "redis"] }

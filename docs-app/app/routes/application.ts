@@ -4,7 +4,7 @@ import rehypeShikiFromHighlighter from '@shikijs/rehype/core'
 import { setupKolay } from 'kolay/setup'
 import type RouterService from '@ember/routing/router-service'
 import type { Manifest } from 'kolay'
-import { highlighter, THEMES } from '../highlight.ts'
+import { highlighter, LANG_ALIAS, THEMES } from '../highlight.ts'
 import { routeLinks } from '../links.ts'
 import { LiveEvaluator } from '../components/live-evaluator.gts'
 
@@ -23,7 +23,11 @@ export default class ApplicationRoute extends Route {
       // Usable in any page without an import.
       topLevelScope: { LiveEvaluator },
       rehypePlugins: [
-        [rehypeShikiFromHighlighter, shiki, { themes: THEMES, defaultColor: 'light-dark()' }],
+        [
+          rehypeShikiFromHighlighter,
+          shiki,
+          { themes: THEMES, defaultColor: 'light-dark()', langAlias: LANG_ALIAS },
+        ],
       ],
     })
 

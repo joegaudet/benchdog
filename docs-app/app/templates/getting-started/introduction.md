@@ -4,9 +4,9 @@ Benchdog is a feature flag system for Ember, Rails, Django and Node. You turn a 
 actor, a group or a percentage of users. Each change goes in an audit log, and one dashboard
 controls all of it.
 
-This guide covers the TypeScript packages, the Ember addon and the dashboard. The Rails and
-Django packages come later, and they follow the same spec. The TypeScript packages are on npm.
-The versions are below 1.0, so an API can change before 1.0.
+This guide covers the TypeScript packages, the Ember addon, the Django app and the dashboard. The
+Rails packages come later, and they follow the same spec. The TypeScript packages are on npm. The
+Python packages are not on PyPI yet. The versions are below 1.0, so an API can change before 1.0.
 
 ## How it works
 
@@ -15,7 +15,8 @@ The versions are below 1.0, so an API can change before 1.0.
 2. **The client** keeps a snapshot of one environment in memory and
    [evaluates](/concepts/evaluation.md) each flag from it. Evaluation does no I/O.
 3. **The admin API** reads and writes the flags. It runs on [Express](/servers/express.md) and
-   the other server hosts, and the [dashboard](/operations/dashboard.md) uses only this API.
+   the other server hosts and on [Django](/servers/django.md). The
+   [dashboard](/operations/dashboard.md) uses only this API.
 4. **The front ends** get the values that the server evaluated:
    [Ember](/front-ends/ember.md), [React](/front-ends/react.md), [Vue](/front-ends/vue.md) and
    [Svelte](/front-ends/svelte.md).
@@ -41,5 +42,7 @@ The versions are below 1.0, so an API can change before 1.0.
 | [`@benchdog-ts/openfeature`](/front-ends/openfeature.md) | OpenFeature providers for the server and the browser                |
 | [`@benchdog-ts/dashboard`](/operations/dashboard.md)     | The built dashboard                                                 |
 | [`@benchdog-ts/cli`](/operations/lifecycle.md#the-cli)   | The `benchdog` command: flag references in code, audit verification |
+| [`benchdog`](/servers/django.md#without-django) (Python) | The Python core: the evaluator, the client and the admin API        |
+| [`benchdog-django`](/servers/django.md) (Python)         | The Django app: the ORM store, the API, middleware and template tag |
 
 Start with the [installation](/getting-started/installation.md).
