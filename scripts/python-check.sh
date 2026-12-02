@@ -3,7 +3,7 @@
 # contract (Vitest) against the Python hosts, so it needs `pnpm install` first.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
-for package in benchdog; do
+for package in benchdog benchdog-django; do
   cd "$root/python/$package"
   uv run ruff check
   uv run ruff format --check

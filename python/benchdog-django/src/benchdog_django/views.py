@@ -66,6 +66,8 @@ def dashboard(request: HttpRequest, path: str = "") -> HttpResponseBase:
     shortcut: Django's static ``serve`` view is slow. If many users open the dashboard, serve
     ``dashboard_dir`` from the web server or WhiteNoise.
     """
+    # shortcut: the wheel has no dashboard files, so the app needs `dashboard_dir`. The release
+    # pipeline (Phase 10) must bundle `@benchdog-ts/dashboard`'s dist/ and make it the default.
     root = conf.setting("dashboard_dir")
     if not root:
         raise Http404("The dashboard_dir setting is not set")
