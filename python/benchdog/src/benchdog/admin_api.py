@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 from importlib.resources import files
 from typing import Any, NotRequired, TypedDict
 
-from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError, validators
+from jsonschema.protocols import Validator
 from referencing import Registry, Resource
 
 from .approvals import ApprovalStore, MemoryApprovalStore
@@ -101,10 +102,23 @@ def _date_time(value: object) -> bool:
     return _DATE_TIME.fullmatch(value) is not None and parse_time(text) is not None
 
 
-_FLAG = Draft202012Validator(_SCHEMA, registry=_REGISTRY, format_checker=_FORMATS)
-_EXPRESSION = Draft202012Validator(
-    {"$ref": f"{_SCHEMA['$id']}#/$defs/expression"}, registry=_REGISTRY
+def _pattern(
+    _validator: Validator, pattern: str, instance: object, _schema: Any
+) -> Iterator[ValidationError]:
+    # A JSON Schema pattern is ECMA-262: its `$` does not match before a final newline, as
+    # Python's `$` does. `\Z` matches only at the end.
+    text = pattern[:-1] + r"\Z" if pattern.endswith("$") else pattern
+    if isinstance(instance, str) and not re.search(text, instance):
+        yield ValidationError(f"{instance!r} does not match {pattern!r}")
+
+
+_Validator = validators.create(
+    meta_schema=Draft202012Validator.META_SCHEMA,
+    validators={**Draft202012Validator.VALIDATORS, "pattern": _pattern},
+    type_checker=Draft202012Validator.TYPE_CHECKER,
 )
+_FLAG = _Validator(_SCHEMA, registry=_REGISTRY, format_checker=_FORMATS)
+_EXPRESSION = _Validator({"$ref": f"{_SCHEMA['$id']}#/$defs/expression"}, registry=_REGISTRY)
 
 
 class Problem(Exception):
@@ -431,6 +445,8 @@ def create_admin_api(
 
     def stream(env: str) -> Response:
         # The stream polls the store version, so it sees writes from each process of the host.
+        # shortcut: each open stream holds one worker thread and reads the version each second.
+        # On a host with few sync workers, add a change feed (Phase 15) and an async server.
         def events() -> Iterator[bytes]:
             version = store.version(env)
             yield b": connected\n\n"

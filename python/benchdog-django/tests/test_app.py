@@ -42,6 +42,7 @@ def test_the_middleware_puts_the_actor_and_a_client_on_the_request() -> None:
     request = view.requests[0]
     assert request.benchdog_actor == {"id": "user:alice"}
     assert request.benchdog.enabled("new-checkout", request.benchdog_actor) is True
+    assert request.benchdog.value("new-checkout", request.benchdog_actor, None) is True
 
     # The client loads the flag set again after a write.
     put("production", {"key": "new-checkout", "enabled": False, "gates": {"groups": ["staff"]}})
