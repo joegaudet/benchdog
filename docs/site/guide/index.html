@@ -46,6 +46,7 @@
             <li><a href="#browser">Browser client</a></li>
             <li><a href="#dashboard">Dashboard</a></li>
             <li><a href="#audience">Groups and actors</a></li>
+            <li><a href="#segments">Segments</a></li>
             <li><a href="#audit">Audit log</a></li>
             <li><a href="#testing">Tests</a></li>
             <li><a href="#flipper">From Flipper</a></li>
@@ -258,7 +259,8 @@ client.enabled('new-checkout')</code></pre>
           <p>
             With the option, the flag page shows a name lookup for actors, a list of the known
             groups with their meaning, and a panel that says in plain words who gets the flag. An
-            <em>Audience</em> page lists the groups and the actor types. That page is read-only.
+            <em>Audience</em> page lists the groups, the actor lists and the actor types. The groups
+            and the actor types are read-only there.
           </p>
           <p>
             A group is still a function that your app registers in code, in
@@ -307,9 +309,76 @@ createAdminApi({
             random, so the answer can change on the next check.
           </p>
           <p>
-            An audience that a user edits in the dashboard and saves is a segment. A segment is not
-            a group. The dashboard does not edit groups, because they come from the code of your
-            app.
+            An audience that a user edits in the dashboard and saves is a
+            <a href="#segments">segment</a>. A segment is not a group. The dashboard does not edit
+            groups, because they come from the code of your app.
+          </p>
+        </section>
+
+        <section id="segments">
+          <h2>Segments</h2>
+          <p>
+            A segment is a named expression in one environment. A user makes it on the
+            <em>Segments</em> page of the dashboard, and each save goes in the audit log. The
+            dashboard has two kinds of segment.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Kind</th>
+                <th scope="col">An actor is in the segment when</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Conditions</td>
+                <td>
+                  The attributes of the actor match, for example the plan is <code>pro</code> and
+                  the account has 10 seats or more.
+                </td>
+              </tr>
+              <tr>
+                <td>Actor list</td>
+                <td>The actor id is in a list that the user keeps in the dashboard.</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            An actor list is not a new type of data. The dashboard stores it as an expression on
+            <code>flipper_id</code>, which is always the actor id. Thus the TypeScript, Ruby and
+            Python cores evaluate an actor list with no change.
+          </p>
+          <pre><code>{
+  "segments": {
+    "pro-teams": {
+      "All": [
+        { "Equal": [{ "Property": "plan" }, "pro"] },
+        { "GreaterThanOrEqualTo": [{ "Property": "seats" }, 10] }
+      ]
+    },
+    "design-partners": {
+      "Any": [
+        { "Equal": [{ "Property": "flipper_id" }, "org:2"] },
+        { "Equal": [{ "Property": "flipper_id" }, "org:4"] }
+      ]
+    }
+  }
+}</code></pre>
+          <p>
+            A flag uses a segment through the <code>Segment</code> function, in the expression gate
+            or in a rule. In the dashboard, add a <em>Segment</em> row to the expression. An
+            expression can use a segment together with other conditions.
+          </p>
+          <pre><code>{
+  "key": "new-checkout",
+  "gates": { "expression": { "Segment": "design-partners" } },
+  "rules": [
+    { "id": "pro-teams", "expression": { "Segment": "pro-teams" }, "serve": { "variation": "on" } }
+  ]
+}</code></pre>
+          <p>
+            The admin API refuses to delete a segment while a flag or another segment uses it. If a
+            flag names a segment that does not exist, that expression is not true for any actor.
           </p>
         </section>
 

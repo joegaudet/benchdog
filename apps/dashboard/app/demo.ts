@@ -18,6 +18,16 @@ const SEGMENTS: [string, Expression][] = [
     },
   ],
   ['internal', { Equal: [{ Property: 'email_domain' }, 'example.com'] }],
+  // An actor list: a segment that names each actor by `flipper_id`, which is the actor id.
+  [
+    'design-partners',
+    {
+      Any: [
+        { Equal: [{ Property: 'flipper_id' }, 'org:2'] },
+        { Equal: [{ Property: 'flipper_id' }, 'org:4'] },
+      ],
+    },
+  ],
 ]
 
 const SEED: [string, Flag, string][] = [
