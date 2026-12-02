@@ -4,6 +4,7 @@ import {
   applyDueSchedules,
   auditCsv,
   clientPayload,
+  evaluate,
   staleFlags,
   verifyAuditChain,
 } from '@benchdog-ts/core'
@@ -21,6 +22,7 @@ import type {
   Flag,
   FlagSet,
   FlagStore,
+  Gate,
   GroupRegistry,
 } from '@benchdog-ts/core'
 
@@ -58,6 +60,44 @@ export interface References {
   references: Record<string, Reference[]>
 }
 
+/** A group that the dashboard shows. `key` is the name in `gates.groups`. */
+export interface GroupInfo {
+  key: string
+  description?: string
+}
+
+/** A type of actor. `type` is the part of an actor id before the colon: `user` in `user:42`. */
+export interface ActorTypeInfo {
+  type: string
+  label?: string
+}
+
+/** An actor that a lookup found. `id` is a full actor id, for example `user:42`. */
+export interface ActorMatch {
+  id: string
+  name?: string
+  note?: string
+}
+
+/** A lookup has `q` (a text search) or `ids` (exact actor ids), not the two together. */
+export interface ActorQuery {
+  q?: string
+  ids?: string[]
+  /** Only actors of this type. */
+  type?: string
+  /** The largest number of actors that the caller uses: 1 through 50. */
+  limit: number
+}
+
+/** What the dashboard shows about groups and actors. It does not change evaluation. */
+export interface AudienceOptions {
+  /** Descriptions for groups. A group in `options.groups` that is not here still shows. */
+  groups?: GroupInfo[]
+  actorTypes?: ActorTypeInfo[]
+  /** Finds actors for the actor field of the dashboard: by text (`q`), or by exact ids (`ids`). */
+  lookupActors?(query: ActorQuery, user: User): Promise<ActorMatch[]> | ActorMatch[]
+}
+
 /** Options for {@link createAdminApi}. */
 export interface AdminApiOptions {
   store: FlagStore
@@ -71,6 +111,8 @@ export interface AdminApiOptions {
   /** Each write publishes here. `GET /stream` listens here. */
   feed?: ChangeFeed
   groups?: GroupRegistry
+  /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
+  audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
   basePath?: string
   /** The backend name in `GET /capabilities`. */
@@ -209,6 +251,20 @@ function segmentUsers(set: FlagSet, name: string): string[] {
   return [...flags, ...segments]
 }
 
+/** The text of `GET /flags/:key/check` for each step that can decide an evaluation. */
+const CHECK_REASONS: Record<Gate, string> = {
+  disabled: 'The flag is off',
+  prerequisite: 'A prerequisite flag does not have the necessary variation',
+  boolean: 'The flag is on for each actor',
+  actor: 'The actor is in the actor list',
+  group: 'The actor is in a group of the flag',
+  expression: 'The actor matches the expression, with no attributes',
+  rule: 'A rule matches',
+  percentageOfActors: 'The actor is in the percentage of actors',
+  percentageOfTime: 'The percentage of time gate is on for this request',
+  fallthrough: 'No gate matches',
+}
+
 /**
  * Creates the Benchdog admin and client API (`spec/openapi.yaml`) as one Fetch handler:
  * `(request: Request) => Promise<Response>`.
@@ -237,6 +293,19 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     if (!actual || RANK[actual] < RANK[role]) {
       throw new Problem(403, 'FORBIDDEN', `This needs the ${role} role in ${env}`)
     }
+  }
+
+  /** A user with a role in one environment or more: for a read that has no environment. */
+  const anyRole = async (user: User) => {
+    const roles = await Promise.all(environments.map(e => options.roleFor(user, e.name)))
+    if (!roles.some(Boolean)) throw new Problem(403, 'FORBIDDEN', 'This needs a role')
+  }
+
+  /** The `environment` query parameter of the audience routes. */
+  const queryEnvironment = (url: URL): string => {
+    const name = url.searchParams.get('environment')
+    if (!name) throw invalid('"environment" is required')
+    return environment(name)
   }
 
   const etag = async (env: string) => `"${await store.version(env)}"`
@@ -347,7 +416,11 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       /^\/capabilities$/,
       async request => {
         await signedIn(request)
-        return json({ backend: options.backend ?? 'benchdog', capabilities: store.capabilities })
+        return json({
+          backend: options.backend ?? 'benchdog',
+          capabilities: store.capabilities,
+          audience: true,
+        })
       },
     ],
     [
@@ -367,9 +440,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       'GET',
       /^\/references$/,
       async request => {
-        const user = await signedIn(request)
-        const roles = await Promise.all(environments.map(e => options.roleFor(user, e.name)))
-        if (!roles.some(Boolean)) throw new Problem(403, 'FORBIDDEN', 'This needs a role')
+        await anyRole(await signedIn(request))
         const { references } = options
         if (!references) throw new Problem(404, 'NOT_FOUND', 'Code references are not configured')
         return json(typeof references === 'function' ? await references() : references)
@@ -692,6 +763,88 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             : undefined
         const set = await store.load(env)
         return json(clientPayload(set, actor ? { actor } : {}, { groups: options.groups }))
+      },
+    ],
+    [
+      'GET',
+      /^\/audience$/,
+      async (request, _params, url) => {
+        const user = await signedIn(request)
+        const env = queryEnvironment(url)
+        await need(user, env, 'viewer')
+        const { audience = {}, groups: registry = {} } = options
+        const descriptions = new Map((audience.groups ?? []).map(g => [g.key, g.description]))
+        const flags = new Map<string, string[]>()
+        for (const flag of Object.values((await store.load(env)).flags)) {
+          for (const key of new Set(flag.gates?.groups ?? [])) {
+            flags.set(key, [...(flags.get(key) ?? []), flag.key])
+          }
+        }
+        const keys = new Set([...descriptions.keys(), ...Object.keys(registry), ...flags.keys()])
+        const lookup = Boolean(audience.lookupActors)
+        return json({
+          groups: [...keys].sort().map(key => ({
+            key,
+            description: descriptions.get(key),
+            registered: Object.hasOwn(registry, key),
+            flags: (flags.get(key) ?? []).sort(),
+          })),
+          actorTypes: (audience.actorTypes ?? []).map(t => ({ ...t, lookup })),
+          actorLookup: lookup,
+        })
+      },
+    ],
+    [
+      'GET',
+      /^\/actors$/,
+      async (request, _params, url) => {
+        const user = await signedIn(request)
+        await anyRole(user)
+        const q = url.searchParams
+        if (!q.has('q') && !q.has('ids')) throw invalid('"q" or "ids" is required')
+        const ids = q.has('ids') ? q.get('ids')!.split(',').filter(Boolean).slice(0, 50) : undefined
+        const asked = Math.trunc(Number(q.get('limit') ?? NaN))
+        // With `ids`, the default is one actor for each id.
+        const wanted = Number.isFinite(asked) ? asked : ids ? ids.length : 10
+        const limit = Math.min(Math.max(wanted, 1), 50)
+        const type = q.get('type')
+        const query: ActorQuery = {
+          ...(ids ? { ids } : { q: q.get('q')! }),
+          ...(type ? { type } : {}),
+          limit,
+        }
+        const found = (await options.audience?.lookupActors?.(query, user)) ?? []
+        return json({ actors: found.slice(0, limit) })
+      },
+    ],
+    [
+      'GET',
+      /^\/flags\/([^/]+)\/check$/,
+      async (request, [key], url) => {
+        const user = await signedIn(request)
+        const env = queryEnvironment(url)
+        await need(user, env, 'viewer')
+        const id = url.searchParams.get('actor')
+        if (!id) throw invalid('"actor" is required')
+        const set = await store.load(env)
+        const flag = set.flags[key!]
+        if (!flag) throw new Problem(404, 'NOT_FOUND', `No flag "${key}" in ${env}`)
+        // The actor has an id only, so an expression or a group that reads an attribute sees none.
+        const actor = { id }
+        const result = evaluate(set, key!, { actor }, null, { groups: options.groups })
+        const group = flag.gates?.groups?.find(name => options.groups?.[name]?.(actor) === true)
+        const reason =
+          result.gate === null
+            ? 'The flag is not valid'
+            : result.gate === 'group' && group
+              ? `The actor is in the group "${group}"`
+              : result.gate === 'rule' && result.ruleId
+                ? `The rule "${result.ruleId}" matches`
+                : CHECK_REASONS[result.gate]
+        return json({
+          enabled: result.variation !== null && result.variation !== (flag.offVariation ?? 'off'),
+          reason,
+        })
       },
     ],
     [

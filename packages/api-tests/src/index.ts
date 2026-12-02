@@ -13,6 +13,10 @@ import { describe, expect, it } from 'vitest'
  * - The cron secret is `contract-cron`.
  * - The client actor (for `GET /client`) is the signed-in user: `{ id: "user:<id>" }`.
  * - The `references` option is `CONTRACT_FIXTURE.references` (for `GET /references`).
+ * - The `groups` option has one group, `staff`. Its only member is the actor `user:alice`.
+ * - The `audience` option has the groups and the actor types of `CONTRACT_FIXTURE.audience`. Its
+ *   `lookupActors` searches `CONTRACT_FIXTURE.audience.actors`: `q` matches a part of the id or
+ *   of the name, in any letter case, and `ids` matches the full id.
  * - The store is empty, and each `makeHost()` call gives a new host with a new store.
  */
 export const CONTRACT_FIXTURE = {
@@ -38,6 +42,18 @@ export const CONTRACT_FIXTURE = {
       ],
       'old-search': [],
     },
+  },
+  audience: {
+    groups: [
+      { key: 'staff', description: 'The employees' },
+      { key: 'trial', description: 'Accounts in a trial' },
+    ],
+    actorTypes: [{ type: 'user', label: 'A person' }, { type: 'org' }],
+    actors: [
+      { id: 'user:alice', name: 'Alice' },
+      { id: 'user:eve', name: 'Eve', note: 'eve@example.com' },
+      { id: 'org:1', name: 'Acme' },
+    ],
   },
 } as const
 
@@ -648,6 +664,81 @@ export function adminApiContract(name: string, makeHost: () => Promise<Host>): v
             '/environments/development/audit/export?format=json',
           )
           expect(json.json.map((e: { seq: number }) => e.seq)).toEqual([1, 2])
+        }),
+      )
+    })
+
+    describe('audience', () => {
+      it(
+        'gives the groups, the actor types and the flags that use each group',
+        withHost(async host => {
+          await put(host, 'alice', 'development', { key: 'b', gates: { groups: ['staff', 'old'] } })
+          await put(host, 'alice', 'development', { key: 'a', gates: { groups: ['staff'] } })
+          const r = await call(host, 'val', 'GET', '/audience?environment=development')
+          expect(r.status).toBe(200)
+          expect(r.json).toEqual({
+            groups: [
+              { key: 'old', registered: false, flags: ['b'] },
+              { key: 'staff', description: 'The employees', registered: true, flags: ['a', 'b'] },
+              { key: 'trial', description: 'Accounts in a trial', registered: false, flags: [] },
+            ],
+            actorTypes: [
+              { type: 'user', label: 'A person', lookup: true },
+              { type: 'org', lookup: true },
+            ],
+            actorLookup: true,
+          })
+          const other = await call(host, 'val', 'GET', '/audience?environment=production')
+          expect(other.json.groups.map((g: { flags: string[] }) => g.flags)).toEqual([[], []])
+        }),
+      )
+
+      it(
+        'needs a role in the environment to read the audience',
+        withHost(async host => {
+          const path = '/audience?environment=development'
+          expect((await call(host, null, 'GET', path)).status).toBe(401)
+          expect((await call(host, 'amy', 'GET', path)).status).toBe(403)
+          expect((await call(host, 'val', 'GET', '/audience?environment=qa')).status).toBe(404)
+          expect((await call(host, 'val', 'GET', '/audience')).status).toBe(422)
+        }),
+      )
+
+      it(
+        'finds actors by text and by ids',
+        withHost(async host => {
+          const byText = await call(host, 'val', 'GET', '/actors?q=E&limit=2')
+          expect(byText.status).toBe(200)
+          expect(byText.json).toEqual({
+            actors: [
+              { id: 'user:alice', name: 'Alice' },
+              { id: 'user:eve', name: 'Eve', note: 'eve@example.com' },
+            ],
+          })
+          const byIds = await call(host, 'val', 'GET', '/actors?ids=org:1,user:nobody')
+          expect(byIds.json).toEqual({ actors: [{ id: 'org:1', name: 'Acme' }] })
+          expect((await call(host, 'val', 'GET', '/actors')).status).toBe(422)
+          expect((await call(host, null, 'GET', '/actors?q=a')).status).toBe(401)
+        }),
+      )
+
+      it(
+        'says if a flag is on for an actor',
+        withHost(async host => {
+          await put(host, 'alice', 'development', { key: 'a', gates: { groups: ['staff'] } })
+          const check = (actor: string) =>
+            call(host, 'val', 'GET', `/flags/a/check?environment=development&actor=${actor}`)
+          expect((await check('user:alice')).json).toEqual({
+            enabled: true,
+            reason: 'The actor is in the group "staff"',
+          })
+          expect((await check('user:eve')).json).toEqual({
+            enabled: false,
+            reason: 'No gate matches',
+          })
+          expect((await check('')).status).toBe(422)
+          const none = '/flags/nope/check?environment=development&actor=user:eve'
+          expect((await call(host, 'val', 'GET', none)).status).toBe(404)
         }),
       )
     })

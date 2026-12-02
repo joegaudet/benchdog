@@ -30,6 +30,21 @@ export function contractOptions() {
         Object.entries(CONTRACT_FIXTURE.references.references).map(([k, list]) => [k, [...list]]),
       ),
     },
+    groups: { staff: (actor: { id: string }) => actor.id === 'user:alice' },
+    audience: {
+      groups: CONTRACT_FIXTURE.audience.groups.map(g => ({ ...g })),
+      actorTypes: CONTRACT_FIXTURE.audience.actorTypes.map(t => ({ ...t })),
+      lookupActors({ q, ids }: { q?: string; ids?: string[] }) {
+        const text = (q ?? '').toLowerCase()
+        return CONTRACT_FIXTURE.audience.actors
+          .filter(a =>
+            ids
+              ? ids.includes(a.id)
+              : a.id.toLowerCase().includes(text) || a.name.toLowerCase().includes(text),
+          )
+          .map(a => ({ ...a }))
+      },
+    },
     actorFor(_request: Request, user: { id: string } | null) {
       return user ? { id: `user:${user.id}` } : undefined
     },
