@@ -41,12 +41,13 @@ test('the logo is two dogs that hold a board on a bench top', () => {
   assert.equal(svg.match(/<rect[^>]+fill="url\(#o\)"/g)?.length, 2)
 })
 
-test('the landing page says that Benchdog is released on npm', () => {
+test('the landing page says that Benchdog is released on npm, RubyGems and PyPI', () => {
   const html = read('index.html')
-  assert.doesNotMatch(html, /On the bench: not released yet/)
-  assert.match(html, /class="status"[^>]*>[\s\S]*?npmjs\.com\/package\/@benchdog-ts\/core/)
-  // The Ruby and Python packages are not on their registries, and the page says so.
-  assert.match(html, /Ruby and Python cores<\/td>\s*<td>Written, not released yet/)
+  assert.doesNotMatch(html, /not released yet|Planned/)
+  const status = html.match(/class="status"[^>]*>([\s\S]*?)<\/span/)?.[1] ?? ''
+  assert.match(status, /npmjs\.com\/package\/@benchdog-ts\/core/)
+  assert.match(status, /rubygems\.org\/gems\/benchdog-rails/)
+  assert.match(status, /pypi\.org\/project\/benchdog-django/)
 })
 
 test('the landing page embeds the live demo and links the guide', () => {

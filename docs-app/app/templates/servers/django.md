@@ -6,11 +6,8 @@ Django 4.2 or later. The app passes the same HTTP contract as the Node hosts.
 
 ## Install
 
-The package is not on PyPI yet. Until the first Python release, add it from a checkout of the
-Benchdog repository, for example as a uv path dependency on `python/benchdog-django`. Then make
-the tables:
-
 ```bash
+pip install benchdog-django
 python manage.py migrate
 ```
 
@@ -36,7 +33,6 @@ BENCHDOG = {
     "actor_for": "myapp.flags.actor_for",
     "groups": "myapp.flags.GROUPS",
     "cron_secret": os.environ["BENCHDOG_CRON_SECRET"],
-    "dashboard_dir": "/srv/app/node_modules/@benchdog-ts/dashboard/dist",
 }
 ```
 
@@ -60,8 +56,7 @@ def actor_for(request, user):
     return {"id": f"user:{user['id']}"} if user else None
 ```
 
-`dashboard_dir` is the `dist/` folder of the npm package `@benchdog-ts/dashboard`. The Python
-package does not include the dashboard files yet.
+The package includes the dashboard. To serve another build, set `dashboard_dir` to its folder.
 
 ## URLs
 

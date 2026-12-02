@@ -416,6 +416,20 @@ Done in `feature/joe/audit-sinks` (2026-12-01):
 - Extend the `oss-release` skill (`~/.claude/skills/oss-release`) for RubyGems and PyPI trusted
   publishing. One `release.sh` command still releases all three registries.
 
+Done on 2026-12-02, without trusted publishing for now:
+
+- `release.sh` publishes each gem (`ruby/*/*.gemspec`) and each Python package
+  (`python/*/pyproject.toml`) whose version the registry does not list yet. It builds them from
+  `main`, after `pnpm run prepack:native`. `gem push` asks for the RubyGems login and OTP, and PyPI
+  needs an API token (`UV_PUBLISH_TOKEN`, or the script asks).
+- `prepack:native` (`scripts/bundle-dashboard.sh`) copies the dashboard build into
+  `benchdog-rails` and `benchdog-django`. Each host serves that copy when `dashboard_dir` is not
+  set.
+- Versions: the gems share `Benchdog::VERSION`, and the two Python packages share one version. Each
+  language has its own version, separate from the npm packages. To release, change the version by
+  hand. The first release is `0.1.0`. `benchdog-django` pins `benchdog` to the same version.
+- Still open: trusted publishing for RubyGems and PyPI in `release.yml`.
+
 Done in `feature/joe/ruby-python-cores` (2026-12-01), the first part of Phases 11 and 12:
 
 - The Ruby gem and the Python package evaluate flags, compute buckets and check the audit chain.

@@ -6,7 +6,7 @@ controls all of it.
 
 This guide covers the TypeScript packages, the Ember addon, the Rails engine, the Django app,
 the Flipper backend and the dashboard. All of them follow the same spec. The TypeScript packages
-are on npm. The Ruby and Python packages are not on RubyGems or PyPI yet. The versions are below 1.0, so an API can change before 1.0.
+are on npm, the gems are on RubyGems and the Python packages are on PyPI. The versions are below 1.0, so an API can change before 1.0.
 
 ## How it works
 

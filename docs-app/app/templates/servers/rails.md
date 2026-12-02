@@ -6,10 +6,6 @@ to Benchdog. The engine passes the same HTTP contract as the Node hosts.
 
 ## Install
 
-The gems are not on RubyGems yet. Until the first Ruby release, use them from a checkout of the
-Benchdog repository (`ruby/benchdog` and `ruby/benchdog-rails`), for example with `path:` in the
-Gemfile.
-
 ```ruby
 # Gemfile
 gem "benchdog"
@@ -40,7 +36,6 @@ Benchdog::Rails.configure do |config|
   }
   config.role_for = ->(user, _environment) { User.find(user["id"]).admin? ? "admin" : "viewer" }
   config.groups = { "staff" => ->(actor) { actor["id"].start_with?("staff:") } }
-  config.dashboard_dir = Rails.root.join("node_modules/@benchdog-ts/dashboard/dist")
 end
 ```
 
@@ -50,8 +45,7 @@ The options are the options of the [Express](/servers/express.md) host, in snake
 It must be one of `config.environments`. The default is `Rails.env`, so set it when your
 environment names are not the Rails environment names. A protected environment needs an approval for a change.
 
-`dashboard_dir` is the `dist/` folder of the npm package `@benchdog-ts/dashboard`. The gem does
-not include the dashboard files yet.
+The gem includes the dashboard. To serve another build, set `config.dashboard_dir` to its folder.
 
 ## Routes
 

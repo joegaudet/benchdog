@@ -11,8 +11,9 @@ function that your host gives (the `audience` option of `@benchdog-ts/admin-api`
 A bench dog is a peg that you raise or drop into a hole in the workbench. When it is up, it holds
 the work. When it is down, the bench is clear.
 
-**Status:** the TypeScript packages are on npm as `@benchdog-ts/*`. The Ruby gem and the Python
-package are in this repository and are not released yet. The plan is in
+**Status:** the TypeScript packages are on npm as `@benchdog-ts/*`. The gems (`benchdog`,
+`benchdog-rails`, `benchdog-flipper`) are on RubyGems, and the Python packages (`benchdog`,
+`benchdog-django`) are on PyPI. The plan is in
 [BENCHDOG_PLAN.md](BENCHDOG_PLAN.md). Benchdog is part of
 [Ember Workbench](https://joegaudet.com/ember-workbench/).
 

@@ -13,13 +13,22 @@ Use the package of your server in place of `@benchdog-ts/express`: `hono`, `fast
 
 ## A Rails app
 
-See [Rails](/servers/rails.md). The gems need Ruby 3.3 and Rails 7.1 or later, and they are not
-on RubyGems yet. For Flipper, see [From Flipper](/more/from-flipper.md).
+```ruby
+# Gemfile
+gem "benchdog-rails"
+gem "benchdog-flipper" # only for Flipper
+```
+
+The gems need Ruby 3.3 and Rails 7.1 or later. See [Rails](/servers/rails.md) and
+[From Flipper](/more/from-flipper.md).
 
 ## A Django app
 
-See [Django](/servers/django.md). The Python packages need Python 3.11 or later, and they are
-not on PyPI yet.
+```bash
+pip install benchdog-django
+```
+
+The Python packages need Python 3.11 or later. See [Django](/servers/django.md).
 
 ## More than one process
 

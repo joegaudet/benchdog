@@ -35,8 +35,6 @@ Benchdog::Rails.configure do |config|
   }
   config.role_for = ->(user, _environment) { User.find(user["id"]).admin? ? "admin" : "viewer" }
   config.groups = { "staff" => ->(actor) { actor["id"].start_with?("staff:") } }
-  # The dist/ directory of the @benchdog-ts/dashboard npm package.
-  config.dashboard_dir = Rails.root.join("node_modules/@benchdog-ts/dashboard/dist")
 end
 ```
 
@@ -75,7 +73,7 @@ end
 ## Limits
 
 - The approvals and the change feed of `GET /stream` are in the memory of each process.
-- The dashboard is not in the gem yet. Set `config.dashboard_dir`.
+- The gem includes the dashboard. `config.dashboard_dir` serves another build.
 
 ## Checks
 

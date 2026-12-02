@@ -40,7 +40,6 @@ BENCHDOG = {
     "cron_secret": os.environ["BENCHDOG_CRON_SECRET"],  # Turns on POST api/cron/schedules.
     "references": "myapp.flags.references",  # The output of `benchdog refs --json`.
     "audience": "myapp.flags.AUDIENCE",  # {"groups": [...], "actor_types": [...], "lookup_actors": fn}
-    "dashboard_dir": "/srv/app/node_modules/@benchdog-ts/dashboard/dist",
 }
 ```
 
@@ -63,8 +62,7 @@ def actor_for(request, user):
     return {"id": f"user:{user['id']}"} if user else None
 ```
 
-`dashboard_dir` is the `dist/` folder of the npm package `@benchdog-ts/dashboard`. This package
-does not include the dashboard files yet.
+The package includes the dashboard. `dashboard_dir` serves another build.
 
 ## URLs
 
