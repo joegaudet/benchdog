@@ -91,7 +91,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
   const pages = {
     'getting-started': ['introduction', 'installation'],
     concepts: ['flags', 'evaluation'],
-    servers: ['express', 'hono', 'fastify', 'next', 'remix', 'nestjs', 'prisma', 'redis'],
+    servers: ['express', 'hono', 'fastify', 'next', 'remix', 'nestjs', 'django', 'prisma', 'redis'],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
     operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
     more: ['from-flipper'],
