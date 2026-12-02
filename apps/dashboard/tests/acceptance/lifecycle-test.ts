@@ -4,7 +4,7 @@ import { click, currentURL, fillIn, findAll, select, visit } from '@ember/test-h
 
 import type SessionService from 'benchdog-dashboard/services/session'
 
-import { field, setupBackend } from '../helpers.ts'
+import { auditA11y, field, setupBackend } from '../helpers.ts'
 
 const DAY = 86_400_000
 
@@ -31,6 +31,7 @@ module('Acceptance | lifecycle', function (hooks) {
     assert.dom('[data-test-approval]').exists({ count: 1 })
     assert.dom('[data-test-approval]').includesText('eve')
     assert.dom('[data-test-approval]').includesText('Open it up')
+    await auditA11y(assert)
     await fillIn('[data-test-decision-reason]', 'Fine by me')
     await click('[data-test-approve]')
     assert.dom('[data-test-approval]').doesNotExist()

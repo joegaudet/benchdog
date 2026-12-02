@@ -46,9 +46,9 @@ type GroupsSignature = ControlSignature<string[], { options?: readonly AudienceG
 /** One check box row for each group. `@options` has the groups to show. */
 export const GroupsControl: TOC<GroupsSignature> = <template>
   {{! The label of the field has no input to point at. It gets the focus of the list. }}
-  <ul class="bd-groups" id={{@id}} tabindex="-1" role="group" aria-label={{@label}} aria-describedby={{@describedBy}}>
+  <div class="bd-groups" id={{@id}} tabindex="-1" role="group" aria-label={{@label}} aria-describedby={{@describedBy}}>
     {{#each @options key="key" as |g|}}
-      <li>
+      <div>
         <label class="bd-group-row" data-on={{if (has @value g.key) "true"}} data-test-group={{g.key}}>
           <Checkbox
             @checked={{has @value g.key}}
@@ -63,11 +63,11 @@ export const GroupsControl: TOC<GroupsSignature> = <template>
             <span class="bd-group-source bd-group-unknown" data-test-group-source>not registered in code</span>
           {{/if}}
         </label>
-      </li>
+      </div>
     {{else}}
-      <li class="bd-muted">No groups. Your app registers its groups in code.</li>
+      <div class="bd-muted">No groups. Your app registers its groups in code.</div>
     {{/each}}
-  </ul>
+  </div>
 </template>
 
 const clamp = (value: number | null | undefined) =>

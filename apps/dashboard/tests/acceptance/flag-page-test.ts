@@ -11,7 +11,7 @@ import {
   visit,
 } from '@ember/test-helpers'
 
-import { addActor, field, setupBackend } from '../helpers.ts'
+import { addActor, auditA11y, field, setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
 
 const ACTORS = '[data-test-fw-field="actors"]'
@@ -50,6 +50,7 @@ module('Acceptance | flag page', function (hooks) {
     assert.deepEqual(tokens(), ['user 1 Ana Ferreira ×', 'device 9 ×'])
     assert.dom(`${ACTORS} [data-test-token="user:1"] button`).hasAria('label', 'Remove user:1')
     assert.dom('[data-test-actor-count]').hasText('2 actors')
+    await auditA11y(assert)
   })
 
   test('finds an actor by name, and adds it from the list', async function (assert) {

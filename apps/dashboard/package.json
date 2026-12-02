@@ -41,6 +41,7 @@
     "@glint/template": "^1.11.1",
     "@rollup/plugin-babel": "^7.1.0",
     "@types/qunit": "^2.19.14",
+    "axe-core": "^4.14.1",
     "babel-plugin-ember-template-compilation": "^4.0.1",
     "decorator-transforms": "^2.4.0",
     "ember-cli": "~7.3.0",
