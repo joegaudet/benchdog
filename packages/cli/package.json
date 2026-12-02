@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The Benchdog command line: find flag keys in code, and check the audit chain.",
   "keywords": [
     "feature-flags",
