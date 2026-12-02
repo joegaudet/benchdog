@@ -1,0 +1,61 @@
+# The part of Rails that the checked files call.
+module Rails
+  def self.env: () -> String
+end
+
+module ActiveRecord
+  class Base
+  end
+end
+
+module Benchdog
+  module Rails
+    class Configuration
+      API_OPTIONS: Array[Symbol]
+
+      attr_accessor store: _Store
+      attr_accessor environments: Array[Hash[Symbol, untyped]]
+      attr_accessor authenticate: ^(rack_env) -> json_hash?
+      attr_accessor role_for: ^(json_hash, String) -> String?
+      attr_accessor actor_for: (^(rack_env, json_hash?) -> json_hash?)?
+      attr_accessor cron_secret: String?
+      attr_accessor references: untyped
+      attr_accessor groups: Hash[String, ^(json_hash) -> untyped]?
+      attr_accessor audience: Hash[Symbol, untyped]?
+      attr_accessor environment: String?
+      attr_accessor dashboard_dir: String?
+
+      def api_options: () -> Hash[Symbol, untyped]
+    end
+
+    self.@config: Configuration?
+
+    def self.admin_api: () -> AdminApi
+    def self.config: () -> Configuration
+    def self.configure: () { (Configuration config) -> void } -> AdminApi
+    def self.client: () -> Client
+
+    # ActiveRecord models. Only the class methods that the store calls are here.
+    class EnvironmentRecord
+      def self.where: (**untyped) -> untyped
+      def self.lock: () -> untyped
+      def self.create_or_find_by!: (**untyped) { (untyped row) -> void } -> untyped
+      def self.transaction: [T] () { () -> T } -> T
+    end
+
+    class AuditRecord
+      def self.where: (**untyped) -> untyped
+      def self.create!: (**untyped) -> untyped
+    end
+
+    class ActiveRecordStore
+      include _Store
+
+      private
+
+      def environments: () -> singleton(EnvironmentRecord)
+      def audits: () -> singleton(AuditRecord)
+      def write_locked: (String environment, json_hash change, json_hash audit) -> json_hash
+    end
+  end
+end

@@ -1,0 +1,10 @@
+# The parts of the json_schemer gem that Benchdog uses.
+module JSONSchemer
+  class Schema
+    def validate: (untyped data) -> Enumerator[Hash[String, untyped], void]
+    def valid?: (untyped data) -> bool
+    def ref: (String pointer) -> Schema
+  end
+
+  def self.schema: (Pathname schema) -> Schema
+end

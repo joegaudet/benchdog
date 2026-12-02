@@ -640,6 +640,18 @@ importers:
         specifier: ^3.5.46
         version: 3.5.46(typescript@6.0.3)
 
+  test-apps/django:
+    devDependencies:
+      '@benchdog-ts/api-tests':
+        specifier: workspace:*
+        version: link:../../packages/api-tests
+      '@benchdog-ts/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      vitest:
+        specifier: ^5.0.4
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
   test-apps/ember:
     devDependencies:
       '@babel/core':

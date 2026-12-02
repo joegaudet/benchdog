@@ -11,6 +11,25 @@ pnpm add @benchdog-ts/core @benchdog-ts/prisma @benchdog-ts/express @benchdog-ts
 Use the package of your server in place of `@benchdog-ts/express`: `hono`, `fastify`, `next`,
 `remix` or `nestjs`.
 
+## A Rails app
+
+```ruby
+# Gemfile
+gem "benchdog-rails"
+gem "benchdog-flipper" # only for Flipper
+```
+
+The gems need Ruby 3.3 and Rails 7.1 or later. See [Rails](/servers/rails.md) and
+[From Flipper](/more/from-flipper.md).
+
+## A Django app
+
+```bash
+pip install benchdog-django
+```
+
+The Python packages need Python 3.11 or later. See [Django](/servers/django.md).
+
 ## More than one process
 
 ```bash

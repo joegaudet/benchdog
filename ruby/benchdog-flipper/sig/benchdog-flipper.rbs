@@ -1,0 +1,91 @@
+module Benchdog
+  module Flipper
+    IMPORT_ACTOR: json_hash
+
+    def self.import: (::Flipper::DSL flipper, store: _Store, environment: String, ?actor: json_hash) -> Array[String]
+
+    interface _AuditLog
+      def audit_log: (String environment) -> Array[json_hash]
+      def append: (String environment, json_hash entry) -> untyped
+    end
+
+    module Mapping
+      FIELDS: Hash[String, String]
+
+      def self?.flag: (String key, ::Flipper::GateValues values) -> json_hash
+      def self?.open_gates: (json_hash gates) -> json_hash
+      def self?.closed?: (json value) -> bool
+      def self?.missing: (json_hash flag) -> [String?, String]?
+      def self?.segment?: (json expression) -> bool
+    end
+
+    class Store
+      include _Store
+
+      CAPABILITIES: Array[String]
+
+      @flipper: ::Flipper::DSL
+      @environment: String
+      @audit: _AuditLog
+      @lock: Thread::Mutex
+
+      def initialize: (untyped adapter, environment: String, ?audit: _AuditLog) -> void
+
+      private
+
+      def check: (String environment, json_hash change) -> void
+      def put: (json_hash flag) -> void
+      def gates_of: (::Flipper::Feature feature) -> json_hash
+      def put_lists: (::Flipper::Feature feature, json_hash now, json_hash want) -> void
+      def put_values: (::Flipper::Feature feature, json_hash now, json_hash want) -> void
+    end
+
+    class Api
+      ACTOR: json_hash
+      MORE_INFO: String
+      ERRORS: Hash[Symbol, [Integer, Integer, String]]
+      GATES: Array[[String, String, String]]
+
+      class Halt < StandardError
+        attr_reader error: Symbol
+        def initialize: (Symbol error) -> void
+      end
+
+      @store: _Store
+      @environment: String
+
+      def initialize: (store: _Store, environment: String) -> void
+      def call: (rack_env env) -> rack_response
+
+      private
+
+      def json: (untyped body, ?Integer status) -> rack_response
+      def flags: () -> Hash[String, json_hash]
+      def shown?: (json_hash flag) -> bool
+      def features: (AdminApi::Request request) -> rack_response
+      def feature: (AdminApi::Request request, String key, String? gate) -> rack_response
+      def read_or_remove: (AdminApi::Request request, String key, json_hash? flag) -> rack_response
+      def clear: (AdminApi::Request request, String key, json_hash? flag) -> rack_response
+      def gates: (AdminApi::Request request, String gate, json_hash current) -> json_hash
+      def gate_update: (String gate, json_hash params, bool enable, json_hash current) -> json_hash
+      def member: (Array[String]? list, untyped value, bool enable, Symbol error) -> Array[String]
+      def percentage: (json_hash params, bool enable) -> Numeric
+      def expression: (json_hash params) -> json_hash
+      def change: (String key, String route) { (json_hash flag) -> json_hash } -> json_hash
+      def write: (json_hash change, String route) -> json_hash
+      def body: (AdminApi::Request request) -> json_hash
+      def feature_json: (json_hash flag, bool exclude_names) -> json_hash
+      def gate_value: (String gate, json value) -> json
+      def state: (json_hash gates) -> String
+    end
+
+    class MemoryAuditLog
+      include _AuditLog
+
+      @entries: Hash[String, Array[json_hash]]
+      @lock: Thread::Mutex
+
+      def initialize: () -> void
+    end
+  end
+end
