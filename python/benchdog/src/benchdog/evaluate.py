@@ -57,7 +57,10 @@ class InvalidFlag(Exception):
 
 
 def apply_schedule(flag: dict[str, Any], now: float) -> dict[str, Any]:
-    """The flag with each schedule step at or before ``now`` (seconds) applied (SPEC section 4)."""
+    """The flag with each schedule step at or before ``now`` (seconds) applied (SPEC section 4).
+
+    The applied steps leave the ``schedule`` list, and an empty list goes away.
+    """
     steps = [
         (step, index, parse_time(step["at"])) for index, step in enumerate(flag.get("schedule", []))
     ]
@@ -74,7 +77,9 @@ def apply_schedule(flag: dict[str, Any], now: float) -> dict[str, Any]:
             if key in changes:
                 result[key] = changes[key]
         result["gates"] = {**result["gates"], **changes.get("gates", {})}
-    return result
+    later = [step for step, _index, at in steps if at is not None and at > now]
+    del result["schedule"]
+    return {**result, "schedule": later} if later else result
 
 
 class _Run:

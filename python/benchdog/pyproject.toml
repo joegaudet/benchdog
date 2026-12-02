@@ -7,7 +7,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Joe Gaudet", email = "joe@joegaudet.com" }]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "jsonschema>=4.18",
+]
 classifiers = ["Typing :: Typed"]
 
 [project.urls]
@@ -20,7 +22,12 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = ["mypy>=1.15", "pytest>=8.3", "ruff>=0.11"]
+dev = [
+    "mypy>=1.15",
+    "pytest>=8.3",
+    "ruff>=0.11",
+    "types-jsonschema>=4.26.0.20261006",
+]
 
 [tool.ruff]
 target-version = "py311"
