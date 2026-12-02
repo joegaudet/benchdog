@@ -169,41 +169,42 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
     {{/if}}
 
     {{#if this.draft}}
-      <section class="bd-card bd-card-padded bd-segment-editor" data-test-segment-editor aria-labelledby="bd-segment-title">
-        <div class="bd-card-header">
-          <h2 id="bd-segment-title">
-            {{#if this.draft.isNew}}New segment{{else}}Segment <span class="bd-mono">{{this.draft.name}}</span>{{/if}}
-          </h2>
-          <p class="bd-subtitle">An actor is in the segment when it matches these conditions.</p>
-        </div>
+      <section class="bd-card bd-segment-editor" data-test-segment-editor aria-labelledby="bd-segment-title">
         <fieldset class="bd-fieldset" disabled={{this.readonly}}>
-          {{#if this.draft.isNew}}
-            <label class="bd-ref-setting bd-segment-name">
-              <span>Name</span>
-              <Input
-                class="bd-mono"
-                placeholder="beta-testers"
-                spellcheck="false"
-                data-test-segment-name-input
-                @value={{this.draft.name}}
-                @onValueChange={{this.setName}}
-              />
-            </label>
-          {{/if}}
           <ExpressionEditor
             @root={{this.draft.root}}
             @onChange={{this.setRoot}}
             @segments={{this.names}}
             @readonly={{this.readonly}}
             @empty="This segment has no conditions."
-          />
+          >
+            <:title>
+              <h2 id="bd-segment-title">
+                {{#if this.draft.isNew}}New segment{{else}}Segment <span class="bd-mono">{{this.draft.name}}</span>{{/if}}
+              </h2>
+              <p class="bd-subtitle">An actor is in the segment when it matches these conditions.</p>
+              {{#if this.draft.isNew}}
+                <label class="bd-ref-setting bd-segment-name">
+                  <span>Name</span>
+                  <Input
+                    class="bd-mono"
+                    placeholder="beta-testers"
+                    spellcheck="false"
+                    data-test-segment-name-input
+                    @value={{this.draft.name}}
+                    @onValueChange={{this.setName}}
+                  />
+                </label>
+              {{/if}}
+            </:title>
+          </ExpressionEditor>
         </fieldset>
         {{#if this.shown.length}}
           <ul class="bd-problems" role="alert" data-test-problems>
             {{#each this.shown as |p|}}<li>{{p}}</li>{{/each}}
           </ul>
         {{/if}}
-        <div class="bd-actions bd-targeting-save">
+        <div class="bd-actions bd-card-foot">
           {{#unless this.readonly}}
             <Input
               aria-label="Reason for the segment change"

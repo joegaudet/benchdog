@@ -1,6 +1,14 @@
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { click, fillIn, find, select, visit } from '@ember/test-helpers'
+import {
+  click,
+  fillIn,
+  find,
+  select,
+  triggerEvent,
+  triggerKeyEvent,
+  visit,
+} from '@ember/test-helpers'
 import type { Flag } from '@benchdog-ts/core'
 
 import { field, setupBackend } from '../helpers.ts'
@@ -10,9 +18,14 @@ const rule = (i: number) => `[data-test-rule="${i}"]`
 /** A control in the node at `path` (`root`, `root.0`, `root.1.0`) of an editor. */
 const at = (scope: string, path: string, control: string) =>
   `${scope} [data-test-node="${path}"] ${control}`
-/** A button in the footer of the group at `path`. */
-const groupButton = (scope: string, path: string, button: string) =>
-  `${scope} [data-test-actions="${path}"] ${button}`
+/** Opens the "Add" menu of the group at `path`, then picks a kind of row. */
+const add = async (scope: string, path: string, kind: string) => {
+  const menu = `${scope} [data-test-actions="${path}"]`
+  await triggerEvent(`${menu} [data-test-add]`, 'pointerdown', { button: 0 })
+  await click(`${menu} [data-test-add-kind="${kind}"]`)
+}
+const match = (op: 'All' | 'Any') => `[data-test-match] [data-test-option="${op}"]`
+const mode = (m: 'builder' | 'json') => `[data-test-mode] [data-test-option="${m}"]`
 
 const THEME: Flag = {
   key: 'theme',
@@ -38,14 +51,14 @@ module('Acceptance | rule editor', function (hooks) {
     await fillIn(at(rule(0), 'root.0', '[data-test-property]'), 'plan')
     await fillIn(at(rule(0), 'root.0', '[data-test-value]'), 'pro')
 
-    await click(groupButton(rule(0), 'root', '[data-test-add-group]'))
-    await select(at(rule(0), 'root.1', '[data-test-match]'), 'Any')
+    await add(rule(0), 'root', 'group')
+    await click(at(rule(0), 'root.1', match('Any')))
     await fillIn(at(rule(0), 'root.1.0', '[data-test-property]'), 'seats')
     await select(at(rule(0), 'root.1.0', '[data-test-operator]'), 'GreaterThan')
     await select(at(rule(0), 'root.1.0', '[data-test-value-type]'), 'number')
     await fillIn(at(rule(0), 'root.1.0', '[data-test-value]'), '5')
-    await click(groupButton(rule(0), 'root.1', '[data-test-add-segment]'))
-    await click(groupButton(rule(0), 'root', '[data-test-add-percentage]'))
+    await add(rule(0), 'root.1', 'segment')
+    await add(rule(0), 'root', 'percentage')
     await fillIn(at(rule(0), 'root.2', '[data-test-percentage-value]'), '30')
     await select(`${rule(0)} [data-test-serve]`, 'dark')
 
@@ -90,7 +103,7 @@ module('Acceptance | rule editor', function (hooks) {
     assert.dom(at(GATE, 'root', '[data-test-value]')).hasValue('pro')
 
     await fillIn(at(GATE, 'root', '[data-test-value]'), 'team')
-    await click(groupButton(GATE, 'top', '[data-test-add-condition]'))
+    await add(GATE, 'top', 'condition')
     await fillIn(at(GATE, 'root.1', '[data-test-property]'), 'seats')
     await select(at(GATE, 'root.1', '[data-test-operator]'), 'GreaterThanOrEqualTo')
     await select(at(GATE, 'root.1', '[data-test-value-type]'), 'number')
@@ -117,7 +130,7 @@ module('Acceptance | rule editor', function (hooks) {
     await visit('/flags/a')
     await click(`${GATE} [data-test-start]`)
     await click(at(GATE, 'root.0', '[data-test-remove]'))
-    await click(groupButton(GATE, 'root', '[data-test-add-segment]'))
+    await add(GATE, 'root', 'segment')
     await select(at(GATE, 'root.0', '[data-test-segment-name]'), 'beta')
     await fillIn('[data-test-targeting-reason]', 'Beta only')
     await click('[data-test-save-targeting]')
@@ -146,6 +159,7 @@ module('Acceptance | rule editor', function (hooks) {
     })
     await visit('/flags/theme')
     assert.dom(at(GATE, 'root', '[data-test-raw]')).exists()
+    await click(`${rule(0)} [data-test-edit-rule]`)
     assert.dom(at(rule(0), 'root.0', '[data-test-property]')).hasValue('plan')
     assert.dom(at(rule(0), 'root.1', '[data-test-raw]')).hasValue('0')
 
@@ -170,7 +184,8 @@ module('Acceptance | rule editor', function (hooks) {
       gates: { expression: { Equal: [{ Property: 'plan' }, 'pro'] } },
     })
     await visit('/flags/a')
-    await click(`${GATE} [data-test-json-toggle]`)
+    await click(`${GATE} ${mode('json')}`)
+    assert.dom(`${GATE} ${mode('json')}`).hasAria('pressed', 'true')
     assert.deepEqual(JSON.parse((find(`${GATE} [data-test-raw]`) as HTMLTextAreaElement).value), {
       Equal: [{ Property: 'plan' }, 'pro'],
     })
@@ -179,18 +194,19 @@ module('Acceptance | rule editor', function (hooks) {
     assert.dom(`${GATE} [data-test-raw-error]`).hasText('The JSON is not valid.')
     await fillIn(`${GATE} [data-test-raw]`, '{"Like": ["a"]}')
     assert.dom(`${GATE} [data-test-raw-error]`).hasText('Unknown function "Like".')
-    await click(`${GATE} [data-test-json-toggle]`)
+    await click(`${GATE} ${mode('builder')}`)
     assert.dom(`${GATE} [data-test-json-message]`).includesText('Fix the JSON')
 
     await fillIn(`${GATE} [data-test-raw]`, '{"Boolean": {"Property": "beta"}}')
-    await click(`${GATE} [data-test-json-toggle]`)
+    await click(`${GATE} ${mode('builder')}`)
     assert.dom(`${GATE} [data-test-json-message]`).includesText('cannot show')
     assert.dom(`${GATE} [data-test-raw]`).exists()
 
     await fillIn(`${GATE} [data-test-raw]`, '{"Any": [{"Segment": "beta"}]}')
-    await click(`${GATE} [data-test-json-toggle]`)
+    await click(`${GATE} ${mode('builder')}`)
     assert.dom(`${GATE} [data-test-raw]`).doesNotExist()
-    assert.dom(at(GATE, 'root', '[data-test-match]')).hasValue('Any')
+    assert.dom(at(GATE, 'root', match('Any'))).hasAria('pressed', 'true')
+    assert.dom(at(GATE, 'root', match('All'))).hasAria('pressed', 'false')
   })
 
   test('refuses an empty group before it calls the API', async function (assert) {
@@ -237,7 +253,7 @@ module('Acceptance | rule editor', function (hooks) {
     assert.dom(`${rule(2)} [data-test-rollout]`).includesText('50')
 
     await click(`${rule(1)} [data-test-move-up]`)
-    assert.dom(`${rule(0)} [data-test-rule-id]`).hasValue('r2')
+    assert.dom(`${rule(0)} [data-test-rule-name]`).hasText('r2')
     await click(`${rule(1)} [data-test-remove-rule]`)
     await fillIn('[data-test-targeting-reason]', 'r2 first')
     await click('[data-test-save-targeting]')
@@ -281,12 +297,84 @@ module('Acceptance | rule editor', function (hooks) {
       ],
     })
     await visit('/flags/theme')
+    assert.dom(`${rule(0)} [data-test-edit-rule]`).hasText('View')
+    await click(`${rule(0)} [data-test-edit-rule]`)
     assert.dom(at(GATE, 'root', '[data-test-property]')).matchesSelector(':disabled')
     assert.dom(at(rule(0), 'root', '[data-test-property]')).matchesSelector(':disabled')
     assert.dom(`${rule(0)} [data-test-serve]`).matchesSelector(':disabled')
     assert.dom('[data-test-add-rule]').doesNotExist()
     assert.dom('[data-test-save-targeting]').doesNotExist()
     assert.dom('[data-test-remove]').doesNotExist()
-    assert.dom(field('reason')).isDisabled()
+    assert.dom(field('reason')).doesNotExist('a viewer has no save bar')
+  })
+
+  test('says the expression in words, and shows each rule as a compact row', async function (assert) {
+    await backend().seed('development', {
+      ...THEME,
+      gates: {
+        expression: { All: [{ Equal: [{ Property: 'plan' }, 'pro'] }, { Segment: 'beta' }] },
+      },
+      rules: [
+        {
+          id: 'pro-ramp',
+          expression: {
+            All: [
+              { Equal: [{ Property: 'plan' }, 'pro'] },
+              { PercentageOfActors: [{ Property: 'flipper_id' }, 25] },
+            ],
+          },
+          serve: { variation: 'dark' },
+        },
+        { id: 'holdout', expression: { Segment: 'beta' }, serve: { variation: 'light' } },
+      ],
+    })
+    await visit('/flags/theme')
+
+    assert
+      .dom(`${GATE} [data-test-words]`)
+      .hasText('In words: plan is pro, and the actor is in beta.')
+    await fillIn(at(GATE, 'root.0', '[data-test-value]'), 'team')
+    assert.dom(`${GATE} [data-test-words]`).includesText('plan is team')
+
+    assert.dom(`${rule(0)} [data-test-rule-name]`).hasText('pro-ramp')
+    assert.dom(`${rule(0)} [data-test-rule-words]`).hasText('plan is pro, for 25% of actors.')
+    assert.dom(`${rule(0)} [data-test-rule-serves]`).hasText('dark')
+    assert.dom(`${rule(1)} [data-test-rule-serves]`).hasAttribute('data-tone', 'off')
+    assert.dom('[data-test-rule-default]').hasText('If no rule matches, the flag serves light')
+
+    assert.dom(`${rule(0)} [data-test-rule-id]`).doesNotExist('the editor of a rule starts closed')
+    await click(`${rule(0)} [data-test-edit-rule]`)
+    assert.dom(`${rule(0)} [data-test-edit-rule]`).hasAria('expanded', 'true')
+    await fillIn(`${rule(0)} [data-test-rule-id]`, 'pro-quarter')
+    assert.dom(`${rule(0)} [data-test-rule-name]`).hasText('pro-quarter')
+    await click(`${rule(0)} [data-test-edit-rule]`)
+    assert.dom(`${rule(0)} [data-test-rule-id]`).doesNotExist()
+  })
+
+  test('each kind of row has the same columns, and the menu works from the keyboard', async function (assert) {
+    await backend().seed('development', { key: 'a' })
+    await visit('/flags/a')
+    await click(`${GATE} [data-test-start]`)
+    const trigger = `${GATE} [data-test-actions="root"] [data-test-add]`
+    assert.dom(trigger).hasAria('haspopup', 'menu')
+
+    for (const kind of ['segment', 'percentage', 'time']) {
+      await triggerKeyEvent(trigger, 'keydown', 'Enter')
+      assert.dom(trigger).hasAria('expanded', 'true')
+      const item = `${GATE} [data-test-add-kind="${kind}"]`
+      assert.dom(item).hasAttribute('role', 'menuitem')
+      await triggerKeyEvent(item, 'keydown', 'Enter')
+      assert.dom(trigger).hasAria('expanded', 'false')
+    }
+    assert.deepEqual(
+      ['root.0', 'root.1', 'root.2', 'root.3'].map(
+        path => find(`${GATE} [data-test-node="${path}"] .bd-expr-join`)!.textContent,
+      ),
+      ['Where', 'And', 'And', 'And'],
+    )
+    await click(at(GATE, 'root', match('Any')))
+    assert.dom(at(GATE, 'root.1', '.bd-expr-join')).hasText('Or')
+    assert.dom(at(GATE, 'root.3', '[data-test-time]')).exists({ count: 1 }, 'the time is one field')
+    assert.dom(at(GATE, 'root.3', '[data-test-remove]')).hasAria('label', 'Remove the condition')
   })
 })

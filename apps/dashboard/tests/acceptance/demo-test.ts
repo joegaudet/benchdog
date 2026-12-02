@@ -41,7 +41,12 @@ module('Acceptance | demo mode', function (hooks) {
     assert.ok(findAll('[data-test-segment-row]').length >= 2, 'it shows the seeded segments')
     await visit('/flags/pricing-page')
     assert.ok(findAll('[data-test-rule]').length >= 2, 'it shows the seeded rules')
-    assert.dom('[data-test-rule="1"] [data-test-node="root.1"] [data-test-match]').hasValue('Any')
+    await click('[data-test-rule="1"] [data-test-edit-rule]')
+    assert
+      .dom(
+        '[data-test-rule="1"] [data-test-node="root.1"] [data-test-match] [data-test-option="Any"]',
+      )
+      .hasAria('pressed', 'true')
     await visit('/flags/search-v2')
     assert.dom('[data-test-expression-gate] [data-test-node="root"]').exists()
   })

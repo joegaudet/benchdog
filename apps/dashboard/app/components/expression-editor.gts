@@ -4,7 +4,7 @@ import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
 import { guidFor } from '@ember/object/internals'
 import type { TOC } from '@ember/component/template-only'
-import { Button, Input, Textarea } from '@ember-joinery/ember'
+import { Button, DropdownMenu, Input, Textarea } from '@ember-joinery/ember'
 
 import {
   Condition,
@@ -12,7 +12,6 @@ import {
   OPERATORS,
   Percentage,
   Raw,
-  SYMBOLS,
   SegmentRef,
   TimeCondition,
   fromExpression,
@@ -20,6 +19,8 @@ import {
   readJson,
   toExpression,
 } from '../expression-model.ts'
+import Segmented from './segmented.gts'
+import { inWords } from '../summary.ts'
 import type { Node, Operator, ValueType } from '../expression-model.ts'
 
 type Kind = 'condition' | 'group' | 'segment' | 'percentage' | 'time'
@@ -32,7 +33,7 @@ const NAMES: Record<Operator, string> = {
   LessThan: 'is less than',
   LessThanOrEqualTo: 'is at most',
 }
-const OPERATOR_OPTIONS = OPERATORS.map(op => ({ op, label: `${SYMBOLS[op]} ${NAMES[op]}` }))
+const OPERATOR_OPTIONS = OPERATORS.map(op => ({ op, label: NAMES[op] }))
 const TYPES: ValueType[] = ['string', 'number', 'boolean']
 
 /** A new, empty node of a kind. A new group starts with one condition. */
@@ -65,32 +66,81 @@ const firstProblem = (raw: Raw) => problems(raw)[0]
 const segmentOptions = (names: string[], current: string) =>
   current && !names.includes(current) ? [...names, current] : names
 
+/** The kinds of row that the "Add" menu makes. */
+const KINDS: { kind: Kind; label: string; about: string }[] = [
+  { kind: 'condition', label: 'Property', about: 'A value on the actor' },
+  { kind: 'group', label: 'Group of conditions', about: 'All or any of a set' },
+  { kind: 'segment', label: 'Segment', about: 'A saved audience' },
+  { kind: 'percentage', label: 'Share of actors', about: 'A stable percentage' },
+  { kind: 'time', label: 'Time', about: 'Before or after a date' },
+]
+const MATCH = [
+  { value: 'All', label: 'All' },
+  { value: 'Any', label: 'Any' },
+] as const
+const MODES = [
+  { value: 'builder', label: 'Builder' },
+  { value: 'json', label: 'JSON' },
+] as const
+/** The word before a row: `Where` for the first row, then `And` or `Or`, from the group. */
+/** The root group and root JSON use the full width, with no join word. */
+const hasJoin = (node: Node, nested: boolean) => nested || (node.kind !== 'group' && node.kind !== 'raw')
+const joinWord = (op: 'All' | 'Any', i: number) => (i === 0 ? 'Where' : op === 'All' ? 'And' : 'Or')
+
 interface AddSignature {
   Args: { path: string; onAdd: (kind: Kind) => void }
 }
 
-/** The buttons that add a node to a group. */
-const AddButtons: TOC<AddSignature> = <template>
-  <div class="bd-expr-add" role="group" aria-label="Add to this group" data-test-actions={{@path}}>
-    <Button @variant="ghost" @size="sm" data-test-add-condition {{on "click" (fn @onAdd "condition")}}>+ Condition</Button>
-    <Button @variant="ghost" @size="sm" data-test-add-group {{on "click" (fn @onAdd "group")}}>+ Group</Button>
-    <Button @variant="ghost" @size="sm" data-test-add-segment {{on "click" (fn @onAdd "segment")}}>+ Segment</Button>
-    <Button @variant="ghost" @size="sm" data-test-add-percentage {{on "click" (fn @onAdd "percentage")}}>+ Percentage</Button>
-    <Button @variant="ghost" @size="sm" data-test-add-time {{on "click" (fn @onAdd "time")}}>+ Time</Button>
+/** One button with a menu that adds a row of each kind. */
+const AddMenu: TOC<AddSignature> = <template>
+  <div class="bd-expr-add" data-test-actions={{@path}}>
+    <DropdownMenu as |m|>
+      <Button @variant="outline" @size="sm" data-test-add {{m.trigger}}>
+        <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+        Add
+        <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg>
+      </Button>
+      <m.Content class="bd-expr-menu">
+        {{#each KINDS as |k|}}
+          <m.Item class="bd-expr-menu-item" data-test-add-kind={{k.kind}} @onSelect={{fn @onAdd k.kind}}>
+            <span class="bd-expr-menu-label">{{k.label}}</span>
+            <span class="bd-muted">{{k.about}}</span>
+          </m.Item>
+        {{/each}}
+      </m.Content>
+    </DropdownMenu>
   </div>
+</template>
+
+interface RemoveSignature {
+  Args: { label: string; onRemove: () => void }
+}
+
+const RemoveButton: TOC<RemoveSignature> = <template>
+  <Button class="bd-icon-button" @variant="ghost" @size="icon-sm" aria-label={{@label}} data-test-remove {{on "click" @onRemove}}>
+    <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+  </Button>
 </template>
 
 interface NodeSignature {
   Args: {
     node: Node
     path: string
+    /** The word before the row: `Where`, `And` or `Or`. */
+    join: string
+    /** Is the node a child of a group? The root group has no box. */
+    nested: boolean
     segments: string[]
     readonly: boolean
     onRemove: () => void
   }
 }
 
-/** One node of the tree. A group renders its children with this component. */
+/**
+ * One node of the tree, as a row with the same columns for each kind: the join word, what the
+ * row tests, the operator, the value, and the remove button. A group is a box in its row, and it
+ * renders its children with this component.
+ */
 class ExpressionNode extends Component<NodeSignature> {
   errorId = `${guidFor(this)}-raw-error`
 
@@ -100,8 +150,8 @@ class ExpressionNode extends Component<NodeSignature> {
   removeChild = (group: Group, child: Node) => {
     group.children = group.children.filter(c => c !== child)
   }
-  setOp = (group: Group, event: Event) => {
-    group.op = value(event) === 'Any' ? 'Any' : 'All'
+  setOp = (group: Group, op: string) => {
+    group.op = op === 'Any' ? 'Any' : 'All'
   }
   setOperator = (node: Condition | TimeCondition, event: Event) => {
     node.operator = OPERATORS.find(op => op === value(event)) ?? 'Equal'
@@ -120,61 +170,71 @@ class ExpressionNode extends Component<NodeSignature> {
   setRaw = (node: Raw, text: string) => (node.text = text)
 
   <template>
-    <div class="bd-expr-node bd-expr-{{@node.kind}}" data-test-node={{@path}}>
+    <div class="bd-expr-row bd-expr-{{@node.kind}}" data-nested={{if (hasJoin @node @nested) "true"}} data-test-node={{@path}}>
+      {{#if (hasJoin @node @nested)}}<span class="bd-expr-join">{{@join}}</span>{{/if}}
+
       {{#let (asGroup @node) as |group|}}
         {{#if group}}
-          <div class="bd-expr-group-head">
-            <label class="bd-expr-match">
-              Match
-              <select class="bd-select" aria-label="Match all or any" data-test-match {{on "change" (fn this.setOp group)}}>
-                <option value="All" selected={{eq group.op "All"}}>all</option>
-                <option value="Any" selected={{eq group.op "Any"}}>any</option>
-              </select>
-              of these conditions
-            </label>
+          <div class="bd-expr-box">
+            <div class="bd-expr-group-head">
+              <span class="bd-expr-match">Match</span>
+              <Segmented
+                aria-label="Match all or any"
+                data-op={{group.op}}
+                data-test-match
+                @value={{group.op}}
+                @options={{MATCH}}
+                @onChange={{fn this.setOp group}}
+              />
+              <span class="bd-muted">of these conditions</span>
+              {{#unless @readonly}}
+                <span class="bd-expr-head-end">
+                  {{#if @nested}}
+                    <RemoveButton @label="Remove the group" @onRemove={{@onRemove}} />
+                  {{else}}
+                    <Button @variant="ghost" @size="sm" data-test-remove {{on "click" @onRemove}}>Remove all</Button>
+                  {{/if}}
+                </span>
+              {{/unless}}
+            </div>
+            {{#each group.children as |child i|}}
+              <ExpressionNode
+                @node={{child}}
+                @path={{childPath @path i}}
+                @join={{joinWord group.op i}}
+                @nested={{true}}
+                @segments={{@segments}}
+                @readonly={{@readonly}}
+                @onRemove={{fn this.removeChild group child}}
+              />
+            {{else}}
+              <p class="bd-expr-empty">This group has no conditions. Add one, or remove the group.</p>
+            {{/each}}
             {{#unless @readonly}}
-              <Button @variant="ghost" @size="sm" aria-label="Remove this group" data-test-remove {{on "click" @onRemove}}>Remove group</Button>
+              <AddMenu @path={{@path}} @onAdd={{fn this.add group}} />
             {{/unless}}
           </div>
-          <ol class="bd-expr-children">
-            {{#each group.children as |child i|}}
-              <li>
-                <ExpressionNode
-                  @node={{child}}
-                  @path={{childPath @path i}}
-                  @segments={{@segments}}
-                  @readonly={{@readonly}}
-                  @onRemove={{fn this.removeChild group child}}
-                />
-              </li>
-            {{else}}
-              <li class="bd-expr-empty">This group has no conditions. Add one, or remove the group.</li>
-            {{/each}}
-          </ol>
-          {{#unless @readonly}}
-            <AddButtons @path={{@path}} @onAdd={{fn this.add group}} />
-          {{/unless}}
         {{/if}}
       {{/let}}
 
       {{#let (asCondition @node) as |c|}}
         {{#if c}}
-          <div class="bd-expr-row">
-            <Input
-              class="bd-mono bd-expr-property"
-              aria-label="Property"
-              placeholder="property"
-              spellcheck="false"
-              data-test-property
-              @value={{c.property}}
-              @onValueChange={{fn this.setProperty c}}
-            />
-            <select class="bd-select" aria-label="Operator" data-test-operator {{on "change" (fn this.setOperator c)}}>
-              {{#each OPERATOR_OPTIONS as |o|}}
-                <option value={{o.op}} selected={{eq c.operator o.op}}>{{o.label}}</option>
-              {{/each}}
-            </select>
-            <select class="bd-select" aria-label="Value type" data-test-value-type {{on "change" (fn this.setType c)}}>
+          <Input
+            class="bd-mono"
+            aria-label="Property"
+            placeholder="property"
+            spellcheck="false"
+            data-test-property
+            @value={{c.property}}
+            @onValueChange={{fn this.setProperty c}}
+          />
+          <select class="bd-select" aria-label="Operator" data-test-operator {{on "change" (fn this.setOperator c)}}>
+            {{#each OPERATOR_OPTIONS as |o|}}
+              <option value={{o.op}} selected={{eq c.operator o.op}}>{{o.label}}</option>
+            {{/each}}
+          </select>
+          <div class="bd-expr-value">
+            <select class="bd-select bd-expr-type" aria-label="Value type" data-test-value-type {{on "change" (fn this.setType c)}}>
               {{#each TYPES as |t|}}
                 <option value={{t}} selected={{eq c.type t}}>{{t}}</option>
               {{/each}}
@@ -186,7 +246,6 @@ class ExpressionNode extends Component<NodeSignature> {
               </select>
             {{else}}
               <Input
-                class="bd-expr-value"
                 aria-label="Value"
                 placeholder={{if (eq c.type "number") "0" "value"}}
                 inputmode={{if (eq c.type "number") "decimal"}}
@@ -195,33 +254,28 @@ class ExpressionNode extends Component<NodeSignature> {
                 @onValueChange={{fn this.setValue c}}
               />
             {{/if}}
-            {{#unless @readonly}}
-              <Button @variant="ghost" @size="sm" aria-label="Remove this condition" data-test-remove {{on "click" @onRemove}}>Remove</Button>
-            {{/unless}}
           </div>
         {{/if}}
       {{/let}}
 
       {{#let (asSegment @node) as |s|}}
         {{#if s}}
-          <div class="bd-expr-row">
-            <span class="bd-expr-lead">In segment</span>
-            <select class="bd-select" aria-label="Segment" data-test-segment-name {{on "change" (fn this.pickSegment s)}}>
-              <option value="" selected={{eq s.name ""}} disabled>Pick a segment</option>
-              {{#each (segmentOptions @segments s.name) as |name|}}
-                <option value={{name}} selected={{eq s.name name}}>{{name}}</option>
-              {{/each}}
-            </select>
-            {{#unless @readonly}}
-              <Button @variant="ghost" @size="sm" aria-label="Remove this condition" data-test-remove {{on "click" @onRemove}}>Remove</Button>
-            {{/unless}}
-          </div>
+          <span class="bd-expr-what" data-kind="segment">Segment</span>
+          <span class="bd-expr-fixed">the actor is in</span>
+          <select class="bd-select" aria-label="Segment" data-test-segment-name {{on "change" (fn this.pickSegment s)}}>
+            <option value="" selected={{eq s.name ""}} disabled>Pick a segment</option>
+            {{#each (segmentOptions @segments s.name) as |name|}}
+              <option value={{name}} selected={{eq s.name name}}>{{name}}</option>
+            {{/each}}
+          </select>
         {{/if}}
       {{/let}}
 
       {{#let (asPercentage @node) as |p|}}
         {{#if p}}
-          <div class="bd-expr-row">
+          <span class="bd-expr-what" data-kind="percentage">Share of actors</span>
+          <span class="bd-expr-fixed">is in the first</span>
+          <div class="bd-expr-value">
             <Input
               class="bd-expr-percent"
               aria-label="Percentage of actors"
@@ -231,50 +285,42 @@ class ExpressionNode extends Component<NodeSignature> {
               @value={{p.percentage}}
               @onValueChange={{fn this.setPercentage p}}
             />
-            <span class="bd-expr-lead">% of actors, by</span>
+            <span class="bd-expr-unit">% by</span>
             <Input
-              class="bd-mono bd-expr-property"
+              class="bd-mono"
               aria-label="Property to bucket by"
               spellcheck="false"
               data-test-percentage-property
               @value={{p.property}}
               @onValueChange={{fn this.setProperty p}}
             />
-            {{#unless @readonly}}
-              <Button @variant="ghost" @size="sm" aria-label="Remove this condition" data-test-remove {{on "click" @onRemove}}>Remove</Button>
-            {{/unless}}
           </div>
         {{/if}}
       {{/let}}
 
       {{#let (asTime @node) as |t|}}
         {{#if t}}
-          <div class="bd-expr-row">
-            <span class="bd-expr-lead">Current time</span>
-            <select class="bd-select" aria-label="Operator" data-test-operator {{on "change" (fn this.setOperator t)}}>
-              {{#each OPERATOR_OPTIONS as |o|}}
-                <option value={{o.op}} selected={{eq t.operator o.op}}>{{o.label}}</option>
-              {{/each}}
-            </select>
-            <Input
-              class="bd-mono bd-expr-time"
-              aria-label="Time (RFC 3339)"
-              placeholder="2027-01-01T00:00:00Z"
-              spellcheck="false"
-              data-test-time
-              @value={{t.at}}
-              @onValueChange={{fn this.setAt t}}
-            />
-            {{#unless @readonly}}
-              <Button @variant="ghost" @size="sm" aria-label="Remove this condition" data-test-remove {{on "click" @onRemove}}>Remove</Button>
-            {{/unless}}
-          </div>
+          <span class="bd-expr-what" data-kind="time">Current time</span>
+          <select class="bd-select" aria-label="Operator" data-test-operator {{on "change" (fn this.setOperator t)}}>
+            {{#each OPERATOR_OPTIONS as |o|}}
+              <option value={{o.op}} selected={{eq t.operator o.op}}>{{o.label}}</option>
+            {{/each}}
+          </select>
+          <Input
+            class="bd-mono"
+            aria-label="Time (RFC 3339)"
+            placeholder="2027-01-01T00:00:00Z"
+            spellcheck="false"
+            data-test-time
+            @value={{t.at}}
+            @onValueChange={{fn this.setAt t}}
+          />
         {{/if}}
       {{/let}}
 
       {{#let (asRaw @node) as |r|}}
         {{#if r}}
-          <div class="bd-expr-raw">
+          <div class="bd-expr-json">
             <Textarea
               class="bd-mono"
               aria-label="Expression as JSON"
@@ -285,19 +331,20 @@ class ExpressionNode extends Component<NodeSignature> {
               @value={{r.text}}
               @onValueChange={{fn this.setRaw r}}
             />
-            <div class="bd-expr-raw-foot">
-              {{#if (firstProblem r)}}
-                <p class="bd-expr-error" id={{this.errorId}} data-test-raw-error>{{firstProblem r}}</p>
-              {{else}}
-                <p class="bd-muted" id={{this.errorId}}>JSON: the visual editor cannot show this part.</p>
-              {{/if}}
-              {{#unless @readonly}}
-                <Button @variant="ghost" @size="sm" aria-label="Remove this expression" data-test-remove {{on "click" @onRemove}}>Remove</Button>
-              {{/unless}}
-            </div>
+            {{#if (firstProblem r)}}
+              <p class="bd-expr-error" id={{this.errorId}} data-test-raw-error>{{firstProblem r}}</p>
+            {{else}}
+              <p class="bd-muted" id={{this.errorId}}>JSON: the builder cannot show this part.</p>
+            {{/if}}
           </div>
         {{/if}}
       {{/let}}
+
+      {{#unless (asGroup @node)}}
+        {{#unless @readonly}}
+          <RemoveButton @label={{if (asRaw @node) "Remove the expression" "Remove the condition"}} @onRemove={{@onRemove}} />
+        {{/unless}}
+      {{/unless}}
     </div>
   </template>
 }
@@ -311,9 +358,13 @@ interface Signature {
     /** The text when there is no expression. */
     empty: string
   }
+  Blocks: {
+    /** The start of the header: a title, or the fields of a rule. The mode toggle is at its end. */
+    title: []
+  }
 }
 
-/** A visual editor for one expression, with a switch to its JSON. */
+/** A builder for one expression, with its plain words and a switch to its JSON. */
 export default class ExpressionEditor extends Component<Signature> {
   @tracked message = ''
 
@@ -325,12 +376,24 @@ export default class ExpressionEditor extends Component<Signature> {
     return this.args.root instanceof Group
   }
 
+  get mode() {
+    return this.isRaw ? 'json' : 'builder'
+  }
+
+  get words() {
+    return this.args.root ? inWords(this.args.root) : ''
+  }
+
   start = () => this.args.onChange(make('group', 'Any'))
   clear = () => this.args.onChange(null)
 
   /** A root that is not a group becomes the first child of an `All` group. */
   wrap = (kind: Kind) => {
     if (this.args.root) this.args.onChange(new Group('All', [this.args.root, make(kind, 'All')]))
+  }
+
+  setMode = (mode: string) => {
+    if (mode !== this.mode) this.toggle()
   }
 
   toggle = () => {
@@ -344,7 +407,7 @@ export default class ExpressionEditor extends Component<Signature> {
       }
       const node = fromExpression(read.expression)
       if (node instanceof Raw) {
-        this.message = 'The visual editor cannot show this expression. Edit it as JSON.'
+        this.message = 'The builder cannot show this expression. Edit it as JSON.'
         return
       }
       this.message = ''
@@ -362,28 +425,52 @@ export default class ExpressionEditor extends Component<Signature> {
 
   <template>
     <div class="bd-expr" data-test-expression>
+      <div class="bd-expr-head">
+        <div class="bd-expr-title">{{yield to="title"}}</div>
+        {{#if @root}}
+          <Segmented
+            aria-label="Editor"
+            data-test-mode
+            @value={{this.mode}}
+            @options={{MODES}}
+            @onChange={{this.setMode}}
+          />
+        {{/if}}
+      </div>
       {{#if @root}}
-        <ExpressionNode @node={{@root}} @path="root" @segments={{@segments}} @readonly={{@readonly}} @onRemove={{this.clear}} />
-        <div class="bd-expr-foot">
-          {{#unless this.isGroup}}
-            {{#unless this.isRaw}}
-              {{#unless @readonly}}
-                <AddButtons @path="top" @onAdd={{this.wrap}} />
+        {{#unless this.isRaw}}
+          <p class="bd-expr-words" data-test-words><span class="bd-muted">In words:</span> {{this.words}}</p>
+        {{/unless}}
+        {{#if this.message}}
+          <p class="bd-expr-error bd-expr-message" role="status" data-test-json-message>{{this.message}}</p>
+        {{/if}}
+        <div class="bd-expr-scroll">
+          <div class="bd-expr-rows">
+            <ExpressionNode
+              @node={{@root}}
+              @path="root"
+              @join="Where"
+              @nested={{false}}
+              @segments={{@segments}}
+              @readonly={{@readonly}}
+              @onRemove={{this.clear}}
+            />
+            {{#unless this.isGroup}}
+              {{#unless this.isRaw}}
+                {{#unless @readonly}}
+                  <AddMenu @path="top" @onAdd={{this.wrap}} />
+                {{/unless}}
               {{/unless}}
             {{/unless}}
-          {{/unless}}
-          <Button @variant="outline" @size="sm" class="bd-expr-toggle" data-test-json-toggle {{on "click" this.toggle}}>
-            {{if this.isRaw "Visual editor" "Edit as JSON"}}
-          </Button>
+          </div>
         </div>
-        {{#if this.message}}
-          <p class="bd-expr-error" role="status" data-test-json-message>{{this.message}}</p>
-        {{/if}}
       {{else}}
-        <p class="bd-empty">{{@empty}}</p>
-        {{#unless @readonly}}
-          <Button @variant="outline" @size="sm" data-test-start {{on "click" this.start}}>Add conditions</Button>
-        {{/unless}}
+        <div class="bd-expr-none">
+          <p class="bd-empty">{{@empty}}</p>
+          {{#unless @readonly}}
+            <Button @variant="outline" @size="sm" data-test-start {{on "click" this.start}}>Add conditions</Button>
+          {{/unless}}
+        </div>
       {{/if}}
     </div>
   </template>

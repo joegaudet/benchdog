@@ -5,6 +5,12 @@
   /* Darker text on the tinted pills, for 4.5:1 contrast. */
   --bd-green-text: #166534;
   --bd-amber-text: #854d0e;
+  --bd-amber-foreground: #fff;
+  --bd-blue: #2563eb;
+  --bd-blue-text: #1d4ed8;
+  --bd-purple: #7c3aed;
+  /* The pressed button of a toggle. */
+  --bd-pressed: #fff;
   --bd-canvas: #f6f8fa;
   --bd-live: #c2410c;
   --bd-live-soft: #fff4ed;
@@ -27,6 +33,11 @@
   --bd-amber: #f59e0b;
   --bd-green-text: var(--bd-green);
   --bd-amber-text: var(--bd-amber);
+  --bd-amber-foreground: #1c1200;
+  --bd-blue: #60a5fa;
+  --bd-blue-text: #79c0ff;
+  --bd-purple: #d2a8ff;
+  --bd-pressed: #3a424e;
   --bd-canvas: #0d1117;
   --bd-live: #fb923c;
   --bd-live-soft: rgb(251 146 60 / 12%);
@@ -43,6 +54,9 @@
   --muted: #21262d;
   --muted-foreground: #8b949e;
   --secondary: #21262d;
+  --popover: #1c2128;
+  --accent: #2a313c;
+  --accent-foreground: #e6edf3;
   --sidebar: #11161d;
 }
 
@@ -760,7 +774,560 @@ h2 {
   font-size: 0.9375rem;
 }
 
-/* The rule editor: expression trees, rules and segments. */
+/* Cards with a head and parts: the flag page, the Audience page and the targeting editor. */
+.bd-card-head {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-card-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bd-card-part {
+  position: relative;
+  padding: 1rem 1.25rem;
+}
+
+.bd-card-part + .bd-card-part {
+  border-top: 1px solid var(--border);
+}
+
+.bd-card-foot {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-card-foot code {
+  color: var(--foreground);
+  font-family: var(--bd-mono);
+}
+
+.bd-lede {
+  display: block;
+  max-width: 70ch;
+}
+
+.bd-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bd-icon-button {
+  color: var(--muted-foreground);
+}
+
+.bd-pill {
+  padding: 0.125rem 0.75rem;
+  border: 1px solid var(--bd-green);
+  border-radius: 999px;
+  color: var(--bd-green-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bd-pill[data-tone='off'] {
+  border-color: var(--input);
+  color: var(--foreground);
+}
+
+/* A toggle with one button for each option. */
+.bd-segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--bd-canvas);
+}
+
+.bd-segmented button {
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bd-segmented button:disabled {
+  cursor: default;
+}
+
+.bd-segmented button[aria-pressed='true'] {
+  background: var(--bd-pressed);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-segmented[data-op='All'] button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.bd-segmented[data-op='Any'] button[aria-pressed='true'] {
+  background: var(--bd-amber);
+  color: var(--bd-amber-foreground);
+}
+
+/* The flag page: the gate form in a main column, and a side column. */
+.bd-flag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 1.25rem;
+}
+
+.bd-flag-actions .jn-input {
+  flex: 1 1 14rem;
+  width: auto;
+  max-width: 22rem;
+  background: var(--background);
+}
+
+.bd-flag-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.bd-flag-main,
+.bd-flag-side,
+.bd-targeting {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.bd-flag-main > .bd-card,
+.bd-flag-side > .bd-card,
+.bd-targeting > .bd-card {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.bd-targeting {
+  margin-top: 1.5rem;
+}
+
+.fw-field.bd-switch-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1rem;
+  align-items: center;
+}
+
+.bd-switch-text {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.bd-switch-field .fw-errors {
+  grid-column: 1 / -1;
+}
+
+.bd-part-aside {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  display: flex;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+/* Formwright's control area is a flex row. These controls use its full width. */
+.fw-control-area > :is(.bd-tokens-field, .bd-groups, .bd-percent) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The chip field for actor ids. */
+.bd-tokens-field {
+  position: relative;
+}
+
+.bd-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.375rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-tokens:focus-within {
+  border-color: var(--bd-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-green) 30%, transparent);
+}
+
+.bd-tokens[data-invalid] {
+  border-color: var(--destructive, #b42318);
+}
+
+.bd-tokens[data-disabled] {
+  background: var(--bd-canvas);
+}
+
+.bd-token {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.125rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.bd-token-type {
+  padding: 0 0.375rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bd-blue) 14%, transparent);
+  color: var(--bd-blue-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.bd-token-remove {
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bd-token-remove:hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+
+/* The ring is on the box of the field, so the input has no outline of its own. */
+.bd-tokens-input {
+  flex: 1 1 7.5rem;
+  min-width: 7.5rem;
+  padding: 0.25rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+.bd-suggestions {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover, var(--background));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.bd-suggestion {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+
+.bd-suggestion:hover,
+.bd-suggestion[aria-selected='true'] {
+  background: var(--muted);
+}
+
+.bd-suggestion-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.bd-suggestion-note {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.bd-suggestions-foot {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+[role='listbox'] + .bd-suggestions-foot {
+  border-top: 1px solid var(--border);
+}
+
+.bd-suggestions-foot .bd-mono {
+  color: var(--foreground);
+}
+
+/* The group rows. */
+.bd-groups {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-groups:focus {
+  outline: none;
+}
+
+.bd-group-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.bd-group-row[data-on] {
+  border-color: color-mix(in srgb, var(--bd-green) 55%, var(--border));
+  background: color-mix(in srgb, var(--bd-green) 8%, transparent);
+}
+
+.bd-group-key {
+  min-width: 7.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bd-group-about {
+  flex: 1 1 12rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-group-source {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.bd-group-unknown,
+.bd-badge-warn {
+  color: var(--bd-amber-text);
+  font-weight: 600;
+}
+
+.bd-badge-warn {
+  border-color: var(--bd-amber);
+}
+
+/* The rollout: a slider and its number field. */
+.bd-rollout-fields {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.bd-percent {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+}
+
+.bd-percent .jn-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.bd-percent .jn-slider-track {
+  background: var(--input);
+}
+
+.bd-percent-number {
+  display: flex;
+  flex: none;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.bd-percent-number .jn-input {
+  width: 6.5rem;
+  background: var(--background);
+  text-align: right;
+}
+
+/* The save bar: the reason, the count of changes and the buttons. */
+.bd-savebar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  padding: 1rem 1.25rem;
+  border-color: color-mix(in srgb, var(--bd-green) 55%, var(--border));
+}
+
+.bd-savebar-reason {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.bd-savebar-reason .jn-input {
+  background: var(--background);
+}
+
+.bd-savebar-count {
+  flex-basis: 100%;
+  order: 9;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-savebar .fw-button {
+  min-height: 2.375rem;
+}
+
+.bd-savebar .fw-button--reset {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bd-savebar .fw-button--reset:hover {
+  background: var(--muted);
+}
+
+/* The side column. */
+.bd-who {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-who li {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.bd-who strong {
+  flex: none;
+  color: var(--bd-green-text);
+  font-weight: 700;
+}
+
+.bd-who .bd-muted strong {
+  color: inherit;
+}
+
+.bd-check {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.bd-check-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.bd-check-row .jn-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--background);
+}
+
+.bd-check-result {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.bd-check-result:empty {
+  display: none;
+}
+
+.bd-check-result[data-on] {
+  color: var(--bd-green-text);
+}
+
+/* The Audience page. */
+.bd-actor-types {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-actor-types li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+}
+
+.bd-actor-types li + li {
+  border-top: 1px solid var(--border);
+}
+
+.bd-actor-types .bd-token-type {
+  padding: 0.125rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.bd-actor-type-label {
+  flex: 1 1 10rem;
+  font-weight: 500;
+}
+
+.bd-lookup {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bd-lookup-on {
+  color: var(--bd-green-text);
+}
+
+/* The expression builder: each condition is one row with the same columns. */
 .bd-fieldset {
   min-width: 0;
   margin: 0;
@@ -768,130 +1335,201 @@ h2 {
   border: 0;
 }
 
-.bd-targeting-block + .bd-targeting-block {
-  margin-top: 1.75rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border);
+.bd-expr-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.bd-targeting-block h3 {
+.bd-expr-title {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.bd-expr-words {
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bd-canvas);
+  overflow-wrap: anywhere;
 }
 
-.bd-targeting-block > .bd-subtitle {
-  margin: 0.125rem 0 0.875rem;
+.bd-expr-message {
+  padding: 0.75rem 1.25rem 0;
 }
 
-.bd-expr {
+.bd-expr-none {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+}
+
+/* A long row scrolls in this box on a narrow screen. */
+.bd-expr-scroll {
+  overflow-x: auto;
+  padding: 1rem 1.25rem;
+}
+
+.bd-expr-rows {
   display: grid;
   gap: 0.625rem;
-  justify-items: start;
+  min-width: 40rem;
 }
 
-.bd-expr > .bd-expr-node {
-  justify-self: stretch;
+.bd-expr-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: start;
+  min-width: 0;
 }
 
-.bd-expr-group {
-  padding: 0.75rem 0.875rem;
+.bd-expr-row[data-nested] {
+  grid-template-columns: 2.75rem minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) 2rem;
+  align-items: center;
+}
+
+.bd-expr-join {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.bd-expr-box {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.bd-expr-group[data-nested] {
+  align-items: start;
+}
+
+.bd-expr-group[data-nested] > .bd-expr-join {
+  padding-top: 1.125rem;
+}
+
+.bd-expr-group[data-nested] > .bd-expr-box {
+  grid-column: 2 / -1;
+  padding: 0.75rem;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--bd-green);
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius) + 2px);
   background: var(--bd-canvas);
 }
 
-.bd-expr-group .bd-expr-group {
-  border-left-color: var(--bd-amber);
+.bd-expr-box .bd-expr-box .bd-expr-box {
   background: var(--card, var(--background));
 }
 
-.bd-expr-group-head,
-.bd-expr-row,
-.bd-expr-foot,
-.bd-expr-add,
-.bd-expr-raw-foot {
+.bd-expr-group-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.625rem;
   align-items: center;
-}
-
-.bd-expr-group-head {
-  justify-content: space-between;
 }
 
 .bd-expr-match {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  font-weight: 500;
+  font-weight: 600;
 }
 
-.bd-expr-children {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.625rem 0;
-  padding: 0 0 0 0.75rem;
-  list-style: none;
+.bd-expr-head-end {
+  margin-left: auto;
 }
 
 .bd-expr-empty {
+  margin: 0;
   color: var(--muted-foreground);
   font-style: italic;
 }
 
-.bd-expr-row .jn-input {
-  width: auto;
+.bd-expr-row .jn-input,
+.bd-expr-row .bd-select {
+  width: 100%;
+  min-width: 0;
   background: var(--background);
 }
 
-.bd-expr-property {
-  flex: 1 1 9rem;
-  max-width: 14rem;
-}
-
 .bd-expr-value {
-  flex: 1 1 8rem;
-  max-width: 16rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
 }
 
-.bd-expr-percent {
-  flex: 0 0 5rem;
+.bd-expr-value .bd-expr-type {
+  flex: none;
+  width: auto;
 }
 
-.bd-expr-time {
-  flex: 1 1 13rem;
-  max-width: 16rem;
+.bd-expr-value .bd-expr-percent {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
 }
 
-.bd-expr-lead {
+.bd-expr-unit {
   color: var(--muted-foreground);
   font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
-.bd-expr-add .jn-button {
-  color: var(--bd-green-text);
+.bd-expr-what {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+  font-weight: 600;
 }
 
-.bd-expr-raw {
+.bd-expr-what::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 2px;
+  background: var(--bd-blue);
+}
+
+.bd-expr-what[data-kind='percentage']::before {
+  background: var(--bd-amber);
+}
+
+.bd-expr-what[data-kind='time']::before {
+  background: var(--bd-purple);
+}
+
+.bd-expr-fixed {
+  padding: 0 0.25rem;
+  color: var(--muted-foreground);
+}
+
+.bd-expr-json {
   display: grid;
   gap: 0.375rem;
+  min-width: 0;
 }
 
-.bd-expr-raw .jn-textarea {
+.bd-expr-raw[data-nested] > .bd-expr-json {
+  grid-column: 2 / 5;
+}
+
+.bd-expr-json .jn-textarea {
   min-height: 5rem;
   background: var(--background);
   font-size: 0.8125rem;
 }
 
-.bd-expr-raw-foot {
-  justify-content: space-between;
-}
-
-.bd-expr-raw-foot p {
+.bd-expr-json p {
   margin: 0;
   font-size: 0.8125rem;
 }
@@ -902,50 +1540,98 @@ h2 {
   font-size: 0.8125rem;
 }
 
+.bd-expr-box > .bd-expr-add {
+  padding-left: 3.25rem;
+}
+
+.bd-expr-menu {
+  min-width: 15rem;
+}
+
+/* The focus is on an item of the menu. The box of the menu needs no ring. */
+.bd-expr-menu:focus-visible {
+  outline: none;
+}
+
+.bd-expr-menu-item {
+  flex-direction: column;
+  gap: 0;
+  align-items: flex-start;
+  padding: 0.375rem 0.5rem;
+}
+
+.bd-expr-menu-label {
+  font-weight: 600;
+}
+
+/* The rules: one compact row for each rule, and its editor below the row. */
 .bd-rules {
-  display: grid;
-  gap: 0.875rem;
-  margin: 0 0 0.875rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.bd-rule {
-  display: grid;
-  gap: 0.625rem;
-  padding: 0.875rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.bd-rule + .bd-rule {
+  border-top: 1px solid var(--border);
 }
 
-.bd-rule-head {
+.bd-rule-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.75rem;
   align-items: center;
+  padding: 0.75rem 1.25rem;
+}
+
+.bd-rule-move {
+  display: inline-flex;
 }
 
 .bd-rule-number {
   display: inline-grid;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.625rem;
+  height: 1.625rem;
+  flex: none;
   place-items: center;
   border-radius: 50%;
   background: color-mix(in srgb, var(--bd-green) 12%, transparent);
   color: var(--bd-green-text);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.bd-rule-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bd-rule-name {
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
-.bd-rule-head .bd-rule-id {
-  width: 12rem;
-  background: var(--background);
+.bd-rule-serves {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
 }
 
-.bd-rule-tools {
+.bd-rule-editor {
+  border-top: 1px solid var(--border);
+  box-shadow: inset 3px 0 0 var(--bd-green);
+}
+
+.bd-rule-fields {
   display: flex;
-  gap: 0.25rem;
-  margin-left: auto;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.bd-rule-fields .jn-input {
+  width: 14rem;
+  max-width: 100%;
+  background: var(--background);
 }
 
 .bd-rollout {
@@ -957,7 +1643,7 @@ h2 {
 }
 
 .bd-problems {
-  margin: 1.25rem 0 0;
+  margin: 0;
   padding: 0.75rem 1rem 0.75rem 2rem;
   border: 1px solid color-mix(in srgb, var(--destructive, #b42318) 35%, transparent);
   border-radius: var(--radius);
@@ -965,13 +1651,12 @@ h2 {
   color: var(--destructive, #b42318);
 }
 
-.bd-targeting-save {
-  margin-top: 1.25rem;
+.bd-segment-editor .bd-problems {
+  margin: 0 1.25rem 1rem;
 }
 
 .bd-segment-name {
   max-width: 20rem;
-  margin-bottom: 1rem;
 }
 
 .bd-segment-name .jn-input {
@@ -1068,7 +1753,7 @@ h2 {
   }
 
   .bd-nav {
-    flex-direction: row;
+    flex-flow: row wrap;
     order: 3;
     width: 100%;
   }
@@ -1098,20 +1783,24 @@ h2 {
     padding: 1rem 1.25rem;
   }
 
-  .bd-expr-children {
-    padding-left: 0.25rem;
+  .bd-part-aside {
+    position: static;
+    margin-bottom: 0.5rem;
   }
 
-  .bd-expr-children > li + li {
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border);
+  .bd-flag-actions {
+    justify-content: flex-start;
   }
 
-  .bd-expr-group {
-    padding: 0.625rem;
+  .bd-flag-actions .jn-input {
+    flex-basis: 100%;
+    max-width: none;
   }
+}
 
-  .bd-rule-tools {
-    margin-left: 0;
+/* The side column goes below the form when the page is not wide. */
+@media (max-width: 64rem) {
+  .bd-flag-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
