@@ -442,6 +442,18 @@ Done in `feature/joe/ruby-python-cores` (2026-12-01), the first part of Phases 1
 - `benchdog-fastapi`, `benchdog-flask`, `benchdog-celery`. `benchdog-waffle`: backend and importer.
 - The contract suite runs against a Django test app.
 
+Done in `feature/joe/django` (2026-12-02): the Python core has the store, the client, schedules
+and a framework-free admin API handler. `benchdog-django` has the ORM store, the URLs, the
+middleware, the `flag_enabled` tag and the `benchdog_schedules` command. The contract passes on
+the core handler and on `test-apps/django` (38 of 38 each). Decisions:
+
+- The Django API view does not use the CSRF check. A write without `Authorization` or
+  `X-Benchdog-Source` is not signed in.
+- `/stream` reads the store version each second, so it sees writes from all worker processes.
+- Approvals are in a table, so all workers see them.
+- Still open: the usage store (`/usage` gives `count: 0`), FastAPI, Flask, Celery, waffle and
+  Redis. The wheel does not include the dashboard until Phase 10.
+
 ### Phase 13: More TS hosts
 
 - Fastify, Hono, NestJS (module, service, guard decorator), Next.js (route handlers, server
