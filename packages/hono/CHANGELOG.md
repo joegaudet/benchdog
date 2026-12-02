@@ -1,5 +1,13 @@
 # @benchdog-ts/hono
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [7dc0ed3]
+  - @benchdog-ts/admin-api@0.2.0
+  - @benchdog-ts/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
