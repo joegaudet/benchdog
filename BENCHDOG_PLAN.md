@@ -371,9 +371,8 @@ Done in `feature/joe/site-guide` (2026-12-01):
 - The landing page embeds the live demo: the built dashboard in demo mode
   (`<meta name="benchdog-api" content="demo:memory">`) runs the real admin API on a store in
   memory in the browser. `scripts/build-site.mjs` builds `_site/` for Pages.
-- The guide is one static page (`docs/site/guide/`) for the TypeScript slice. Change from the
-  plan: a `docs-app` guide with live examples waits until the API is stable; the static page is
-  enough before 0.1.
+- The guide was first one static page (`docs/site/guide/`). It is now a `docs-app` guide, as in
+  the plan and the siblings (see Marketing site and guide).
 - The first release and the Workbench card wait for Joe (see Risks).
 
 ### Phase 8: Lifecycle
@@ -543,6 +542,19 @@ dashboard; (3) rule editor and segments page; (4) site and guide.
   rules, bucket function, environments), each store and cache mode, the dashboard and roles,
   audit, testing, migration from Flipper and waffle, API reference, `llms-full.txt`.
 - The guide embeds the real dashboard on an in-browser memory store, so readers can change flags.
+
+Done in `docs/joe/guide-app` (2026-12-01):
+
+- The guide is the `docs-app` Ember app with Kolay, the same structure as the Formwright and
+  Marquetry guides: one markdown page for each topic in `app/templates/<section>/`, a `meta.json`
+  for the order, Shiki for code, the sibling header, sidebar and footer.
+- The sections: Getting Started, Concepts, Servers, Front Ends, Operations, More.
+- `pnpm guide:build` writes `docs/site/guide/` and `docs/site/404.html` (not in git), and
+  `pnpm site:build` puts them in `_site/` with the demo. `pnpm typecheck` and `pnpm test:ember`
+  include `docs-app`.
+- The Evaluation page runs the real `evaluate` from `@benchdog-ts/core` in the page. The guide
+  links the dashboard demo; it does not embed it yet.
+- The landing page has the sibling nav and the footer with the sibling links.
 - Gates: link checker, Lighthouse (95 or more for performance and accessibility), screenshots.
 
 ## Workbench site (`~/dev/wt-site-workbench`)

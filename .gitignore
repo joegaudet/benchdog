@@ -3,6 +3,9 @@ dist/
 declarations/
 test-apps/*/tmp/
 _site/
+# Written by `pnpm guide:build` (docs-app), as in the siblings.
+docs/site/guide/
+docs/site/404.html
 *.tsbuildinfo
 .DS_Store
 .idea/

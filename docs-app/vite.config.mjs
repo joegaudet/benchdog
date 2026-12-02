@@ -1,0 +1,26 @@
+import { defineConfig } from 'vite'
+import { extensions, classicEmberSupport, ember } from '@embroider/vite'
+import { babel } from '@rollup/plugin-babel'
+import { kolay } from 'kolay/vite'
+
+export default defineConfig({
+  // The guide is served from joegaudet.com/benchdog/guide/.
+  base: process.env.BENCHDOG_GUIDE ? '/benchdog/guide/' : '/',
+  plugins: [
+    classicEmberSupport(),
+    ember(),
+    kolay({}),
+    babel({ babelHelpers: 'runtime', extensions }),
+  ],
+  optimizeDeps: {
+    // Kolay injects its virtual modules at runtime.
+    exclude: ['kolay'],
+    // With Kolay left out of pre-bundling, so are its dependencies, and the dev server sends them
+    // to the browser as they are. Two in its markdown pipeline are CommonJS, which a browser can't
+    // import: `debug` (micromark's development build imports it) and `extend` (from unified).
+    include: [
+      'kolay > remark-parse > mdast-util-from-markdown > micromark > debug',
+      'kolay > unified > extend',
+    ],
+  },
+})

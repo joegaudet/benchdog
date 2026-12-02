@@ -2,6 +2,7 @@ packages:
   - 'packages/*'
   - 'test-apps/*'
   - 'apps/*'
+  - 'docs-app'
 
 allowBuilds:
   esbuild: true
@@ -12,3 +13,18 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@ember-joinery/ember@1.0.1'
   - '@ember-joinery/primitives@1.0.1'
+
+# Kolay pins an older @glint/template; one copy keeps template types compatible (as in the
+# siblings).
+overrides:
+  '@glint/template': ^1.9.0
+
+# ember-repl (a Kolay dependency, used by docs-app) is a v2 addon with no addon-main file,
+# which the classic-compat build requires. The patch adds the standard shim, as in the siblings.
+packageExtensions:
+  ember-repl@8:
+    dependencies:
+      '@embroider/addon-shim': ^1.10.3
+
+patchedDependencies:
+  ember-repl@8.3.0: patches/ember-repl@8.3.0.patch

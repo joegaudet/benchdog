@@ -9,7 +9,7 @@
   "license": "MIT",
   "scripts": {
     "build": "tsc --build --force && pnpm -r --filter './packages/*' --filter '!@benchdog-ts/store-tests' --filter '!@benchdog-ts/api-tests' run build",
-    "typecheck": "tsc --build && tsc -p tsconfig.tools.json && pnpm --filter @benchdog-ts/ember --filter test-app --filter benchdog-dashboard run typecheck",
+    "typecheck": "tsc --build && tsc -p tsconfig.tools.json && pnpm --filter @benchdog-ts/ember --filter test-app --filter benchdog-dashboard --filter docs-app run typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -20,8 +20,11 @@
     "release": "pnpm build && node scripts/publish.mjs",
     "ruby:check": "sh scripts/ruby-check.sh",
     "python:check": "sh scripts/python-check.sh",
-    "test:ember": "pnpm --filter test-app test && pnpm --filter benchdog-dashboard test",
+    "test:ember": "pnpm --filter test-app test && pnpm --filter benchdog-dashboard test && pnpm test:guide",
     "dashboard:demo": "pnpm --filter benchdog-dashboard demo",
+    "guide:build": "pnpm --filter docs-app run build",
+    "guide:start": "pnpm --filter docs-app start",
+    "test:guide": "pnpm --filter docs-app test",
     "site:build": "node scripts/build-site.mjs"
   },
   "devDependencies": {
