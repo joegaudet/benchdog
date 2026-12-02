@@ -8,9 +8,12 @@ import {
   Raw,
   SegmentRef,
   TimeCondition,
+  actorListExpression,
+  actorListOf,
   checkExpression,
   describe,
   fromExpression,
+  isBlank,
   problems,
   segmentUsers,
   toExpression,
@@ -290,5 +293,53 @@ module('Unit | expression model', function () {
     }
     assert.deepEqual(segmentUsers(set, 'beta'), { flags: ['a', 'b', 'c'], segments: ['wrapper'] })
     assert.deepEqual(segmentUsers(set, 'nobody'), { flags: [], segments: [] })
+  })
+
+  const id = (value: unknown): Expression =>
+    ({ Equal: [{ Property: 'flipper_id' }, value] }) as Expression
+
+  test('makes the expression of an actor list', function (assert) {
+    assert.deepEqual(actorListExpression(['user:1', 'user:7']), {
+      Any: [id('user:1'), id('user:7')],
+    })
+    assert.deepEqual(
+      actorListExpression(['org:2', 'user:1', 'org:2']),
+      { Any: [id('org:2'), id('user:1')] },
+      'it keeps the order and removes a duplicate',
+    )
+  })
+
+  test('reads the ids of an actor list, and of no other expression', function (assert) {
+    assert.deepEqual(actorListOf({ Any: [id('user:1'), id('user:7')] }), ['user:1', 'user:7'])
+    assert.deepEqual(actorListOf({ Any: [id('user:1')] }), ['user:1'], 'one id')
+    assert.deepEqual(actorListOf(actorListExpression(['a', 'b'])), ['a', 'b'], 'a round trip')
+
+    const not: [string, Expression][] = [
+      ['an empty Any', { Any: [] }],
+      ['a mixed Any', { Any: [id('user:1'), { Equal: [{ Property: 'plan' }, 'pro'] }] }],
+      ['an All', { All: [id('user:1'), id('user:7')] }],
+      ['a nested group', { Any: [id('user:1'), { Any: [id('user:7')] }] }],
+      ['a value that is not a string', { Any: [id('user:1'), id(7)] }],
+      ['another operator', { Any: [{ NotEqual: [{ Property: 'flipper_id' }, 'user:1'] }] }],
+      ['one condition with no Any', id('user:1')],
+      // The builder reads the property on the left only, so the list does the same.
+      [
+        'the operands in the other order',
+        { Any: [{ Equal: ['user:1', { Property: 'flipper_id' }] }] },
+      ],
+      ['three operands', { Any: [{ Equal: [{ Property: 'flipper_id' }, 'user:1', 'x'] }] }],
+      ['a value', true],
+      ['null', null],
+    ]
+    for (const [what, e] of not) assert.strictEqual(actorListOf(e), null, what)
+  })
+
+  test('knows a tree that has no content', function (assert) {
+    assert.true(isBlank(null))
+    assert.true(isBlank(new Group('All', [])))
+    assert.true(isBlank(new Group('All', [new Condition('', 'Equal', 'string', ' ')])))
+    assert.false(isBlank(new Group('All', [new Condition('plan', 'Equal', 'string', '')])))
+    assert.false(isBlank(new Group('All', [new SegmentRef('')])))
+    assert.false(isBlank(new Raw('true')))
   })
 })
