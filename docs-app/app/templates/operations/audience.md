@@ -6,7 +6,7 @@ is evaluated.
 
 With the option, the flag page shows a name lookup for actors, a list of the known groups with
 their meaning, and a panel that says in plain words who gets the flag. An _Audience_ page lists the
-groups and the actor types. That page is read-only.
+groups, the actor lists and the actor types. The groups and the actor types are read-only there.
 
 A group is still a function that your app registers in code, in `groups`. The `audience.groups`
 list only gives each group a description for the dashboard. A group name that only a flag uses
@@ -54,5 +54,5 @@ step decided? It has two limits:
 
 ## Groups and segments
 
-An audience that a user edits in the dashboard and saves is a segment. A segment is not a group.
+An audience that a user edits in the dashboard and saves is a [segment](/operations/segments.md). A segment is not a group.
 The dashboard does not edit groups, because they come from the code of your app.

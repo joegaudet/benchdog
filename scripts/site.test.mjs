@@ -93,7 +93,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     concepts: ['flags', 'evaluation'],
     servers: ['express', 'hono', 'fastify', 'next', 'remix', 'nestjs', 'prisma', 'redis'],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
-    operations: ['dashboard', 'audience', 'audit-log', 'lifecycle', 'testing'],
+    operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
     more: ['from-flipper'],
   }
   for (const [section, names] of Object.entries(pages)) {

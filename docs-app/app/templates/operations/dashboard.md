@@ -19,7 +19,7 @@ the admin API, as in the [Express](/servers/express.md) example.
 - The last use of each flag, and the stale flags.
 - The [audit log](/operations/audit-log.md), and a check of its hash chain.
 - The owner of each flag. You can search the flags by owner.
-- The segments, and a rule editor that builds an expression without JSON.
+- The [segments](/operations/segments.md), and a rule editor that builds an expression without JSON.
 - The [groups and actors](/operations/audience.md) that your app gives it.
 - Where your code uses each flag, if you give it the code references.
 
