@@ -26,6 +26,8 @@
   --input: #d5dbe1;
   --muted-foreground: #5f6b7a;
   --foreground: #1a1f36;
+  /* Darker than the Joinery red: the destructive button text has 4.5:1 on its tinted fill. */
+  --destructive: #b42318;
 }
 
 .dark {
@@ -58,6 +60,8 @@
   --accent: #2a313c;
   --accent-foreground: #e6edf3;
   --sidebar: #11161d;
+  /* Lighter than the Joinery red: the destructive button text has 4.5:1 on its tinted fill. */
+  --destructive: #ff8182;
 }
 
 /*
@@ -107,6 +111,11 @@ a.jn-button {
   gap: 0.375rem;
   align-items: center;
   text-decoration: none;
+}
+
+/* Joinery's outline button sets no text color, so a link would keep the browser's link color. */
+a.jn-button-variant-outline {
+  color: var(--foreground);
 }
 
 :focus-visible {
@@ -866,6 +875,12 @@ h2 {
 
 .bd-segmented button:disabled {
   cursor: default;
+}
+
+/* An option that is off stays in the tab order, so its reason can be read. */
+.bd-segmented button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .bd-segmented button[aria-pressed='true'] {
@@ -1655,8 +1670,47 @@ h2 {
   margin: 0 1.25rem 1rem;
 }
 
+.bd-segment-setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: end;
+  margin-top: 1rem;
+}
+
 .bd-segment-name {
+  flex: 1 1 14rem;
   max-width: 20rem;
+}
+
+.bd-segment-kind-reason,
+.bd-segment-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-segment-actors {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bd-segment-actors-label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.bd-segment-actors-label .bd-muted {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+h3.bd-eyebrow {
+  margin: 0;
 }
 
 .bd-segment-name .jn-input {

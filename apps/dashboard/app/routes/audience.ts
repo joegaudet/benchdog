@@ -8,8 +8,13 @@ export default class AudienceRoute extends Route {
   @service declare api: ApiService
   @service declare session: SessionService
 
-  /** `null` when the backend does not have the audience API. */
+  /** `audience` is `null` when the backend does not have the audience API. Segments work there. */
   async model() {
-    return this.session.audience ? this.api.audience(this.session.environment) : null
+    const env = this.session.environment
+    const [{ set }, audience] = await Promise.all([
+      this.api.flagSet(env),
+      this.session.audience ? this.api.audience(env) : null,
+    ])
+    return { set, audience }
   }
 }

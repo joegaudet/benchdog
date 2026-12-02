@@ -2,7 +2,7 @@ import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { click, currentRouteName, fillIn, find, findAll, select, visit } from '@ember/test-helpers'
 
-import { addActor, field, setupBackend } from '../helpers.ts'
+import { addActor, auditA11y, field, setupBackend } from '../helpers.ts'
 
 module('Acceptance | dashboard', function (hooks) {
   setupApplicationTest(hooks)
@@ -30,6 +30,7 @@ module('Acceptance | dashboard', function (hooks) {
       ],
     )
     assert.dom('[data-test-user]').includesText('alice')
+    await auditA11y(assert)
 
     await fillIn('[data-test-search]', 'client')
     assert.deepEqual(
@@ -251,5 +252,6 @@ module('Acceptance | dashboard', function (hooks) {
       ['2', '1'],
     )
     assert.ok(find('[data-test-entry="1"]')!.textContent!.includes('flag.create'))
+    await auditA11y(assert)
   })
 })

@@ -4,6 +4,7 @@ import { createAdminApi } from '@benchdog-ts/admin-api'
 import type { AudienceOptions, References, Role } from '@benchdog-ts/admin-api'
 import { fillIn, triggerKeyEvent } from '@ember/test-helpers'
 import type { TestContext } from '@ember/test-helpers'
+import axe from 'axe-core'
 
 import type ApiService from 'benchdog-dashboard/services/api'
 
@@ -100,4 +101,29 @@ export const field = (path: string, control = 'input, textarea') =>
 export async function addActor(id: string, input = '[data-test-fw-field="actors"] input') {
   await fillIn(input, id)
   await triggerKeyEvent(input, 'keydown', 'Enter')
+}
+
+/**
+ * Runs axe on the rendered app, in the light scheme and in the dark scheme. Each violation fails
+ * the test, with the scheme, the rule and the element. No rule is off. Add an exclusion for one
+ * rule and one selector here, with its reason.
+ */
+export async function auditA11y(assert: Assert) {
+  // QUnit gives its report `role="main"`. The app has the one `main` that the page must have.
+  document.getElementById('qunit')?.removeAttribute('role')
+  const root = document.documentElement
+  const wasDark = root.classList.contains('dark')
+  const found: string[] = []
+  for (const dark of [false, true]) {
+    // The `.dark` class sets the scheme (`app/app.ts`), so the two schemes do not need two browsers.
+    root.classList.toggle('dark', dark)
+    // A color that has a transition must get to its end before axe reads it.
+    await Promise.all(document.getAnimations().map(a => a.finished.catch(() => null)))
+    const { violations } = await axe.run('#ember-testing')
+    for (const v of violations)
+      for (const n of v.nodes)
+        found.push(`${dark ? 'dark' : 'light'} ${v.id}: ${n.target.join(' ')}\n${n.failureSummary}`)
+  }
+  root.classList.toggle('dark', wasDark)
+  assert.deepEqual(found, [], 'axe finds no accessibility violation')
 }

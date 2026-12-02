@@ -352,6 +352,13 @@ Done in `feature/joe/audience` (2026-12-02):
   change. The reasons: it needs storage for the members in each store, and a change in each host
   to read that storage. A segment already gives an audience that a user edits in the dashboard.
   Groups stay as functions that the app registers in code.
+- **Done in `feature/joe/actor-list-segments` (2026-12-02):** a list of actors that a user keeps
+  in the dashboard is a segment of the kind "Actor list". The dashboard saves it as an `Any` of
+  `Equal` on `flipper_id`, which is the actor id in each expression (SPEC section 5.6). Each core
+  evaluates it with no change to the spec, the vectors, the stores or the admin API. The
+  Segments page edits it with the actor field, and the Audience page lists the actor lists.
+  Joe said "Finish everything" for the open items on 2026-12-02; the choice of a segment for
+  this is the assistant's, and Joe can reverse it. A group stays a function in code.
 
 ### Phase 7: Site, guide, first release (0.1, TypeScript slice)
 

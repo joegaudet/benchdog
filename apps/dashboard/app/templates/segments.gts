@@ -2,37 +2,73 @@ import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
-import { fn } from '@ember/helper'
+import { array, fn } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
 import { Alert, Button, Input, Table } from '@ember-joinery/ember'
+import type Owner from '@ember/owner'
 import type { FlagSet } from '@benchdog-ts/core'
 
+import ActorField from '../components/actor-field.gts'
 import ExpressionEditor from '../components/expression-editor.gts'
-import { Condition, Group, describe, fromExpression, problems, segmentUsers, toExpression } from '../expression-model.ts'
+import Segmented from '../components/segmented.gts'
+import {
+  Condition,
+  Group,
+  actorListExpression,
+  actorListOf,
+  describe,
+  fromExpression,
+  isBlank,
+  problems,
+  segmentUsers,
+  toExpression,
+} from '../expression-model.ts'
 import type { Node } from '../expression-model.ts'
+import type SegmentsController from '../controllers/segments.ts'
 import { ApiError } from '../services/api.ts'
 import type ApiService from '../services/api.ts'
+import type { Audience } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
 const NAME = /^[a-z0-9][a-z0-9_.:-]*$/
 
-/** A segment in the editor. A new segment has no name yet. */
+const KIND_REASON = 'bd-segment-kind-reason'
+const eq = (a: unknown, b: unknown) => a === b
+const actorCount = (n: number) => `${n} actor${n === 1 ? '' : 's'}`
+const blank = () => new Group('All', [new Condition('', 'Equal', 'string', '')])
+
+type Kind = 'conditions' | 'list'
+
+/**
+ * A segment in the editor. A new segment has no name yet. An actor list is a segment also: the
+ * editor holds its ids in `actors`, and `root` waits for a change to conditions.
+ */
 class SegmentDraft {
   @tracked name: string
   @tracked root: Node | null
   @tracked reason = ''
+  @tracked kind: Kind
+  @tracked actors: string[]
+  /** `actors` is the ids of an actor list, or `null` for a segment with conditions. */
   constructor(
     readonly isNew: boolean,
     name: string,
     root: Node | null,
+    actors: string[] | null,
   ) {
     this.name = name
     this.root = root
+    this.kind = actors ? 'list' : 'conditions'
+    this.actors = actors ?? []
   }
 }
 
-export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }> {
+interface Signature {
+  Args: { model: { set: FlagSet; audience: Audience | null }; controller: SegmentsController }
+}
+
+export default class SegmentsPage extends Component<Signature> {
   @service declare api: ApiService
   @service declare session: SessionService
   @service declare router: RouterService
@@ -44,21 +80,68 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
   @tracked blockers: string[] = []
   @tracked notice = ''
 
+  constructor(owner: Owner, args: Signature['Args']) {
+    super(owner, args)
+    if (args.controller.new === 'list' && !this.readonly) this.#open(true)
+  }
+
   get readonly() {
     return !this.session.canWrite
   }
 
+  get set() {
+    return this.args.model.set
+  }
+
   get names(): string[] {
-    return Object.keys(this.args.model.segments ?? {}).sort()
+    return Object.keys(this.set.segments ?? {}).sort()
   }
 
   get rows() {
-    const segments = this.args.model.segments ?? {}
-    return this.names.map(name => ({
-      name,
-      summary: describe(fromExpression(segments[name]!)),
-      users: segmentUsers(this.args.model, name),
-    }))
+    const segments = this.set.segments ?? {}
+    return this.names.map(name => {
+      const actors = actorListOf(segments[name])
+      return {
+        name,
+        summary: actors ? actorCount(actors.length) : describe(fromExpression(segments[name]!)),
+        users: segmentUsers(this.set, name),
+      }
+    })
+  }
+
+  /** Can the actor field find an actor by name? */
+  get lookup() {
+    return this.args.model.audience?.actorLookup === true
+  }
+
+  get actorsHint() {
+    const id = 'An actor id is a type and an id, for example user:42.'
+    return this.lookup
+      ? `${id} Type a name to find an actor, or paste a list of ids.`
+      : `${id} Press Enter to add an id, or paste a list.`
+  }
+
+  /** Conditions can become a list only when they are empty or they are a list. */
+  get canList() {
+    const d = this.draft!
+    return d.kind === 'list' || isBlank(d.root) || actorListOf(toExpression(d.root!)) !== null
+  }
+
+  /** A viewer cannot change the kind, so the reason is not for a viewer. */
+  get showReason() {
+    return !this.canList && !this.readonly
+  }
+
+  get kinds() {
+    return [
+      { value: 'conditions', label: 'Conditions' },
+      {
+        value: 'list',
+        label: 'Actor list',
+        disabled: !this.canList,
+        describedBy: this.showReason ? KIND_REASON : undefined,
+      },
+    ]
   }
 
   #reset() {
@@ -68,14 +151,17 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
     this.notice = ''
   }
 
-  create = () => {
+  #open(list: boolean) {
     this.#reset()
-    this.draft = new SegmentDraft(true, '', new Group('All', [new Condition('', 'Equal', 'string', '')]))
+    this.draft = new SegmentDraft(true, '', blank(), list ? [] : null)
   }
+
+  create = () => this.#open(false)
 
   edit = (name: string) => {
     this.#reset()
-    this.draft = new SegmentDraft(false, name, fromExpression(this.args.model.segments![name]!))
+    const expression = this.set.segments![name]!
+    this.draft = new SegmentDraft(false, name, fromExpression(expression), actorListOf(expression))
   }
 
   close = () => {
@@ -86,14 +172,34 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
   setName = (name: string) => (this.draft!.name = name)
   setRoot = (root: Node | null) => (this.draft!.root = root)
   setReason = (reason: string) => (this.draft!.reason = reason)
+  setActors = (actors: string[]) => (this.draft!.actors = actors)
+
+  /** A change to conditions keeps the list as rows. A list that the rows cannot make is refused. */
+  setKind = (kind: string) => {
+    const d = this.draft!
+    if (kind === d.kind) return
+    if (kind === 'list') {
+      if (!this.canList) return
+      d.actors = (isBlank(d.root) ? null : actorListOf(toExpression(d.root!))) ?? []
+      d.kind = 'list'
+    } else {
+      d.root = d.actors.length ? fromExpression(actorListExpression(d.actors)) : blank()
+      d.kind = 'conditions'
+    }
+    this.shown = []
+  }
 
   #problems(d: SegmentDraft): string[] {
     const found = new Set<string>()
     if (d.isNew && !NAME.test(d.name))
       found.add('Use lowercase letters, digits and . _ : - for the name (for example beta-testers).')
     if (d.isNew && this.names.includes(d.name)) found.add(`A segment named ${d.name} exists.`)
-    if (!d.root) found.add('A segment needs a condition.')
-    for (const p of problems(d.root)) found.add(p)
+    if (d.kind === 'list') {
+      if (!d.actors.length) found.add('An actor list needs at least one actor.')
+    } else {
+      if (!d.root) found.add('A segment needs a condition.')
+      for (const p of problems(d.root)) found.add(p)
+    }
     if (!d.reason.trim()) found.add('Say why you make this change. It goes in the audit log.')
     return [...found]
   }
@@ -109,7 +215,7 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e)
       if (e instanceof ApiError && e.status === 409 && this.draft)
-        this.blockers = segmentUsers(this.args.model, this.draft.name).flags
+        this.blockers = segmentUsers(this.set, this.draft.name).flags
     }
   }
 
@@ -120,8 +226,9 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
     const d = this.draft!
     this.shown = this.#problems(d)
     if (this.shown.length) return
+    const expression = d.kind === 'list' ? actorListExpression(d.actors) : toExpression(d.root!)
     void this.#run(async () => {
-      const { approval } = await this.api.putSegment(this.session.environment, d.name, toExpression(d.root!), d.reason)
+      const { approval } = await this.api.putSegment(this.session.environment, d.name, expression, d.reason)
       return this.#approvalOr(approval, `Saved the segment ${d.name}.`)
     })
   }
@@ -168,22 +275,23 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
       <Alert data-test-notice as |a|><a.Description>{{this.notice}}</a.Description></Alert>
     {{/if}}
 
-    {{#if this.draft}}
+    {{! A new draft makes this block again, so the actor field reads the names of the new ids. }}
+    {{#each (array this.draft) key="@identity" as |draft|}}{{#if draft}}
       <section class="bd-card bd-segment-editor" data-test-segment-editor aria-labelledby="bd-segment-title">
         <fieldset class="bd-fieldset" disabled={{this.readonly}}>
-          <ExpressionEditor
-            @root={{this.draft.root}}
-            @onChange={{this.setRoot}}
-            @segments={{this.names}}
-            @readonly={{this.readonly}}
-            @empty="This segment has no conditions."
-          >
-            <:title>
-              <h2 id="bd-segment-title">
-                {{#if this.draft.isNew}}New segment{{else}}Segment <span class="bd-mono">{{this.draft.name}}</span>{{/if}}
-              </h2>
-              <p class="bd-subtitle">An actor is in the segment when it matches these conditions.</p>
-              {{#if this.draft.isNew}}
+          <div class="bd-card-head">
+            <h2 id="bd-segment-title">
+              {{#if draft.isNew}}New segment{{else}}Segment <span class="bd-mono">{{draft.name}}</span>{{/if}}
+            </h2>
+            <p class="bd-subtitle">
+              {{#if (eq draft.kind "list")}}
+                An actor is in the segment when its id is in this list.
+              {{else}}
+                An actor is in the segment when it matches these conditions.
+              {{/if}}
+            </p>
+            <div class="bd-segment-setup">
+              {{#if draft.isNew}}
                 <label class="bd-ref-setting bd-segment-name">
                   <span>Name</span>
                   <Input
@@ -191,13 +299,52 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
                     placeholder="beta-testers"
                     spellcheck="false"
                     data-test-segment-name-input
-                    @value={{this.draft.name}}
+                    @value={{draft.name}}
                     @onValueChange={{this.setName}}
                   />
                 </label>
               {{/if}}
-            </:title>
-          </ExpressionEditor>
+              <div class="bd-ref-setting">
+                <span id="bd-segment-kind-label">Kind</span>
+                <Segmented
+                  aria-labelledby="bd-segment-kind-label"
+                  data-test-segment-kind
+                  @value={{draft.kind}}
+                  @options={{this.kinds}}
+                  @onChange={{this.setKind}}
+                />
+              </div>
+              {{#if this.showReason}}
+                <p class="bd-segment-kind-reason" id={{KIND_REASON}} data-test-kind-reason>To make an actor list, remove the conditions first.</p>
+              {{/if}}
+            </div>
+          </div>
+          {{#if (eq draft.kind "list")}}
+            <div class="bd-card-part bd-segment-actors" data-test-segment-actors>
+              <label class="bd-segment-actors-label" for="bd-segment-actors">
+                Actors <span class="bd-muted" data-test-segment-actor-count>{{actorCount draft.actors.length}}</span>
+              </label>
+              <ActorField
+                @id="bd-segment-actors"
+                @value={{draft.actors}}
+                @onChange={{this.setActors}}
+                @lookup={{this.lookup}}
+                @disabled={{this.readonly}}
+                @describedBy="bd-segment-actors-hint"
+              />
+              <p class="bd-segment-hint" id="bd-segment-actors-hint">{{this.actorsHint}}</p>
+            </div>
+          {{else}}
+            <ExpressionEditor
+              @root={{draft.root}}
+              @onChange={{this.setRoot}}
+              @segments={{this.names}}
+              @readonly={{this.readonly}}
+              @empty="This segment has no conditions."
+            >
+              <:title><h3 class="bd-eyebrow">Conditions</h3></:title>
+            </ExpressionEditor>
+          {{/if}}
         </fieldset>
         {{#if this.shown.length}}
           <ul class="bd-problems" role="alert" data-test-problems>
@@ -210,18 +357,18 @@ export default class SegmentsPage extends Component<{ Args: { model: FlagSet } }
               aria-label="Reason for the segment change"
               placeholder="Why do you make this change?"
               data-test-segment-reason
-              @value={{this.draft.reason}}
+              @value={{draft.reason}}
               @onValueChange={{this.setReason}}
             />
             <Button data-test-save-segment {{on "click" this.save}}>Save segment</Button>
-            {{#unless this.draft.isNew}}
+            {{#unless draft.isNew}}
               <Button @variant="destructive" data-test-delete-segment {{on "click" this.delete}}>Delete</Button>
             {{/unless}}
           {{/unless}}
           <Button @variant="outline" data-test-close-segment {{on "click" this.close}}>Close</Button>
         </div>
       </section>
-    {{/if}}
+    {{/if}}{{/each}}
 
     {{#if this.rows.length}}
       <div class="bd-card bd-section-tight">

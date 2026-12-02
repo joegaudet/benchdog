@@ -39,6 +39,9 @@ module('Acceptance | demo mode', function (hooks) {
   test('shows segments, rules and an expression gate', async function (assert) {
     await visit('/segments')
     assert.ok(findAll('[data-test-segment-row]').length >= 2, 'it shows the seeded segments')
+    assert
+      .dom('[data-test-segment-row="design-partners"] [data-test-segment-summary]')
+      .hasText('2 actors', 'it shows the seeded actor list')
     await visit('/flags/pricing-page')
     assert.ok(findAll('[data-test-rule]').length >= 2, 'it shows the seeded rules')
     await click('[data-test-rule="1"] [data-test-edit-rule]')

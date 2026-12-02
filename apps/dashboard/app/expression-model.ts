@@ -296,6 +296,38 @@ export function describe(node: Node): string {
   }
 }
 
+const ACTOR_ID = 'flipper_id'
+
+/**
+ * The expression of an actor list: `Any` of one `Equal` on `flipper_id` for each id. The property
+ * `flipper_id` is always the actor id (SPEC 6), so each core evaluates the list with no change.
+ */
+export function actorListExpression(ids: string[]): Expression {
+  return { Any: [...new Set(ids)].map(id => ({ Equal: [{ Property: ACTOR_ID }, id] })) }
+}
+
+/** The ids of an actor list. An expression that does not have exactly that form gives `null`. */
+export function actorListOf(expression: Expression | undefined): string[] | null {
+  const c = call(expression)
+  if (!c || c[0] !== 'Any' || !Array.isArray(c[1]) || c[1].length === 0) return null
+  const ids: string[] = []
+  for (const child of c[1] as unknown[]) {
+    const equal = call(child)
+    const args = equal?.[0] === 'Equal' && Array.isArray(equal[1]) ? (equal[1] as unknown[]) : []
+    const id = args[1]
+    if (args.length !== 2 || property(args[0]) !== ACTOR_ID || typeof id !== 'string') return null
+    ids.push(id)
+  }
+  return [...new Set(ids)]
+}
+
+/** Is the tree empty, or does it hold only conditions with no text? Such a tree can become a list. */
+export function isBlank(node: Node | null): boolean {
+  if (!node) return true
+  if (node.kind === 'group') return node.children.every(isBlank)
+  return node.kind === 'condition' && !node.property.trim() && !node.value.trim()
+}
+
 /** Does the expression call `Segment` with this name? The admin API uses the same test. */
 function uses(e: Expression | undefined, name: string): boolean {
   const c = call(e)
