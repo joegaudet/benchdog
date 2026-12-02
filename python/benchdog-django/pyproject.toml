@@ -1,13 +1,13 @@
 [project]
 name = "benchdog-django"
-version = "0.0.0"
+version = "0.1.0"
 description = "Feature flags for Django: the Benchdog app, admin API, dashboard and template tags."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Joe Gaudet", email = "joe@joegaudet.com" }]
 requires-python = ">=3.11"
-dependencies = ["benchdog", "django>=4.2"]
+dependencies = ["benchdog==0.1.0", "django>=4.2"]
 classifiers = ["Framework :: Django", "Typing :: Typed"]
 
 [project.urls]
@@ -21,6 +21,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/benchdog_django"]
+# Git ignores the dashboard copy, so name it here, or the wheel leaves it out.
+artifacts = ["src/benchdog_django/dashboard/**"]
 
 [tool.uv.sources]
 benchdog = { path = "../benchdog", editable = true }
