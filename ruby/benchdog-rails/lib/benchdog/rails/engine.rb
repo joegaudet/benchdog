@@ -5,12 +5,13 @@ require "rack/files"
 
 module Benchdog
   module Rails
-    # Serves the built dashboard from `config.dashboard_dir`.
-    # shortcut: the gem does not bundle the dashboard build; the release pipeline (Phase 10) must
-    # bundle it in the gem and make it the default.
+    # Serves the built dashboard from `config.dashboard_dir`, or else from the copy in the gem.
     class Dashboard
+      # `scripts/bundle-dashboard.sh` copies the dashboard build here before `gem build`.
+      BUNDLED = File.expand_path("../../../dashboard", __dir__)
+
       def call(env)
-        dir = Benchdog::Rails.config.dashboard_dir
+        dir = Benchdog::Rails.config.dashboard_dir || (BUNDLED if Dir.exist?(BUNDLED))
         return [404, { "content-type" => "text/plain" }, ["Set Benchdog::Rails.config.dashboard_dir"]] unless dir
 
         # The dashboard calls "api/" next to its page, so the mount path needs its slash.

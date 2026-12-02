@@ -1,4 +1,5 @@
 from io import StringIO
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -7,6 +8,7 @@ from django.http import HttpResponse
 from django.template import Context, Template
 from django.test import Client, RequestFactory
 
+from benchdog_django import views
 from benchdog_django.middleware import BenchdogMiddleware, BenchdogRequest
 from benchdog_django.store import DjangoStore
 
@@ -94,6 +96,16 @@ def test_the_urls_serve_the_api_and_the_dashboard() -> None:
     assert page.status_code == 200
     assert b"<title>Benchdog</title>" in page.getvalue()
     assert client.get("/benchdog/missing.js").status_code == 404
+
+
+@pytest.mark.django_db
+def test_the_dashboard_comes_from_the_package_when_dashboard_dir_is_not_set(
+    settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "index.html").write_text("<title>bundled</title>")
+    monkeypatch.setattr(views, "BUNDLED_DASHBOARD", tmp_path)
+    settings.BENCHDOG = {k: v for k, v in settings.BENCHDOG.items() if k != "dashboard_dir"}
+    assert b"<title>bundled</title>" in Client().get("/benchdog/").getvalue()
 
 
 @pytest.mark.django_db

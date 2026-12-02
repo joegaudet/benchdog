@@ -17,10 +17,10 @@ Gem::Specification.new do |spec|
   spec.metadata["bug_tracker_uri"] = "https://github.com/joegaudet/benchdog/issues"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["lib/**/*.{rb,tt}", "config/routes.rb", "sig/**/*.rbs", "LICENSE", "README.md"]
+  spec.files = Dir["lib/**/*.{rb,tt}", "config/routes.rb", "dashboard/**/*", "sig/**/*.rbs", "LICENSE", "README.md"]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "activerecord", ">= 7.1"
+  spec.add_dependency "activerecord", ">= 7.1", "< 9"
   spec.add_dependency "benchdog", Benchdog::VERSION
-  spec.add_dependency "railties", ">= 7.1"
+  spec.add_dependency "railties", ">= 7.1", "< 9"
 end

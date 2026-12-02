@@ -1,5 +1,7 @@
 """The admin API (through the core handler) and the dashboard files."""
 
+from pathlib import Path
+
 from benchdog.admin_api import Request, User, create_admin_api
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.http.response import HttpResponseBase
@@ -60,15 +62,18 @@ def api(request: HttpRequest, path: str = "/") -> HttpResponseBase:
     return out
 
 
+# `scripts/bundle-dashboard.sh` copies the dashboard build here before the wheel is built.
+BUNDLED_DASHBOARD = Path(__file__).parent / "dashboard"
+
+
 def dashboard(request: HttpRequest, path: str = "") -> HttpResponseBase:
     """Serves the built dashboard from the ``dashboard_dir`` setting.
 
     shortcut: Django's static ``serve`` view is slow. If many users open the dashboard, serve
     ``dashboard_dir`` from the web server or WhiteNoise.
     """
-    # shortcut: the wheel has no dashboard files, so the app needs `dashboard_dir`. The release
-    # pipeline (Phase 10) must bundle `@benchdog-ts/dashboard`'s dist/ and make it the default.
-    root = conf.setting("dashboard_dir")
+    bundled = BUNDLED_DASHBOARD if BUNDLED_DASHBOARD.is_dir() else None
+    root = conf.setting("dashboard_dir") or bundled
     if not root:
         raise Http404("The dashboard_dir setting is not set")
     return serve(request, path or "index.html", document_root=str(root))

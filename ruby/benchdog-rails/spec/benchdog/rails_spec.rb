@@ -34,6 +34,12 @@ RSpec.describe Benchdog::Rails do
     expect(get("/benchdog").location).to eq("/benchdog/")
   end
 
+  it "serves the dashboard that the gem bundles when dashboard_dir is not set" do
+    described_class.config.dashboard_dir = nil
+    stub_const("Benchdog::Rails::Dashboard::BUNDLED", dashboard)
+    expect(get("/benchdog/").body).to include("<title>dashboard</title>")
+  end
+
   it "gives the actor to the concern and the helper" do
     put({ "key" => "beta", "gates" => { "actors" => ["user:7"] }, "tags" => ["client"] })
     body = get("/page").body
