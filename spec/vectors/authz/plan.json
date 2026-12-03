@@ -317,7 +317,10 @@
         "matches": [
           "i1"
         ]
-      }
+      },
+      "unsupported": [
+        "openfga"
+      ]
     },
     {
       "name": "a user with no invoices",
@@ -358,7 +361,10 @@
       "expect": {
         "plan": "condition",
         "matches": []
-      }
+      },
+      "unsupported": [
+        "openfga"
+      ]
     },
     {
       "name": "approver with mfa: not over the limit",
@@ -409,7 +415,10 @@
           "i1",
           "i3"
         ]
-      }
+      },
+      "unsupported": [
+        "openfga"
+      ]
     },
     {
       "name": "approver in a freeze",
@@ -597,7 +606,10 @@
           "p1",
           "p3"
         ]
-      }
+      },
+      "unsupported": [
+        "openfga"
+      ]
     },
     {
       "name": "admin writes live projects",
@@ -643,7 +655,10 @@
         "matches": [
           "p1"
         ]
-      }
+      },
+      "unsupported": [
+        "openfga"
+      ]
     },
     {
       "name": "viewer reads all projects",
@@ -744,7 +759,10 @@
           "d1",
           "d2"
         ]
-      }
+      },
+      "unsupported": [
+        "openfga"
+      ]
     },
     {
       "name": "docs for a principal with no tenant",
@@ -796,7 +814,10 @@
           "d2",
           "d4"
         ]
-      }
+      },
+      "unsupported": [
+        "openfga"
+      ]
     },
     {
       "name": "export in office hours",

@@ -489,3 +489,14 @@ so all context must be in the repo.
   variable. A host attribute must not use these names.
 - A3b: `scripts/authz-services.sh` reads `BENCHDOG_CERBOS_IMAGE` and `BENCHDOG_OIDC_IMAGE`. The
   cloud session used `cerbos/cerbos:0.58.0` from Docker Hub, because the proxy blocks `ghcr.io`.
+- A3c: the OpenFGA sync writes the model and the policy tuples (role permissions and rules), not
+  the grants. The core gives the effective roles (ADR 0104), so the roles and the direct
+  permissions of the principal are contextual tuples of each check.
+- A3c: OpenFGA cannot report the deciding rule. The adapter declares this, and a decision has
+  no `policy` (SPEC 11.5).
+- A3c: OpenFGA has no partial evaluation, and `ListObjects` gives only ids. The default model has
+  no resource objects, so the plan does not call `ListObjects`. The plan is `always` or `never`
+  when no rule that reads the resource can change the result. Otherwise it throws
+  `UnsupportedPlanError`. The 7 plan vectors with a condition plan have
+  `unsupported: ["openfga"]`, and SPEC 11.9 now says that a plan case can have `unsupported`.
+  The results of the vectors do not change, so `AUTHZ_VERSION` stays 1.

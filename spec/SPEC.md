@@ -534,7 +534,9 @@ An identity adapter maps the claims of a token to a principal. The rules for eac
   engines that MUST throw an "unsupported" error for it.
 - `vectors/authz/plan.json`: a policy and cases. Each case has a principal, an action, a kind,
   a context, sample resources, the expected plan kind (`always`, `never` or `condition`), and
-  the ids of the sample resources that the plan matches.
+  the ids of the sample resources that the plan matches. A case can have `unsupported`, as in
+  `decide.json`. For example, OpenFGA `ListObjects` gives only object ids, so an OpenFGA plan
+  cannot hold a condition on resource attributes.
 - `vectors/authz/merge.json`: claim roles, grants and a target, and the effective roles.
 - `vectors/authz/claims.json`: raw token claims for each IdP, and the principal.
 
