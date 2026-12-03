@@ -26,6 +26,9 @@
       "path": "./packages/rum"
     },
     {
+      "path": "./packages/otel"
+    },
+    {
       "path": "./packages/express"
     },
     {

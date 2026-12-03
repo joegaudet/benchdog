@@ -36,3 +36,18 @@ def test_gives_values_and_the_default_on_an_error() -> None:
     assert client.value("theme", {"id": "user:2"}, "none") == "light"
     assert client.value("missing", None, "none") == "none"
     assert client.details("missing").error_code == "FLAG_NOT_FOUND"
+
+
+def test_on_evaluation_gets_the_key_and_the_variation() -> None:
+    store = MemoryStore()
+    store.write(
+        "production",
+        {"kind": "putFlag", "flag": {"key": "a", "gates": {"boolean": True}}},
+        {"actor": {"id": "t"}, "source": "code"},
+    )
+    seen: list[tuple[str, str | None]] = []
+    client = Client(store, "production", on_evaluation=lambda k, v: seen.append((k, v)))
+    client.refresh()
+    client.enabled("a")
+    client.enabled("missing")
+    assert seen == [("a", "on"), ("missing", None)]
