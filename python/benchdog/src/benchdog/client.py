@@ -83,9 +83,10 @@ def client_payload(
     *,
     groups: Groups | None = None,
     clock: Callable[[], float] = time.time,
+    rules: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluates the flags with the ``client`` tag for one context. The rules and the other
-    actors stay on the server."""
+    actors stay on the server. ``rules`` adds the Observe rules (OBSERVE.md section 7)."""
     now = clock()
     flags: dict[str, Any] = {}
     for key, flag in flag_set["flags"].items():
@@ -97,4 +98,5 @@ def client_payload(
         **({"environment": flag_set["environment"]} if "environment" in flag_set else {}),
         "generatedAt": iso_time(now),
         "flags": flags,
+        **({"rules": rules} if rules is not None else {}),
     }
