@@ -20,6 +20,8 @@ module Benchdog
   # - groups: name => callable on the actor hash.
   # - audience: { groups: [{ key:, description: }], actor_types: [{ type:, label: }],
   #   lookup_actors: ->(query, user) { [{ id:, name:, note: }] } }.
+  # - observe_rules: the Observe rules for GET /client (OBSERVE.md section 7). shortcut: they come
+  #   from config, and no route writes them. Phase 20 or 21 stores them, with audit.
   # - cron_secret: the bearer secret of POST /cron/schedules. Without it, the route is off.
   # - references: the output of `benchdog refs --json`, or a callable that gives it.
   # - feed, approvals, backend, keep_alive (seconds), stale_days.

@@ -21,6 +21,30 @@ export type { Benchdog, BenchdogOptions } from './client.js'
 export { defineFlags } from './define.js'
 export type { BooleanKey, FlagDeclaration, FlagDeclarations, ValueOf } from './define.js'
 export { CLIENT_TAG, clientPayload } from './payload.js'
+export {
+  OBSERVE_VERSION,
+  consentDecision,
+  fingerprint,
+  fingerprintText,
+  replayMasked,
+  shouldExpose,
+  validateEvent,
+} from './observe.js'
+export type {
+  ConsentDecision,
+  ConsentState,
+  EventErrorCode,
+  EventSchema,
+  EventType,
+  EventValidation,
+  EventsFile,
+  Exposure,
+  IssueError,
+  IssueFrame,
+  ReplayElement,
+} from './observe.js'
+export { MASK, redact } from './redact.js'
+export type { Detector, ObserveRules, RedactRule } from './redact.js'
 export type { ClientPayload } from './payload.js'
 export {
   ALL_CAPABILITIES,

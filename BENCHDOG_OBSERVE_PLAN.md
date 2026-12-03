@@ -1,0 +1,370 @@
+# Benchdog Observe: plan
+
+Benchdog has variants, but nothing measures them. Benchdog Observe adds product analytics,
+experiments, consent, logs, traces, front-end RUM, errors, session replay and alerts. It lives in
+this repo and uses the same dashboard.
+
+Benchdog does not try to win on storage. OpenTelemetry and ClickHouse already work, and SigNoz and
+HyperDX use them. Benchdog wins on integration:
+
+- Ember route transitions are spans.
+- Switchyard state changes are breadcrumbs.
+- Each Benchdog flag check is an attribute on the active span.
+- Marquetry model calls are AI spans (`gen_ai.*`).
+- A click is the root of one trace, through the backend and into its jobs.
+- Harnessed's stable selectors name the elements in spans and session replays.
+
+The decisions are in [BENCHDOG_PLAN.md](BENCHDOG_PLAN.md), section "Decisions (from the
+30-question intake, 2026-12-03)". This file has the design and the phases.
+
+## Rules for every phase
+
+Each phase is one PR, test first, and `main` stays green. A phase is done only when all of these
+are true:
+
+- Each new package and component has a Harnessed harness (`@harnessed-ts/*` or a harness built on
+  `ComponentHarness`).
+- Each test uses `@harnessed-ts/should` matchers (`await h.x.should.equal(v)`). No `assert.*`,
+  no `expect(...)`, no raw DOM queries. Ruby and Python tests use the harness of their package.
+- Each new UI part has a Jig story (consent banner, metric builder, trace waterfall, replay
+  player, and so on).
+- A cross-language rule has a section in `spec/OBSERVE.md` and vectors in `spec/vectors/observe/`.
+  The TS, Ruby and Python cores pass the same vectors in the same PR.
+- The guide has a page for the feature, and its samples use harnesses and `should`.
+- The gates in CONTRIBUTING.md pass. The PR gives pass and fail counts.
+
+### Forms
+
+Each dashboard form follows `apps/dashboard/app/templates/new-flag.gts`:
+
+- A class with `@tracked` fields is the model.
+- A pure `validate(model)` returns `Record<string, string[]>`. Messages tell the user what to do.
+- `<Form @model @name @validator @onSubmit as |f|>` from `@ember-formwright/ember`, with
+  `f.Field @for @label @hint` (and `@control` when it is not text) and `f.Submit`.
+- Each write is audited, so each form has a required `reason` field.
+- A server error shows in `<Alert @variant="destructive" data-test-error>` from Joinery.
+- The page uses `bd-page-header`, and the form is in `bd-card bd-card-padded bd-narrow`.
+- Rows (metric steps, redaction rules, alert conditions) use the row-form pattern of the
+  expression gate and the targeting rules.
+
+New forms: experiment, metric, event schema upload, consent config, redaction rule, replay unmask
+allowlist, sampling and retention, alert rule, alert channel, source-map release.
+
+## Design
+
+### Data path
+
+```
+browser (@benchdog-ts/rum)      backends (benchdog-otel gem, wheel, npm)
+  OTLP/HTTP JSON  ──────────►  OTel Collector  ◄────────── OTLP
+                                 │ redaction (rules from Benchdog)
+                                 │ tail sampling
+                                 ▼
+                              ClickHouse  ◄── query API (admin-api) ◄── dashboard
+```
+
+- All SDKs send OTLP. An app that already uses OTel works with no Benchdog SDK.
+- ClickHouse uses the schema of the OTel Collector ClickHouse exporter, plus Benchdog tables
+  (events, exposures, aliases, consent log, issues, replays). The first task of Phase 20 is a
+  side-by-side check of the SigNoz and HyperDX schemas. Record the result here before the
+  schema is final.
+- Analytics events are OTel log records with `event.name` and typed attributes. One pipeline
+  carries all data.
+- The query API is new routes in `admin-api`, with the same roles and audit as the flag routes.
+- Self-host first: `docker compose` with the Collector, ClickHouse and the Benchdog server.
+
+### Identity and exposure
+
+- `anonymous_id` is the actor until login. `identify()` writes an alias row. Queries join both.
+  The actor ID is the same ID that flags bucket on.
+- Each variant evaluation logs one exposure for each actor, flag and session. The dedupe rule is
+  in the spec with vectors.
+
+### Consent
+
+- A headless consent service in each front-end package, with the categories `necessary`,
+  `analytics`, `replay` and `marketing`.
+- An optional Joinery banner and a preferences dialog. Apps can use their own UI.
+- Before a choice: cookieless mode. No IDs are stored. Only anonymous counts of pages, vitals and
+  errors go out. Full data starts after opt-in.
+- GDPR and UK GDPR (opt-in, consent log, export and delete for each user), CCPA and CPRA
+  (opt-out, the `Sec-GPC` header), and Google Consent Mode v2 in the first consent phase.
+  IAB TCF v2.2 is a late phase (see Risks).
+
+### Click to backend
+
+1. A click or submit starts an `interaction` span. Its name comes from the Harnessed selector of
+   the target element.
+2. Fetches, route transitions and Switchyard changes that the interaction causes are children.
+3. `traceparent`, `tracestate` and `baggage` go on requests to same-origin URLs and to the
+   origins in the allowlist only.
+4. Each backend SDK adds these headers to its CORS allow-headers.
+5. The backend span is a child of the browser span. A job that the request enqueues carries the
+   context in its payload and links to the request span.
+
+A contract test in `test-apps/` proves one trace from a click through Rails, Django and Express,
+and through Sidekiq, Celery and BullMQ.
+
+### Redaction and masking
+
+- One rule format: key denylist, value patterns (email, card with Luhn, phone, JWT, API-key
+  shapes, IP), custom regex, and the actions `drop`, `mask` and `hash` (salted, so joins still
+  work).
+- Rules live in Benchdog and go to the SDKs in `ClientPayload`, as a new optional field. A change
+  writes an audit entry.
+- The SDKs redact before data leaves the process.
+- The Collector applies the same rules again. Benchdog compiles the rules into config for the
+  contrib `transform` and `redaction` processors (OTTL). Benchdog does not write a Go processor.
+  The vectors run against a real Collector in CI.
+- Replay masks all text and all inputs. An allowlist of Harnessed selectors, or the
+  `data-benchdog-unmask` attribute, unmasks an element.
+
+### Experiments
+
+- An experiment is a variant flag plus a primary metric, guardrail metrics and a minimum effect.
+- The metric builder: event, aggregate (count, sum of a property, conversion, ratio) and window.
+- The statistics are sequential tests (mSPRT, always-valid p-values) with CUPED, plus a
+  sample-ratio-mismatch check. The server computes them in TypeScript only. They have vectors
+  but no Ruby or Python core.
+- A guardrail alert can stop the flag. The stop is a write by a system actor
+  (`benchdog:experiments`), as `SCHEDULER_ACTOR` does. It writes an audit entry and goes
+  through approvals.
+
+### RUM addon
+
+- `@benchdog-ts/rum` is the framework-free core. The budget is 15 kB gzip or less, with a
+  `size-limit` check in CI. It has a small OTLP JSON encoder and does not use the OTel JS SDK.
+- It records errors, web vitals, fetch and XHR spans, interactions, breadcrumbs, typed events and
+  consent.
+- Replay (rrweb) loads lazily, after replay consent and a sample hit. It is not in the budget.
+- Front-end packages: Ember (route spans, Switchyard breadcrumbs, flag-check attributes), React
+  and Next, Vue, Svelte. Each one adds router spans to the existing Benchdog package for that
+  framework.
+
+### Backends
+
+- A thin layer on the official OTel SDKs: the `benchdog-otel` gem, the `benchdog-otel` wheel and
+  `@benchdog-ts/otel`. Each one configures the SDK and its contrib instrumentation, and adds:
+  - a span processor that writes flag checks as span attributes,
+  - redaction,
+  - log bridges (`Rails.logger` and `semantic_logger`, Python `logging`, `pino` and `console`)
+    that add `trace_id` and `span_id`,
+  - CORS allow-headers.
+- v1 hosts: Rails, Django, FastAPI, Flask, Express, Fastify, Hono, Nest, Next.
+- v1 jobs: Sidekiq, ActiveJob, GoodJob, Solid Queue, Celery, RQ, BullMQ.
+- Go, Java and .NET: a guide page only (official OTel SDK plus the Benchdog attribute names).
+
+### Retention and sampling
+
+- The Collector keeps each trace that has an error, a slow span or a replay. It keeps 10% of the
+  rest.
+- ClickHouse TTL: traces and logs 14 days, analytics events 13 months, replays 30 days.
+- All of these values are settings for each project.
+
+### Dashboard
+
+New sections in the same Ember app, with the Joinery shell: Analytics, Experiments, Issues,
+Traces, Logs, Replays, Alerts, and Settings (privacy, sampling and retention).
+
+## Phases
+
+The order puts analytics and experiments first (Q30). That slice also builds the OTLP and
+ClickHouse base that the observability phases use. These phases come after Phase 18. The flag
+spec and the admin API freeze at 1.0 as planned. `spec/OBSERVE.md` has its own version and stays
+0.x until Phase 33. Each change to the flag spec and the admin API (the `ClientPayload` field,
+the new routes) is an additive change under the 1.0 stability policy.
+
+### Phase 19: Observe spec and vectors
+
+- `spec/OBSERVE.md` and `spec/vectors/observe/`: the event schema format and validation,
+  exposure dedupe, consent gating (what each category lets through), the redaction rule format
+  and its results, replay mask rules, and issue fingerprints.
+- The optional `rules` field in `ClientPayload`, in TS, Ruby and Python, with vectors.
+
+Done in `feature/joe/observe-spec` (2026-12-03):
+
+- `spec/OBSERVE.md` 0.1 (`spec/OBSERVE_VERSION`) has six rules and the `rules` payload field.
+  `spec/tools/observe-vectors.py` writes the 7 vector files (139 cases). It computes the hashes
+  with Python's `hmac` and `hashlib`, not with a core.
+- `spec/schema/events.schema.json` is the format of `benchdog.events.json`.
+  `spec/schema/observe-rules.schema.json` is the format of the rules. The client payload schema
+  refers to it.
+- The TS core (`packages/core`, no new package), the Ruby core and the Python core pass all
+  vectors. The TS `redact` and `fingerprint` are async, because they use Web Crypto.
+- The hash is HMAC-SHA256 with the project salt as the key, 64 lowercase hex characters. This is
+  the `hmac-sha256` hash of the Collector `redaction` processor, so Phase 20 can use it. OTTL has
+  no HMAC.
+- The salt goes to the browser in the payload, so it is not a secret. The spec says so, and
+  tells users to use `drop` or `mask` for data that must not come back.
+- A variation change in the same session does not log a second exposure (decision 7). An
+  evaluation with no actor or no variation logs none.
+- Each admin API (`createAdminApi`, `Benchdog::AdminApi`, `create_admin_api`) takes the rules
+  from config (`observeRules`, `observe_rules`). shortcut: no route writes them, and no store
+  keeps them. Phase 20 or 21 stores them, with audit and the dashboard form.
+- Deferred: the guide page (Phase 31 writes the Observe guide pages), the consent mapping to
+  Google Consent Mode (Phase 22), a pattern check for custom regex (the Phase 21 form), and
+  custom fingerprints (Phase 27).
+
+Status (paused 2026-12-03): the work is done and pushed. Left: open the draft PR (base
+`test/joe/harnessed-should-and-stories`) if it is not open. The last gate was green: format,
+build, lint and typecheck pass; Vitest 715 passed and 2 skipped (the Ruby contract suites, which
+`ruby:check` runs); node:test 66 passed; Ember QUnit 15, 103 and 42 passed; RSpec 344, 16 and
+25 passed, and the Ruby contract 76 passed; pytest 341 and 16 passed, and the Django contract 76
+passed.
+
+### Phase 20: Ingest base
+
+- The SigNoz and HyperDX schema check (recorded here).
+- Collector config: OTLP receivers, tail sampling, the compiled redaction processors.
+- ClickHouse schema and TTLs. `docker compose` for self-host.
+- Query routes in `admin-api`, with roles. A contract suite in `api-tests` for the new routes.
+
+### Phase 21: Typed events
+
+- `benchdog.events.json` (JSON Schema) in the app repo. `benchdog events codegen` writes TS
+  types, Ruby classes and Python classes.
+- `track()` in the browser and in each backend core. The ingest rejects unknown events and
+  events with wrong types, and counts them in the dashboard.
+- Dashboard: an events page (volume, schema, rejects) and the schema upload form.
+
+### Phase 22: Consent and identity
+
+- The consent service in each front-end package, cookieless mode, GPC, Consent Mode v2, and the
+  consent log.
+- The Joinery banner and the preferences dialog, with harnesses and Jig stories.
+- `identify()` and aliases. Export and delete for each user (GDPR and CCPA requests).
+- Dashboard: the consent config form.
+
+### Phase 23: Experiments
+
+- Auto exposures, the experiment model, the metric builder, and the stats engine with vectors.
+- Results page: the effect with an interval, the always-valid p-value, the sample-ratio check
+  and the guardrails.
+- The guardrail stop through the `benchdog:experiments` actor and approvals.
+
+### Phase 24: RUM core
+
+- `@benchdog-ts/rum` within the 15 kB budget: errors, vitals, fetch and XHR, interaction spans,
+  breadcrumbs, the origin allowlist, and the pre-consent mode.
+
+### Phase 25: Front-end tracing
+
+- Ember: route transition spans, Switchyard breadcrumbs, flag-check attributes.
+- React and Next, Vue, Svelte: router spans in the existing packages.
+
+### Phase 26: Backend tracing and logs
+
+- `benchdog-otel` for Ruby, Python and Node, with the hosts and jobs in "Backends".
+- Log bridges. The click-to-job trace contract in `test-apps/`.
+- The guide page for Go, Java and .NET.
+
+### Phase 27: Errors
+
+- Issues from fingerprints, the states (open, resolved, ignored, regressed) and releases.
+- `benchdog sourcemaps upload` in the CLI. The server applies source maps to stack traces.
+- Dashboard: issue list and issue page, with the trace, logs and breadcrumbs of each event.
+
+### Phase 28: Traces, logs and AI spans
+
+- Trace waterfall, trace search, log search with trace links.
+- Marquetry spans use the OTel GenAI conventions (model, tokens, cost, latency). Prompt and
+  response content is opt-in, and redaction applies to it.
+
+### Phase 29: Session replay
+
+- rrweb, lazy-loaded, with mask-all and the unmask allowlist.
+- The player in the dashboard, linked from issues, traces and interactions.
+
+### Phase 30: Alerts
+
+- New and regressed issues, metric thresholds (error rate, p95, vitals), experiment guardrails.
+- Channels: Slack, email, webhook. A test send in the channel form.
+
+### Phase 31: Site and guide
+
+- The site section "Observe" and the guide pages for each phase that do not exist yet.
+- A comparison table (Sentry, PostHog, SigNoz, HyperDX, GrowthBook).
+
+### Phase 32: IAB TCF v2.2
+
+- Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
+
+### Phase 33: Observe 1.0
+
+- Freeze `spec/OBSERVE.md`, the event schema format and the query API.
+
+## Remote execution
+
+A remote Claude Code session (cloud) does Phases 20 to 31. Phase 19 is done (PR #35). Phase 32
+waits for Joe's IAB registration, and Phase 33 waits for Joe. The session has no access to Joe's
+machine, so all context is in the repo. The Phase 20 research is in
+[BENCHDOG_OBSERVE_RESEARCH.md](BENCHDOG_OBSERVE_RESEARCH.md).
+
+**Before the launch (local, one time)**
+
+1. Push `feature/joe/observe-spec` (PR #35). The Observe stack starts on it.
+2. In the cloud environment for `joegaudet/benchdog`, give push access to the repo.
+3. Make sure that the cloud image has Node 22.12+, pnpm, Ruby 3.3+, Python 3.11+ and Docker (for
+   ClickHouse and the OTel Collector). If Docker is not there, the session runs the container
+   tests only in GitHub Actions and says so in each PR.
+
+**Rules for the remote session**
+
+- Read `CLAUDE.md`, `CONTRIBUTING.md`, the Observe decisions in `BENCHDOG_PLAN.md`, this file and
+  `BENCHDOG_OBSERVE_RESEARCH.md` first. Then read the code that the phase touches, and reuse its
+  patterns, helpers and names.
+- The token push command in `CLAUDE.md` is for Joe's machine only. In the cloud, push with the
+  GitHub access of the session.
+- One phase is one draft PR, stacked on the PR before it. The first base is
+  `feature/joe/observe-spec`. Branch names: `feature/joe/observe-<N>-<slug>` (for example
+  `feature/joe/observe-20-ingest`).
+- Test first: write the test, see it fail, then implement.
+- Follow "Rules for every phase" and "Forms" in this file. Every new package and component has a
+  Harnessed harness. Every new TS and Ember test uses `@harnessed-ts/should` matchers. Examples:
+  `packages/ember/src/toolbar.harness.ts`, `test-apps/ember/tests/pages.ts`, and the
+  `ObserveCoreHarness` from Phase 19.
+- Services (ClickHouse, the Collector) run in Docker. Tests that need them also run in CI: add the
+  service to `.github/workflows/ci.yml`, the same way as Postgres and Redis.
+- Run the full gate from `CONTRIBUTING.md` before each push. Put the pass and fail counts in the
+  PR body. Spec vector tools need Python 3.11+.
+- No suppression: no `@ts-ignore`, `eslint-disable`, `# type: ignore`, skipped tests or widened
+  types.
+- Make the smallest complete change. A known limit gets a comment
+  `shortcut: <limit>, <when to upgrade>`.
+- Commit with explicit paths. Never `git add .` and never `--no-verify`. End each commit message
+  with the `Co-Authored-By` line for the model of the session.
+- Add a "Done in `<branch>`" note under each phase, and a changeset for each changed published
+  package.
+- Do not merge, tag or publish. If a decision proves wrong, choose the best fix, and record it
+  under the phase and in the PR. Do not stop to ask.
+- Open items from Phase 19 that later phases must close: store the redaction and mask rules
+  with audit and a dashboard form (Phase 20 or 21, now from config with a `shortcut:`), the
+  Consent Mode mapping (22), the check of custom patterns in the form (21), a size limit for the
+  exposure `seen` set (24), and custom fingerprints (27).
+- Write all text in ASD-STE100 Simplified Technical English.
+- At the end, report the PR list and the one release command from the `oss-release` skill:
+  `cd <repo> && bash ~/.claude/skills/oss-release/release.sh --merge <branch>`.
+
+**Launch brief** (paste into the remote session)
+
+> In `joegaudet/benchdog`, check out `feature/joe/observe-spec`. Read `CLAUDE.md`,
+> `CONTRIBUTING.md`, `BENCHDOG_PLAN.md`, `BENCHDOG_OBSERVE_PLAN.md` and
+> `BENCHDOG_OBSERVE_RESEARCH.md`. Do Phases 20 to 31 of `BENCHDOG_OBSERVE_PLAN.md` in order, with
+> no check-ins. Follow its "Rules for the remote session". Each phase is one stacked draft PR.
+> When all phases are done, reply with the PR list and the release command.
+
+## Risks and open items
+
+- **TCF registration.** A valid TC string needs a CMP that IAB Europe registered. That is an
+  outward step with a fee and an audit. Joe does it. Until then, Benchdog does not ship TCF.
+- **Collector rule updates.** The Collector does not reload processor config by itself. The plan
+  is an OpAMP supervisor that applies the new config when a rule changes. If that is too heavy
+  for self-host, the fallback is a restart and SDK-side redaction only in the meantime.
+- **15 kB budget.** OTLP JSON is large. If the core goes over, cut the encoder first, then move
+  vitals to a lazy chunk.
+- **rrweb and masking.** rrweb masks by CSS class and selector. The Harnessed unmask list must
+  compile to rrweb options. Test it with vectors in the replay phase.
+- **ClickHouse upkeep.** Self-host users run ClickHouse. The guide must cover backups, TTL and
+  disk use.
+- **Scope.** This is as large as the flag plan. Each phase must ship on its own. The phases after
+  Phase 23 can move if the analytics slice needs more work.

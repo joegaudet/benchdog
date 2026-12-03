@@ -1,0 +1,333 @@
+{
+  "description": "replayMasked(unmask, path) (OBSERVE.md section 5). The path starts at the root.",
+  "unmask": [
+    "[data-test-price]",
+    "#cart-total",
+    "nav.main",
+    "section[data-zone=\"public\"]",
+    "div > i",
+    "SPAN"
+  ],
+  "cases": [
+    {
+      "name": "text is masked by default",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {}
+        },
+        {
+          "tag": "p",
+          "attrs": {}
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "an attribute selector unmasks",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {
+            "data-test-price": ""
+          }
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "an unmasked element unmasks its children",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {
+            "data-test-price": "1"
+          }
+        },
+        {
+          "tag": "b",
+          "attrs": {}
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "an id selector",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {
+            "id": "cart-total"
+          }
+        },
+        {
+          "tag": "em",
+          "attrs": {}
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "a tag and a class",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "nav",
+          "attrs": {
+            "class": "top  main"
+          }
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "a class must match all of the name",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "nav",
+          "attrs": {
+            "class": "mainx"
+          }
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "a tag and an attribute value",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "section",
+          "attrs": {
+            "data-zone": "public"
+          }
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "an attribute value must be equal",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "section",
+          "attrs": {
+            "data-zone": "private"
+          }
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "the tag must match",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {
+            "data-zone": "public"
+          }
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "a tag compares in ASCII lowercase",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "span",
+          "attrs": {}
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "a selector outside the subset matches nothing",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {}
+        },
+        {
+          "tag": "i",
+          "attrs": {}
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "data-benchdog-unmask unmasks",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {
+            "data-benchdog-unmask": ""
+          }
+        },
+        {
+          "tag": "p",
+          "attrs": {}
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "data-benchdog-mask masks a part of an unmasked element",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {
+            "data-benchdog-unmask": ""
+          }
+        },
+        {
+          "tag": "p",
+          "attrs": {
+            "data-benchdog-mask": ""
+          }
+        },
+        {
+          "tag": "b",
+          "attrs": {}
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "the nearest marked element wins",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "div",
+          "attrs": {
+            "data-benchdog-mask": ""
+          }
+        },
+        {
+          "tag": "p",
+          "attrs": {
+            "data-test-price": ""
+          }
+        }
+      ],
+      "masked": false
+    },
+    {
+      "name": "a password input stays masked",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "form",
+          "attrs": {
+            "data-benchdog-unmask": ""
+          }
+        },
+        {
+          "tag": "input",
+          "attrs": {
+            "type": "PASSWORD"
+          }
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "a card input stays masked",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "form",
+          "attrs": {
+            "data-benchdog-unmask": ""
+          }
+        },
+        {
+          "tag": "input",
+          "attrs": {
+            "autocomplete": "cc-number"
+          }
+        }
+      ],
+      "masked": true
+    },
+    {
+      "name": "a text input in an unmasked element shows",
+      "path": [
+        {
+          "tag": "body",
+          "attrs": {}
+        },
+        {
+          "tag": "form",
+          "attrs": {
+            "data-benchdog-unmask": ""
+          }
+        },
+        {
+          "tag": "input",
+          "attrs": {
+            "type": "text"
+          }
+        }
+      ],
+      "masked": false
+    }
+  ]
+}

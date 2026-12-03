@@ -70,7 +70,8 @@ module Benchdog
       env = environment(request.query.fetch("env", @environments.first[:name]))
       actor_for = @options[:actor_for]
       actor = actor_for ? actor_for.call(request.env, user) : user && { "id" => user["id"] }
-      json(Benchdog.client_payload(@store.load(env), actor ? { "actor" => actor } : {}, groups: groups))
+      rules = @options[:observe_rules]
+      json(Benchdog.client_payload(@store.load(env), actor ? { "actor" => actor } : {}, groups: groups, rules: rules))
     end
 
     def audience(request)

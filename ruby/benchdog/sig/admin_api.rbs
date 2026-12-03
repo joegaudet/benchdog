@@ -66,7 +66,7 @@ module Benchdog
     def self?.expression?: (json expression) -> bool
   end
 
-  def self.client_payload: (json_hash flag_set, json_hash context, ?groups: Hash[String, untyped], ?now: Time) -> json_hash
+  def self.client_payload: (json_hash flag_set, json_hash context, ?groups: Hash[String, untyped], ?now: Time, ?rules: json_hash?) -> json_hash
   def self.stale_flags: (json_hash flag_set, Hash[String, String] last_changed, ?days: Integer, ?now: Time) -> json_hash
   def self.uniform?: (json_hash flag) -> bool
   def self.targeted?: (json_hash flag, json_hash gates) -> bool
