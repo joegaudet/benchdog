@@ -297,3 +297,100 @@ export async function runJob<R>(
       ),
   )
 }
+
+/** A call to a model, as the OTel GenAI conventions name it. */
+export interface ModelCall {
+  /** `gen_ai.provider.name`: `openai`, `anthropic`, `aws.bedrock`, ... */
+  provider: string
+  /** `gen_ai.request.model`. */
+  model: string
+  /** `gen_ai.operation.name`. Default `chat`. */
+  operation?: string
+  /** The input messages. They go in the span only with `captureContent`. */
+  input?: unknown
+}
+
+/** What a model call gave. */
+export interface ModelResult {
+  responseModel?: string
+  inputTokens?: number
+  outputTokens?: number
+  finishReasons?: string[]
+  /** The output messages. They go in the span only with `captureContent`. */
+  output?: unknown
+}
+
+/** Options for {@link traceModelCall}. */
+export interface ModelCallOptions {
+  /**
+   * Keep the messages in `gen_ai.input.messages` and `gen_ai.output.messages` (JSON). The
+   * exporter redacts them with the Observe rules. Default `false`: prompts can hold personal data.
+   */
+  captureContent?: boolean
+  /** The USD price of 1M input and of 1M output tokens, by model. Gives `benchdog.gen_ai.cost_usd`. */
+  prices?: Record<string, { input: number; output: number }>
+}
+
+/**
+ * Runs a model call in a client span with the OTel GenAI conventions: the provider, the model,
+ * the tokens, the finish reasons and the cost. Marquetry and other model clients call this.
+ * `describe` reads the result. An error ends the span with the error status, and is thrown again.
+ */
+export async function traceModelCall<R>(
+  call: ModelCall,
+  fn: () => R | Promise<R>,
+  describe: (result: R) => ModelResult,
+  options: ModelCallOptions = {},
+): Promise<R> {
+  const operation = call.operation ?? 'chat'
+  const attributes: Attributes = {
+    'gen_ai.operation.name': operation,
+    'gen_ai.provider.name': call.provider,
+    'gen_ai.request.model': call.model,
+  }
+  return trace
+    .getTracer('benchdog')
+    .startActiveSpan(
+      `${operation} ${call.model}`,
+      { kind: SpanKind.CLIENT, attributes },
+      async span => {
+        try {
+          const result = await fn()
+          const r = describe(result)
+          const model = r.responseModel ?? call.model
+          const price = options.prices?.[model] ?? options.prices?.[call.model]
+          span.setAttributes({
+            ...(r.responseModel ? { 'gen_ai.response.model': r.responseModel } : {}),
+            ...(r.inputTokens === undefined ? {} : { 'gen_ai.usage.input_tokens': r.inputTokens }),
+            ...(r.outputTokens === undefined
+              ? {}
+              : { 'gen_ai.usage.output_tokens': r.outputTokens }),
+            ...(r.finishReasons ? { 'gen_ai.response.finish_reasons': r.finishReasons } : {}),
+            ...(price
+              ? {
+                  'benchdog.gen_ai.cost_usd':
+                    Math.round(
+                      ((r.inputTokens ?? 0) * price.input + (r.outputTokens ?? 0) * price.output) *
+                        1e3,
+                    ) / 1e9,
+                }
+              : {}),
+            ...(options.captureContent && call.input !== undefined
+              ? { 'gen_ai.input.messages': JSON.stringify(call.input) }
+              : {}),
+            ...(options.captureContent && r.output !== undefined
+              ? { 'gen_ai.output.messages': JSON.stringify(r.output) }
+              : {}),
+          })
+          return result
+        } catch (error) {
+          span.setAttribute('error.type', (error as Error).name ?? 'Error')
+          span.recordException(error as Error)
+          span.setStatus({ code: SpanStatusCode.ERROR })
+          throw error
+        } finally {
+          span.end()
+        }
+      },
+    )
+}

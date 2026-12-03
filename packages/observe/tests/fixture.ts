@@ -168,6 +168,72 @@ export function contractData(run: string, base: number) {
     ],
   }
 
+  const AI_TRACE = '3af7651916cd43dd8448eb211c80319c'
+  const genAi = (
+    spanId: string,
+    name: string,
+    ms: number,
+    duration: number,
+    attributes: Record<string, string | number>,
+    error = false,
+  ) => ({
+    traceId: AI_TRACE,
+    spanId,
+    parentSpanId: 'a000000000000001',
+    name,
+    kind: 3,
+    startTimeUnixNano: ns(ms),
+    endTimeUnixNano: ns(ms + duration),
+    attributes: Object.entries(attributes).map(([key, value]) => ({
+      key,
+      value:
+        typeof value === 'string'
+          ? { stringValue: value }
+          : Number.isInteger(value)
+            ? { intValue: String(value) }
+            : { doubleValue: value },
+    })),
+    ...(error ? { status: { code: 2 } } : {}),
+  })
+  const chat = {
+    'gen_ai.operation.name': 'chat',
+    'gen_ai.provider.name': 'openai',
+    'gen_ai.request.model': 'gpt-4o',
+    'gen_ai.response.model': 'gpt-4o-2024-08-06',
+  }
+  const aiSpans = [
+    {
+      traceId: AI_TRACE,
+      spanId: 'a000000000000001',
+      name: 'POST /chat',
+      kind: 2,
+      startTimeUnixNano: ns(0),
+      endTimeUnixNano: ns(900),
+      status: { code: 2 },
+    },
+    genAi('a000000000000002', 'embeddings text-embedding-3-small', 50, 50, {
+      'gen_ai.operation.name': 'embeddings',
+      'gen_ai.system': 'openai',
+      'gen_ai.request.model': 'text-embedding-3-small',
+      'gen_ai.usage.input_tokens': 8,
+      'benchdog.gen_ai.cost_usd': 0.00001,
+    }),
+    genAi('a000000000000003', 'chat gpt-4o', 100, 600, {
+      ...chat,
+      'gen_ai.usage.input_tokens': 120,
+      'gen_ai.usage.output_tokens': 30,
+      'benchdog.gen_ai.cost_usd': 0.0006,
+    }),
+    genAi(
+      'a000000000000004',
+      'chat gpt-4o',
+      750,
+      100,
+      { ...chat, 'gen_ai.usage.input_tokens': 50, 'benchdog.gen_ai.cost_usd': 0.0002 },
+      true,
+    ),
+  ]
+
   const traces: OtlpTracesRequest = {
     resourceSpans: [
       {
@@ -201,6 +267,11 @@ export function contractData(run: string, base: number) {
             ],
           },
         ],
+      },
+      {
+        // A chat request with AI spans (OTel GenAI conventions). The error keeps it in sampling.
+        resource: resource('ai'),
+        scopeSpans: [{ spans: aiSpans }],
       },
     ],
   }

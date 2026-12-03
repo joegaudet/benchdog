@@ -509,6 +509,31 @@ sourcemaps upload`. A frame uses the map of the file that its URL path ends with
 - Marquetry spans use the OTel GenAI conventions (model, tokens, cost, latency). Prompt and
   response content is opt-in, and redaction applies to it.
 
+Done in `feature/joe/observe-28-traces` (2026-12-03):
+
+- The Observe stores have `searchTraces` (a trace matches when one of its spans matches the
+  span name, the service, the error status and the duration) and `aiUsage`. An AI span has
+  `gen_ai.operation.name` or `gen_ai.request.model`. The model is `gen_ai.response.model`, else
+  `gen_ai.request.model`; the provider is `gen_ai.provider.name`, else the older
+  `gen_ai.system`.
+- `@benchdog-ts/otel` has `traceModelCall(call, fn, describe, options)`: a `CLIENT` span named
+  `<operation> <model>` with the GenAI attributes, the tokens, the finish reasons and
+  `benchdog.gen_ai.cost_usd` (from a price table for each model, in USD for 1M tokens). The
+  messages go in `gen_ai.input.messages` and `gen_ai.output.messages` only with
+  `captureContent: true`, and the redacting exporter applies the Observe rules to them.
+  Marquetry calls this helper, so Benchdog does not depend on Marquetry.
+- Routes: `GET /observe/traces` and `GET /observe/ai`. The log search is the Phase 20 route
+  `GET /observe/logs`.
+- Dashboard: the traces page (the search form and the AI models), the trace page (the waterfall,
+  with the model, the tokens and the cost of each AI span, and the logs of the trace) and the
+  logs page (each log with a trace links to it). `TraceWaterfall` and `AiUsage` have Jig stories.
+  The search forms do not write, so they have no reason field.
+- shortcut: `traceModelCall` is in the Node package only. Upgrade with the same helper in the
+  gem and the wheel when a Ruby or Python app calls a model.
+- shortcut: the cost comes from the price table of the app, not from a price list that Benchdog
+  keeps. Upgrade if users ask.
+- shortcut: the trace and log pages search the last 7 days. Upgrade with a range picker.
+
 ### Phase 29: Session replay
 
 - rrweb, lazy-loaded, with mask-all and the unmask allowlist.

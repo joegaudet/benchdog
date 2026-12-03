@@ -153,6 +153,14 @@ export class DashboardPageHarness extends ComponentHarness {
     return this.childHarness(ExperimentResultsHarness)
   }
 
+  waterfall(): TraceWaterfallHarness {
+    return this.childHarness(TraceWaterfallHarness)
+  }
+
+  aiUsage(): AiUsageHarness {
+    return this.childHarness(AiUsageHarness)
+  }
+
   issues(): IssueListHarness {
     return this.childHarness(IssueListHarness)
   }
@@ -168,7 +176,7 @@ export class DashboardPageHarness extends ComponentHarness {
     table._scope = [...this._scope, role('table', { name })]
     return (await table.rowTexts())
       .slice(1)
-      .map(row => row.replace(/\d{4}-\d{2}-\d{2}T[0-9:.]+Z/g, '<time>'))
+      .map(row => row.replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'))
   }
 
   async follow(linkText: string | RegExp): Promise<void> {
@@ -308,3 +316,30 @@ export class IssueEventHarness extends ComponentHarness {
   }
 }
 host(role('article', { name: 'Error event' }))(IssueEventHarness)
+
+/** `<TraceWaterfall>`: a region named "Trace waterfall", with one list item for each span. */
+export class TraceWaterfallHarness extends ComponentHarness {
+  /**
+   * Each span as `<depth dots><name> <service> <duration>` and, for an AI span, the model,
+   * the tokens and the cost.
+   */
+  async rows(): Promise<string[]> {
+    const rows: string[] = []
+    for (const item of await this.elementBy(role('listitem')).all()) {
+      const depth = Number(await item.attribute('data-depth'))
+      rows.push(`${'.'.repeat(depth)}${squash(await item.text())}`)
+    }
+    return rows
+  }
+}
+host(role('region', { name: 'Trace waterfall' }))(TraceWaterfallHarness)
+
+/** `<AiUsage>`: a region named "AI models", with a table of models. */
+export class AiUsageHarness extends ComponentHarness {
+  async rows(): Promise<string[]> {
+    const table = this.childHarness(TableHarness)
+    table._scope = [...this._scope, role('table', { name: 'AI models' })]
+    return (await table.rowTexts()).slice(1)
+  }
+}
+host(role('region', { name: 'AI models' }))(AiUsageHarness)

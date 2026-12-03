@@ -25,6 +25,10 @@ with `registerInstrumentations`.
 - `withIncomingContext(headers, fn)`: runs `fn` in the trace context of request headers.
 - `enqueueJob(name, data, enqueue)` and `runJob(name, data, fn)`: keep one trace from the request
   to the worker, with any queue (BullMQ: `data => queue.add(name, data)`).
+- `traceModelCall(call, fn, describe, options)`: a model call as a client span with the OTel
+  GenAI conventions (`gen_ai.provider.name`, `gen_ai.request.model`, the tokens and the finish
+  reasons), and `benchdog.gen_ai.cost_usd` from `options.prices`. The messages go in the span
+  only with `captureContent: true`, and the exporter redacts them. Marquetry calls this.
 - `otel.logger`: the OpenTelemetry logger. The export redacts the body and the attributes.
 
 The full guide is at <https://joegaudet.com/benchdog/observe/backend>.

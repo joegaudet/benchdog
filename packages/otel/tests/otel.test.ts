@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, it } from 'vitest'
 
 import {
   TRACE_HEADERS,
+  traceModelCall,
   corsAllowHeaders,
   enqueueJob,
   flagChecked,
@@ -138,6 +139,49 @@ class OtelHarness extends ComponentHarness {
   async cors(existing: string[]): Promise<string[]> {
     return corsAllowHeaders(existing)
   }
+
+  /**
+   * A chat call to a model, through `traceModelCall`: its name, kind, status and attributes, or
+   * the error message of a failed call.
+   */
+  async modelCall(options: { captureContent?: boolean; fail?: boolean } = {}) {
+    let error = ''
+    try {
+      await traceModelCall(
+        {
+          provider: 'openai',
+          model: 'gpt-4o',
+          input: [{ role: 'user', content: 'Write to joe@example.com' }],
+        },
+        async () => {
+          if (options.fail) throw new TypeError('Rate limit')
+          return { model: 'gpt-4o-2024-08-06', usage: { input: 1000, output: 500 }, text: 'Done' }
+        },
+        result => ({
+          responseModel: result.model,
+          inputTokens: result.usage.input,
+          outputTokens: result.usage.output,
+          finishReasons: ['stop'],
+          output: [{ role: 'assistant', content: result.text }],
+        }),
+        {
+          captureContent: options.captureContent ?? false,
+          prices: { 'gpt-4o-2024-08-06': { input: 2.5, output: 10 } },
+        },
+      )
+    } catch (e) {
+      error = (e as Error).message
+    }
+    await this.otel.flush()
+    const span = this.spans.getFinishedSpans().at(-1)!
+    return {
+      name: span.name,
+      kind: SpanKind[span.kind],
+      status: span.status.code,
+      attributes: { ...span.attributes },
+      error,
+    }
+  }
 }
 Harness({ host: testId('benchdog-otel') as Selector })(
   OtelHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
@@ -190,4 +234,55 @@ it('adds the trace headers to the CORS allow-headers', async () => {
   await OtelHarness.create()
     .cors([])
     .should.eql([...TRACE_HEADERS])
+})
+
+describe('model calls, with the OTel GenAI conventions', () => {
+  const otel = OtelHarness.create()
+  beforeAll(() => otel.start())
+  afterAll(() => otel.otel.shutdown())
+  const usage = {
+    'gen_ai.operation.name': 'chat',
+    'gen_ai.provider.name': 'openai',
+    'gen_ai.request.model': 'gpt-4o',
+    'gen_ai.response.model': 'gpt-4o-2024-08-06',
+    'gen_ai.usage.input_tokens': 1000,
+    'gen_ai.usage.output_tokens': 500,
+    'gen_ai.response.finish_reasons': ['stop'],
+    'benchdog.gen_ai.cost_usd': 0.0075,
+  }
+
+  it('makes a client span with the model, the tokens and the cost, and no messages', async () => {
+    await otel
+      .modelCall()
+      .should.eql({ name: 'chat gpt-4o', kind: 'CLIENT', status: 0, attributes: usage, error: '' })
+  })
+
+  it('keeps the messages only when asked, and the exporter redacts them', async () => {
+    await otel.modelCall({ captureContent: true }).should.eql({
+      name: 'chat gpt-4o',
+      kind: 'CLIENT',
+      status: 0,
+      attributes: {
+        ...usage,
+        'gen_ai.input.messages': '[{"role":"user","content":"Write to [REDACTED]"}]',
+        'gen_ai.output.messages': '[{"role":"assistant","content":"Done"}]',
+      },
+      error: '',
+    })
+  })
+
+  it('ends the span with the error of a failed call, and throws it again', async () => {
+    await otel.modelCall({ fail: true }).should.eql({
+      name: 'chat gpt-4o',
+      kind: 'CLIENT',
+      status: 2,
+      attributes: {
+        'gen_ai.operation.name': 'chat',
+        'gen_ai.provider.name': 'openai',
+        'gen_ai.request.model': 'gpt-4o',
+        'error.type': 'TypeError',
+      },
+      error: 'Rate limit',
+    })
+  })
 })

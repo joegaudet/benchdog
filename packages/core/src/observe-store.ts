@@ -115,6 +115,52 @@ export interface IssueEventQuery extends TimeRange {
   limit: number
 }
 
+/** The query of {@link ObserveStore.searchTraces}. A trace matches when one of its spans does. */
+export interface TraceQuery extends TimeRange {
+  /** `service.name` of the span. */
+  service?: string
+  /** Text that the span name must contain, in any letter case. */
+  name?: string
+  /** Only spans with the status `Error`. */
+  errors?: boolean
+  /** Only spans of this duration or longer, in nanoseconds. */
+  minDurationNs?: number
+  /** 1 through 200. */
+  limit: number
+}
+
+/** One trace that a search found. */
+export interface TraceSummary {
+  traceId: string
+  /** The start of the first span in the range. */
+  start: string
+  /** From the start of the first span to the end of the last span, in nanoseconds. */
+  durationNs: number
+  /** The span with no parent, else the first span. */
+  rootName: string
+  rootService: string
+  spanCount: number
+  errorCount: number
+}
+
+/** The AI spans (OTel GenAI conventions) of one provider and model. */
+export interface AiModelUsage {
+  /** `gen_ai.provider.name`, else `gen_ai.system`. */
+  provider: string
+  /** `gen_ai.response.model`, else `gen_ai.request.model`. */
+  model: string
+  calls: number
+  errors: number
+  /** The sum of `gen_ai.usage.input_tokens`. */
+  inputTokens: number
+  /** The sum of `gen_ai.usage.output_tokens`. */
+  outputTokens: number
+  /** The sum of `benchdog.gen_ai.cost_usd`. */
+  costUsd: number
+  /** The mean duration, in nanoseconds. */
+  meanDurationNs: number
+}
+
 /** The data that the query routes read. */
 export interface ObserveStore {
   /** Event counts for each name and bucket, sorted by bucket and then by name. */
@@ -131,6 +177,13 @@ export interface ObserveStore {
   issues(environment: string, range: TimeRange): Promise<IssueGroup[]>
   /** The error records of one issue, newest first. */
   issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]>
+  /** The traces with a span that matches, the newest start first. */
+  searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]>
+  /**
+   * The AI spans in the range, for each provider and model, the most calls first. An AI span has
+   * `gen_ai.operation.name` or `gen_ai.request.model`.
+   */
+  aiUsage(environment: string, range: TimeRange): Promise<AiModelUsage[]>
 }
 
 /** A source map of one file of a release. */

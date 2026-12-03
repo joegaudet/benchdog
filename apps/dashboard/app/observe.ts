@@ -341,3 +341,46 @@ export const validateSourceMap = (m: SourceMapDraft): Record<string, string[]> =
   if (!m.reason.trim()) errors.reason = ['Say why you upload this map. It goes in the audit log.']
   return errors
 }
+
+/** The trace search form. A search is not a write, so it has no reason. */
+export class TraceSearch {
+  @tracked name: string
+  @tracked service: string
+  @tracked minDurationMs: string
+  @tracked errors: boolean
+  constructor(
+    q: { name?: string; service?: string; minDurationMs?: string; errors?: boolean } = {},
+  ) {
+    this.name = q.name ?? ''
+    this.service = q.service ?? ''
+    this.minDurationMs = q.minDurationMs ?? ''
+    this.errors = q.errors ?? false
+  }
+
+  toQuery() {
+    return {
+      name: this.name.trim(),
+      service: this.service.trim(),
+      minDurationMs: this.minDurationMs.trim(),
+      errors: this.errors,
+    }
+  }
+}
+
+export const validateTraceSearch = (m: TraceSearch): Record<string, string[]> => {
+  const min = m.minDurationMs.trim()
+  return min && !(Number(min) >= 0)
+    ? { minDurationMs: ['Type a number of milliseconds, 0 or more, or leave it empty.'] }
+    : {}
+}
+
+/** The log search form. */
+export class LogSearch {
+  @tracked q: string
+  constructor(q = '') {
+    this.q = q
+  }
+}
+
+export const validateLogSearch = (m: LogSearch): Record<string, string[]> =>
+  m.q.length > 200 ? { q: ['Use 200 characters or fewer.'] } : {}

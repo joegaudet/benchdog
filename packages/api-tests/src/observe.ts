@@ -162,6 +162,24 @@ export const OBSERVE_FIXTURE = {
           {
             spans: [
               {
+                // An AI span (OTel GenAI conventions), in its own trace.
+                traceId: '4af7651916cd43dd8448eb211c80319c',
+                spanId: 'd7ad6b7169203331',
+                name: 'chat gpt-4o',
+                kind: 3,
+                startTimeUnixNano: ns('2026-12-03T10:05:00Z'),
+                endTimeUnixNano: ns('2026-12-03T10:05:00Z', 400),
+                attributes: [
+                  { key: 'gen_ai.operation.name', value: { stringValue: 'chat' } },
+                  { key: 'gen_ai.provider.name', value: { stringValue: 'openai' } },
+                  { key: 'gen_ai.request.model', value: { stringValue: 'gpt-4o' } },
+                  { key: 'gen_ai.response.model', value: { stringValue: 'gpt-4o-2024-08-06' } },
+                  { key: 'gen_ai.usage.input_tokens', value: { intValue: '120' } },
+                  { key: 'gen_ai.usage.output_tokens', value: { intValue: '30' } },
+                  { key: 'benchdog.gen_ai.cost_usd', value: { doubleValue: 0.0006 } },
+                ],
+              },
+              {
                 traceId: '0af7651916cd43dd8448eb211c80319c',
                 spanId: 'b7ad6b7169203331',
                 name: 'POST /checkout',
@@ -328,6 +346,45 @@ export class ObserveApiHarness extends ComponentHarness {
     return (await this.get(path)).body
   }
 
+  /** Each trace as `<trace id 4 chars> <root> <spans> <errors> <duration ms>`, or the problem. */
+  async traces(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/traces?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.traces as {
+        traceId: string
+        rootName: string
+        spanCount: number
+        errorCount: number
+        durationNs: number
+      }[]
+    ).map(
+      t =>
+        `${t.traceId.slice(0, 4)} ${t.rootName} ${t.spanCount} ${t.errorCount} ${t.durationNs / 1e6}`,
+    )
+  }
+
+  /** Each model as `<provider> <model> <calls> <errors> <in> <out> <cost> <mean ms>`. */
+  async ai(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/ai?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.models as {
+        provider: string
+        model: string
+        calls: number
+        errors: number
+        inputTokens: number
+        outputTokens: number
+        costUsd: number
+        meanDurationNs: number
+      }[]
+    ).map(
+      m =>
+        `${m.provider} ${m.model} ${m.calls} ${m.errors} ${m.inputTokens} ${m.outputTokens} ${m.costUsd.toFixed(5)} ${m.meanDurationNs / 1e6}`,
+    )
+  }
+
   /** Each issue as `<fingerprint 1st char> <state> <type> <message> <count> <releases>`. */
   async issues(query: string): Promise<string[]> {
     const { status, body } = await this.get(`/observe/issues?${query}`)
@@ -476,6 +533,12 @@ export function observeApiContract(
         await as(host, 'val')
           .status(`/observe/events/rejects?environment=production&${RANGE}`)
           .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/traces?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/ai?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
       }),
     )
 
@@ -515,6 +578,34 @@ export function observeApiContract(
         await as(host, 'val')
           .status(`/observe/traces/${'f'.repeat(32)}?environment=production`)
           .should.equal('404 NOT_FOUND')
+      }),
+    )
+
+    it(
+      'finds the traces by span name, errors and duration, newest first',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const query = `environment=production&${RANGE}`
+        await api
+          .traces(query)
+          .should.eql(['4af7 chat gpt-4o 1 0 400', '0af7 POST /checkout 1 1 250'])
+        await api.traces(`${query}&errors=true`).should.eql(['0af7 POST /checkout 1 1 250'])
+        await api.traces(`${query}&name=CHAT`).should.eql(['4af7 chat gpt-4o 1 0 400'])
+        await api.traces(`${query}&minDurationMs=300`).should.eql(['4af7 chat gpt-4o 1 0 400'])
+        await api.traces(`${query}&service=shop&limit=1`).should.eql(['4af7 chat gpt-4o 1 0 400'])
+        await api.traces(`${query}&limit=0`).should.eql(['422 INVALID'])
+        await api.traces(`${query}&minDurationMs=-1`).should.eql(['422 INVALID'])
+        await api.traces(`environment=development&${RANGE}`).should.eql([])
+      }),
+    )
+
+    it(
+      'sums the AI spans for each provider and model',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .ai(`environment=production&${RANGE}`)
+          .should.eql(['openai gpt-4o-2024-08-06 1 0 120 30 0.00060 400'])
+        await as(host, 'val').ai(`environment=production`).should.eql(['422 INVALID'])
       }),
     )
 

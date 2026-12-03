@@ -12,6 +12,9 @@ import type {
   SubjectExport,
   ExperimentQuery,
   ExperimentUnit,
+  AiModelUsage,
+  TraceQuery,
+  TraceSummary,
   IssueEventQuery,
   IssueGroup,
   SourceMap,
@@ -353,5 +356,81 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
       releases.set(m.release, release)
     }
     return [...releases.values()].sort((a, b) => (a.uploadedAt > b.uploadedAt ? -1 : 1))
+  }
+
+  async searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]> {
+    const name = query.name?.toLowerCase()
+    const matches = (span: SpanRecord) =>
+      (query.service === undefined || span.serviceName === query.service) &&
+      (name === undefined || span.name.toLowerCase().includes(name)) &&
+      (!query.errors || span.statusCode === 'Error') &&
+      (query.minDurationNs === undefined || span.durationNs >= query.minDurationNs)
+    const traces = new Map<string, Row<SpanRecord>[]>()
+    for (const row of this.spans) {
+      if (row.environment !== environment || !inRange(row.nanos, query)) continue
+      traces.set(row.record.traceId, [...(traces.get(row.record.traceId) ?? []), row])
+    }
+    const found: (TraceSummary & { nanos: bigint })[] = []
+    for (const [traceId, rows] of traces) {
+      if (!rows.some(row => matches(row.record))) continue
+      const sorted = [...rows].sort((a, b) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0))
+      const first = sorted[0]!
+      const end = sorted.reduce(
+        (max, row) =>
+          row.nanos + BigInt(row.record.durationNs) > max
+            ? row.nanos + BigInt(row.record.durationNs)
+            : max,
+        0n,
+      )
+      const root = sorted.find(row => !row.record.parentSpanId) ?? first
+      found.push({
+        traceId,
+        nanos: first.nanos,
+        start: first.record.timestamp,
+        durationNs: Number(end - first.nanos),
+        rootName: root.record.name,
+        rootService: root.record.serviceName,
+        spanCount: rows.length,
+        errorCount: rows.filter(row => row.record.statusCode === 'Error').length,
+      })
+    }
+    return found
+      .sort((a, b) => (a.nanos > b.nanos ? -1 : a.nanos < b.nanos ? 1 : 0))
+      .slice(0, query.limit)
+      .map(({ nanos: _, ...summary }) => summary)
+  }
+
+  async aiUsage(environment: string, range: TimeRange): Promise<AiModelUsage[]> {
+    const models = new Map<string, AiModelUsage & { totalNs: number }>()
+    for (const { environment: env, nanos, record } of this.spans) {
+      const a = record.attributes
+      if (env !== environment || !inRange(nanos, range)) continue
+      if (!a['gen_ai.operation.name'] && !a['gen_ai.request.model']) continue
+      const provider = a['gen_ai.provider.name'] || a['gen_ai.system'] || ''
+      const model = a['gen_ai.response.model'] || a['gen_ai.request.model'] || ''
+      const key = `${provider}\n${model}`
+      const usage = models.get(key) ?? {
+        provider,
+        model,
+        calls: 0,
+        errors: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: 0,
+        meanDurationNs: 0,
+        totalNs: 0,
+      }
+      usage.calls += 1
+      if (record.statusCode === 'Error') usage.errors += 1
+      usage.inputTokens += Number(a['gen_ai.usage.input_tokens'] ?? 0) || 0
+      usage.outputTokens += Number(a['gen_ai.usage.output_tokens'] ?? 0) || 0
+      usage.costUsd += Number(a['benchdog.gen_ai.cost_usd'] ?? 0) || 0
+      usage.totalNs += record.durationNs
+      usage.meanDurationNs = usage.totalNs / usage.calls
+      models.set(key, usage)
+    }
+    return [...models.values()]
+      .sort((a, b) => b.calls - a.calls || (a.model < b.model ? -1 : 1))
+      .map(({ totalNs: _, ...usage }) => usage)
   }
 }

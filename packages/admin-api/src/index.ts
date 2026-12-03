@@ -1567,6 +1567,41 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     ],
     [
       'GET',
+      /^\/observe\/traces$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readRange(url)
+        const q = url.searchParams
+        const limit = Number(q.get('limit') ?? 50)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+          throw invalid('"limit" must be a whole number from 1 to 200')
+        }
+        const minMs = q.has('minDurationMs') ? Number(q.get('minDurationMs')) : undefined
+        if (minMs !== undefined && !(Number.isFinite(minMs) && minMs >= 0)) {
+          throw invalid('"minDurationMs" must be a number of 0 or more')
+        }
+        return json({
+          traces: await observe.searchTraces(env, {
+            ...range,
+            limit,
+            ...(q.get('service') ? { service: q.get('service')! } : {}),
+            ...(q.get('name') ? { name: q.get('name')! } : {}),
+            ...(q.get('errors') === 'true' ? { errors: true } : {}),
+            ...(minMs === undefined ? {} : { minDurationNs: Math.round(minMs * 1e6) }),
+          }),
+        })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/ai$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        return json({ models: await observe.aiUsage(env, readRange(url)) })
+      },
+    ],
+    [
+      'GET',
       /^\/observe\/traces\/([^/]+)$/,
       async (request, [traceId], url) => {
         const { observe, env } = await observeQuery(request, url)
