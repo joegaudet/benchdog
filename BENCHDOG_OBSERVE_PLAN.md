@@ -604,6 +604,18 @@ Done in `feature/joe/observe-30-alerts` (2026-12-03):
 - The site section "Observe" and the guide pages for each phase that do not exist yet.
 - A comparison table (Sentry, PostHog, SigNoz, HyperDX, GrowthBook).
 
+Done in `feature/joe/observe-31-guide` (2026-12-03):
+
+- The guide has a new section, Observe, with one page for each part: Overview, Self-Host (the
+  Collector, ClickHouse, cron, retention, disk use and backups, which closes the risk "ClickHouse
+  upkeep"), Events, Privacy, Experiments, RUM, Backends (with the Go, Java and .NET names), Errors,
+  Traces and Logs (with the AI spans), Replay, Alerts and Testing (harness samples with
+  `should`). The guide tests render each page and run an a11y audit on it.
+- The site has an Observe section, a comparison table (Sentry, PostHog, SigNoz, HyperDX,
+  GrowthBook), and an Observe row in "What is released".
+- The comparison is our reading of each project on 2026-12-03, and the site says so. Joe checks
+  it before the release.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

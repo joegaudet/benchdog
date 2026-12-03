@@ -143,6 +143,136 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
 &lt;/template&gt;</code></pre>
       </section>
 
+      <section class="container" aria-labelledby="observe-title">
+        <h2 id="observe-title">Observe</h2>
+        <p>
+          Analytics, experiments, consent, RUM, traces, logs, errors, session replay and alerts, in
+          the same dashboard as the flags. It runs on the OpenTelemetry Collector and ClickHouse, so
+          an app that already sends OTLP works with no new SDK.
+        </p>
+        <div class="features">
+          <article>
+            <h3>A click is one trace</h3>
+            <p>
+              The interaction span starts in the browser, and the backend request and its jobs are
+              its children. Each flag check is an attribute on the active span.
+            </p>
+          </article>
+          <article>
+            <h3>Experiments on your flags</h3>
+            <p>
+              A variant flag, a primary metric and guardrails. Always-valid p-values with CUPED, a
+              sample-ratio check, and a harmful guardrail stops the flag through approvals.
+            </p>
+          </article>
+          <article>
+            <h3>Privacy first</h3>
+            <p>
+              Consent (opt-in and opt-out, Global Privacy Control), redaction rules that the SDKs
+              and the Collector apply, replay that masks all text, and data requests.
+            </p>
+          </article>
+          <article>
+            <h3>Made for Ember</h3>
+            <p>
+              Route transitions are spans, Switchyard state changes are breadcrumbs, and Harnessed
+              selectors name the elements in spans and replays.
+            </p>
+          </article>
+        </div>
+        <p><a href="guide/observe/overview.md">Read the Observe guide</a></p>
+      </section>
+
+      <section class="container" aria-labelledby="observe-compare-title">
+        <h2 id="observe-compare-title">Observe and the other tools</h2>
+        <div class="overflow-auto">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col">Benchdog</th>
+                <th scope="col">Sentry</th>
+                <th scope="col">PostHog</th>
+                <th scope="col">SigNoz</th>
+                <th scope="col">HyperDX</th>
+                <th scope="col">GrowthBook</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">OpenTelemetry in, ClickHouse to store</th>
+                <td>Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <th scope="row">Feature flags in the same tool</th>
+                <td>Yes</td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <th scope="row">Experiments</th>
+                <td>Yes</td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <th scope="row">Error issues</th>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Partly</td>
+                <td>Partly</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <th scope="row">Session replay</th>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <th scope="row">Flag checks on each span</th>
+                <td>Yes</td>
+                <td>Partly</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <th scope="row">One audit log for flags and Observe settings</th>
+                <td>Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <small>
+            Our reading of each project on 2026-12-03. Products change; if a cell is wrong, open an
+            issue.
+          </small>
+        </p>
+      </section>
+
       <section class="container" aria-labelledby="stacks-title">
         <h2 id="stacks-title">What is released</h2>
         <div class="overflow-auto">
@@ -181,6 +311,13 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
               <tr>
                 <td>Django app, Python core</td>
                 <td>On PyPI</td>
+              </tr>
+              <tr>
+                <td>
+                  Observe: RUM, replay, OpenTelemetry for Node, Ruby and Python, the Collector
+                  config
+                </td>
+                <td>In review</td>
               </tr>
             </tbody>
           </table>

@@ -104,6 +104,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     'servers',
     'front-ends',
     'operations',
+    'observe',
     'more',
   ])
   const pages = {
@@ -123,6 +124,20 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
     operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
+    observe: [
+      'overview',
+      'self-host',
+      'events',
+      'privacy',
+      'experiments',
+      'rum',
+      'backends',
+      'errors',
+      'traces-and-logs',
+      'replay',
+      'alerts',
+      'testing',
+    ],
     more: ['from-flipper'],
   }
   for (const [section, names] of Object.entries(pages)) {
