@@ -6,6 +6,7 @@ import type AuthzService from './services/authz.ts'
 export { default as AuthzService, readDecisions, DECISIONS_ELEMENT_ID } from './services/authz.ts'
 export { default as can } from './helpers/can.ts'
 export { default as Can } from './components/can.gts'
+export { default as MemberList } from './components/member-list.gts'
 
 /**
  * A basic route guard: sends the user to another route when the decision of the server does

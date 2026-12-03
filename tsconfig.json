@@ -26,6 +26,9 @@
       "path": "./packages/authz-drizzle"
     },
     {
+      "path": "./packages/authz-elements"
+    },
+    {
       "path": "./packages/identity-oidc"
     },
     {

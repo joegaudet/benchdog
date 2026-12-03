@@ -576,3 +576,8 @@ so all context must be in the repo.
   Ember service reads it from `<script type="application/json" id="benchdog-authz">`.
 - A9a: the Ember `authz` service is not added to every app (no app re-export), so an app with
   no Authz loads nothing. The host adds a one-line `app/services/authz.ts`.
+- A9b: `authz-elements` has the framework-free client and the React components. The Ember
+  `<MemberList>` is in `@benchdog-ts/ember/authz`, because an Ember component needs the v2
+  addon build of that package.
+- A9b: the Jig panel waits. `@jig-ts/core` 0.2.0 has no public panel API (the panels are built
+  in), as the base plan says for the flags panel. The Jig stories come with A14.
