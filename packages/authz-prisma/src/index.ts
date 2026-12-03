@@ -1,5 +1,6 @@
 import {
   CODE_AUDIT,
+  buildFilter,
   grantRecord,
   hashCanonical,
   nextAuthzAuditEntry,
@@ -9,7 +10,9 @@ import type {
   AuthzAuditAction,
   AuthzAuditEntry,
   AuthzStore,
+  FilterFields,
   Grant,
+  QueryPlan,
   RoleDefinition,
   StoreAuditInput,
 } from '@benchdog-ts/authz'
@@ -211,4 +214,41 @@ export class PrismaAuthzStore implements AuthzStore {
     const rows = await this.#prisma.benchdogAuthzAuditEntry.findMany({ orderBy: { seq: 'asc' } })
     return rows.map(row => JSON.parse(row.data) as AuthzAuditEntry)
   }
+}
+
+/** A Prisma `where` object. Give it to `findMany({ where })` of your model. */
+export type PrismaWhere = { [key: string]: unknown }
+
+/**
+ * Turns a query plan (`authz.scope(...)`) into a Prisma `where` (A7). `fields` names the model
+ * field of each reference: `{ 'resource.id': 'id', 'resource.attributes.ownerId': 'ownerId' }`.
+ * The null rules of SPEC 11.3 hold (a missing value is null). Throws `UnsupportedPlanError` when
+ * the plan cannot be a filter; then check each record with `authz.can`.
+ *
+ * ```ts
+ * const where = planToPrismaWhere(await authz.scope(principal, 'read', 'invoice'), fields)
+ * const invoices = await prisma.invoice.findMany({ where: where as Prisma.InvoiceWhereInput })
+ * ```
+ */
+export function planToPrismaWhere(plan: QueryPlan, fields: FilterFields): PrismaWhere {
+  return buildFilter<PrismaWhere>(plan, fields, {
+    always: () => ({}),
+    never: () => ({ OR: [] }),
+    and: parts => ({ AND: parts }),
+    or: parts => ({ OR: parts }),
+    compare: (field, op, value) => {
+      switch (op) {
+        case 'eq':
+          return { [field]: value }
+        case 'ne':
+          return { [field]: { not: value } }
+        case 'isNull':
+          return { [field]: null }
+        case 'notNull':
+          return { [field]: { not: null } }
+        default:
+          return { [field]: { [op]: value } }
+      }
+    },
+  })
 }

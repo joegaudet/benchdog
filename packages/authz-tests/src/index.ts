@@ -271,3 +271,120 @@ export function authzStoreContract(
     })
   })
 }
+
+/** A plan to run against stored rows, with the ids it must match (A7). */
+export interface FilterCase {
+  name: string
+  plan: QueryPlan
+  resources: Resource[]
+  matches: string[]
+}
+
+const FILTER_ROWS: Resource[] = [
+  {
+    kind: 'item',
+    id: 'a',
+    tenant: 't1',
+    attributes: { ownerId: 'u1', amount: 5, team: 'blue', archived: false, visibility: 'public' },
+  },
+  {
+    kind: 'item',
+    id: 'b',
+    tenant: 't2',
+    attributes: { ownerId: 'u2', amount: 50, team: 'red', archived: true },
+  },
+  { kind: 'item', id: 'c', attributes: { amount: 500 } },
+  { kind: 'item', id: 'd', tenant: 't1', attributes: {} },
+]
+
+const ref = (path: string) => ({ ref: path })
+
+/**
+ * The filter cases: the plans of `spec/vectors/authz/plan.json` (from the reference plan of the
+ * core), and plans that test the null rules of SPEC 11.3 (a missing value is null, and `not`,
+ * `ne` and `in` with null). Each resource has the columns `id`, `tenant` and the attributes
+ * `ownerId`, `amount` (a number), `team`, `archived` (a boolean) and `visibility`.
+ */
+export function filterCases(reference: (c: PlanCase, policy: Policy) => QueryPlan): FilterCase[] {
+  const vectors = authzVectors<{ policy: Policy; cases: PlanCase[] }>('plan')
+  const nulls: [string, QueryPlan][] = [
+    [
+      'not equal to a value: null rows match',
+      { condition: { ne: [ref('resource.attributes.ownerId'), 'u1'] } },
+    ],
+    [
+      'not (equal to a value): null rows match',
+      { condition: { not: { eq: [ref('resource.attributes.ownerId'), 'u1'] } } },
+    ],
+    ['equal to null', { condition: { eq: [ref('resource.tenant'), null] } }],
+    ['not equal to null', { condition: { ne: [null, ref('resource.tenant')] } }],
+    [
+      'in a list with null',
+      { condition: { in: [ref('resource.attributes.team'), ['red', null]] } },
+    ],
+    [
+      'not in a list with null',
+      { condition: { not: { in: [ref('resource.attributes.team'), ['red', null]] } } },
+    ],
+    ['not in a list', { condition: { not: { in: [ref('resource.attributes.team'), ['red']] } } }],
+    ['in an empty list', { condition: { in: [ref('resource.attributes.team'), []] } }],
+    ['a number on the left', { condition: { lt: [10, ref('resource.attributes.amount')] } }],
+    [
+      'not greater than: null rows match',
+      { condition: { not: { gt: [ref('resource.attributes.amount'), 10] } } },
+    ],
+    ['a boolean', { condition: { eq: [ref('resource.attributes.archived'), false] } }],
+    [
+      'and, or',
+      {
+        condition: {
+          or: [
+            {
+              and: [
+                { eq: [ref('resource.tenant'), 't1'] },
+                { gte: [ref('resource.attributes.amount'), 5] },
+              ],
+            },
+            { eq: [ref('resource.id'), 'c'] },
+          ],
+        },
+      },
+    ],
+    ['always', 'always'],
+    ['never', 'never'],
+  ]
+  const expected = (plan: QueryPlan) =>
+    FILTER_ROWS.filter(r => evaluatePlan(plan, r)).map(r => r.id!)
+  return [
+    ...vectors.cases.map(c => ({
+      name: `plan.json: ${c.name}`,
+      plan: reference(c, vectors.policy),
+      resources: c.resources,
+      matches: c.expect.matches,
+    })),
+    ...nulls.map(([name, plan]) => ({
+      name,
+      plan,
+      resources: FILTER_ROWS,
+      matches: expected(plan),
+    })),
+  ]
+}
+
+/**
+ * Runs the filter cases against a database. `run` stores the resources (a new table content
+ * for each case), runs the plan as a filter, and gives the ids of the rows that match.
+ */
+export function filterContract(
+  name: string,
+  reference: (c: PlanCase, policy: Policy) => QueryPlan,
+  run: (plan: QueryPlan, resources: Resource[]) => Promise<string[]>,
+): void {
+  describe(`${name}: query plan filters`, () => {
+    for (const c of filterCases(reference)) {
+      it(c.name, async () => {
+        expect([...(await run(c.plan, c.resources))].sort()).toEqual([...c.matches].sort())
+      })
+    }
+  })
+}

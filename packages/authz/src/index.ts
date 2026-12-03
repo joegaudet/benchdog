@@ -31,6 +31,8 @@ export type { AuthzAuditAction, AuthzAuditEntry, AuthzAuditInput } from './audit
 export { celCondition } from './cel.js'
 export { authorize, deniedBody } from './host.js'
 export type { AuthzHostOptions, Outcome } from './host.js'
+export { buildFilter } from './filter.js'
+export type { FilterBuilder, FilterFields, FilterOp } from './filter.js'
 export { createAuthz } from './authz.js'
 export { policyWithStoreRoles, sampledDecisions } from './sinks.js'
 export type { SampledDecisionsOptions, TracerLike } from './sinks.js'
