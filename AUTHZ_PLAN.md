@@ -517,3 +517,7 @@ so all context must be in the repo.
   WorkOS AuthKit token). With no `BENCHDOG_LIVE_<IDP>_CLIENT_SECRET`, the test files are not
   included. The CI job `authz live` runs them with the repository secrets. Clerk also needs
   `BENCHDOG_LIVE_CLERK_DOMAIN` (the Frontend API host).
+- A5: `@benchdog-ts/authz` is an optional peer dependency of each host package, so the flag
+  hosts get no new runtime dependency (ADR 0101). The shared check (`authorize`, `deniedBody`)
+  is in the core. The host contract (`authzHostContract` in `@benchdog-ts/authz-tests/host`)
+  also checks that a failed check gives 403 with `reason: ERROR`.
