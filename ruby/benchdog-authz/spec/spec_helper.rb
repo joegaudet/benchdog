@@ -18,7 +18,10 @@ module AuthzVectors
   end
 end
 
+require_relative "support/engine_vectors"
+
 RSpec.configure do |config|
+  config.extend EngineVectors
   config.disable_monkey_patching!
   config.expect_with(:rspec) { |c| c.syntax = :expect }
 end

@@ -587,3 +587,11 @@ so all context must be in the repo.
   A10c (Rails and Sidekiq).
 - A10a: the Ruby core uses JSON-shaped hashes with string keys (as the Ruby flag core does). It
   uses `Benchdog::Audit` of the `benchdog` gem for the authz audit chain.
+- A10b: the Ruby OPA, Cerbos and OpenFGA engines use plain HTTP (`net/http`), with no vendor
+  gem. They make the same Rego module, Cerbos policies and OpenFGA model and tuples as the TS
+  engines (the same bytes for the vector policies). The calls are synchronous.
+- A10b: the Casbin engine uses `casbin-ruby` (1.1.1). The gem is not in the gemspec: a host that
+  uses Casbin adds it. The engine turns off the decision log of its own enforcer.
+- A10b: `.rubocop.yml` of `benchdog-authz` sets `Layout/LeadingCommentSpace:
+AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autocorrect; A10b
+  puts them back.

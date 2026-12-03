@@ -14,7 +14,7 @@ module Benchdog
       def read_path(claims, path)
         return claims[path] if claims.key?(path)
 
-        value = claims # : untyped
+        value = claims #: untyped
         path.split(".").each { |part| value = value.is_a?(Hash) ? value[part] : nil }
         value
       end
@@ -82,7 +82,7 @@ module Benchdog
 
       def map_clerk(claims, _config)
         if claims["v"] == 2
-          org = claims["o"].is_a?(Hash) ? claims["o"] : {} # : Hash[String, untyped]
+          org = claims["o"].is_a?(Hash) ? claims["o"] : {} #: Hash[String, untyped]
           return principal(claims, tenant: org["id"], roles: org["rol"].is_a?(String) ? [org["rol"]] : [],
                                    permissions: [], attributes: common_attributes(claims))
         end
@@ -106,7 +106,7 @@ module Benchdog
       end
 
       def map_supabase(claims, _config)
-        app = claims["app_metadata"].is_a?(Hash) ? claims["app_metadata"] : {} # : Hash[String, untyped]
+        app = claims["app_metadata"].is_a?(Hash) ? claims["app_metadata"] : {} #: Hash[String, untyped]
         attributes = common_attributes(claims)
         if claims["amr"].is_a?(Array)
           attributes["amr"] = claims["amr"].filter_map { |a| a["method"] if a.is_a?(Hash) && a["method"].is_a?(String) }
@@ -115,7 +115,7 @@ module Benchdog
       end
 
       def map_firebase(claims, _config)
-        firebase = claims["firebase"].is_a?(Hash) ? claims["firebase"] : {} # : Hash[String, untyped]
+        firebase = claims["firebase"].is_a?(Hash) ? claims["firebase"] : {} #: Hash[String, untyped]
         attributes = common_attributes(claims)
         provider = firebase["sign_in_provider"]
         attributes["amr"] = [provider] if provider.is_a?(String)

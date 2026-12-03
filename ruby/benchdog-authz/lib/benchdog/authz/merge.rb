@@ -27,8 +27,8 @@ module Benchdog
 
     # The effective roles for a target, in sorted order. Deny wins.
     def effective_roles(principal, claim_roles, grants, target)
-      allowed = [] # : Array[String]
-      denied = [] # : Array[String]
+      allowed = [] #: Array[String]
+      denied = [] #: Array[String]
       (claim_grants(principal, claim_roles) + grants).each do |g|
         next unless g["subject"] == principal["id"] && in_scope?(g, target)
 

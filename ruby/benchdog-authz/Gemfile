@@ -6,6 +6,10 @@ gemspec
 
 gem "benchdog", path: "../benchdog"
 
+# The Casbin engine needs casbin-ruby. The gem does not depend on it: a host that uses the
+# Casbin engine adds it to its own Gemfile.
+gem "casbin-ruby", "~> 1.1", require: false
+
 group :development do
   gem "rspec", "~> 3.13"
   gem "rubocop", "~> 1.71"
