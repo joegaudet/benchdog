@@ -359,6 +359,37 @@ Done in `feature/joe/observe-22-consent` (2026-12-03):
   and the guardrails.
 - The guardrail stop through the `benchdog:experiments` actor and approvals.
 
+Done in `feature/joe/observe-23-experiments` (2026-12-03):
+
+- Auto exposures: `createExposureLogger` (core) logs one `feature_flag.evaluation` event (OTel
+  semantic conventions) for each actor, flag and session. `createClient({ onEvaluation })` and
+  `createBenchdog({ onEvaluation })` call it on each evaluation. `spec/OBSERVE.md` 2.1 has the
+  event.
+- `@benchdog-ts/stats` (new package, TypeScript only): `msprt`, `cuped`, `srm`, and
+  `analyzeMetric` and `sampleRatio`. `spec/OBSERVE.md` 0.4, section 10, has the formulas.
+  `spec/tools/stats-vectors.py` writes `spec/vectors/stats/` (13 cases) with Python's `math`
+  module. The chi-square oracle uses the closed forms for 1 to 3 degrees of freedom, not the
+  series of the TS code. Only the version constant changes in the Ruby and Python cores.
+- The experiment model (`Experiment`, `Metric`) is in the Observe config, with
+  `observe.experiment` audit entries. `ObserveStore.experimentUnits` gives each unit (actor id,
+  else anonymous id), its first variation, and the metric after the exposure and before it (the
+  CUPED covariate), in the memory store and in ClickHouse (one query on `bd_events`).
+- Routes: `GET /observe/experiments`, `PUT /observe/experiments/:key` (editor, checks the flag
+  and its variations), `GET /observe/experiments/:key/results`, and
+  `POST /observe/experiments/check` (the cron secret). The check stops a running experiment
+  when a guardrail is harmful: the actor `benchdog:experiments` sets the fallthrough of the flag
+  to the control, or asks for an approval in a protected environment, and marks the experiment
+  `stopped`.
+- Dashboard: Experiments (the list), the experiment form with the metric builder (the first row
+  is the primary metric, the others are guardrails), and the results page. `MetricRowsControl`
+  and `ExperimentResults` have harnesses and Jig stories.
+- shortcut: `tau2` is `minimumEffect^2` for each metric, guardrails too. Upgrade with a minimum
+  effect for each metric.
+- shortcut: the p-value is the one of the current look (see section 10.1).
+- shortcut: the unit does not follow aliases. A user who logs in during the experiment is two
+  units. Upgrade with the alias join in the units query.
+- shortcut: `ratio` metrics are not in the builder yet. SQL metrics come later (decision 8).
+
 ### Phase 24: RUM core
 
 - `@benchdog-ts/rum` within the 15 kB budget: errors, vitals, fetch and XHR, interaction spans,

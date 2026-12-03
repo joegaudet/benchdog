@@ -7,7 +7,7 @@ module Benchdog
   # replay masks and issue fingerprints. The TypeScript and Python cores have the same functions.
   module Observe
     # The version of spec/OBSERVE_VERSION that this gem follows.
-    VERSION = "0.3"
+    VERSION = "0.4"
 
     # The JSON types of the event schema subset.
     TYPES = {

@@ -9,6 +9,7 @@ import {
   staleFlags,
   verifyAuditChain,
 } from '@benchdog-ts/core'
+import { analyzeMetric, sampleRatio } from '@benchdog-ts/stats'
 import type {
   Actor,
   Approval,
@@ -30,6 +31,8 @@ import type {
   ObserveStore,
   PrivacyStore,
   EventsFile,
+  Experiment,
+  Metric,
 } from '@benchdog-ts/core'
 
 import {
@@ -354,6 +357,57 @@ function readChoice(
   )
 }
 
+/** The actor of the writes that a guardrail makes (as `SCHEDULER_ACTOR` for schedules). */
+export const EXPERIMENTS_ACTOR = 'benchdog:experiments'
+
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+
+function readMetric(value: unknown, name: string): Metric {
+  const m = value as Partial<Metric> | null
+  if (!m || typeof m !== 'object') throw invalid(`"${name}" must be a metric`)
+  if (!isText(m.id) || !isText(m.event)) throw invalid(`"${name}" needs an id and an event`)
+  if (!['count', 'sum', 'conversion'].includes(m.aggregate as string)) {
+    throw invalid(`The aggregate of "${m.id}" must be count, sum or conversion`)
+  }
+  if (m.aggregate === 'sum' && !isText(m.property))
+    throw invalid(`The sum "${m.id}" needs a property`)
+  if (!Number.isInteger(m.windowDays) || m.windowDays! < 1 || m.windowDays! > 90) {
+    throw invalid(`The window of "${m.id}" must be 1 to 90 days`)
+  }
+  if (m.direction !== 'increase' && m.direction !== 'decrease') {
+    throw invalid(`The direction of "${m.id}" must be increase or decrease`)
+  }
+  return m as Metric
+}
+
+/** Checks an experiment of `PUT /observe/experiments/:key` against the flags of the environment. */
+function readExperiment(value: unknown, key: string, set: FlagSet): Experiment {
+  const e = value as Partial<Experiment> | null
+  if (!e || typeof e !== 'object') throw invalid('"experiment" is required')
+  if (e.key !== key) throw invalid(`The body key "${String(e.key)}" is not the path key "${key}"`)
+  const flag = isText(e.flag) ? set.flags[e.flag] : undefined
+  if (!flag) throw invalid(`The flag "${String(e.flag)}" does not exist`)
+  const variations = (flag.variations ?? [{ key: 'off' }, { key: 'on' }]).map(v => v.key)
+  if (!Array.isArray(e.treatments) || e.treatments.length === 0) {
+    throw invalid('"treatments" needs one variation or more')
+  }
+  for (const v of [e.control, ...e.treatments]) {
+    if (!isText(v) || !variations.includes(v)) {
+      throw invalid(`The flag "${flag.key}" has no variation "${String(v)}"`)
+    }
+  }
+  readMetric(e.primary, 'primary')
+  if (!Array.isArray(e.guardrails)) throw invalid('"guardrails" must be a list')
+  e.guardrails.forEach((g, i) => readMetric(g, `guardrails/${i}`))
+  if (typeof e.minimumEffect !== 'number' || !(e.minimumEffect > 0)) {
+    throw invalid('"minimumEffect" must be a number above 0')
+  }
+  if (!['draft', 'running', 'stopped'].includes(e.status as string)) {
+    throw invalid('"status" must be draft, running or stopped')
+  }
+  return e as Experiment
+}
+
 /** The text of `GET /flags/:key/check` for each step that can decide an evaluation. */
 const CHECK_REASONS: Record<Gate, string> = {
   disabled: 'The flag is off',
@@ -449,6 +503,47 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
 
   const bodyEnvironment = (body: Record<string, unknown>) =>
     environment(typeof body.environment === 'string' ? body.environment : environments[0]!.name)
+
+  /** The results of an experiment up to `to` (OBSERVE.md section 10). */
+  const experimentResults = async (
+    observe: ObserveStore,
+    env: string,
+    e: Experiment,
+    to: string,
+  ) => {
+    const from = e.startedAt ?? new Date(Date.parse(to) - 30 * 86_400_000).toISOString()
+    const alpha = e.alpha ?? 0.05
+    const metrics = [
+      { metric: e.primary, role: 'primary' as const },
+      ...e.guardrails.map(metric => ({ metric, role: 'guardrail' as const })),
+    ]
+    const analyzed = await Promise.all(
+      metrics.map(async ({ metric, role }) => {
+        const units = await observe.experimentUnits(env, { flag: e.flag, metric, from, to })
+        const comparisons = analyzeMetric({
+          control: e.control,
+          treatments: e.treatments,
+          units,
+          tau2: e.minimumEffect ** 2,
+          alpha,
+          direction: metric.direction,
+        })
+        return { id: metric.id, role, units, comparisons }
+      }),
+    )
+    const arms: Record<string, number> = {}
+    for (const v of [e.control, ...e.treatments].sort()) arms[v] = 0
+    for (const u of analyzed[0]!.units) if (u.variant in arms) arms[u.variant]! += 1
+    return {
+      key: e.key,
+      status: e.status,
+      from,
+      to,
+      arms,
+      srm: sampleRatio(arms, e.weights),
+      metrics: analyzed.map(({ id, role, comparisons }) => ({ id, role, comparisons })),
+    }
+  }
 
   const etag = async (env: string) => `"${await store.version(env)}"`
 
@@ -1074,6 +1169,115 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           auditInput(request, user, reason),
         )
         return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/experiments$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        return json({ experiments: (await config.load(env)).experiments })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/experiments\/([^/]+)$/,
+      async (request, [key]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const experiment = readExperiment(body.experiment, key!, await store.load(env))
+        await config.write(
+          env,
+          { kind: 'experiment', experiment },
+          auditInput(request, user, reason),
+        )
+        return json(experiment)
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/experiments\/([^/]+)\/results$/,
+      async (request, [key], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const config = options.observeConfig
+        const e = (await config?.load(env))?.experiments.find(x => x.key === key)
+        if (!e) throw new Problem(404, 'NOT_FOUND', `No experiment "${key}" in ${env}`)
+        const to = url.searchParams.get('to') ?? new Date().toISOString()
+        if (Number.isNaN(Date.parse(to))) throw invalid('"to" must be an ISO 8601 time')
+        return json(await experimentResults(observe, env, e, new Date(to).toISOString()))
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/experiments\/check$/,
+      async (request, _params, url) => {
+        const secret = options.cronSecret
+        if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+          throw new Problem(401, 'UNAUTHENTICATED', 'The cron secret is wrong or not set')
+        }
+        const { observe, observeConfig: config } = options
+        if (!observe || !config) throw new Problem(404, 'NOT_FOUND', 'Observe is not configured')
+        const to = new Date(url.searchParams.get('to') ?? Date.now()).toISOString()
+        const audit: AuditInput = {
+          actor: { id: EXPERIMENTS_ACTOR },
+          source: 'worker',
+          reason: 'A guardrail of an experiment is harmful',
+        }
+        const stopped: {
+          environment: string
+          experiment: string
+          metric: string
+          approval: boolean
+        }[] = []
+        for (const { name: env } of environments) {
+          for (const e of (await config.load(env)).experiments) {
+            if (e.status !== 'running') continue
+            const results = await experimentResults(observe, env, e, to)
+            const bad = results.metrics
+              .filter(m => m.role === 'guardrail')
+              .flatMap(m =>
+                m.comparisons
+                  .filter(c => c.harmful)
+                  .map(c => ({ metric: m.id, variant: c.variant })),
+              )[0]
+            if (!bad) continue
+            const flag = (await store.load(env)).flags[e.flag]
+            let approval = false
+            if (flag) {
+              const next: Change = {
+                kind: 'putFlag',
+                flag: { ...flag, fallthrough: { variation: e.control } },
+              }
+              if (known.get(env)?.protected) {
+                await approvals.create({
+                  id: globalThis.crypto.randomUUID(),
+                  environment: env,
+                  state: 'pending',
+                  requestedBy: EXPERIMENTS_ACTOR,
+                  requestedAt: new Date().toISOString(),
+                  reason: `The guardrail "${bad.metric}" of the experiment "${e.key}" is harmful`,
+                  decidedBy: null,
+                  change: next,
+                })
+                approval = true
+              } else {
+                await write(env, next, audit)
+              }
+            }
+            const stoppedReason = `The guardrail "${bad.metric}" is harmful for "${bad.variant}"`
+            await config.write(
+              env,
+              { kind: 'experiment', experiment: { ...e, status: 'stopped', stoppedReason } },
+              audit,
+            )
+            stopped.push({ environment: env, experiment: e.key, metric: bad.metric, approval })
+          }
+        }
+        return json({ stopped })
       },
     ],
     [

@@ -1,6 +1,6 @@
 # Benchdog Observe specification
 
-Version 0.3. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
+Version 0.4. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
 constant, and a test checks it against that file.
 
 This file is the source of truth for the rules of Benchdog Observe that more than one language
@@ -120,6 +120,13 @@ null>, "variation": <key or null> }`.
 A second evaluation for the same actor, flag and session does not log again, also when its
 variation is different. The experiment analysis finds an actor with two variations from the
 exposure data of each session.
+
+### 2.1 The exposure event
+
+An exposure goes out as an event record (section 8) with the name `feature_flag.evaluation` and
+the properties `feature_flag.key` (the flag) and `feature_flag.result.variant` (the variation).
+These are the names of the OTel semantic conventions for feature flags. The unit of an
+experiment (section 10) is `user.id`, else `benchdog.anonymous_id`.
 
 shortcut: `seen` is in memory and has no size limit. An SDK MAY forget keys to limit memory. Then
 it logs a key again, and the ingest removes the copy with the same key. Upgrade to a bounded set
@@ -569,5 +576,48 @@ Each core MUST pass every file in `vectors/observe/`:
 - `consent-mode.json`: `initial` has modes, GPC and the result of `initialConsent`; `cases` has
   states and the result of `consentMode` (sections 3.3 and 3.4).
 
+The files in `vectors/stats/` are for section 10. Only the TypeScript server runs them.
+
 The hashes in `redact.json` and `fingerprint.json` come from Python's `hmac` and `hashlib`
 modules in `tools/observe-vectors.py`, not from a Benchdog core.
+
+## 10. Experiment statistics
+
+An experiment is a variant flag, a primary metric, guardrail metrics and a minimum effect. The
+server computes the results in TypeScript only (`@benchdog-ts/stats`). The SDKs only log the
+exposures (section 2) and the events. `tools/stats-vectors.py` writes the vectors in
+`vectors/stats/` with Python's `math` module. A result matches when the absolute difference is
+at most `1e-9` times `max(1, |expected|)`.
+
+### 10.1 mSPRT
+
+The test is the mixture sequential probability ratio test, for the difference of two means, with
+a normal mixture of variance `tau2` over the effect. Its p-value and its interval are valid at
+each look, so a team can look at the results each day.
+
+For the control and the treatment: `n` values, the mean `m` and the sample variance `s2` (with
+`n - 1`). Then:
+
+- `effect = m_treatment - m_control`
+- `variance = s2_treatment / n_treatment + s2_control / n_control`
+- `lambda = sqrt(variance / (variance + tau2)) * exp(tau2 * effect^2 / (2 * variance * (variance + tau2)))`
+- `p = min(1, 1 / lambda)`
+- the interval at level `1 - alpha` is `effect ± sqrt(variance * (variance + tau2) / tau2 * (ln((variance + tau2) / variance) - 2 * ln(alpha)))`
+
+The result is significant when `p < alpha`. The server uses `tau2 = minimumEffect^2`, so the test
+has most power near the minimum effect that the team cares about.
+
+shortcut: the server gives the p-value of the current look, not the running minimum of all
+looks. Thus a p-value can go up after it went down. Upgrade with a stored history of looks.
+
+### 10.2 CUPED
+
+CUPED makes the variance smaller with a value of the same metric from before the exposure (`x`).
+For all units of all arms together: `theta = cov(x, y) / var(x)` (sums of products, no `n`), and
+each value becomes `y - theta * (x - mean(x))`. When `x` has no variance, `theta` is `0`.
+
+### 10.3 Sample ratio mismatch
+
+`srm(counts, weights)` is Pearson's chi-square test of the exposure counts against the planned
+weights, with `k - 1` degrees of freedom. A `p` below `0.001` is a mismatch: the results are not
+safe to read, because the assignment or the logging is broken.

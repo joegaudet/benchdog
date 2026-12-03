@@ -91,6 +91,8 @@ export interface ObserveStore {
   trace(environment: string, traceId: string): Promise<SpanRecord[]>
   /** Log records (not events), newest first. */
   logs(environment: string, query: LogQuery): Promise<LogRecord[]>
+  /** The units of an experiment: each one exposed to the flag in the range, sorted by unit. */
+  experimentUnits(environment: string, query: ExperimentQuery): Promise<ExperimentUnit[]>
 }
 
 /** One consent choice, as the consent log keeps it (OBSERVE.md section 3). */
@@ -132,4 +134,58 @@ export interface PrivacyStore {
   exportSubject(environment: string, subject: string): Promise<SubjectExport>
   /** Deletes the events, logs, spans, aliases and consent entries of the subject and its ids. */
   deleteSubject(environment: string, subject: string): Promise<void>
+}
+
+/** A metric of an experiment (OBSERVE.md section 10): an aggregate of one event for each unit. */
+export interface Metric {
+  id: string
+  /** The event name. */
+  event: string
+  /** `count` of events, `sum` of a number property, or `conversion` (1 when there is an event). */
+  aggregate: 'count' | 'sum' | 'conversion'
+  /** The property for `sum`. */
+  property?: string
+  /** The days after the exposure that count. The same days before it give the CUPED covariate. */
+  windowDays: number
+  /** The good direction of the metric. */
+  direction: 'increase' | 'decrease'
+}
+
+/** An experiment: a variant flag, a primary metric, guardrail metrics and a minimum effect. */
+export interface Experiment {
+  key: string
+  flag: string
+  /** The control variation. */
+  control: string
+  /** The variations that the experiment compares with the control. */
+  treatments: string[]
+  /** The planned share of each variation, for the sample ratio check. Default: equal. */
+  weights?: Record<string, number>
+  primary: Metric
+  guardrails: Metric[]
+  /** The smallest absolute effect on the primary metric that matters. */
+  minimumEffect: number
+  /** Default 0.05. */
+  alpha?: number
+  status: 'draft' | 'running' | 'stopped'
+  startedAt?: string
+  /** Why the experiment stopped, for example a guardrail. */
+  stoppedReason?: string
+}
+
+/** The query of {@link ObserveStore.experimentUnits}. */
+export interface ExperimentQuery extends TimeRange {
+  flag: string
+  metric: Metric
+}
+
+/**
+ * One unit (an actor id, else an anonymous id) of an experiment: its first variation, and the
+ * metric after the exposure (`value`) and before it (`pre`).
+ */
+export interface ExperimentUnit {
+  unit: string
+  variant: string
+  value: number
+  pre: number
 }

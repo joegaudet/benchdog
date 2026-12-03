@@ -16,6 +16,8 @@ import type {
   AliasEntry,
   ConsentEntry,
   SubjectExport,
+  ExperimentQuery,
+  ExperimentUnit,
   RejectCount,
   SpanRecord,
   TimeRange,
@@ -423,6 +425,59 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore {
       params,
     )
   }
+
+  async experimentUnits(environment: string, query: ExperimentQuery): Promise<ExperimentUnit[]> {
+    const { metric } = query
+    const unit = `if(ActorId != '', ActorId, AnonymousId)`
+    const amount =
+      metric.aggregate === 'sum' ? `toFloat64OrZero(m.LogAttributes[{property:String}])` : '1'
+    const post = `m.Timestamp >= e.t AND m.Timestamp < e.t + toIntervalDay({days:UInt32})`
+    const before = `m.Timestamp >= e.t - toIntervalDay({days:UInt32}) AND m.Timestamp < e.t`
+    const wrap = (sum: string) =>
+      metric.aggregate === 'conversion' ? `toFloat64(${sum} > 0)` : sum
+    const rows = await this.client.query<{
+      unit: string
+      variant: string
+      value: number
+      pre: number
+    }>(
+      `WITH e AS (
+         SELECT ${unit} AS unit,
+                argMin(LogAttributes['feature_flag.result.variant'], Timestamp) AS variant,
+                min(Timestamp) AS t
+         FROM ${this.db}.bd_events
+         WHERE Environment = {env:String} AND EventName = 'feature_flag.evaluation'
+           AND LogAttributes['feature_flag.key'] = {flag:String} AND ${unit} != ''
+           AND Timestamp < fromUnixTimestamp64Nano({to:Int64})
+         GROUP BY unit
+         HAVING t >= fromUnixTimestamp64Nano({from:Int64})
+       ),
+       m AS (
+         SELECT ${unit} AS unit, Timestamp, LogAttributes FROM ${this.db}.bd_events
+         WHERE Environment = {env:String} AND EventName = {event:String}
+       )
+       SELECT e.unit AS unit, any(e.variant) AS variant,
+              ${wrap(`sumIf(${amount}, ${post})`)} AS value,
+              ${wrap(`sumIf(${amount}, ${before})`)} AS pre
+       FROM e LEFT JOIN m ON m.unit = e.unit
+       GROUP BY e.unit
+       ORDER BY e.unit`,
+      {
+        env: environment,
+        flag: query.flag,
+        event: metric.event,
+        days: metric.windowDays,
+        ...rangeParams(query),
+        ...(metric.aggregate === 'sum' ? { property: metric.property ?? '' } : {}),
+      },
+    )
+    return rows.map(r => ({
+      unit: r.unit,
+      variant: r.variant,
+      value: Number(r.value),
+      pre: Number(r.pre),
+    }))
+  }
 }
 
 /**
@@ -442,8 +497,11 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
       `SELECT Kind, Value FROM ${this.client.database}.bd_config FINAL WHERE Environment = {env:String}`,
       { env: environment },
     )
-    const config: ObserveConfig = { rules: {}, events: null }
+    const config: ObserveConfig = { rules: {}, events: null, experiments: [] }
     for (const row of rows) {
+      if (row.Kind === 'experiments') {
+        config.experiments = JSON.parse(row.Value) as ObserveConfig['experiments']
+      }
       if (row.Kind === 'rules') config.rules = JSON.parse(row.Value) as ObserveConfig['rules']
       if (row.Kind === 'events') config.events = JSON.parse(row.Value) as ObserveConfig['events']
     }
@@ -468,13 +526,15 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
       { Environment: environment, Seq: entry.seq, Entry: JSON.stringify(entry) },
     ])
     if (change.kind !== 'subjectDeleted') {
+      const kind = change.kind === 'experiment' ? 'experiments' : change.kind
+      const value =
+        change.kind === 'rules'
+          ? next.rules
+          : change.kind === 'events'
+            ? next.events
+            : next.experiments
       await this.client.insert('bd_config', [
-        {
-          Environment: environment,
-          Kind: change.kind,
-          Value: JSON.stringify(change.kind === 'rules' ? next.rules : next.events),
-          Version: entry.seq,
-        },
+        { Environment: environment, Kind: kind, Value: JSON.stringify(value), Version: entry.seq },
       ])
     }
     return entry

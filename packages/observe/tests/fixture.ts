@@ -22,6 +22,24 @@ export function contractData(run: string, base: number) {
     ],
   })
 
+  const exposure = (ms: number, unit: string, variant: string, key = 'user.id') => ({
+    timeUnixNano: ns(ms),
+    eventName: 'feature_flag.evaluation',
+    attributes: [
+      { key, value: { stringValue: unit } },
+      { key: 'feature_flag.key', value: { stringValue: 'checkout' } },
+      { key: 'feature_flag.result.variant', value: { stringValue: variant } },
+    ],
+  })
+  const purchase = (ms: number, unit: string, total: number, key = 'user.id') => ({
+    timeUnixNano: ns(ms),
+    eventName: 'purchase',
+    attributes: [
+      { key, value: { stringValue: unit } },
+      { key: 'total', value: { doubleValue: total } },
+    ],
+  })
+
   // The Collector sets `benchdog.reject` on an event that fails the events file.
   const reject = (ms: number, name: string, reason: string) => ({
     timeUnixNano: ns(ms),
@@ -58,6 +76,28 @@ export function contractData(run: string, base: number) {
                 severityNumber: 13,
                 body: { stringValue: 'Slow payment provider' },
               },
+            ],
+          },
+        ],
+      },
+      {
+        // The experiment `checkout`: exposures and purchases. `ms` is from 10:00.
+        resource: resource('experiment'),
+        scopeLogs: [
+          {
+            logRecords: [
+              exposure(0, 'user:a', 'control'),
+              exposure(600_000, 'user:a', 'treatment'),
+              exposure(60_000, 'user:b', 'treatment'),
+              exposure(120_000, 'anon-c', 'treatment', 'benchdog.anonymous_id'),
+              exposure(180_000, 'user:d', 'control'),
+              { ...exposure(0, 'user:e', 'on'), attributes: [] },
+              purchase(300_000, 'user:a', 10),
+              purchase(-3_600_000, 'user:a', 5),
+              purchase(360_000, 'user:b', 20),
+              purchase(420_000, 'user:b', 30),
+              purchase(480_000, 'anon-c', 7, 'benchdog.anonymous_id'),
+              purchase(2 * 86_400_000, 'user:d', 99),
             ],
           },
         ],

@@ -20,6 +20,9 @@
       "path": "./packages/observe"
     },
     {
+      "path": "./packages/stats"
+    },
+    {
       "path": "./packages/express"
     },
     {

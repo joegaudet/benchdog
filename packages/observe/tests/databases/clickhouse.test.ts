@@ -105,8 +105,8 @@ describe('migrate', () => {
 
   it('keeps the Observe config of each environment, with an audit log', async () => {
     await schema.configRoundTrip().should.eql({
-      production: { rules: { unmask: ['#b'] }, events: { events: { e: {} } } },
-      development: { rules: {}, events: null },
+      production: { rules: { unmask: ['#b'] }, events: { events: { e: {} } }, experiments: [] },
+      development: { rules: {}, events: null, experiments: [] },
       audit: [
         '1 observe.rules {"unmask":["#a"]}',
         '2 observe.rules {"unmask":["#b"]}',

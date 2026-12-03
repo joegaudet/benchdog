@@ -235,4 +235,69 @@ module('Acceptance | Observe', function (hooks) {
     await page().textOf('deleted').should.equal('The data of user:7 is deleted.')
     await StoredHarness.of(backend()).audit().should.eql(['observe.subject.delete Request 12'])
   })
+
+  test('creates an experiment with the metric builder, and shows its results', async function () {
+    await backend().seed('development', {
+      key: 'checkout-button',
+      type: 'string',
+      enabled: true,
+      offVariation: 'control',
+      onVariation: 'control',
+      variations: [
+        { key: 'control', value: 'gray' },
+        { key: 'blue', value: 'blue' },
+      ],
+    })
+    const exposed = (unit: string, variant: string) => ({
+      timeUnixNano: now(),
+      eventName: 'feature_flag.evaluation',
+      attributes: [
+        { key: 'user.id', value: { stringValue: unit } },
+        { key: 'feature_flag.key', value: { stringValue: 'checkout-button' } },
+        { key: 'feature_flag.result.variant', value: { stringValue: variant } },
+      ],
+    })
+    backend().observe.ingestLogs({
+      resourceLogs: [
+        {
+          resource,
+          scopeLogs: [
+            {
+              logRecords: ['u1', 'u2', 'u3']
+                .map(u => exposed(u, 'control'))
+                .concat(['u4', 'u5'].map(u => exposed(u, 'blue'))),
+            },
+          ],
+        },
+      ],
+    })
+
+    await visit('/experiments/new')
+    await page().fill('Key', 'blue-button')
+    await page().fill('Flag', 'checkout-button')
+    await page().fill('Control variation', 'control')
+    await page().fill('Treatment variations', 'blue')
+    await page().fill('Minimum effect', '0.02')
+    const metrics = page().metrics()
+    await metrics.set(1, { id: 'checkout', event: 'checkout.completed' })
+    await metrics.addGuardrail()
+    await metrics.set(2, { id: 'errors', event: '', aggregate: 'count' })
+    await page().fill('Reason', 'Test the blue button')
+    await page().submit('Create experiment')
+    await page().fieldErrors().should.eql(['Metric errors: type the event name.'])
+
+    await metrics.set(2, { event: 'error.shown' })
+    // A draft has no start, so the results use the last 30 days, with the exposures above.
+    await page().check('Start now', false)
+    await page().submit('Create experiment')
+    await page().heading().should.equal('blue-button')
+    await page().results().units().should.equal('Units: blue: 2, control: 3')
+    await page()
+      .results()
+      .rows()
+      .should.eql([
+        'Primary checkout blue 0.00 0.00 0.00 0.00 to 0.00 1.000 No clear effect',
+        'Guardrail errors blue 0.00 0.00 0.00 0.00 to 0.00 1.000 No clear effect',
+      ])
+  })
 })

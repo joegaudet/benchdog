@@ -4,7 +4,7 @@ import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { describe, it } from 'vitest'
 
-import { createTracker, otlpHttpSender } from '../src/index.js'
+import { createExposureLogger, createTracker, otlpHttpSender } from '../src/index.js'
 import type {
   EventRecord,
   EventsFile,
@@ -163,5 +163,60 @@ describe('otlpHttpSender', () => {
           },
         },
       ])
+  })
+})
+
+/** An exposure logger with a tracker that keeps the records, as a harness. */
+class ExposureHarness extends ComponentHarness {
+  static create(actor: string | null = 'user:1'): ExposureHarness {
+    const harness = new ExposureHarness({ driver: 'none' })
+    const identity = () => ({ actor, anonymousId: null, session: 's-1' })
+    const tracker = createTracker({
+      send: r => void harness.sent.push(r),
+      clock: () => 0,
+      identity,
+    })
+    harness.expose = createExposureLogger({ tracker, identity })
+    return harness
+  }
+
+  sent: EventRecord[] = []
+  expose!: (flag: string, variation: string | null) => void
+
+  /** Logs each evaluation, and gives each sent record as `<event> <flag> <variant> <actor>`. */
+  async log(evaluations: [string, string | null][]): Promise<string[]> {
+    for (const [flag, variation] of evaluations) this.expose(flag, variation)
+    await Promise.resolve()
+    return this.sent.map(r => {
+      const a = Object.fromEntries(r.attributes.map(x => [x.key, Object.values(x.value)[0]]))
+      return `${r.eventName} ${String(a['feature_flag.key'])} ${String(a['feature_flag.result.variant'])} ${String(a['user.id'])}`
+    })
+  }
+}
+Harness({ host: testId('benchdog-exposure') as Selector })(
+  ExposureHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
+  undefined as never,
+)
+
+describe('createExposureLogger (OBSERVE.md section 2)', () => {
+  it('logs one exposure for each actor, flag and session', async () => {
+    await ExposureHarness.create()
+      .log([
+        ['checkout', 'blue'],
+        ['checkout', 'blue'],
+        ['checkout', 'green'],
+        ['search', 'on'],
+        ['search', null],
+      ])
+      .should.eql([
+        'feature_flag.evaluation checkout blue user:1',
+        'feature_flag.evaluation search on user:1',
+      ])
+  })
+
+  it('uses the anonymous id when there is no actor, and logs nothing with no id', async () => {
+    await ExposureHarness.create(null)
+      .log([['checkout', 'blue']])
+      .should.eql([])
   })
 })
