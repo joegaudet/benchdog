@@ -1,5 +1,6 @@
 import { PageNav } from 'kolay/components'
 import { title } from '../titles.ts'
+import WorkbenchFooter from '../components/workbench-footer.gts'
 
 const LOGO = `${import.meta.env.BASE_URL}logo.svg`
 const SITE = 'https://joegaudet.com/benchdog/'
@@ -7,7 +8,7 @@ const SITE = 'https://joegaudet.com/benchdog/'
 /** On phones the contents start collapsed, so the page is not pushed below the fold. */
 const WIDE = typeof matchMedia === 'function' && matchMedia('(min-width: 861px)').matches
 
-/** The guide's chrome: header, contents and footer. */
+/** The guide's chrome: header, contents and the shared Ember Workbench footer. */
 <template>
   <header class="guide-header">
     <a class="guide-brand" href={{SITE}}>
@@ -40,27 +41,5 @@ const WIDE = typeof matchMedia === 'function' && matchMedia('(min-width: 861px)'
     </main>
   </div>
 
-  <footer class="guide-footer">
-    <p>
-      Benchdog is part of
-      <a href="https://joegaudet.com/ember-workbench/">Ember Workbench</a>. MIT licence.
-    </p>
-    <p>
-      More open source from
-      <a href="https://joegaudet.com/">Joe Gaudet</a>:
-      <a href="https://joegaudet.com/harnessed/">harnessed</a>
-      ·
-      <a href="https://joegaudet.com/ember-formwright/">Formwright</a>
-      ·
-      <a href="https://joegaudet.com/real-enums/">real-enums</a>
-      ·
-      <a href="https://joegaudet.com/ember-joinery/">Joinery</a>
-      ·
-      <a href="https://joegaudet.com/ember-marquetry/">Marquetry</a>
-      ·
-      <a href="https://joegaudet.com/switchyard/">switchyard</a>
-      ·
-      <a href={{SITE}} aria-current="page">Benchdog</a>
-    </p>
-  </footer>
+  <WorkbenchFooter />
 </template>
