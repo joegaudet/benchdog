@@ -5,7 +5,8 @@ Status: accepted (2026-12-03)
 ## Context
 
 The plan expected a cloud session with no access to the owner's machine. The A0 to A13 work
-started on the owner's machine, with Docker.
+started on the owner's machine, with Docker. That session could not push to the repo (see
+"Changes to the plan" in `AUTHZ_PLAN.md`).
 
 ## Decision
 

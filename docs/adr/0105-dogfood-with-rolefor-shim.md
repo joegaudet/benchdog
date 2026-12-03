@@ -13,7 +13,7 @@ The dashboard permissions are `flag.read`, `flag.write`, `flag.kill`, `flag.prom
 `approval.approve`, `audit.read`, `segment.write`, `authz.role.write`, `authz.grant.write` and
 `authz.user.manage`. The four roles become built-in roles with these permissions. When a host
 gives `roleFor`, a shim turns its answer into a grant for the environment. The admin API
-contract tests (41 in `packages/api-tests` on 2026-12-03, not 23 as the plan said) must pass with
+contract tests (38 in `packages/api-tests` on 2026-12-03, not 23 as the plan said) must pass with
 no change.
 
 ## Consequences

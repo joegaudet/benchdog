@@ -413,8 +413,10 @@ so all context must be in the repo.
 ## Changes to the plan
 
 - A0 (2026-12-03): the work ran on Joe's machine, not in a cloud session. Docker was there, so
-  the container tests ran in the session. Pushes used the `joegaudet` login of this machine.
-- A0: the admin API contract suite has 41 tests, not 23. The A8 rule stays: all of them pass
-  with no change.
+  the container tests ran in the session. The session could not push: the active GitHub
+  account (`joegaudet-casefleet`) has no write access to `joegaudet/benchdog`, and the session
+  did not get permission to use the `joegaudet` token. The phase branches stayed local.
+- A0: the admin API contract suite has 38 tests, not 23 (a run against the two Ruby hosts gives
+  76). The A8 rule stays: all of them pass with no change.
 - A0: Authz has its own spec version, `spec/AUTHZ_VERSION` (ADR 0102). The flag `spec/VERSION`
   does not change.
