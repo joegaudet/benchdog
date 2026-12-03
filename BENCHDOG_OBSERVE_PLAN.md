@@ -395,6 +395,26 @@ Done in `feature/joe/observe-23-experiments` (2026-12-03):
 - `@benchdog-ts/rum` within the 15 kB budget: errors, vitals, fetch and XHR, interaction spans,
   breadcrumbs, the origin allowlist, and the pre-consent mode.
 
+Done in `feature/joe/observe-24-rum` (2026-12-03):
+
+- `@benchdog-ts/rum` (new package): `createRum` with page views, errors (the fingerprint, the
+  stack, the last 30 breadcrumbs, redacted), web vitals (LCP, CLS, INP, sent when the page
+  hides), fetch and XHR spans, interaction spans, breadcrumbs, and `track()` through the core
+  tracker. Its own small OTLP JSON encoder, batches (every 5 seconds, and `sendBeacon` when the
+  page hides), and consent: `drop`, `anonymous` (no ids) or `full` for each kind of record.
+- The interaction span: a click or a submit is the root. Its name is the Harnessed selector
+  (`click [data-test-save]`), else the tag and the `aria-label`, never the text. A submit right
+  after a click is the same interaction. Fetches and XHRs in the next second are children.
+  `traceparent` goes to the page origin and the `propagate` allowlist only.
+- Budget: 6.7 kB gzip with its dependencies (core and client). `tests/size.test.ts` bundles
+  `createRum` with esbuild, minified, and fails above 15 kB. This test is the size check in CI
+  (the unit job), in place of the `size-limit` tool: it needs no new tool.
+- `createExposureLogger` keeps at most `maxKeys` keys (default 1000) and forgets the oldest
+  first (closes the Phase 19 item "a size limit for the exposure seen set").
+- shortcut: vitals are LCP, CLS (a sum, not the session windows) and INP (the longest event).
+  Upgrade to the `web-vitals` rules if the numbers differ from Chrome's.
+- shortcut: no retry when a batch fails. Upgrade with an offline queue if users ask.
+
 ### Phase 25: Front-end tracing
 
 - Ember: route transition spans, Switchyard breadcrumbs, flag-check attributes.

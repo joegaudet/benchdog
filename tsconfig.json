@@ -23,6 +23,9 @@
       "path": "./packages/observe"
     },
     {
+      "path": "./packages/rum"
+    },
+    {
       "path": "./packages/express"
     },
     {

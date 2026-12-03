@@ -168,7 +168,7 @@ describe('otlpHttpSender', () => {
 
 /** An exposure logger with a tracker that keeps the records, as a harness. */
 class ExposureHarness extends ComponentHarness {
-  static create(actor: string | null = 'user:1'): ExposureHarness {
+  static create(actor: string | null = 'user:1', maxKeys?: number): ExposureHarness {
     const harness = new ExposureHarness({ driver: 'none' })
     const identity = () => ({ actor, anonymousId: null, session: 's-1' })
     const tracker = createTracker({
@@ -176,7 +176,7 @@ class ExposureHarness extends ComponentHarness {
       clock: () => 0,
       identity,
     })
-    harness.expose = createExposureLogger({ tracker, identity })
+    harness.expose = createExposureLogger({ tracker, identity, ...(maxKeys ? { maxKeys } : {}) })
     return harness
   }
 
@@ -211,6 +211,23 @@ describe('createExposureLogger (OBSERVE.md section 2)', () => {
       .should.eql([
         'feature_flag.evaluation checkout blue user:1',
         'feature_flag.evaluation search on user:1',
+      ])
+  })
+
+  it('keeps at most maxKeys keys, and forgets the oldest first', async () => {
+    await ExposureHarness.create('user:1', 2)
+      .log([
+        ['a', 'on'],
+        ['b', 'on'],
+        ['a', 'on'],
+        ['c', 'on'],
+        ['a', 'on'],
+      ])
+      .should.eql([
+        'feature_flag.evaluation a on user:1',
+        'feature_flag.evaluation b on user:1',
+        'feature_flag.evaluation c on user:1',
+        'feature_flag.evaluation a on user:1',
       ])
   })
 

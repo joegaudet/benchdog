@@ -114,7 +114,7 @@ export interface Exposure {
 
 /**
  * Is this the first exposure for its actor, flag and session? It adds the key to `seen`.
- * shortcut: `seen` has no size limit, upgrade to a bounded set in the RUM core (Phase 24).
+ * `seen` has no size limit here. `createExposureLogger` keeps at most `maxKeys` keys.
  */
 export function shouldExpose(seen: Set<string>, evaluation: Exposure): boolean {
   const { actor, flag, session, variation } = evaluation
