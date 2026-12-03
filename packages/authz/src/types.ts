@@ -1,3 +1,5 @@
+import type { AuthzAuditEntry } from './audit.js'
+
 /** A JSON value. */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
@@ -106,12 +108,35 @@ export interface PolicyEngine {
   plan(principal: Principal, action: string, kind: string, context?: Context): Promise<QueryPlan>
 }
 
+/** Who made a change to the authz store (SPEC 11.10). */
+export interface StoreAuditInput {
+  actor: { id: string; name?: string }
+  source: 'dashboard' | 'api' | 'cli' | 'code' | 'worker' | 'external'
+  reason?: string
+}
+
 /** Where the dashboard grants live. */
 export interface GrantStore {
   grantsFor(subject: string): Promise<Grant[]>
-  grant(grant: Grant): Promise<void>
-  revoke(grant: Grant): Promise<void>
+  /** Adds a grant. A grant that the store has already gives no change and no audit entry. */
+  grant(grant: Grant, audit?: StoreAuditInput): Promise<void>
+  revoke(grant: Grant, audit?: StoreAuditInput): Promise<void>
   list(): Promise<Grant[]>
+}
+
+/** A role that the dashboard adds (SPEC 11.10). */
+export interface RoleDefinition {
+  permissions: string[]
+  description?: string
+}
+
+/** A grant store that also keeps roles and the authz audit chain (SPEC 11.10). */
+export interface AuthzStore extends GrantStore {
+  roles(): Promise<Record<string, RoleDefinition>>
+  putRole(name: string, role: RoleDefinition, audit?: StoreAuditInput): Promise<void>
+  deleteRole(name: string, audit?: StoreAuditInput): Promise<void>
+  /** The authz audit entries, oldest first. */
+  auditLog(): Promise<AuthzAuditEntry[]>
 }
 
 /** Makes a principal from the host's signed-in user or a bearer token (ADR 0103). */

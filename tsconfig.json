@@ -20,6 +20,12 @@
       "path": "./packages/authz-openfga"
     },
     {
+      "path": "./packages/authz-prisma"
+    },
+    {
+      "path": "./packages/authz-drizzle"
+    },
+    {
       "path": "./packages/identity-oidc"
     },
     {
