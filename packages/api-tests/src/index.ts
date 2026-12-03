@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+export { OBSERVE_FIXTURE, ObserveApiHarness, observeApiContract } from './observe.js'
+
 /**
  * The fixture that a host MUST set up for the contract:
  *

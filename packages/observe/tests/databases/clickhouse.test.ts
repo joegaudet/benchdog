@@ -1,0 +1,127 @@
+import '@harnessed-ts/should/register'
+
+import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { afterAll, describe, it } from 'vitest'
+
+import { ClickHouseClient, ClickHouseObserveStore, migrate } from '../../src/index.js'
+import type { Retention } from '../../src/index.js'
+import { observeStoreContract } from '../contract.js'
+
+const url = process.env.BENCHDOG_TEST_CLICKHOUSE_URL
+const otlp = process.env.BENCHDOG_TEST_OTLP_URL
+if (!url || !otlp) {
+  throw new Error(
+    'Set BENCHDOG_TEST_CLICKHOUSE_URL and BENCHDOG_TEST_OTLP_URL to run these tests (CONTRIBUTING.md, "Observe").',
+  )
+}
+
+/** The schema in one ClickHouse database, as a harness. */
+class ClickHouseSchemaHarness extends ComponentHarness {
+  static create(database: string): ClickHouseSchemaHarness {
+    const harness = new ClickHouseSchemaHarness({ driver: 'none' })
+    harness.client = new ClickHouseClient({ url: url!, database })
+    return harness
+  }
+
+  client!: ClickHouseClient
+
+  async migrate(retention?: Retention): Promise<string> {
+    await migrate(this.client, retention)
+    return 'ok'
+  }
+
+  async tables(): Promise<string[]> {
+    const rows = await this.client.query<{ name: string }>(
+      'SELECT name FROM system.tables WHERE database = {db:String} ORDER BY name',
+      { db: this.client.database },
+    )
+    return rows.map(r => r.name)
+  }
+
+  /** The TTL clause of a table. */
+  async ttl(table: string): Promise<string> {
+    const [row] = await this.client.query<{ statement: string }>(
+      `SHOW CREATE TABLE ${this.client.database}.${table}`,
+    )
+    return /TTL (.*)\n/.exec(row?.statement ?? '')?.[1] ?? ''
+  }
+
+  async drop(): Promise<void> {
+    await this.client.exec(`DROP DATABASE IF EXISTS ${this.client.database}`)
+  }
+}
+Harness({ host: testId('benchdog-clickhouse-schema') as Selector })(
+  ClickHouseSchemaHarness as abstract new (
+    env: EnvConfig,
+    parentScope?: readonly Selector[],
+  ) => unknown,
+  undefined as never,
+)
+
+describe('migrate', () => {
+  const schema = ClickHouseSchemaHarness.create(`bd_migrate_${Date.now().toString(36)}`)
+  afterAll(() => schema.drop())
+
+  it('creates the tables, and can run again', async () => {
+    await schema.migrate().should.equal('ok')
+    await schema.migrate().should.equal('ok')
+    await schema
+      .tables()
+      .should.eql([
+        'bd_events',
+        'otel_logs',
+        'otel_traces',
+        'otel_traces_trace_id_ts',
+        'otel_traces_trace_id_ts_mv',
+      ])
+  })
+
+  it('has the default TTL of each table, and changes it', async () => {
+    await schema.ttl('otel_traces').should.equal('toDateTime(Timestamp) + toIntervalDay(14)')
+    await schema.ttl('bd_events').should.equal('toDateTime(Timestamp) + toIntervalDay(395)')
+    await schema.migrate({ tracesDays: 7, eventsDays: 30 }).should.equal('ok')
+    await schema.ttl('otel_traces').should.equal('toDateTime(Timestamp) + toIntervalDay(7)')
+    await schema.ttl('otel_traces_trace_id_ts').should.equal('toDateTime(Start) + toIntervalDay(7)')
+    await schema.ttl('otel_logs').should.equal('toDateTime(Timestamp) + toIntervalDay(14)')
+    await schema.ttl('bd_events').should.equal('toDateTime(Timestamp) + toIntervalDay(30)')
+  })
+})
+
+// The data goes through the Collector of collector/docker-compose.yml, so this also checks that
+// the stock exporter writes the Benchdog schema.
+observeStoreContract('ClickHouseObserveStore, through the Collector', async () => {
+  const store = new ClickHouseObserveStore({ url, database: 'benchdog' })
+  const post = async (path: string, body: unknown) => {
+    const response = await fetch(`${otlp}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error(`OTLP ${path}: ${response.status} ${await response.text()}`)
+  }
+  return {
+    store,
+    async ingest({ logs, traces }) {
+      await post('/v1/logs', logs)
+      await post('/v1/traces', traces)
+      const environment = logs.resourceLogs[0]!.resource!.attributes!.find(
+        a => a.key === 'deployment.environment.name',
+      )!.value!.stringValue!
+      // The exporter flushes in 5 seconds. Tail sampling decides a trace after 10 seconds.
+      const traceId = traces.resourceSpans[0]!.scopeSpans![0]!.spans![0]!.traceId
+      for (let i = 0; i < 120; i++) {
+        const day = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000)
+        const range = { from: day.toISOString(), to: new Date(+day + 86_400_000).toISOString() }
+        const [spans, logRows, events] = await Promise.all([
+          store.trace(environment, traceId),
+          store.logs(environment, { ...range, limit: 10 }),
+          store.eventCounts(environment, { ...range, interval: 'day' }),
+        ])
+        if (spans.length === 2 && logRows.length === 2 && events.length === 2) return
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+      throw new Error('The Collector did not write the data in 60 seconds')
+    },
+  }
+})

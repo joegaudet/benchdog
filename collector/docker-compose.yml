@@ -1,0 +1,55 @@
+# Benchdog Observe for self-host: ClickHouse, the Benchdog schema and the OTel Collector.
+#
+#   docker compose -f collector/docker-compose.yml up -d --wait
+#
+# Send OTLP to http://localhost:4318 (HTTP) or localhost:4317 (gRPC). Give the host app's admin
+# API a ClickHouseObserveStore on http://benchdog:benchdog@localhost:8123 (see the guide).
+# Change the password for production. The Collector config is otelcol.yaml: write it again with
+# `benchdog collector-config` when the redaction rules change, and restart the Collector.
+name: benchdog-observe
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.41.14
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-benchdog}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-benchdog}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: '1'
+    ports: ['8123:8123', '9000:9000']
+    volumes: ['clickhouse-data:/var/lib/clickhouse']
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8123/ping']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  # Applies the Benchdog schema. Each statement is idempotent, so it runs on each start.
+  schema:
+    image: clickhouse/clickhouse-server:26.8.41.14
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    volumes: ['../packages/observe/schema:/schema:ro']
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-benchdog}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-benchdog}
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        for f in /schema/*.sql; do
+        sed 's/{db}/benchdog/g' "$$f" | clickhouse-client --host clickhouse
+        --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" --multiquery || exit 1;
+        done
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    depends_on:
+      schema: { condition: service_completed_successfully }
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-benchdog}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-benchdog}
+    command: ['--config=/etc/otelcol-contrib/benchdog.yaml']
+    volumes: ['./otelcol.yaml:/etc/otelcol-contrib/benchdog.yaml:ro']
+    ports: ['4317:4317', '4318:4318']
+
+volumes:
+  clickhouse-data:

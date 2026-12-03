@@ -219,6 +219,46 @@ passed.
 - ClickHouse schema and TTLs. `docker compose` for self-host.
 - Query routes in `admin-api`, with roles. A contract suite in `api-tests` for the new routes.
 
+Done in `feature/joe/observe-20-ingest` (2026-12-03):
+
+- Schema check (SigNoz and HyperDX, from `BENCHDOG_OBSERVE_RESEARCH.md`): SigNoz uses its own
+  exporters and snake_case tables, so the contrib exporter cannot write them. ClickStack
+  (HyperDX) keeps the contrib column set, sets `create_schema: false` and owns its DDL. Benchdog
+  does the same: `packages/observe/schema/001_otel.sql` has the contrib v0.165.0 columns of
+  `otel_traces`, `otel_traces_trace_id_ts` (and its MV) and `otel_logs`, plus `bd_events` (logs
+  columns, 13 months). Benchdog adds MATERIALIZED columns (`Environment`, `ActorId`,
+  `AnonymousId`, `SessionId`), the `EventName` index that the 26.8 auto DDL leaves out, and a TTL
+  for each table. Bloom filter indexes, not text indexes. The other `bd_*` tables come with the
+  phase that needs them.
+- The tenant is the environment: the resource attribute `deployment.environment.name`. This
+  closes the open point "ProjectId" of the research. One Benchdog install is one project.
+- Pins re-checked on the start day: `otel/opentelemetry-collector-contrib:0.165.0` and
+  `clickhouse/clickhouse-server:26.8.41.14`.
+- `@benchdog-ts/observe` (new package): `ClickHouseObserveStore` (HTTP interface, no
+  dependencies, bound parameters), `MemoryObserveStore` (takes OTLP JSON), `migrate()` with
+  retention, `collectorConfig()` and `collectorYaml()`. `collector/docker-compose.yml` runs
+  ClickHouse, the schema and the Collector. `benchdog collector-config` prints the config.
+- Query routes in `admin-api`: `GET /observe/events`, `GET /observe/traces/{traceId}`,
+  `GET /observe/logs`, with the viewer role of the environment. `GET /capabilities` has
+  `observe`. They are in `spec/openapi.yaml` (tag `observe`). `observeApiContract` in
+  `api-tests` runs on the Express host. shortcut: the Rails and Django hosts do not serve the
+  query routes (they give 404, which the spec permits). Upgrade when a Ruby or Python Observe
+  store exists.
+- Decision change (Phase 19): the Collector `hmac-sha256` needs a key of 32 bytes or more. The
+  compiler refuses a hash rule with a shorter salt. The SDK rules and the vectors do not change.
+  The rule store (Phase 21) makes salts of 32 bytes.
+- The Collector cannot do all of section 4 of `spec/OBSERVE.md`: RE2 has no lookaround (the
+  compiler removes it, so the Collector redacts more, never less), `card` has no Luhn check, a
+  value `drop` masks, and the Collector hashes first and masks second. The `transform` processor
+  flattens nested attributes first, so key rules find nested keys and ClickHouse gets flat keys.
+  `tests/databases/redaction.test.ts` runs all `redact.json` vectors in a real Collector: an
+  exact case gives the SDK result, and each other case keeps no value that the SDK removes.
+- CI: the job `observe` starts `collector/docker-compose.yml` and runs `pnpm test:observe`.
+- shortcut: no `SampleRate` column yet. Upgrade with the dashboard counts (Phase 23 or 28).
+- shortcut: the compose file has no Benchdog server, because there is no server package. The
+  host app mounts the admin API with a `ClickHouseObserveStore`. Upgrade when the server ships.
+- The guide pages for Phases 20 to 30 come in Phase 31.
+
 ### Phase 21: Typed events
 
 - `benchdog.events.json` (JSON Schema) in the app repo. `benchdog events codegen` writes TS

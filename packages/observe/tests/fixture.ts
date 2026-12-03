@@ -1,0 +1,112 @@
+import type { OtlpLogsRequest, OtlpTracesRequest } from '../src/index.js'
+
+/**
+ * The OTLP data of the store contract. Each run uses its own service and environment names
+ * (`<run>-production`), so a shared ClickHouse database can hold the data of more than one run.
+ */
+export function contractData(run: string, base: number) {
+  const service = `${run}-shop`
+  const ns = (ms: number) => `${BigInt(base + ms) * 1_000_000n}`
+  const resource = (environment: string) => ({
+    attributes: [
+      { key: 'service.name', value: { stringValue: service } },
+      { key: 'deployment.environment.name', value: { stringValue: `${run}-${environment}` } },
+    ],
+  })
+  const event = (ms: number, name: string, actor: string) => ({
+    timeUnixNano: ns(ms),
+    eventName: name,
+    attributes: [
+      { key: 'user.id', value: { stringValue: actor } },
+      { key: 'total', value: { doubleValue: 9.5 } },
+    ],
+  })
+
+  const logs: OtlpLogsRequest = {
+    resourceLogs: [
+      {
+        resource: resource('production'),
+        scopeLogs: [
+          {
+            logRecords: [
+              event(0, 'checkout.completed', 'user:1'),
+              event(60_000, 'checkout.completed', 'user:2'),
+              event(120_000, 'cart.viewed', 'user:1'),
+              event(3_600_000 + 5_000, 'checkout.completed', 'user:3'),
+              {
+                timeUnixNano: ns(1_000),
+                severityText: 'INFO',
+                severityNumber: 9,
+                body: { stringValue: 'Payment accepted for order 42' },
+                traceId: '0af7651916cd43dd8448eb211c80319c',
+                spanId: 'b7ad6b7169203331',
+                attributes: [{ key: 'order.id', value: { intValue: '42' } }],
+              },
+              {
+                timeUnixNano: ns(2_000),
+                severityText: 'WARN',
+                severityNumber: 13,
+                body: { stringValue: 'Slow payment provider' },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        resource: resource('development'),
+        scopeLogs: [
+          {
+            logRecords: [
+              event(0, 'checkout.completed', 'user:9'),
+              {
+                timeUnixNano: ns(1_500),
+                severityText: 'INFO',
+                severityNumber: 9,
+                body: { stringValue: 'Payment accepted in development' },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+
+  const traces: OtlpTracesRequest = {
+    resourceSpans: [
+      {
+        resource: resource('production'),
+        scopeSpans: [
+          {
+            spans: [
+              {
+                traceId: '0af7651916cd43dd8448eb211c80319c',
+                spanId: 'c8be7c827a314442',
+                parentSpanId: 'b7ad6b7169203331',
+                name: 'SELECT orders',
+                kind: 3,
+                startTimeUnixNano: ns(1_100),
+                endTimeUnixNano: ns(1_120),
+                attributes: [{ key: 'db.system', value: { stringValue: 'postgresql' } }],
+              },
+              {
+                traceId: '0af7651916cd43dd8448eb211c80319c',
+                spanId: 'b7ad6b7169203331',
+                name: 'POST /checkout',
+                kind: 2,
+                startTimeUnixNano: ns(1_000),
+                endTimeUnixNano: ns(1_250),
+                attributes: [
+                  { key: 'http.request.method', value: { stringValue: 'POST' } },
+                  { key: 'http.response.status_code', value: { intValue: '500' } },
+                ],
+                status: { code: 2, message: 'boom' },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+
+  return { logs, traces }
+}
