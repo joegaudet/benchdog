@@ -45,7 +45,7 @@ export default class BenchdogToolbar extends Component {
       <h2>Flags</h2>
       <ul>
         {{#each this.rows as |row|}}
-          <li data-flag={{row.key}}>
+          <li data-flag={{row.key}} aria-label={{row.key}}>
             {{#if row.isBoolean}}
               <label>
                 <input type="checkbox" checked={{row.on}} {{on "change" (fn this.toggle row.key)}} />

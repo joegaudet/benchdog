@@ -36,3 +36,5 @@ export function setFlag(key: string, value: Json): void {
   const { owner } = getContext() as TestContext
   service(owner).override(key as never, value as never)
 }
+
+export { ToolbarFlagHarness, ToolbarHarness } from './toolbar.harness.ts'

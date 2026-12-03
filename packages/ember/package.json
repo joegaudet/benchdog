@@ -54,6 +54,7 @@
   "dependencies": {
     "@benchdog-ts/client": "workspace:^",
     "@embroider/addon-shim": "^1.10.3",
+    "@harnessed-ts/core": "^0.10.0",
     "decorator-transforms": "^2.4.0"
   },
   "peerDependencies": {

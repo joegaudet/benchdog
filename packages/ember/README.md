@@ -34,10 +34,20 @@ declare module '@benchdog-ts/ember' {
 
 ## Tests
 
-```ts
-import { setFlag, setupBenchdog } from '@benchdog-ts/ember/test-support'
+```gts
+import { ember } from '@harnessed-ts/ember'
+import { ToolbarHarness, setFlag, setupBenchdog } from '@benchdog-ts/ember/test-support'
 
 setupBenchdog(hooks, { 'new-checkout': true })
+
 // in a test:
 setFlag('new-checkout', false)
+await render(<template><BenchdogToolbar /></template>)
+const toolbar = new ToolbarHarness(ember())
+await toolbar.flag('new-checkout').isOn().should.be.false()
 ```
+
+`ToolbarHarness` and `ToolbarFlagHarness` are [Harnessed](https://joegaudet.com/harnessed/guide/)
+harnesses. The `.should` checks come from `@harnessed-ts/should/register`. The
+[testing guide](https://joegaudet.com/benchdog/guide/operations/testing) shows a page harness and
+an acceptance test.

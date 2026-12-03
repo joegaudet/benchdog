@@ -58,6 +58,23 @@ test('the landing page embeds the live demo and links the guide', () => {
     assert.match(html, new RegExp(stack))
 })
 
+test('the landing page links the Jig stories', () => {
+  const html = read('index.html')
+  assert.match(html, /<li><a href="stories\/">Stories<\/a><\/li>/)
+  assert.match(html, /<a href="stories\/">Stories<\/a>/)
+})
+
+test('the stories build from the Ember test app, as in the siblings', () => {
+  const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(root.scripts['stories:build'], 'pnpm --filter test-app run build:jig')
+  const app = JSON.parse(
+    readFileSync(new URL('../test-apps/ember/package.json', import.meta.url), 'utf8'),
+  )
+  assert.equal(app.scripts['build:jig'], 'JIG_BUILD=1 vite build')
+  const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8')
+  assert.match(pages, /- run: pnpm stories:build\n\s+- run: pnpm site:build/)
+})
+
 test('the landing page has the sibling nav and footer', () => {
   const html = read('index.html')
   assert.match(html, /<nav class="site-nav"[^>]*>/)
@@ -148,7 +165,7 @@ test('demoIndex also reads the minified tag that Vite writes', async () => {
   assert.match(demoIndex('<meta name="benchdog-api" content="">'), /content="demo:memory"/)
 })
 
-test('scripts/build-site.mjs needs the built guide', async () => {
+test('scripts/build-site.mjs needs the built guide and stories', async () => {
   const { missingParts } = await import('./build-site.mjs')
   assert.deepEqual(
     missingParts(() => true),
@@ -156,6 +173,10 @@ test('scripts/build-site.mjs needs the built guide', async () => {
   )
   assert.deepEqual(
     missingParts(() => false),
-    ['Run pnpm build first: no dashboard build', 'Run pnpm guide:build first: no guide build'],
+    [
+      'Run pnpm build first: no dashboard build',
+      'Run pnpm guide:build first: no guide build',
+      'Run pnpm stories:build first: no stories build',
+    ],
   )
 })

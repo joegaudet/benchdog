@@ -1,7 +1,7 @@
 import { module, test } from 'qunit'
 import { setupRenderingTest } from 'ember-qunit'
-import { click, render, rerender, settled } from '@ember/test-helpers'
-import { Flag, BenchdogToolbar, enabled, flagValue } from '@benchdog-ts/ember'
+import { render, rerender, settled } from '@ember/test-helpers'
+import { Flag, enabled, flagValue } from '@benchdog-ts/ember'
 import { setFlag, setupBenchdog } from '@benchdog-ts/ember/test-support'
 import type BenchdogService from '@benchdog-ts/ember/services/benchdog'
 
@@ -60,29 +60,6 @@ module('Integration | flags', function (hooks) {
       )
       assert.dom('#new').doesNotExist()
       assert.dom('#theme').hasText('classic')
-    })
-  })
-
-  module('toolbar', function (hooks) {
-    setupBenchdog(hooks, { 'new-checkout': false, theme: 'ocean' })
-
-    test('switches a boolean flag with an override, and clears it', async function (assert) {
-      await render(
-        <template>
-          <BenchdogToolbar />
-          <Flag @key="new-checkout"><p id="new">new</p></Flag>
-        </template>,
-      )
-      assert.dom('[data-flag="new-checkout"] input').isNotChecked()
-      assert.dom('[data-flag="theme"] code').hasText('"ocean"')
-
-      await click('[data-flag="new-checkout"] input')
-      assert.dom('#new').exists()
-      assert.dom('[data-flag="new-checkout"] em').hasText('(override)')
-
-      await click('.benchdog-toolbar button')
-      assert.dom('#new').doesNotExist()
-      assert.dom('[data-flag="new-checkout"] em').doesNotExist()
     })
   })
 
