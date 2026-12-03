@@ -2,7 +2,8 @@ name: pages
 
 # Publishes the site to GitHub Pages at joegaudet.com/benchdog/: docs/site (the landing page), the
 # guide (built from docs-app into docs/site/guide, with docs/site/404.html so the deep links of the
-# guide load) and the built dashboard in demo mode at /benchdog/demo/.
+# guide load), the built dashboard in demo mode at /benchdog/demo/, and the Jig stories (built
+# from test-apps/ember) at /benchdog/stories/.
 on:
   push:
     branches: [main]
@@ -10,6 +11,8 @@ on:
       - 'docs/site/**'
       - 'apps/dashboard/**'
       - 'docs-app/**'
+      - 'test-apps/ember/tests/stories/**'
+      - 'test-apps/ember/jig/**'
       - 'packages/*/src/**'
       - 'scripts/build-site.mjs'
       - '.github/workflows/pages.yml'
@@ -39,6 +42,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm guide:build
+      - run: pnpm stories:build
       - run: pnpm site:build
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

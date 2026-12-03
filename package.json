@@ -25,6 +25,7 @@
     "dashboard:demo": "pnpm --filter benchdog-dashboard demo",
     "guide:build": "pnpm --filter docs-app run build",
     "guide:start": "pnpm --filter docs-app start",
+    "stories:build": "pnpm --filter test-app run build:jig",
     "test:guide": "pnpm --filter docs-app test",
     "site:build": "node scripts/build-site.mjs"
   },
