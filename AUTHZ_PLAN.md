@@ -420,3 +420,9 @@ so all context must be in the repo.
   76). The A8 rule stays: all of them pass with no change.
 - A0: Authz has its own spec version, `spec/AUTHZ_VERSION` (ADR 0102). The flag `spec/VERSION`
   does not change.
+- A1: `Principal` has an optional `permissions` list (permission patterns given directly, for
+  example from M2M token scopes). The decision order puts them after roles (SPEC 11.5).
+- A1: the engine gets the principal with the effective roles for the target. Thus the engines
+  do not see grant scopes (ADR 0104, SPEC 11.4).
+- A1: the vectors do not use the `unsupported` field yet. A3 adds it where an engine cannot
+  express a case.

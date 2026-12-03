@@ -182,3 +182,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:authz-services
+      # The authz vectors against the independent Rego oracle (SPEC 11.9).
+      - run: sh spec/tools/authz-oracle.sh

@@ -93,6 +93,11 @@ The expected results in `spec/vectors/` do not come from Benchdog's own code:
 - `spec/tools/audit-vectors.py` writes `spec/vectors/audit.json` with the Python standard
   library: `python3 spec/tools/audit-vectors.py`.
 
+- `spec/tools/authz-oracle.rego` checks `spec/vectors/authz/{decide,plan,merge}.json` with OPA in
+  Docker. It is a separate statement of SPEC section 11 in Rego. Run it after a change to those
+  files: `sh spec/tools/authz-oracle.sh`. The `claims` vectors come from the vendor docs. Each
+  IdP in `claims.json` has the docs URL and the date.
+
 `scripts/spec.test.mjs` (in `pnpm test`) checks the vectors against the JSON Schemas, and checks
 `spec/openapi.yaml`.
 

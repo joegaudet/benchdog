@@ -13,7 +13,11 @@ const json = path => JSON.parse(readFileSync(new URL(path, spec), 'utf8'))
 
 const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const file of readdirSync(new URL('schema/', spec))) ajv.addSchema(json(`schema/${file}`))
+for (const dir of ['schema/', 'schema/authz/']) {
+  for (const file of readdirSync(new URL(dir, spec))) {
+    if (file.endsWith('.json')) ajv.addSchema(json(`${dir}${file}`))
+  }
+}
 const schema = name => ajv.getSchema(`https://joegaudet.com/benchdog/schema/${name}.schema.json`)
 
 const valid = (name, value) => {
@@ -136,4 +140,101 @@ describe('openapi.yaml', () => {
     )
     assert.equal(new Set(ids).size, ids.length)
   })
+})
+
+describe('authz vectors (SPEC 11)', () => {
+  const authz = name => json(`vectors/authz/${name}.json`)
+  const authzValid = (name, value) => valid(`authz/${name}`, value)
+  const ok = (name, value) => {
+    const { ok, errors } = authzValid(name, value)
+    assert.ok(ok, errors)
+  }
+  const uniqueNames = cases => {
+    const names = cases.map(c => c.name)
+    assert.equal(new Set(names).size, names.length)
+  }
+
+  it('AUTHZ_VERSION is a version number', () =>
+    assert.match(readFileSync(new URL('AUTHZ_VERSION', spec), 'utf8').trim(), /^\d+$/))
+
+  for (const name of ['decide', 'plan']) {
+    const doc = authz(name)
+    it(`${name}.json has a valid policy`, () => ok('policy', doc.policy))
+    it(`${name}.json has unique case names`, () => uniqueNames(doc.cases))
+    it(`${name}.json has valid principals and contexts`, () => {
+      for (const c of doc.cases) {
+        ok('principal', c.principal)
+        assert.equal(typeof c.context, 'object')
+      }
+    })
+  }
+
+  it('decide.json has valid resources and decisions', () => {
+    for (const c of authz('decide').cases) {
+      ok('resource', c.resource)
+      ok('decision', c.expect)
+    }
+  })
+
+  it('plan.json has valid samples, and matches only sample ids', () => {
+    for (const c of authz('plan').cases) {
+      const ids = c.resources.map(r => {
+        ok('resource', r)
+        assert.equal(r.kind, c.kind)
+        return r.id
+      })
+      assert.ok(['always', 'never', 'condition'].includes(c.expect.plan))
+      for (const id of c.expect.matches) assert.ok(ids.includes(id), `${c.name}: ${id}`)
+    }
+  })
+
+  it('merge.json has valid grants and sorted roles', () => {
+    const doc = authz('merge')
+    uniqueNames(doc.cases)
+    for (const c of doc.cases) {
+      for (const g of c.grants) ok('grant', g)
+      assert.deepEqual(c.roles, [...c.roles].sort())
+    }
+  })
+
+  it('claims.json has a source for each IdP and a valid principal for each case', () => {
+    const doc = authz('claims')
+    uniqueNames(doc.cases)
+    for (const c of doc.cases) {
+      assert.ok(doc.idps[c.idp]?.source, c.idp)
+      ok('principal', c.expect)
+    }
+  })
+})
+
+describe('authz schemas refuse', () => {
+  const refuses = (name, value) => assert.equal(valid(`authz/${name}`, value).ok, false)
+  const policy = rule => ({ roles: {}, rules: [rule] })
+  const rule = when => ({ name: 'r', effect: 'deny', permissions: ['a.b'], when })
+
+  it('an unknown condition operator', () => refuses('policy', policy(rule({ like: ['a', 'b'] }))))
+  it('a condition object with two operators', () =>
+    refuses('policy', policy(rule({ eq: [1, 1], ne: [1, 2] }))))
+  it('a comparison with one operand', () => refuses('policy', policy(rule({ eq: [1] }))))
+  it('an empty and', () => refuses('policy', policy(rule({ and: [] }))))
+  it('a reference to an unknown root', () =>
+    refuses('policy', policy(rule({ eq: [{ ref: 'request.ip' }, 1] }))))
+  it('a reference with a nested key', () =>
+    refuses('policy', policy(rule({ eq: [{ ref: 'resource.attributes.a.b' }, 1] }))))
+  it('an object literal', () => refuses('policy', policy(rule({ eq: [{ a: 1 }, 1] }))))
+  it('a bad permission pattern', () =>
+    refuses('policy', { roles: { r: { permissions: ['a.*.b'] } }, rules: [] }))
+  it('a rule with no name', () =>
+    refuses('policy', {
+      roles: {},
+      rules: [{ effect: 'allow', permissions: ['a.b'], when: true }],
+    }))
+  it('an ALLOW decision with allow false', () =>
+    refuses('decision', { allow: false, reason: 'ALLOW' }))
+  it('a principal of an unknown kind', () =>
+    refuses('principal', { id: 'u', kind: 'robot', roles: [], attributes: {} }))
+  it('a resource grant with no id', () =>
+    refuses('grant', { subject: 'u', role: 'r', resource: { kind: 'invoice' } }))
+  it('a plan with a condition and a kind', () =>
+    refuses('query-plan', { condition: true, plan: 'always' }))
 })
