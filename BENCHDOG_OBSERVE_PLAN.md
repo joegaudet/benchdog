@@ -181,6 +181,30 @@ the new routes) is an additive change under the 1.0 stability policy.
   and its results, replay mask rules, and issue fingerprints.
 - The optional `rules` field in `ClientPayload`, in TS, Ruby and Python, with vectors.
 
+Done in `feature/joe/observe-spec` (2026-12-03):
+
+- `spec/OBSERVE.md` 0.1 (`spec/OBSERVE_VERSION`) has six rules and the `rules` payload field.
+  `spec/tools/observe-vectors.py` writes the 7 vector files (138 cases). It computes the hashes
+  with Python's `hmac` and `hashlib`, not with a core.
+- `spec/schema/events.schema.json` is the format of `benchdog.events.json`.
+  `spec/schema/observe-rules.schema.json` is the format of the rules. The client payload schema
+  refers to it.
+- The TS core (`packages/core`, no new package), the Ruby core and the Python core pass all
+  vectors. The TS `redact` and `fingerprint` are async, because they use Web Crypto.
+- The hash is HMAC-SHA256 with the project salt as the key, 64 lowercase hex characters. This is
+  the `hmac-sha256` hash of the Collector `redaction` processor, so Phase 20 can use it. OTTL has
+  no HMAC.
+- The salt goes to the browser in the payload, so it is not a secret. The spec says so, and
+  tells users to use `drop` or `mask` for data that must not come back.
+- A variation change in the same session does not log a second exposure (decision 7). An
+  evaluation with no actor or no variation logs none.
+- Each admin API (`createAdminApi`, `Benchdog::AdminApi`, `create_admin_api`) takes the rules
+  from config (`observeRules`, `observe_rules`). shortcut: no route writes them, and no store
+  keeps them. Phase 20 or 21 stores them, with audit and the dashboard form.
+- Deferred: the guide page (Phase 31 writes the Observe guide pages), the consent mapping to
+  Google Consent Mode (Phase 22), a pattern check for custom regex (the Phase 21 form), and
+  custom fingerprints (Phase 27).
+
 ### Phase 20: Ingest base
 
 - The SigNoz and HyperDX schema check (recorded here).
