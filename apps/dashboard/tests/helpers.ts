@@ -28,6 +28,8 @@ export interface Backend {
   observeConfig: MemoryObserveConfigStore
   /** Set it before `visit` for a backend with no Observe routes. */
   noObserve?: boolean
+  /** The alerts that the API sent: `<url> <body>` for Slack and webhooks, `<to> <subject>` for email. */
+  alertsSent: string[]
   seed(env: string, flag: Flag): Promise<void>
   seedSegment(env: string, name: string, expression: Expression): Promise<void>
 }
@@ -52,6 +54,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       audience: {},
       observe: new MemoryObserveStore(),
       observeConfig: new MemoryObserveConfigStore(),
+      alertsSent: [],
       seed: async (env, flag) => {
         await store.write(
           env,
@@ -88,6 +91,12 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       privacy: backend.observe,
       sourceMaps: backend.observe,
       observeConfig: backend.observeConfig,
+      alertFetch: async (url: string, init: RequestInit) => {
+        backend.alertsSent.push(`${url} ${String(init.body)}`)
+        return new Response(null, { status: 200 })
+      },
+      sendEmail: async (email: { to: string; subject: string }) =>
+        void backend.alertsSent.push(`${email.to} ${email.subject}`),
     })
     const withReferences = createAdminApi({
       ...options,

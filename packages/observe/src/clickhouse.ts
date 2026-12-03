@@ -19,6 +19,7 @@ import type {
   ExperimentQuery,
   ExperimentUnit,
   AiModelUsage,
+  AlertMetric,
   ReplayChunk,
   ReplaySummary,
   TraceQuery,
@@ -699,6 +700,44 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
     return rows.map(r => ({ seq: Number(r.Seq), timestamp: nanosToIso(r.nanos), events: r.Body }))
   }
 
+  async alertMetric(
+    environment: string,
+    range: TimeRange,
+    metric: AlertMetric,
+  ): Promise<number | null> {
+    const params = { env: environment, ...rangeParams(range) }
+    if (metric.kind === 'errors') {
+      const [row] = await this.client.query<{ n: string }>(
+        `SELECT count() AS n FROM ${this.db}.otel_logs
+         WHERE Environment = {env:String} AND ${RANGE} AND EventName = ''
+           AND LogAttributes['${FINGERPRINT_ATTRIBUTE}'] != ''`,
+        params,
+      )
+      return Number(row?.n ?? 0)
+    }
+    // The nearest rank: the value at place ceil(q * n) of the sorted values (arrays are 1-based).
+    const rank = (values: string, q: number) =>
+      `if(count() = 0, NULL, arraySort(groupArray(${values}))[toUInt64(greatest(ceil(${q} * count()), 1))])`
+    const [row] =
+      metric.kind === 'vital'
+        ? await this.client.query<{ v: number | null }>(
+            `SELECT ${rank("toFloat64OrZero(LogAttributes['web_vital.value'])", 0.75)} AS v
+             FROM ${this.db}.otel_logs
+             WHERE Environment = {env:String} AND ${RANGE} AND EventName = ''
+               AND LogAttributes['benchdog.kind'] = 'web_vital'
+               AND LogAttributes['web_vital.name'] = {name:String}`,
+            { ...params, name: metric.name },
+          )
+        : await this.client.query<{ v: number | null }>(
+            `SELECT ${rank('Duration / 1e6', 0.95)} AS v
+             FROM ${this.db}.otel_traces
+             WHERE Environment = {env:String} AND ${RANGE}
+               ${metric.span === undefined ? '' : 'AND SpanName = {span:String}'}`,
+            { ...params, ...(metric.span === undefined ? {} : { span: metric.span }) },
+          )
+    return row?.v === null || row?.v === undefined ? null : Number(row.v)
+  }
+
   async putSourceMap(environment: string, map: SourceMap): Promise<void> {
     await this.client.insert('bd_sourcemaps', [
       {
@@ -751,12 +790,19 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
       `SELECT Kind, Value FROM ${this.client.database}.bd_config FINAL WHERE Environment = {env:String}`,
       { env: environment },
     )
-    const config: ObserveConfig = { rules: {}, events: null, experiments: [], issues: [] }
+    const config: ObserveConfig = {
+      rules: {},
+      events: null,
+      experiments: [],
+      issues: [],
+      alerts: { rules: [], channels: [], active: {} },
+    }
     for (const row of rows) {
       if (row.Kind === 'experiments') {
         config.experiments = JSON.parse(row.Value) as ObserveConfig['experiments']
       }
       if (row.Kind === 'issues') config.issues = JSON.parse(row.Value) as ObserveConfig['issues']
+      if (row.Kind === 'alerts') config.alerts = JSON.parse(row.Value) as ObserveConfig['alerts']
       if (row.Kind === 'rules') config.rules = JSON.parse(row.Value) as ObserveConfig['rules']
       if (row.Kind === 'events') config.events = JSON.parse(row.Value) as ObserveConfig['events']
     }
@@ -781,20 +827,16 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
       { Environment: environment, Seq: entry.seq, Entry: JSON.stringify(entry) },
     ])
     if (change.kind !== 'subjectDeleted' && change.kind !== 'sourceMap') {
-      const kind =
-        change.kind === 'experiment'
-          ? 'experiments'
-          : change.kind === 'issue'
-            ? 'issues'
-            : change.kind
-      const value =
+      const [kind, value] =
         change.kind === 'rules'
-          ? next.rules
+          ? ['rules', next.rules]
           : change.kind === 'events'
-            ? next.events
+            ? ['events', next.events]
             : change.kind === 'issue'
-              ? next.issues
-              : next.experiments
+              ? ['issues', next.issues]
+              : change.kind === 'experiment'
+                ? ['experiments', next.experiments]
+                : ['alerts', next.alerts]
       await this.client.insert('bd_config', [
         { Environment: environment, Kind: kind, Value: JSON.stringify(value), Version: entry.seq },
       ])

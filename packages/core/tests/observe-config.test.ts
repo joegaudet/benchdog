@@ -6,11 +6,14 @@ import { describe, it } from 'vitest'
 
 import {
   MemoryObserveConfigStore,
+  alertTransition,
   checkPattern,
   isUnmaskSelector,
   issueState,
 } from '../src/index.js'
 import type {
+  AlertChannel,
+  AlertRule,
   IssueGroup,
   IssueStatus,
   ObserveConfigChange,
@@ -52,6 +55,10 @@ class ObserveConfigHarness extends ComponentHarness {
     return checkPattern(pattern)
   }
 
+  async transition(active: string[], signals: string[]) {
+    return alertTransition(active, signals)
+  }
+
   /** The selectors that are not in the unmask subset. */
   async refusedSelectors(selectors: string[]): Promise<string[]> {
     return selectors.filter(s => !isUnmaskSelector(s))
@@ -73,7 +80,13 @@ describe('MemoryObserveConfigStore', () => {
   it('starts with no rules and no events file', async () => {
     await ObserveConfigHarness.create()
       .load('production')
-      .should.eql({ rules: {}, events: null, experiments: [], issues: [] })
+      .should.eql({
+        rules: {},
+        events: null,
+        experiments: [],
+        issues: [],
+        alerts: { rules: [], channels: [], active: {} },
+      })
   })
 
   it('keeps the rules and the events file of each environment, with an audit entry', async () => {
@@ -84,10 +97,20 @@ describe('MemoryObserveConfigStore', () => {
     await config
       .write('production', { kind: 'events', events }, 'v2')
       .should.equal('2 observe.events')
-    await config.load('production').should.eql({ rules, events, experiments: [], issues: [] })
-    await config
-      .load('development')
-      .should.eql({ rules: {}, events: null, experiments: [], issues: [] })
+    await config.load('production').should.eql({
+      rules,
+      events,
+      experiments: [],
+      issues: [],
+      alerts: { rules: [], channels: [], active: {} },
+    })
+    await config.load('development').should.eql({
+      rules: {},
+      events: null,
+      experiments: [],
+      issues: [],
+      alerts: { rules: [], channels: [], active: {} },
+    })
     await config
       .audit('production')
       .should.eql([
@@ -200,9 +223,13 @@ describe('issue states', () => {
     await store
       .write('production', { kind: 'sourceMap', release: '1.1', file: 'assets/app.js' })
       .should.equal('3 observe.sourcemap')
-    await store
-      .load('production')
-      .should.eql({ rules: {}, events: null, experiments: [], issues: [open] })
+    await store.load('production').should.eql({
+      rules: {},
+      events: null,
+      experiments: [],
+      issues: [open],
+      alerts: { rules: [], channels: [], active: {} },
+    })
     await store
       .audit('production')
       .should.eql([
@@ -227,4 +254,64 @@ it('knows the unmask selectors of the subset (OBSERVE.md section 5.1)', async ()
       '',
     ])
     .should.eql(['nav > a', 'div p', ':hover', "[a='b']", ''])
+})
+
+describe('alerts', () => {
+  const rule: AlertRule = {
+    id: 'errors',
+    name: 'Errors in checkout',
+    conditions: [{ kind: 'errors', threshold: 10 }],
+    windowMinutes: 15,
+    channels: ['ops'],
+    enabled: true,
+  }
+  const channel: AlertChannel = {
+    id: 'ops',
+    name: 'Ops',
+    kind: 'webhook',
+    target: 'https://hooks.example/benchdog?token=x',
+    secret: 'k'.repeat(64),
+  }
+
+  it('sends a signal once, until it stops firing', async () => {
+    const config = ObserveConfigHarness.create()
+    await config.transition([], ['errors', 'issue.new:a']).should.eql({
+      fired: ['errors', 'issue.new:a'],
+      active: ['errors', 'issue.new:a'],
+    })
+    await config
+      .transition(['errors', 'issue.new:a'], ['issue.new:a', 'issue.new:b'])
+      .should.eql({ fired: ['issue.new:b'], active: ['issue.new:a', 'issue.new:b'] })
+    await config.transition(['errors'], []).should.eql({ fired: [], active: [] })
+  })
+
+  it('keeps the rules, the channels and the state, and the audit log hides the secrets', async () => {
+    const config = ObserveConfigHarness.create()
+    await config
+      .write('production', { kind: 'alertRule', rule })
+      .should.equal('1 observe.alert.rule')
+    await config
+      .write('production', { kind: 'alertChannel', channel })
+      .should.equal('2 observe.alert.channel')
+    await config
+      .write('production', {
+        kind: 'alertState',
+        rule: 'errors',
+        active: ['errors'],
+        fired: ['errors'],
+      })
+      .should.equal('3 observe.alert.fired')
+    const loaded = await config.load('production')
+    await config.transition([], loaded.alerts.active.errors ?? []).should.eql({
+      fired: ['errors'],
+      active: ['errors'],
+    })
+    await config
+      .audit('production')
+      .should.eql([
+        `1 observe.alert.rule alice test null -> ${JSON.stringify(rule)}`,
+        '2 observe.alert.channel alice test null -> {"id":"ops","name":"Ops","kind":"webhook","target":"hooks.example/****"}',
+        '3 observe.alert.fired alice test [] -> {"rule":"errors","active":["errors"],"fired":["errors"]}',
+      ])
+  })
 })

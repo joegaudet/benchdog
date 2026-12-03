@@ -32,6 +32,11 @@ class StoredHarness extends ComponentHarness {
     return (await this.backend.observeConfig.load('development')).rules
   }
 
+  /** The alerts that the API sent, with the time of a webhook body taken out. */
+  async alertsSent(): Promise<string[]> {
+    return this.backend.alertsSent.map(a => a.replace(/,"at":"[^"]+"/, ''))
+  }
+
   /** `64 hex` when the stored salt is one that the server made. */
   async saltShape(): Promise<string> {
     const { salt = '' } = (await this.backend.observeConfig.load('development')).rules
@@ -636,5 +641,48 @@ module('Acceptance | Observe', function (hooks) {
     await visit(`/traces/${trace}`)
     await page().follow('Watch the replay')
     await page().player().meta().should.equal('3 events · 3.2 s')
+  })
+
+  test('adds an alert channel after a test send, and a rule with condition rows', async function () {
+    await visit('/alerts')
+    await page().textOf('no-rules').should.equal('No rules yet.')
+    await page().follow('New channel')
+    await page().fill('Id', 'ops')
+    await page().fill('Name', 'Ops hook')
+    await page().fill('Target', 'not a url')
+    await page().submit('Send a test')
+    await page().requestError().should.equal('Type the URL of the webhook (https://...).')
+    await page().fill('Target', 'https://hooks.example/benchdog')
+    await page().submit('Send a test')
+    await page().textOf('tested').should.equal('The test alert is sent. Check the channel.')
+    await page().fill('Reason', 'On call')
+    await page().submit('Save the channel')
+    await page()
+      .tableRows('Channels')
+      .should.eql(['Ops hook ops webhook https://hooks.example/benchdog'])
+
+    await page().follow('New rule')
+    await page().fill('Id', 'checkout-errors')
+    await page().fill('Name', 'Checkout errors')
+    const rows = page().conditions()
+    await rows.add()
+    await rows.set(2, { kind: 'errors' })
+    await page().fill('Channels', 'ops')
+    await page().fill('Reason', 'Watch checkout')
+    await page().submit('Save the rule')
+    await page().fieldErrors().should.eql(['Condition 2: type a threshold of 0 or more.'])
+    await rows.set(2, { threshold: '10' })
+    await page().submit('Save the rule')
+    await page()
+      .tableRows('Rules')
+      .should.eql(['Checkout errors checkout-errors a new issue, or errors > 10 15 min ops 0'])
+    await StoredHarness.of(backend())
+      .audit()
+      .should.eql(['observe.alert.channel On call', 'observe.alert.rule Watch checkout'])
+    await StoredHarness.of(backend())
+      .alertsSent()
+      .should.eql([
+        'https://hooks.example/benchdog {"rule":{"id":"test","name":"Test"},"environment":"development","alerts":[{"signal":"test","message":"This is a test alert from the Benchdog dashboard."}]}',
+      ])
   })
 })

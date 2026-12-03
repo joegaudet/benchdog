@@ -68,6 +68,15 @@ export function contractData(run: string, base: number) {
     scopeLogs: [{ logRecords }],
   })
 
+  const vital = (ms: number, name: string, value: number) => ({
+    timeUnixNano: ns(ms),
+    attributes: [
+      { key: 'benchdog.kind', value: { stringValue: 'web_vital' } },
+      { key: 'web_vital.name', value: { stringValue: name } },
+      { key: 'web_vital.value', value: { doubleValue: value } },
+    ],
+  })
+
   // A chunk of a session replay: rrweb events as JSON in the body.
   const chunk = (ms: number, replay: string, seq: number, ids: Record<string, string>) => ({
     timeUnixNano: ns(ms),
@@ -174,6 +183,18 @@ export function contractData(run: string, base: number) {
                 severityNumber: 17,
                 body: { stringValue: 'An error log with no fingerprint is not an issue' },
               },
+            ],
+          },
+        ],
+      },
+      {
+        // Web vitals of the RUM, for the alert metrics.
+        resource: resource('vitals'),
+        scopeLogs: [
+          {
+            logRecords: [
+              ...[1200, 2500, 1800, 3000].map((v, i) => vital(i * 1000, 'LCP', v)),
+              vital(5000, 'CLS', 0.1),
             ],
           },
         ],

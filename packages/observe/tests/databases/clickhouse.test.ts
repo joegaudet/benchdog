@@ -115,8 +115,15 @@ describe('migrate', () => {
         events: { events: { e: {} } },
         experiments: [],
         issues: [{ fingerprint: 'f1', state: 'resolved', at: '2026-12-03T00:00:00.000Z' }],
+        alerts: { rules: [], channels: [], active: {} },
       },
-      development: { rules: {}, events: null, experiments: [], issues: [] },
+      development: {
+        rules: {},
+        events: null,
+        experiments: [],
+        issues: [],
+        alerts: { rules: [], channels: [], active: {} },
+      },
       audit: [
         '1 observe.rules {"unmask":["#a"]}',
         '2 observe.rules {"unmask":["#b"]}',

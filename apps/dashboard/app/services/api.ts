@@ -23,6 +23,9 @@ import type {
   SourceMapRelease,
   SpanRecord,
   AiModelUsage,
+  AlertChannel,
+  AlertRule,
+  AlertsConfig,
   ReplaySummary,
   TraceSummary,
 } from '@benchdog-ts/core'
@@ -102,6 +105,11 @@ export interface Issue extends IssueGroup {
 export interface IssueEventDetail extends IssueEvent {
   spans: SpanRecord[]
   logs: LogRecord[]
+}
+
+/** `GET /observe/alerts`: the rules, the channels, the signals that fire, and email support. */
+export interface AlertsView extends AlertsConfig {
+  email: boolean
 }
 
 /** An error from the API (RFC 9457 problem). */
@@ -510,6 +518,42 @@ export default class ApiService extends Service {
       ...(text ? { q: text } : {}),
     })
     return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
+  }
+  /** The alerts of an environment, or `null` when the host has no config store (`404`). */
+  async alerts(env: string): Promise<AlertsView | null> {
+    try {
+      return (await this.#call<AlertsView>('GET', `/observe/alerts?environment=${env}`)).data
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async putAlertRule(env: string, rule: AlertRule, reason: string) {
+    return (
+      await this.#call<AlertRule>('PUT', `/observe/alerts/rules/${encodeURIComponent(rule.id)}`, {
+        environment: env,
+        rule,
+        reason,
+      })
+    ).data
+  }
+  async putAlertChannel(
+    env: string,
+    id: string,
+    channel: Omit<AlertChannel, 'id' | 'secret'>,
+    reason: string,
+  ) {
+    return (
+      await this.#call<AlertChannel>('PUT', `/observe/alerts/channels/${encodeURIComponent(id)}`, {
+        environment: env,
+        channel,
+        reason,
+      })
+    ).data
+  }
+  /** Sends a test alert to a channel that is not saved yet. */
+  async testAlert(env: string, channel: Omit<AlertChannel, 'id' | 'secret'>) {
+    await this.#call('POST', '/observe/alerts/test', { environment: env, channel })
   }
   /** The session replays of the last `days` days, newest first. */
   async replays(env: string, days = 7) {
