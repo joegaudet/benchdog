@@ -15,6 +15,8 @@ The package has:
 - Claim mappers for OIDC, Auth0, Clerk, WorkOS, Supabase and Firebase (`benchdog_authz.claims`).
 - The authz audit chain (SPEC 11.10) and `MemoryGrantStore`, a store for grants and roles.
 - `build_filter`, which turns a query plan into a filter for an ORM or a SQL builder.
+- `authorize` and `denied_body` for host adapters, and the fixture of the authz host contract
+  (`benchdog_authz.host_contract`). The Django, FastAPI and Flask hosts use it.
 
 The code is synchronous, as the `benchdog` package is.
 

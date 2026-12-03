@@ -611,3 +611,10 @@ AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autoc
   vendor package, as the Ruby engines do. The Casbin engine uses `pycasbin` (the `casbin` extra).
   The service tests are in `tests/services`; the default `pytest` run leaves them out, and the
   CI services job runs them.
+- A11c: Django has the auth backend (`has_perm`; a deny raises `PermissionDenied`, so it wins
+  over other backends), view decorators, a DRF permission class (DRF is an extra) and `q_filter`
+  (a plan as a `Q`). The auth backend is in its own module, because it needs
+  `django.contrib.auth`. FastAPI, Flask, Django views and DRF each pass the TS authz host
+  contract. The contract fixture is in `benchdog_authz.host_contract`.
+- A11c: `benchdog-celery` puts the principal in the task header `benchdog_principal` (JSON
+  text), and `PrincipalTask` runs the task as it.

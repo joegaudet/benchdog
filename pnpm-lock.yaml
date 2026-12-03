@@ -953,6 +953,12 @@ importers:
       '@benchdog-ts/api-tests':
         specifier: workspace:*
         version: link:../../packages/api-tests
+      '@benchdog-ts/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../../packages/authz-tests
       '@benchdog-ts/core':
         specifier: workspace:*
         version: link:../../packages/core
