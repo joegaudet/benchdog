@@ -99,3 +99,6 @@ const api = createAdminApi({
 
 With `protected: true`, each role or grant change waits for a second person
 (`POST /authz/approvals/{id}/approve`). The routes are in `spec/openapi.yaml` (tag `authz`).
+
+Give `directory` (a `@benchdog-ts/directory-*` adapter) to list the users of the IdP and to
+invite, block, unblock and remove them (`/authz/users/...`, permission `authz.user.manage`).

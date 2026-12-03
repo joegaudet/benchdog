@@ -7,6 +7,7 @@ import {
 } from '@benchdog-ts/authz'
 import type {
   AuthzStore,
+  DirectoryAdapter,
   Grant,
   GrantStore,
   Policy,
@@ -84,7 +85,7 @@ export class MemoryAuthzApprovalStore implements AuthzApprovalStore {
 
 /** The permissions of the authz admin routes. */
 export type AuthzAdminPermission =
-  'authz.read' | 'authz.role.write' | 'authz.grant.write' | 'authz.approve'
+  'authz.read' | 'authz.role.write' | 'authz.grant.write' | 'authz.approve' | 'authz.user.manage'
 
 export interface AuthzAdminOptions {
   store: AuthzStore
@@ -115,6 +116,12 @@ export interface AuthzAdminOptions {
   dashboardPolicy?: Policy
   /** The users for the Users page. Default: the subjects of the grants. */
   listUsers?(): Promise<{ id: string; name?: string }[]> | { id: string; name?: string }[]
+  /**
+   * The IdP directory (decision 12): the Users page lists its users, and the user routes
+   * invite, block, unblock and remove users and set their IdP roles. See the
+   * `@benchdog-ts/directory-*` packages. With no directory, the user routes give 404.
+   */
+  directory?: DirectoryAdapter
 }
 
 /** The dashboard permissions as a policy: the four built-in roles (ADR 0105). */
@@ -133,6 +140,7 @@ const ADMIN_PERMISSION: Record<AuthzAdminPermission, DashboardPermission> = {
   'authz.role.write': 'authz.role.write',
   'authz.grant.write': 'authz.grant.write',
   'authz.approve': 'approval.approve',
+  'authz.user.manage': 'authz.user.manage',
 }
 
 class Problem extends Error {
@@ -349,6 +357,59 @@ export function authzAdmin(options: AuthzAdminOptions): AuthzAdminHandler {
             permissions[e.name] = list.sort()
           }
           return json({ permissions })
+        }
+        if (method === 'GET' && path === '/users' && options.directory) {
+          await need('authz.read')
+          const query = url.searchParams.get('q') ?? undefined
+          const cursor = url.searchParams.get('cursor') ?? undefined
+          return json(
+            await options.directory.list({
+              ...(query ? { query } : {}),
+              ...(cursor ? { cursor } : {}),
+            }),
+          )
+        }
+        if ((m = /^\/users\/(invite|[^/]+)(?:\/(block|unblock|idp-roles))?$/.exec(path))) {
+          const directory = options.directory
+          if (!directory) throw new Problem(404, 'NOT_FOUND', 'The host has no directory adapter')
+          const id = decodeURIComponent(m[1]!)
+          if (method === 'GET' && !m[2] && id !== 'invite') {
+            await need('authz.read')
+            const found = await directory.get(id)
+            if (!found) throw new Problem(404, 'NOT_FOUND', `No user "${id}"`)
+            return json(found)
+          }
+          await need('authz.user.manage')
+          const body = await readBody(request)
+          readReason(body.reason)
+          if (method === 'POST' && id === 'invite' && !m[2]) {
+            if (!text(body.email)) throw invalid('"email" is required')
+            const roles = Array.isArray(body.roles) ? body.roles.filter(text) : undefined
+            return json(
+              await directory.invite({
+                email: body.email as string,
+                ...(text(body.name) ? { name: body.name as string } : {}),
+                ...(text(body.tenant) ? { tenant: body.tenant as string } : {}),
+                ...(roles ? { roles: roles as string[] } : {}),
+              }),
+              201,
+            )
+          }
+          if (method === 'POST' && m[2] === 'block')
+            return (await directory.block(id), json({ id }))
+          if (method === 'POST' && m[2] === 'unblock')
+            return (await directory.unblock(id), json({ id }))
+          if (method === 'PUT' && m[2] === 'idp-roles') {
+            if (!Array.isArray(body.roles) || !body.roles.every(text))
+              throw invalid('"roles" must be a list of role names')
+            await directory.setIdpRoles(
+              id,
+              body.roles as string[],
+              text(body.tenant) ? (body.tenant as string) : undefined,
+            )
+            return json({ id, roles: body.roles })
+          }
+          if (method === 'DELETE' && !m[2]) return (await directory.remove(id), json(null, 204))
         }
         if (method === 'GET' && path === '/users') {
           await need('authz.read')

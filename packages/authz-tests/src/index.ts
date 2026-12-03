@@ -388,3 +388,38 @@ export function filterContract(
     }
   })
 }
+
+/** One request that a scripted fetch expects, and its answer. */
+export interface FetchStep {
+  method: string
+  /** The path and the query, for example `/api/v2/users?page=0`. */
+  path: string
+  /** The JSON body that the request must have, when it has one. */
+  body?: unknown
+  status?: number
+  response?: unknown
+}
+
+/**
+ * A fetch that checks each request against a script, in order, and gives the scripted answer.
+ * `done()` checks that all the steps were used. For the directory adapters (A12).
+ */
+export function scriptedFetch(steps: FetchStep[]) {
+  const queue = [...steps]
+  const fetch = async (input: string | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(String(input))
+    const step = queue.shift()
+    const got = { method: init.method ?? 'GET', path: `${url.pathname}${url.search}` }
+    expect(got).toEqual({ method: step?.method, path: step?.path })
+    if (step!.body !== undefined) expect(JSON.parse(String(init.body))).toEqual(step!.body)
+    const status = step!.status ?? 200
+    return new Response(
+      status === 204 || step!.response === undefined ? null : JSON.stringify(step!.response),
+      {
+        status,
+        headers: { 'content-type': 'application/json' },
+      },
+    )
+  }
+  return { fetch, done: () => expect(queue).toEqual([]) }
+}

@@ -139,6 +139,36 @@ export interface AuthzStore extends GrantStore {
   auditLog(): Promise<AuthzAuditEntry[]>
 }
 
+/** A user of the IdP directory (decision 12). */
+export interface DirectoryUser {
+  id: string
+  email?: string
+  name?: string
+  blocked?: boolean
+  /** The roles that the IdP gives (for example Auth0 roles or the Clerk org role). */
+  roles?: string[]
+}
+
+/**
+ * User management through the management API of the IdP (decision 12). Benchdog keeps no user
+ * table: these calls go to the IdP. Generic OIDC has no directory API; use a host hook there.
+ */
+export interface DirectoryAdapter {
+  list(options?: { query?: string; limit?: number; cursor?: string }): Promise<{
+    users: DirectoryUser[]
+    next?: string
+  }>
+  get(id: string): Promise<DirectoryUser | null>
+  invite(input: { email: string; name?: string; tenant?: string; roles?: string[] }): Promise<{
+    id?: string
+  }>
+  block(id: string): Promise<void>
+  unblock(id: string): Promise<void>
+  remove(id: string): Promise<void>
+  /** Sets the roles that the IdP gives to the user, in a tenant (an organization) when given. */
+  setIdpRoles(id: string, roles: string[], tenant?: string): Promise<void>
+}
+
 /** Makes a principal from the host's signed-in user or a bearer token (ADR 0103). */
 export interface IdentityAdapter<HostUser = unknown> {
   principalFrom(input: HostUser | { token: string }): Promise<Principal | null>
