@@ -33,3 +33,4 @@ python/benchdog-django/src/benchdog_django/dashboard/
 
 # The Authz service tests write Cerbos policies here (scripts/authz-services.sh mounts it).
 packages/authz-cerbos/policies/
+packages/authz-prisma/tests/.generated/

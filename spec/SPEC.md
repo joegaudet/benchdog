@@ -539,7 +539,29 @@ An identity adapter maps the claims of a token to a principal. The rules for eac
   cannot hold a condition on resource attributes.
 - `vectors/authz/merge.json`: claim roles, grants and a target, and the effective roles.
 - `vectors/authz/claims.json`: raw token claims for each IdP, and the principal.
+- `vectors/authz/audit.json`: authz audit entries with their canonical JSON and hashes, and
+  chains to verify (section 11.10).
 
 `tools/authz-oracle.rego` is an independent statement of sections 11.4, 11.5 and 11.7 in Rego.
 `tools/authz-oracle.sh` runs it with OPA and checks the expected results of `decide`, `plan`
 and `merge`. Thus the vectors do not come from a Benchdog core.
+
+### 11.10 Roles, grants and their audit
+
+A host declares its base roles in code (section 11.2). An authz store also keeps the roles that
+the dashboard adds, and the grants (section 11.4). A role from the store with the name of a code
+role takes its place.
+
+Each change to a store role or a grant writes one audit entry. The entries use the format, the
+canonical JSON and the hash chain of section 8, in one chain for all the authz data
+(`schema/authz/audit-entry.schema.json`). The differences:
+
+- `environment` is `authz`. There is no `flag` and no `segment`.
+- `action` is one of `authz.role.create`, `authz.role.update`, `authz.role.delete`,
+  `authz.grant.create`, `authz.grant.delete`.
+- `before` and `after` are the role (`{ "name": ..., "permissions": [...] }`) or the grant
+  (section 11.4, with `effect`), or `null`.
+
+A grant that the store has already gives no new entry. A revoke of a grant that the store does
+not have gives no entry. `vectors/authz/audit.json` (from `tools/audit-vectors.py`) has a chain
+of authz entries.

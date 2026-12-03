@@ -310,6 +310,8 @@ Each phase is a draft PR, stacked on the one before. Each phase writes the faili
 - Role and grant changes use approvals on protected scopes, and write to the audit log.
 - Denials and decisions go to the sinks. OpenTelemetry spans for each check.
 - Extend `api-tests` with the authz routes.
+- Split into two PRs: **A6a** the authz store (SPEC 11.10, `authz-prisma`, `authz-drizzle`),
+  **A6b** the admin API routes, the approvals and the sinks.
 
 ### A7: Query filters
 
@@ -521,3 +523,17 @@ so all context must be in the repo.
   hosts get no new runtime dependency (ADR 0101). The shared check (`authorize`, `deniedBody`)
   is in the core. The host contract (`authzHostContract` in `@benchdog-ts/authz-tests/host`)
   also checks that a failed check gives 403 with `reason: ERROR`.
+- A6 (2026-12-03): A6 is two PRs: A6a (the authz store and its audit) and A6b (the admin API,
+  the approvals and the sinks).
+- A6a: the authz audit is its own hash chain (`environment: "authz"`, actions `authz.role.*` and
+  `authz.grant.*`), defined in SPEC 11.10 with the entry format and hash rules of section 8. The
+  flag spec (section 8, `spec/VERSION`) does not change (ADR 0101). The vectors are in
+  `vectors/authz/audit.json`, from `tools/audit-vectors.py`. No result of a check changes, so
+  `AUTHZ_VERSION` stays 1.
+- A6a: `@benchdog-ts/authz` depends on `@benchdog-ts/core` for the canonical JSON of the audit
+  chain (decision 6: the families share the audit log).
+- A6a: the "other stores" of the plan: the TS store packages are Prisma and the new
+  `authz-drizzle`. There is no Drizzle flag store yet, and Redis is a cache, not a store. The
+  Ruby and Python stores come with A10 and A11.
+- A6a: `authz-drizzle` supports PostgreSQL, MySQL and async SQLite drivers (libSQL, Turso, D1).
+  better-sqlite3 cannot run an async transaction.

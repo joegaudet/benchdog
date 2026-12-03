@@ -47,5 +47,8 @@
   },
   "devDependencies": {
     "@benchdog-ts/authz-tests": "workspace:*"
+  },
+  "dependencies": {
+    "@benchdog-ts/core": "workspace:^"
   }
 }

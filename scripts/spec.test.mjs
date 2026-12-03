@@ -207,6 +207,12 @@ describe('authz vectors (SPEC 11)', () => {
     for (const c of expected) assert.ok(c.unsupported?.includes('openfga'), c.name)
   })
 
+  it('audit.json has valid authz audit entries (SPEC 11.10)', () => {
+    const doc = authz('audit')
+    for (const e of doc.entries) ok('audit-entry', { ...e.entry, hash: e.hash })
+    for (const c of doc.chains) for (const e of c.entries) ok('audit-entry', e)
+  })
+
   it('merge.json has valid grants and sorted roles', () => {
     const doc = authz('merge')
     uniqueNames(doc.cases)

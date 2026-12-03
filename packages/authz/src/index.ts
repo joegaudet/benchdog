@@ -17,7 +17,17 @@ export {
 export type { DecisionRow } from './decide.js'
 export { claimGrants, effectiveRoles, inScope } from './merge.js'
 export type { Target } from './merge.js'
-export { MemoryGrantStore, memoryEngine, sameGrant } from './memory.js'
+export { MemoryGrantStore, memoryEngine, roleRecord, sameGrant } from './memory.js'
+export {
+  CODE_AUDIT,
+  authzAuditCanonical,
+  grantRecord,
+  hashAuthzAuditEntry,
+  hashCanonical,
+  nextAuthzAuditEntry,
+  verifyAuthzAuditChain,
+} from './audit.js'
+export type { AuthzAuditAction, AuthzAuditEntry, AuthzAuditInput } from './audit.js'
 export { celCondition } from './cel.js'
 export { authorize, deniedBody } from './host.js'
 export type { AuthzHostOptions, Outcome } from './host.js'
