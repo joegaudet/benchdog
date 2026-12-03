@@ -320,6 +320,12 @@ importers:
       '@benchdog-ts/api-tests':
         specifier: workspace:*
         version: link:../api-tests
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
       '@benchdog-ts/core':
         specifier: workspace:^
         version: link:../core

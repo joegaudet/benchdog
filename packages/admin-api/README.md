@@ -80,3 +80,22 @@ actor ids), and gives `{ id, name?, note? }` objects, where `id` is a full actor
   the environment.
 
 `GET /capabilities` has `audience: true` when the API has these routes.
+
+## Authz routes
+
+`@benchdog-ts/admin-api/authz` adds the Benchdog Authz admin routes under `/authz`: roles,
+grants, effective permissions, explain, the authz audit chain and approvals. It needs
+`@benchdog-ts/authz` (an optional peer dependency) and an authz store.
+
+```ts
+import { createAdminApi } from '@benchdog-ts/admin-api'
+import { authzAdmin } from '@benchdog-ts/admin-api/authz'
+
+const api = createAdminApi({
+  ...options,
+  authz: authzAdmin({ store: new PrismaAuthzStore(prisma), policy, protected: true }),
+})
+```
+
+With `protected: true`, each role or grant change waits for a second person
+(`POST /authz/approvals/{id}/approve`). The routes are in `spec/openapi.yaml` (tag `authz`).

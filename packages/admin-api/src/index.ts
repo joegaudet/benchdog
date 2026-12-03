@@ -138,6 +138,23 @@ export interface AdminApiOptions {
    * gives 404.
    */
   references?: References | (() => Promise<References>)
+  /**
+   * The Benchdog Authz admin routes under `/authz` (roles, grants, effective permissions,
+   * explain, audit, approvals). Make it with `authzAdmin()` from `@benchdog-ts/admin-api/authz`.
+   */
+  authz?: AuthzAdminHandler
+}
+
+/** The context that `createAdminApi` gives to the authz routes. */
+export interface AuthzAdminContext {
+  user: User | null
+  environments: EnvironmentConfig[]
+  roleFor(user: User, environment: string): Promise<Role | null> | Role | null
+}
+
+/** The handler of the `/authz` routes (`@benchdog-ts/admin-api/authz`). */
+export interface AuthzAdminHandler {
+  handle(request: Request, path: string, url: URL, context: AuthzAdminContext): Promise<Response>
 }
 
 type Code =
@@ -860,6 +877,13 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     if (!url.pathname.startsWith(basePath))
       return problem(new Problem(404, 'NOT_FOUND', 'Not found'))
     const path = url.pathname.slice(basePath.length) || '/'
+    if (options.authz && (path === '/authz' || path.startsWith('/authz/'))) {
+      return options.authz.handle(request, path.slice('/authz'.length) || '/', url, {
+        user: await options.authenticate(request),
+        environments,
+        roleFor: options.roleFor,
+      })
+    }
     try {
       for (const [method, pattern, handler] of routes) {
         const match = pattern.exec(path)
