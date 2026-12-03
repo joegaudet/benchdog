@@ -77,16 +77,18 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           working-directory: ruby/benchdog
-      # The contract runs use Vitest from the workspace. They import no built package.
+      # The contract runs use Vitest from the workspace. The authz host contract imports
+      # @benchdog-ts/authz, so the packages must be built.
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       - name: bundle install (the other gems and the Rails test app)
         run: |
-          for dir in ruby/benchdog-rails ruby/benchdog-flipper ruby/benchdog-authz test-apps/rails; do
+          for dir in ruby/benchdog-rails ruby/benchdog-flipper ruby/benchdog-authz ruby/benchdog-sidekiq test-apps/rails; do
             (cd "$dir" && bundle install)
           done
       - run: sh scripts/ruby-check.sh
