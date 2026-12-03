@@ -14,13 +14,13 @@
       "path": "./packages/redis"
     },
     {
+      "path": "./packages/stats"
+    },
+    {
       "path": "./packages/admin-api"
     },
     {
       "path": "./packages/observe"
-    },
-    {
-      "path": "./packages/stats"
     },
     {
       "path": "./packages/express"
