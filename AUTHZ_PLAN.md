@@ -537,3 +537,14 @@ so all context must be in the repo.
   Ruby and Python stores come with A10 and A11.
 - A6a: `authz-drizzle` supports PostgreSQL, MySQL and async SQLite drivers (libSQL, Turso, D1).
   better-sqlite3 cannot run an async transaction.
+- A6b: the authz admin routes are in `@benchdog-ts/admin-api/authz` (`authzAdmin()`), and
+  `createAdminApi({ authz })` sends `/authz/*` to them. Thus the admin API gets no new runtime
+  dependency (ADR 0101). The routes are in `spec/openapi.yaml` with the tag `authz`.
+- A6b: until A8, the authz routes use the flag roles: read with any role, write with `admin` in
+  one environment or more, approve with `approver` or `admin`. A host can give `can()`.
+- A6b: authz approvals have their own store (`AuthzApprovalStore`), because the flag
+  `ApprovalStore` keeps flag changes. The four-eyes rule is the same.
+- A6b: the authz admin contract is a separate suite (`@benchdog-ts/authz-tests/admin`), not in
+  `api-tests`, so the Ruby and Python hosts do not fail before A10 and A11 add Authz.
+- A6b: explain uses the reference decision (`memoryEngine` with explain) on the code policy and
+  the store roles. The directory actions come with A12.

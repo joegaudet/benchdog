@@ -24,6 +24,7 @@ tags:
   - name: audience
   - name: approvals
   - name: client
+  - name: authz
 paths:
   /capabilities:
     get:
@@ -541,6 +542,179 @@ paths:
           content:
             text/event-stream:
               schema: { type: string }
+  # Authz (AUTHZ_PLAN.md A6). A host serves these routes only when it has Authz.
+  /authz/roles:
+    get:
+      tags: [authz]
+      operationId: listAuthzRoles
+      summary: The code roles, the store roles and the roles in effect (SPEC 11.10)
+      responses:
+        '200':
+          description: The roles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, store, roles]
+                properties:
+                  code: { $ref: '#/components/schemas/AuthzRoles' }
+                  store: { $ref: '#/components/schemas/AuthzRoles' }
+                  roles: { $ref: '#/components/schemas/AuthzRoles' }
+  /authz/roles/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [authz]
+      operationId: putAuthzRole
+      summary: Add or change a store role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissions, reason]
+              properties:
+                permissions: { type: array, items: { type: string } }
+                description: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The role }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [authz]
+      operationId: deleteAuthzRole
+      summary: Delete a store role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: Deleted }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/grants:
+    get:
+      tags: [authz]
+      operationId: listAuthzGrants
+      summary: The grants, or the grants of one subject
+      parameters:
+        - { name: subject, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The grants
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants]
+                properties:
+                  grants: { type: array, items: { $ref: 'schema/authz/grant.schema.json' } }
+    post:
+      tags: [authz]
+      operationId: addAuthzGrant
+      summary: Add a grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthzGrantChange' }
+      responses:
+        '201': { description: The grant }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /authz/grants/revoke:
+    post:
+      tags: [authz]
+      operationId: revokeAuthzGrant
+      summary: Revoke a grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthzGrantChange' }
+      responses:
+        '200': { description: The grant }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/subjects/{subject}/effective:
+    get:
+      tags: [authz]
+      operationId: authzEffective
+      summary: The effective roles and permissions of a subject for a target (SPEC 11.4)
+      parameters:
+        - { name: subject, in: path, required: true, schema: { type: string } }
+        - { name: tenant, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: id, in: query, schema: { type: string } }
+      responses:
+        '200': { description: The roles and the permission patterns }
+  /authz/explain:
+    post:
+      tags: [authz]
+      operationId: authzExplain
+      summary: A decision with its explain trace (SPEC 11.6)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, action, resource]
+              properties:
+                subject: { type: string }
+                action: { type: string }
+                resource: { $ref: 'schema/authz/resource.schema.json' }
+                context: { type: object }
+      responses:
+        '200':
+          description: The decision
+          content:
+            application/json:
+              schema: { $ref: 'schema/authz/decision.schema.json' }
+  /authz/audit:
+    get:
+      tags: [authz]
+      operationId: authzAudit
+      summary: The authz audit chain and its check (SPEC 11.10)
+      responses:
+        '200': { description: The entries and the chain result }
+  /authz/approvals:
+    get:
+      tags: [authz]
+      operationId: listAuthzApprovals
+      summary: Authz approval requests
+      parameters:
+        - { name: state, in: query, schema: { enum: [pending, rejected, applied] } }
+      responses:
+        '200': { description: The requests }
+  /authz/approvals/{id}/{decision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: decision, in: path, required: true, schema: { enum: [approve, reject] } }
+    post:
+      tags: [authz]
+      operationId: decideAuthzApproval
+      summary: Approve or reject an authz change
+      description: The person who made the request cannot decide it (`403`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The request after the decision }
+        '409': { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     env:
@@ -573,6 +747,8 @@ components:
       description: A version tag for optimistic writes
       schema: { type: string }
   responses:
+    AuthzApprovalPending:
+      description: Authz changes need an approval. The change waits for a second person.
     Problem:
       description: An error (RFC 9457)
       content:
@@ -584,6 +760,20 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Approval' }
   schemas:
+    AuthzRoles:
+      type: object
+      additionalProperties:
+        type: object
+        required: [permissions]
+        properties:
+          permissions: { type: array, items: { type: string } }
+          description: { type: string }
+    AuthzGrantChange:
+      type: object
+      required: [grant, reason]
+      properties:
+        grant: { $ref: 'schema/authz/grant.schema.json' }
+        reason: { $ref: '#/components/schemas/Reason' }
     Reason:
       type: string
       minLength: 1

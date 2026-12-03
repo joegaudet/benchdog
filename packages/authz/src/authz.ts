@@ -2,6 +2,7 @@ import { combine, negate } from './condition.js'
 import { toPlan } from './decide.js'
 import { effectiveRoles } from './merge.js'
 import type { Target } from './merge.js'
+import type { TracerLike } from './sinks.js'
 import type {
   Check,
   Condition,
@@ -30,6 +31,8 @@ export interface AuthzOptions {
   grants?: GrantStore
   /** Called after each check, for the audit and log sinks. It must not throw. */
   onDecision?: (event: DecisionEvent) => void
+  /** An OpenTelemetry tracer: each check gets a span `benchdog.authz.check`. */
+  tracer?: TracerLike
 }
 
 export interface Authz {
@@ -75,12 +78,25 @@ export function createAuthz(options: AuthzOptions): Authz {
   }
 
   async function can(p: Principal, action: string, resource: Resource, context: Context = {}) {
+    const span = options.tracer?.startSpan('benchdog.authz.check', {
+      attributes: {
+        'benchdog.authz.action': action,
+        'benchdog.authz.resource.kind': resource.kind,
+        'benchdog.authz.principal.kind': p.kind,
+      },
+    })
     let decision: Decision
     try {
       const effective = withRoles(p, await grantsOf(p), targetOf(p, resource))
       decision = await engine.check(effective, action, resource, context)
     } catch {
       decision = ERROR
+    }
+    if (span) {
+      span.setAttribute('benchdog.authz.allow', decision.allow)
+      span.setAttribute('benchdog.authz.reason', decision.reason)
+      if (decision.policy !== undefined) span.setAttribute('benchdog.authz.policy', decision.policy)
+      span.end()
     }
     return report(p, action, resource, context, decision)
   }
