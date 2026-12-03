@@ -2,10 +2,10 @@ import '@harnessed-ts/should/register'
 
 import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-import { verifyWebhookSignature } from '@benchdog-ts/core'
 import { describe, it } from 'vitest'
 
 import { SENT_EMAILS } from './alert-outbox.js'
@@ -101,13 +101,16 @@ export class AlertReceiverHarness extends ComponentHarness {
     })
   }
 
-  /** Does each POST to `path` have a valid signature for the secret? */
+  /**
+   * Does each POST to `path` have a valid signature for the secret? The contract runs with no
+   * built package (the Ruby and Python jobs), so it checks the HMAC with `node:crypto`.
+   */
   async signed(path: string, secret: string): Promise<boolean[]> {
-    return Promise.all(
-      this.received
-        .filter(r => r.path === path)
-        .map(r => verifyWebhookSignature(r.body, r.signature, secret)),
-    )
+    return this.received
+      .filter(r => r.path === path)
+      .map(
+        r => r.signature === `sha256=${createHmac('sha256', secret).update(r.body).digest('hex')}`,
+      )
   }
 
   /** The emails of the host, as `<to> <subject>`. */
