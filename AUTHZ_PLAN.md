@@ -330,6 +330,8 @@ Each phase is a draft PR, stacked on the one before. Each phase writes the faili
   their own style. Decisions come from the server with the page (as the flag values do).
 - `authz-elements`: member list and role picker, built for Ember and React.
 - Jig panel: switch the principal and see the explain trace for a story.
+- Split into two PRs: **A9a** the `./authz` subpaths of the front ends, **A9b**
+  `authz-elements` and the Jig panel.
 
 ### A10: Ruby and Rails
 
@@ -566,3 +568,11 @@ so all context must be in the repo.
   tests use harnesses from `@harnessed-ts/core` and `@harnessed-ts/ember` (0.10.0). The
   harnesses use getters, not standard decorators, because the dashboard compiles legacy
   decorators and type-checks with `experimentalDecorators`.
+- A9 (2026-12-03): A9 is two PRs: A9a (the front-end subpaths) and A9b (`authz-elements` and
+  the Jig panel).
+- A9a: the server sends the decisions with the page as a `DecisionsPayload`
+  (`decisionsFor(authz, principal, checks)`): a map from `action:kind[:id]` to allow. The
+  browser `AuthzClient` reads it: the decision for the id, else for the kind, else no. The
+  Ember service reads it from `<script type="application/json" id="benchdog-authz">`.
+- A9a: the Ember `authz` service is not added to every app (no app re-export), so an app with
+  no Authz loads nothing. The host adds a one-line `app/services/authz.ts`.

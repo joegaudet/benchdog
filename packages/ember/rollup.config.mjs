@@ -7,7 +7,13 @@ const addon = new Addon({ srcDir: 'src', destDir: 'dist' })
 export default {
   output: addon.output(),
   plugins: [
-    addon.publicEntrypoints(['index.js', 'test-support.js', 'services/benchdog.js']),
+    addon.publicEntrypoints([
+      'index.js',
+      'test-support.js',
+      'services/benchdog.js',
+      'authz.js',
+      'services/authz.js',
+    ]),
     // Apps get the service without a file of their own.
     addon.appReexports(['services/benchdog.js']),
     addon.dependencies(),
