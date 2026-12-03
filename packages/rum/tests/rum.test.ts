@@ -1,0 +1,310 @@
+import '@harnessed-ts/should/register'
+
+import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { createConsent } from '@benchdog-ts/client'
+import type { Consent } from '@benchdog-ts/client'
+import { afterEach, describe, it } from 'vitest'
+
+import { createRum } from '../src/index.js'
+import type { Rum, RumOptions } from '../src/index.js'
+
+type Attr = { key: string; value: Record<string, unknown> }
+interface Span {
+  traceId: string
+  spanId: string
+  parentSpanId?: string
+  name: string
+  kind: number
+  attributes: Attr[]
+  status?: { code: number }
+}
+interface Log {
+  eventName?: string
+  severityText?: string
+  body?: { stringValue?: string }
+  attributes: Attr[]
+}
+
+const value = (attrs: Attr[], key: string) => {
+  const v = attrs.find(a => a.key === key)?.value
+  return v ? Object.values(v)[0] : undefined
+}
+
+/** A RUM core in jsdom, with a transport, a fetch and a performance observer in memory. */
+class RumHarness extends ComponentHarness {
+  static start(options: Partial<RumOptions> = {}, consent?: Consent): RumHarness {
+    const harness = new RumHarness({ driver: 'none' })
+    let id = 0
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      harness.fetched.push(new Headers(init?.headers).get('traceparent') ?? '-')
+      return new Response('{}', {
+        status: Number(new Headers(init?.headers).get('x-status') ?? 200),
+      })
+    }) as typeof fetch
+    harness.rum = createRum({
+      endpoint: 'http://collector.test',
+      service: 'shop',
+      environment: 'production',
+      consent: consent ?? granted(),
+      transport: (path, body) => void harness.sent.push({ path, body: JSON.parse(body) }),
+      random: bytes => (++id).toString(16).padStart(bytes * 2, '0'),
+      observe: (type, report) => void (harness.observers[type] = report),
+      flushIntervalMs: 0,
+      ...options,
+    })
+    return harness
+  }
+
+  rum!: Rum
+  sent: { path: string; body: Record<string, unknown> }[] = []
+  fetched: string[] = []
+  observers: Record<string, (entries: Record<string, number>[]) => void> = {}
+
+  private spans(): Span[] {
+    return this.sent
+      .filter(s => s.path === '/v1/traces')
+      .flatMap(
+        s => (s.body as { resourceSpans: { scopeSpans: { spans: Span[] }[] }[] }).resourceSpans,
+      )
+      .flatMap(r => r.scopeSpans.flatMap(s => s.spans))
+  }
+
+  private logs(): Log[] {
+    return this.sent
+      .filter(s => s.path === '/v1/logs')
+      .flatMap(
+        s => (s.body as { resourceLogs: { scopeLogs: { logRecords: Log[] }[] }[] }).resourceLogs,
+      )
+      .flatMap(r => r.scopeLogs.flatMap(s => s.logRecords))
+  }
+
+  async flush(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await this.rum.settled()
+    this.rum.flush()
+  }
+
+  /** Each span as `<name> <kind> <parent or root> <status code> <http status or ->`. */
+  async spanList(): Promise<string[]> {
+    await this.flush()
+    const spans = this.spans()
+    return spans.map(s => {
+      const parent = spans.find(p => p.spanId === s.parentSpanId)
+      return `${s.name} ${s.kind} ${parent ? `child of ${parent.name}` : 'root'} ${s.status?.code ?? 0} ${String(value(s.attributes, 'http.response.status_code') ?? '-')}`
+    })
+  }
+
+  /** `true` when each span has the trace id of the first one. */
+  async oneTrace(): Promise<boolean> {
+    await this.flush()
+    const spans = this.spans()
+    return spans.length > 0 && spans.every(s => s.traceId === spans[0]!.traceId)
+  }
+
+  /** Each log record as `<kind> <key=value of the asked keys>`, of one kind when it is given. */
+  async logList(keys: string[], kind?: string): Promise<string[]> {
+    await this.flush()
+    return this.logs()
+      .filter(l => !kind || (l.eventName || value(l.attributes, 'benchdog.kind')) === kind)
+      .map(l =>
+        [
+          l.eventName || String(value(l.attributes, 'benchdog.kind')),
+          ...keys.map(k => `${k}=${String(value(l.attributes, k) ?? '-')}`),
+        ].join(' '),
+      )
+  }
+
+  /** The fingerprint of the first error. */
+  async fingerprint(): Promise<string> {
+    await this.flush()
+    const error = this.logs().find(l => value(l.attributes, 'benchdog.kind') === 'error')
+    return String(error ? value(error.attributes, 'benchdog.fingerprint') : '')
+  }
+
+  async resource(): Promise<Record<string, unknown>> {
+    await this.flush()
+    const [first] = this.sent
+    const r = Object.values(first?.body ?? {})[0] as
+      { resource: { attributes: Attr[] } }[] | undefined
+    return Object.fromEntries(
+      (r?.[0]?.resource.attributes ?? []).map(a => [a.key, Object.values(a.value)[0]]),
+    )
+  }
+
+  async traceparents(): Promise<string[]> {
+    return this.fetched.map(t =>
+      t === '-' ? '-' : t.replace(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/, 'traceparent'),
+    )
+  }
+
+  async fetch(url: string, status = 200): Promise<void> {
+    await globalThis.fetch(url, { headers: { 'x-status': String(status) } }).catch(() => undefined)
+  }
+
+  async click(html: string): Promise<void> {
+    document.body.innerHTML = html
+    document.body.querySelector<HTMLElement>('[data-click]')!.click()
+  }
+
+  async throwError(message: string): Promise<void> {
+    const error = new TypeError(message)
+    window.dispatchEvent(new ErrorEvent('error', { error, message }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
+
+  async report(type: string, entries: Record<string, number>[]): Promise<void> {
+    this.observers[type]?.(entries)
+  }
+
+  async pagehide(): Promise<void> {
+    window.dispatchEvent(new Event('pagehide'))
+  }
+}
+Harness({ host: testId('benchdog-rum') as Selector })(
+  RumHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
+  undefined as never,
+)
+
+const storage = () => {
+  const map = new Map<string, string>()
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+  }
+}
+const consent = () =>
+  createConsent({
+    storage: storage(),
+    session: storage(),
+    gtag: null,
+    gpc: false,
+    random: () => 'anon-1',
+    fetch: async () => new Response(null),
+  })
+function granted(): Consent {
+  const c = consent()
+  void c.choose({ analytics: true, replay: false, marketing: false })
+  return c
+}
+
+let rum: RumHarness | undefined
+afterEach(() => {
+  rum?.rum.stop()
+  rum = undefined
+  document.body.innerHTML = ''
+})
+
+describe('createRum', () => {
+  it('sends a page view with the resource of the app', async () => {
+    rum = RumHarness.start({ release: '1.2.0' })
+    await rum.resource().should.eql({
+      'deployment.environment.name': 'production',
+      'service.name': 'shop',
+      'service.version': '1.2.0',
+      'telemetry.sdk.name': 'benchdog-rum',
+    })
+    await rum
+      .logList(['url.path', 'benchdog.anonymous_id'])
+      .should.eql(['page_view url.path=/ benchdog.anonymous_id=anon-1'])
+  })
+
+  it('makes a span for each fetch, and sends traceparent to the same origin only', async () => {
+    rum = RumHarness.start()
+    await rum.fetch('/api/cart')
+    await rum.fetch('https://cdn.other.test/x.js')
+    await rum.fetch('/api/fail', 503)
+    await rum.traceparents().should.eql(['traceparent', '-', 'traceparent'])
+    await rum
+      .spanList()
+      .should.eql([
+        'GET /api/cart 3 root 0 200',
+        'GET cdn.other.test 3 root 0 200',
+        'GET /api/fail 3 root 2 503',
+      ])
+  })
+
+  it('sends traceparent to the origins of the allowlist', async () => {
+    rum = RumHarness.start({ propagate: ['https://api.shop.test'] })
+    await rum.fetch('https://api.shop.test/orders')
+    await rum.traceparents().should.eql(['traceparent'])
+  })
+
+  it('starts an interaction span on a click, named by the Harnessed selector, with the fetch as a child', async () => {
+    rum = RumHarness.start()
+    await rum.click('<form><button data-test-save data-click>Save</button></form>')
+    await rum.fetch('/api/save')
+    await rum
+      .spanList()
+      .should.eql([
+        'GET /api/save 3 child of click [data-test-save] 0 200',
+        'click [data-test-save] 1 root 0 -',
+      ])
+    await rum.oneTrace().should.be.true()
+  })
+
+  it('names an interaction with no data-test attribute by its tag and label, not its text', async () => {
+    rum = RumHarness.start()
+    await rum.click('<a href="#" aria-label="Open cart" data-click>joe@example.com</a>')
+    await rum.spanList().should.eql(['click a "Open cart" 1 root 0 -'])
+  })
+
+  it('sends an error with its fingerprint, its stack and the breadcrumbs, redacted', async () => {
+    rum = RumHarness.start({
+      rules: { redact: [{ id: 'mail', detect: ['email'], action: 'mask' }] },
+    })
+    await rum.click('<button data-test-pay data-click>Pay</button>')
+    await rum.throwError('No user joe@example.com')
+    await rum
+      .logList(['exception.type', 'exception.message', 'benchdog.breadcrumbs'], 'error')
+      .should.eql([
+        'error exception.type=TypeError exception.message=No user [REDACTED] benchdog.breadcrumbs=["click [data-test-pay]"]',
+      ])
+    await rum.fingerprint().should.match(/^[0-9a-f]{64}$/)
+  })
+
+  it('reports the web vitals when the page hides', async () => {
+    rum = RumHarness.start()
+    await rum.report('largest-contentful-paint', [{ startTime: 1200 }, { startTime: 2100 }])
+    await rum.report('layout-shift', [
+      { value: 0.05 },
+      { value: 0.02, hadRecentInput: 1 },
+      { value: 0.03 },
+    ])
+    await rum.report('event', [{ duration: 80 }, { duration: 240 }])
+    await rum.pagehide()
+    await rum
+      .logList(['web_vital.name', 'web_vital.value'], 'web_vital')
+      .should.eql([
+        'web_vital web_vital.name=LCP web_vital.value=2100',
+        'web_vital web_vital.name=CLS web_vital.value=0.08',
+        'web_vital web_vital.name=INP web_vital.value=240',
+      ])
+  })
+
+  it('sends typed events with track()', async () => {
+    rum = RumHarness.start()
+    await rum.rum.track('checkout.completed', { total: 9.5 })
+    await rum
+      .logList(['total', 'session.id'])
+      .should.eql([
+        'page_view total=- session.id=anon-1',
+        'checkout.completed total=9.5 session.id=anon-1',
+      ])
+  })
+
+  it('before consent: page views and errors with no ids, and no spans or events', async () => {
+    rum = RumHarness.start({}, consent())
+    await rum.fetch('/api/cart')
+    await rum.rum.track('checkout.completed', { total: 1 })
+    await rum.throwError('boom')
+    await rum.spanList().should.eql([])
+    await rum
+      .logList(['benchdog.anonymous_id', 'session.id'])
+      .should.eql([
+        'page_view benchdog.anonymous_id=- session.id=-',
+        'error benchdog.anonymous_id=- session.id=-',
+      ])
+  })
+})

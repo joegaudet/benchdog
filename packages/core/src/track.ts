@@ -120,12 +120,20 @@ export const EXPOSURE_EVENT = 'feature_flag.evaluation'
 export function createExposureLogger(options: {
   tracker: Tracker
   identity: () => EventIdentity
+  /**
+   * The most keys that the logger keeps (default 1000). It forgets the oldest key first, and
+   * then logs that key again. The ingest removes the copy (OBSERVE.md section 2).
+   */
+  maxKeys?: number
 }): (flag: string, variation: string | null) => void {
   const seen = new Set<string>()
+  const max = options.maxKeys ?? 1000
   return (flag, variation) => {
     const id = options.identity()
     const exposure = { actor: id.actor ?? id.anonymousId, flag, session: id.session, variation }
     if (!shouldExpose(seen, exposure)) return
+    // A Set keeps the order of insertion, so the first key is the oldest.
+    if (seen.size > max) seen.delete(seen.values().next().value!)
     void options.tracker.track(EXPOSURE_EVENT, {
       'feature_flag.key': flag,
       'feature_flag.result.variant': variation,
