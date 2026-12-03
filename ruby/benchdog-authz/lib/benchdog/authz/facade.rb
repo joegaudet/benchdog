@@ -88,7 +88,7 @@ module Benchdog
       # Each tenant that a grant names (and the principal's tenant) gets its own branch. In any
       # other tenant, only the global grants apply.
       def by_tenant(principal, grants, action, kind, context, resource)
-        r = resource ? { "resource" => resource } : {} # : Hash[String, untyped]
+        r = resource ? { "resource" => resource } : {} #: Hash[String, untyped]
         tenants = ([principal["tenant"]] + grants.map { |g| g["tenant"] }).compact.uniq.sort
         named = tenants + (principal["tenant"].nil? ? [nil] : [])
         parts = named.map do |t|

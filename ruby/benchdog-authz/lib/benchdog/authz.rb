@@ -2,6 +2,7 @@
 
 require "benchdog"
 require_relative "authz/condition"
+require_relative "authz/cel"
 require_relative "authz/decide"
 require_relative "authz/merge"
 require_relative "authz/claims"

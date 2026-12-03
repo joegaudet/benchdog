@@ -112,7 +112,7 @@ module Benchdog
       # "and" or "or" with constant folding.
       def combine(operator, parts)
         unit = operator == "and"
-        rest = [] # : Array[untyped]
+        rest = [] #: Array[untyped]
         parts.each do |part|
           return !unit if part.equal?(!unit)
           next if part.equal?(unit)

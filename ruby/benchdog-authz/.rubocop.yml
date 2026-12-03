@@ -31,3 +31,7 @@ RSpec/MultipleExpectations:
   Max: 6
 RSpec/ExampleLength:
   Max: 25
+
+# Keep the Steep `#:` type annotations. Without this, RuboCop makes them plain comments.
+Layout/LeadingCommentSpace:
+  AllowRBSInlineAnnotation: true

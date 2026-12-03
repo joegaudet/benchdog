@@ -107,7 +107,7 @@ module Benchdog
       end
 
       def not_in_list(field, values, has_null, builder)
-        not_in = values.empty? ? [] : [builder.compare(field, "not_in", values)] # : Array[untyped]
+        not_in = values.empty? ? [] : [builder.compare(field, "not_in", values)] #: Array[untyped]
         return all([*not_in, builder.compare(field, "not_null", nil)], builder) if has_null
         return builder.always if values.empty?
 

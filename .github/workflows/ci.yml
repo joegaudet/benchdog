@@ -206,5 +206,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:authz-services
+      # The Ruby engines against the same servers.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: ruby/benchdog-authz
+      - run: bin/services
+        working-directory: ruby/benchdog-authz
       # The authz vectors against the independent Rego oracle (SPEC 11.9).
       - run: sh spec/tools/authz-oracle.sh

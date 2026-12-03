@@ -55,7 +55,7 @@ module Benchdog
     # The reference decision of SPEC 11.5. With explain, the decision has a trace (SPEC 11.6).
     def decide(policy, principal, action, resource, context = {}, explain: false)
       scope = { "principal" => principal, "resource" => resource, "context" => context }
-      trace = [] # : Array[json_hash]
+      trace = [] #: Array[json_hash]
       decided = nil
       decision_rows(policy, principal, "#{resource['kind']}.#{action}").each do |row|
         matched = Condition.evaluate(row["when"], scope)
@@ -73,8 +73,8 @@ module Benchdog
     # condition is true allows.
     def plan_from_rows(rows, principal, context = {})
       known = { "principal" => principal, "context" => context }
-      allowed = [] # : Array[untyped]
-      earlier = [] # : Array[untyped]
+      allowed = [] #: Array[untyped]
+      earlier = [] #: Array[untyped]
       rows.each do |row|
         cond = Condition.partial(row["when"], known)
         allowed << Condition.combine("and", earlier.map { |c| Condition.negate(c) } + [cond]) if row["allow"]
