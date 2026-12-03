@@ -5,6 +5,12 @@
       "path": "./packages/core"
     },
     {
+      "path": "./packages/authz"
+    },
+    {
+      "path": "./packages/authz-casbin"
+    },
+    {
       "path": "./packages/client"
     },
     {
