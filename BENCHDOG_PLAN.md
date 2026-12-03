@@ -328,6 +328,12 @@ Done in `feature/joe/dashboard` (2026-12-01):
   harnesses for the dashboard; Switchyard is not used yet (the approval flow in Phase 8 is the
   first machine).
 
+Change in `test/joe/harnessed-should-and-stories` (2026-12-03): `<Flag>` renders no element of
+its own, so a harness for it has no host element. The plan item "harnessed harnesses for
+`<Flag>`" changes to `ToolbarHarness` and `ToolbarFlagHarness` in
+`@benchdog-ts/ember/test-support`. A test of a `<Flag>` uses the harness of the content that the
+flag shows. The Jig stories for `<Flag>` and `<BenchdogToolbar>` are at `/benchdog/stories/`.
+
 Done in `feature/joe/dashboard-design` (2026-12-01):
 
 - The dashboard has a new design in the style of the Stripe Dashboard: a sidebar with icons, cards
