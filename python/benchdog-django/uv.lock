@@ -120,8 +120,9 @@ dependencies = [
 requires-dist = [
     { name = "benchdog", editable = "../benchdog" },
     { name = "casbin", marker = "extra == 'casbin'", specifier = ">=1.43" },
+    { name = "workos", marker = "extra == 'workos'", specifier = ">=10.9" },
 ]
-provides-extras = ["casbin", "cerbos", "opa", "openfga"]
+provides-extras = ["casbin", "cerbos", "opa", "openfga", "workos"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -129,6 +130,7 @@ dev = [
     { name = "mypy", specifier = ">=1.15" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.11" },
+    { name = "workos", specifier = ">=10.9" },
 ]
 
 [[package]]

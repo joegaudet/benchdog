@@ -19,6 +19,7 @@ module AuthzVectors
 end
 
 require_relative "support/engine_vectors"
+require_relative "support/scripted_transport"
 
 RSpec.configure do |config|
   config.extend EngineVectors

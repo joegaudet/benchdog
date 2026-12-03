@@ -15,6 +15,8 @@ The package has:
 - Claim mappers for OIDC, Auth0, Clerk, WorkOS, Supabase and Firebase (`benchdog_authz.claims`).
 - The authz audit chain (SPEC 11.10) and `MemoryGrantStore`, a store for grants and roles.
 - `build_filter`, which turns a query plan into a filter for an ORM or a SQL builder.
+- Directory adapters for Auth0, Clerk, WorkOS, Supabase and Firebase, and the WorkOS Directory
+  Sync webhook (see "Directory").
 - `authorize` and `denied_body` for host adapters, and the fixture of the authz host contract
   (`benchdog_authz.host_contract`). The Django, FastAPI and Flask hosts use it.
 
@@ -184,6 +186,114 @@ OpenFGA cannot report the rule that decided, so a decision has no `policy`. Open
 partial evaluation. Thus `plan` gives `"always"` or `"never"` only. When a rule that reads the
 resource can change the result, `plan` raises `UnsupportedPlanError`. Then check each record
 with `authz.can`.
+
+## Directory
+
+Benchdog keeps no user table. A directory adapter sends user management to the management API
+of the IdP (`benchdog_authz.directory`). Each adapter has the `DirectoryAdapter` interface:
+
+| Method | What it does |
+| --- | --- |
+| `list(query=None, limit=None, cursor=None)` | Gives `{"users": [...], "next": cursor}`. There is no `next` on the last page. |
+| `get(id)` | Gives the user, or `None` when the IdP does not have the user. |
+| `invite(email, name=None, tenant=None, roles=None)` | Invites the user. Gives `{"id": ...}` when the IdP makes the user now, else `{}`. |
+| `block(id)`, `unblock(id)`, `remove(id)` | Blocks, unblocks or deletes the user. |
+| `set_idp_roles(id, roles, tenant=None)` | Sets the roles that the IdP gives, in an organization when `tenant` is given. |
+
+A user is a dict with `id` and, when the IdP has them, `email`, `name`, `blocked` and `roles`.
+The calls are synchronous. When the IdP gives a status that is not 2xx (and not 404), or when
+it refuses a change, the adapter raises `DirectoryError`.
+
+```python
+from benchdog_authz.directory import (
+    auth0_directory,
+    clerk_directory,
+    firebase_directory,
+    supabase_directory,
+    workos_directory,
+)
+
+directory = auth0_directory(
+    domain="acme.us.auth0.com",
+    client_id=client_id,
+    client_secret=client_secret,
+    connection="Username-Password-Authentication",
+    send_invite=send_invite_email,  # (email, link) -> None
+)
+directory = clerk_directory(secret_key="sk_...")
+directory = workos_directory(api_key="sk_...")
+directory = supabase_directory(url="https://abc.supabase.co", service_role_key=key)
+
+from firebase_admin import auth, tenant_mgt
+
+directory = firebase_directory(auth=auth, auth_for_tenant=tenant_mgt.auth_for_tenant)
+```
+
+The Auth0, Clerk, WorkOS and Supabase adapters use the HTTP API with `urllib.request`. They need
+no extra. To send the requests in a different way (for example in a test), give `transport=`: a
+function that takes an `HttpRequest` and gives an `HttpResponse`. The Firebase adapter takes the
+`auth` module of firebase_admin, or a `TenantAwareAuth`, as a structural type. Thus the package
+does not depend on firebase_admin.
+
+Each IdP is different:
+
+- Auth0: the adapter gets a Management API token with the client credentials and keeps it until
+  one minute before it expires. Auth0 has no invite for a database user, so `invite` makes the
+  user and a password change ticket. Then it calls `send_invite(email, link)`. `set_idp_roles`
+  takes role names. With a tenant, it sets the roles of the organization member.
+- Clerk: roles are organization roles. A role name gets the `org:` prefix when it does not have
+  it. `set_idp_roles` needs a tenant and one role. `block` bans the user.
+- WorkOS: roles are the roles of the organization membership. `set_idp_roles` needs a tenant and
+  one role. WorkOS has no user ban, so `block` deactivates all the organization memberships of
+  the user, and `unblock` reactivates them.
+- Supabase: the roles and the tenant are in `app_metadata`. `block` bans the user for 100 years.
+  The admin API has no search, so the `query` filter runs on the one page.
+- Firebase: the roles are the `roles` custom claim. `set_idp_roles` keeps the other claims.
+  `invite` makes the user and a password reset link, then calls `send_invite(email, link)`. With
+  a tenant and `auth_for_tenant`, `invite` and `set_idp_roles` use the auth of the tenant.
+
+The IdP keeps its own log of these changes, so they are not in the authz audit chain.
+
+### WorkOS Directory Sync
+
+`directory_sync_webhook` takes the Directory Sync events of WorkOS and changes the grant store.
+It checks the signature with the WorkOS SDK, so install the extra:
+
+```bash
+pip install "benchdog-authz[workos]"
+```
+
+```python
+from workos import WorkOSClient
+
+from benchdog_authz.directory import SIGNATURE_HEADER, directory_sync_webhook
+
+webhook = directory_sync_webhook(
+    workos=WorkOSClient(api_key="sk_..."),
+    secret=webhook_secret,
+    store=store,
+    group_roles={"Finance": "accountant"},
+)
+
+# In the route of your web framework:
+status, body = webhook.handle(request_body_bytes, request.headers.get(SIGNATURE_HEADER, ""))
+```
+
+The handler has no web framework in it. Give it the raw body of the request (do not parse it
+first) and the value of the `WorkOS-Signature` header. Send the status and the JSON body that it
+gives.
+
+- `dsync.group.user_added`: when `group_roles` has the group, the user gets the role in the
+  organization of the directory.
+- `dsync.group.user_removed`: the user loses the role.
+- `dsync.user.deleted`: the user loses all the grants in the organization of the directory.
+
+The grant subject is the directory user id. To use a different subject, give
+`subject_of=lambda user: ...` (the user has `id` and, when the event has it, `email`). Each
+change goes to the authz audit log with the actor `scim:workos`, the source `external` and the
+reason `Directory Sync`. A request with a bad signature, or an event older than `tolerance`
+seconds (the SDK default is 180), gets 401 and changes nothing. Benchdog does not run a SCIM
+server. The other IdPs do not send SCIM group events.
 
 ## Development
 

@@ -189,5 +189,66 @@ class AuthzStore(GrantStore, Protocol):
         ...
 
 
+class DirectoryUser(TypedDict):
+    """A user in the directory of the IdP. The dict has only the keys that have a value."""
+
+    id: str
+    email: NotRequired[str]
+    name: NotRequired[str]
+    blocked: NotRequired[bool]
+    roles: NotRequired[list[str]]
+    """The roles that the IdP gives (for example Auth0 roles or the Clerk org role)."""
+
+
+class DirectoryPage(TypedDict):
+    """One page of users. ``next`` is the cursor of the next page. It is not there at the end."""
+
+    users: list[DirectoryUser]
+    next: NotRequired[str]
+
+
+class InviteResult(TypedDict, total=False):
+    """The result of an invite. ``id`` is the new user, when the IdP makes the user now."""
+
+    id: str
+
+
+class DirectoryAdapter(Protocol):
+    """User management through the management API of the IdP (decision 12).
+
+    Benchdog keeps no user table: these calls go to the IdP. Generic OIDC has no directory API.
+    Use a host hook there.
+    """
+
+    def get(self, id: str) -> DirectoryUser | None:
+        """Gives the user, or ``None`` when the IdP does not have the user."""
+        ...
+
+    def invite(
+        self,
+        email: str,
+        name: str | None = None,
+        tenant: str | None = None,
+        roles: list[str] | None = None,
+    ) -> InviteResult: ...
+
+    def block(self, id: str) -> None: ...
+
+    def unblock(self, id: str) -> None: ...
+
+    def remove(self, id: str) -> None: ...
+
+    def set_idp_roles(self, id: str, roles: list[str], tenant: str | None = None) -> None:
+        """Sets the roles that the IdP gives to the user, in a tenant (an organization) if given."""
+        ...
+
+    # The last method: in the class body, the name "list" is this method after this line.
+    def list(
+        self, query: str | None = None, limit: int | None = None, cursor: str | None = None
+    ) -> DirectoryPage:
+        """Gives one page of users. ``query`` finds users by email."""
+        ...
+
+
 class UnsupportedPlanError(Exception):
     """An engine cannot express a plan in the query plan grammar (SPEC 11.7)."""
