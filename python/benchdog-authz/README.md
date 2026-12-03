@@ -10,6 +10,7 @@ The package has:
   (SPEC 11.7).
 - The merge of claim roles and grants (SPEC 11.4).
 - `memory_engine`, the reference engine. It runs in process and needs no engine library.
+- The engine adapters for Casbin, Cerbos, OPA and OpenFGA, as extras (see "Engines").
 - `create_authz`, the API for the host: `can`, `can_many`, `scope` and `principal_for`.
 - Claim mappers for OIDC, Auth0, Clerk, WorkOS, Supabase and Firebase (`benchdog_authz.claims`).
 - The authz audit chain (SPEC 11.10) and `MemoryGrantStore`, a store for grants and roles.
@@ -88,6 +89,100 @@ def test_store(case: AuthzStoreCase) -> None:
     case(MyStore())
 ```
 
+## Engines
+
+`memory_engine` needs no engine library. For Casbin, Cerbos, OPA or OpenFGA, install the extra
+of the engine and import its module from `benchdog_authz.engines`. Each engine has the same
+interface as `memory_engine` (`check`, `check_many` and `plan`), so `create_authz` takes each
+one. Each engine passes the `decide` and `plan` vectors.
+
+The OPA, Cerbos and OpenFGA engines use the HTTP API of the server with the standard library.
+When the server does not answer, the engine raises an error, and `authz.can` gives
+`{"allow": False, "reason": "ERROR"}`.
+
+### Casbin
+
+```bash
+pip install "benchdog-authz[casbin]"
+```
+
+```python
+from benchdog_authz.engines.casbin import casbin_engine
+
+engine = casbin_engine(policy)
+```
+
+The engine runs pycasbin in process. The default model (`DEFAULT_MODEL_TEXT`) uses the priority
+effect, so the first row in the decision order of SPEC 11.5 decides. The functions `bdSubject`
+and `bdWhen` read the roles, the direct permissions and the conditions. To use a different
+model, give `model=`. It must keep the request shape and the policy shape.
+
+### Cerbos
+
+```bash
+pip install "benchdog-authz[cerbos]"
+```
+
+```python
+import json
+
+from benchdog_authz.engines.cerbos import cerbos_engine, cerbos_policies
+
+for doc in cerbos_policies(policy, resource_kind="benchdog"):
+    name = doc["resourcePolicy"]["resource"]
+    with open(f"policies/{name}.json", "w") as f:
+        json.dump(doc, f)
+
+engine = cerbos_engine(url="http://127.0.0.1:3592", resource_kind="benchdog")
+```
+
+`cerbos_policies` gives two resource policies: the decision policy and the explain policy. Put
+both in the Cerbos policy store. The engine does not write policies. `engine.loaded(principal)`
+is true when Cerbos has the two policies.
+
+The engine puts the tenant, the direct permissions, the permission of the check and the context
+in attributes with the `bd_` prefix (`RESERVED`). Do not use these names for your attributes.
+An attribute name in a condition must be a CEL identifier.
+
+### OPA
+
+```bash
+pip install "benchdog-authz[opa]"
+```
+
+```python
+from benchdog_authz.engines.opa import opa_engine
+
+engine = opa_engine(policy, url="http://127.0.0.1:8181", package_name="benchdog.authz")
+```
+
+The engine makes a Rego package from the policy and puts it on the server before the first call
+(`PUT /v1/policies`). If a bundle loads the package, give `upload=False` and put the text of
+`rego_module(policy, package_name)` in the bundle. A plan uses OPA partial evaluation
+(`POST /v1/compile`). When OPA gives a term that a query plan cannot hold, `plan` raises
+`UnsupportedPlanError`.
+
+### OpenFGA
+
+```bash
+pip install "benchdog-authz[openfga]"
+```
+
+```python
+from benchdog_authz.engines.openfga import openfga_engine, sync_openfga
+
+result = sync_openfga(policy, url="http://127.0.0.1:8080", store_id=store_id)
+engine = openfga_engine(url="http://127.0.0.1:8080", store_id=store_id, model_id=result.model_id)
+```
+
+`sync_openfga` writes the model and the policy tuples (role permissions and rules). It deletes
+the old policy tuples. Run it again after each change to the policy, and use the new model id.
+
+OpenFGA cannot report the rule that decided, so a decision has no `policy`. OpenFGA has no
+partial evaluation. Thus `plan` gives `"always"` or `"never"` only. When a rule that reads the
+resource can change the result, `plan` raises `UnsupportedPlanError`. Then check each record
+with `authz.can`.
+
 ## Development
 
 ```bash
@@ -96,3 +191,15 @@ uv run ruff format --check
 uv run mypy
 uv run pytest
 ```
+
+`uv run pytest` runs the Casbin vectors and the unit tests of all engines. The tests in
+`tests/services` need the OPA, Cerbos and OpenFGA servers. The default run does not include
+them. To start the servers and run the tests:
+
+```bash
+sh ../../scripts/authz-services.sh start
+eval "$(sh ../../scripts/authz-services.sh env)" && uv run pytest tests/services
+```
+
+The Cerbos test writes its policies to `packages/authz-cerbos/policies`, which the Cerbos server
+reads. If the server reads a different directory, set `BENCHDOG_TEST_CERBOS_POLICIES`.

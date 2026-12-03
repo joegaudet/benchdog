@@ -7,6 +7,7 @@ from typing import Final
 
 from . import audit, claims
 from .authz import Authz, create_authz
+from .cel import cel_condition
 from .client import decision_key, decisions_for
 from .condition import Scope, combine, eval_condition, json_equal, negate, partial
 from .decide import (
@@ -89,6 +90,7 @@ __all__ = [
     "audit",
     "authorize",
     "build_filter",
+    "cel_condition",
     "claim_grants",
     "claims",
     "combine",
