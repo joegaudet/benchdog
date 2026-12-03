@@ -293,6 +293,66 @@ passed.
 
 - Freeze `spec/OBSERVE.md`, the event schema format and the query API.
 
+## Remote execution
+
+A remote Claude Code session (cloud) does Phases 20 to 31. Phase 19 is done (PR #35). Phase 32
+waits for Joe's IAB registration, and Phase 33 waits for Joe. The session has no access to Joe's
+machine, so all context is in the repo. The Phase 20 research is in
+[BENCHDOG_OBSERVE_RESEARCH.md](BENCHDOG_OBSERVE_RESEARCH.md).
+
+**Before the launch (local, one time)**
+
+1. Push `feature/joe/observe-spec` (PR #35). The Observe stack starts on it.
+2. In the cloud environment for `joegaudet/benchdog`, give push access to the repo.
+3. Make sure that the cloud image has Node 22.12+, pnpm, Ruby 3.3+, Python 3.11+ and Docker (for
+   ClickHouse and the OTel Collector). If Docker is not there, the session runs the container
+   tests only in GitHub Actions and says so in each PR.
+
+**Rules for the remote session**
+
+- Read `CLAUDE.md`, `CONTRIBUTING.md`, the Observe decisions in `BENCHDOG_PLAN.md`, this file and
+  `BENCHDOG_OBSERVE_RESEARCH.md` first. Then read the code that the phase touches, and reuse its
+  patterns, helpers and names.
+- The token push command in `CLAUDE.md` is for Joe's machine only. In the cloud, push with the
+  GitHub access of the session.
+- One phase is one draft PR, stacked on the PR before it. The first base is
+  `feature/joe/observe-spec`. Branch names: `feature/joe/observe-<N>-<slug>` (for example
+  `feature/joe/observe-20-ingest`).
+- Test first: write the test, see it fail, then implement.
+- Follow "Rules for every phase" and "Forms" in this file. Every new package and component has a
+  Harnessed harness. Every new TS and Ember test uses `@harnessed-ts/should` matchers. Examples:
+  `packages/ember/src/toolbar.harness.ts`, `test-apps/ember/tests/pages.ts`, and the
+  `ObserveCoreHarness` from Phase 19.
+- Services (ClickHouse, the Collector) run in Docker. Tests that need them also run in CI: add the
+  service to `.github/workflows/ci.yml`, the same way as Postgres and Redis.
+- Run the full gate from `CONTRIBUTING.md` before each push. Put the pass and fail counts in the
+  PR body. Spec vector tools need Python 3.11+.
+- No suppression: no `@ts-ignore`, `eslint-disable`, `# type: ignore`, skipped tests or widened
+  types.
+- Make the smallest complete change. A known limit gets a comment
+  `shortcut: <limit>, <when to upgrade>`.
+- Commit with explicit paths. Never `git add .` and never `--no-verify`. End each commit message
+  with the `Co-Authored-By` line for the model of the session.
+- Add a "Done in `<branch>`" note under each phase, and a changeset for each changed published
+  package.
+- Do not merge, tag or publish. If a decision proves wrong, choose the best fix, and record it
+  under the phase and in the PR. Do not stop to ask.
+- Open items from Phase 19 that later phases must close: store the redaction and mask rules
+  with audit and a dashboard form (Phase 20 or 21, now from config with a `shortcut:`), the
+  Consent Mode mapping (22), the check of custom patterns in the form (21), a size limit for the
+  exposure `seen` set (24), and custom fingerprints (27).
+- Write all text in ASD-STE100 Simplified Technical English.
+- At the end, report the PR list and the one release command from the `oss-release` skill:
+  `cd <repo> && bash ~/.claude/skills/oss-release/release.sh --merge <branch>`.
+
+**Launch brief** (paste into the remote session)
+
+> In `joegaudet/benchdog`, check out `feature/joe/observe-spec`. Read `CLAUDE.md`,
+> `CONTRIBUTING.md`, `BENCHDOG_PLAN.md`, `BENCHDOG_OBSERVE_PLAN.md` and
+> `BENCHDOG_OBSERVE_RESEARCH.md`. Do Phases 20 to 31 of `BENCHDOG_OBSERVE_PLAN.md` in order, with
+> no check-ins. Follow its "Rules for the remote session". Each phase is one stacked draft PR.
+> When all phases are done, reply with the PR list and the release command.
+
 ## Risks and open items
 
 - **TCF registration.** A valid TC string needs a CMP that IAB Europe registered. That is an
