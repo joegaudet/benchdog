@@ -54,6 +54,7 @@ export default tseslint.config(
       'packages/*/vitest.*.config.ts',
       'packages/*/scripts/*.mjs',
       'packages/store-tests/src/**/*.ts',
+      'packages/authz-tests/src/**/*.ts',
       'packages/api-tests/src/**/*.ts',
       'packages/dashboard/index.js',
       'packages/*/tests/**/*.ts',

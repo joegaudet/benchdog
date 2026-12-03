@@ -1,0 +1,22 @@
+/** The version of SPEC section 11 that this core implements (`spec/AUTHZ_VERSION`). */
+export const AUTHZ_SPEC_VERSION = '1'
+
+export * from './types.js'
+export { evalCondition, jsonEqual, partial, combine, negate } from './condition.js'
+export type { Scope } from './condition.js'
+export {
+  decide,
+  decisionFor,
+  decisionRows,
+  evaluatePlan,
+  patternMatches,
+  plan,
+  planFromRows,
+  toPlan,
+} from './decide.js'
+export type { DecisionRow } from './decide.js'
+export { claimGrants, effectiveRoles, inScope } from './merge.js'
+export type { Target } from './merge.js'
+export { MemoryGrantStore, memoryEngine, sameGrant } from './memory.js'
+export { createAuthz } from './authz.js'
+export type { Authz, AuthzOptions, DecisionEvent } from './authz.js'

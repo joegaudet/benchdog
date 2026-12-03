@@ -426,3 +426,11 @@ so all context must be in the repo.
   do not see grant scopes (ADR 0104, SPEC 11.4).
 - A1: the vectors do not use the `unsupported` field yet. A3 adds it where an engine cannot
   express a case.
+- A2: `GrantStore.grantsFor(subject)` has no `tenant` argument. The core filters the scopes, so
+  a store returns all grants of the subject.
+- A2: the Casbin default model has no domains. The core gives Casbin the effective roles for the
+  tenant (ADR 0104), so a domain adds nothing. Casbin matches the permission (`keyMatch`), the
+  roles and the decision order (priority effect). The ABAC conditions run in the registered
+  function `bdWhen`, not in a Casbin matcher expression, because a Casbin expression cannot keep
+  the "missing is null" rule of SPEC 11.3.
+- A2: a private package `@benchdog-ts/authz-tests` runs the vectors against any engine.
