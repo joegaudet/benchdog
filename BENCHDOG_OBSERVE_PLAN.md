@@ -184,7 +184,7 @@ the new routes) is an additive change under the 1.0 stability policy.
 Done in `feature/joe/observe-spec` (2026-12-03):
 
 - `spec/OBSERVE.md` 0.1 (`spec/OBSERVE_VERSION`) has six rules and the `rules` payload field.
-  `spec/tools/observe-vectors.py` writes the 7 vector files (138 cases). It computes the hashes
+  `spec/tools/observe-vectors.py` writes the 7 vector files (139 cases). It computes the hashes
   with Python's `hmac` and `hashlib`, not with a core.
 - `spec/schema/events.schema.json` is the format of `benchdog.events.json`.
   `spec/schema/observe-rules.schema.json` is the format of the rules. The client payload schema

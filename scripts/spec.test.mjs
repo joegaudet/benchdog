@@ -59,41 +59,6 @@ describe('audit vectors', () => {
   })
 })
 
-describe('observe vectors', () => {
-  const observe = name => json(`vectors/observe/${name}`)
-
-  it('events.json has a valid events file', () => {
-    const { ok, errors } = valid('events', observe('events.json').schema)
-    assert.ok(ok, errors)
-  })
-
-  it('redact.json and payload.json have valid rules', () => {
-    for (const c of observe('redact.json').cases) {
-      const { ok, errors } = valid('observe-rules', c.rules)
-      assert.ok(ok, `${c.name}: ${errors}`)
-    }
-    for (const c of observe('payload.json').cases) {
-      const { ok, errors } = valid('client-payload', c.expect)
-      assert.ok(ok, `${c.name}: ${errors}`)
-    }
-  })
-
-  it('each file has unique case names', () => {
-    for (const file of readdirSync(new URL('vectors/observe/', spec))) {
-      const names = observe(file).cases.map(c => c.name)
-      assert.equal(new Set(names).size, names.length, file)
-    }
-  })
-
-  it('the rules schema refuses a rule with two matchers', () =>
-    assert.equal(
-      valid('observe-rules', {
-        redact: [{ id: 'r', keys: ['a'], pattern: 'b', action: 'drop' }],
-      }).ok,
-      false,
-    ))
-})
-
 describe('flag schema refuses', () => {
   const refuses = flag => assert.equal(valid('flag', flag).ok, false)
 

@@ -132,3 +132,32 @@ describe('spec/vectors/observe/payload.json', () => {
     })
   }
 })
+
+describe('spec/schema and the observe vectors', () => {
+  it('events.json has a valid events file', async () => {
+    await core
+      .schemaErrors('events', vectors<{ schema: unknown }>('events.json').schema)
+      .should.equal('')
+  })
+
+  it('each rule set in redact.json is valid', async () => {
+    for (const c of vectors<{ cases: { rules: unknown }[] }>('redact.json').cases) {
+      await core.schemaErrors('observe-rules', c.rules).should.equal('')
+    }
+  })
+
+  it('each payload in payload.json is a valid client payload', async () => {
+    for (const c of vectors<{ cases: { expect: unknown }[] }>('payload.json').cases) {
+      await core.schemaErrors('client-payload', c.expect).should.equal('')
+    }
+  })
+
+  it('the rules schema refuses a rule with two matchers', async () => {
+    const rules = { redact: [{ id: 'r', keys: ['a'], pattern: 'b', action: 'drop' }] }
+    await core.schemaErrors('observe-rules', rules).should.not.equal('')
+  })
+
+  it('each vector file has unique case names', async () => {
+    await core.duplicateCaseNames().should.eql([])
+  })
+})

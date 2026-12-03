@@ -439,6 +439,12 @@ write(
                 "output": {"msg": f"orders {h('ORD-123456')} and {h('ORD-654321')}"},
             },
             {
+                "name": "a custom pattern with an escape",
+                "rules": {"redact": [rule("p", "mask", pattern=r"ID\([0-9]+\)")]},
+                "input": {"msg": "see ID(42) and ID() and ID(7)"},
+                "output": {"msg": f"see {MASK} and ID() and {MASK}"},
+            },
+            {
                 "name": "a key rule wins over an earlier value rule",
                 "rules": {
                     "salt": SALT,

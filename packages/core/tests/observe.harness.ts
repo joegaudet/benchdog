@@ -1,4 +1,8 @@
+import { readFileSync, readdirSync } from 'node:fs'
+
 import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import Ajv2020 from 'ajv/dist/2020.js'
+import addFormats from 'ajv-formats'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 
 import {
@@ -26,6 +30,16 @@ import type {
   ReplayElement,
 } from '../src/index.js'
 
+const spec = new URL('../../../spec/', import.meta.url)
+const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, spec), 'utf8'))
+
+// The JSON Schemas of spec/schema, compiled as scripts/spec.test.mjs compiles them.
+const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true })
+addFormats(ajv)
+for (const file of readdirSync(new URL('schema/', spec))) {
+  ajv.addSchema(read(`schema/${file}`) as object)
+}
+
 /**
  * The Observe rules of the core, as a harness, so that the tests check them with `should`. The
  * rules are pure functions, so no method uses a driver or the host.
@@ -33,6 +47,22 @@ import type {
 export class ObserveCoreHarness extends ComponentHarness {
   static create(): ObserveCoreHarness {
     return new ObserveCoreHarness({ driver: 'none' })
+  }
+
+  /** The errors of a value against `spec/schema/<name>.schema.json`, or `''` when it is valid. */
+  async schemaErrors(name: string, value: unknown): Promise<string> {
+    const validate = ajv.getSchema(`https://joegaudet.com/benchdog/schema/${name}.schema.json`)
+    if (!validate) return `No schema ${name}`
+    return validate(value) ? '' : ajv.errorsText(validate.errors)
+  }
+
+  /** The case names that are in a file of `spec/vectors/observe/` more than once. */
+  async duplicateCaseNames(): Promise<string[]> {
+    return readdirSync(new URL('vectors/observe/', spec)).flatMap(file => {
+      const { cases } = read(`vectors/observe/${file}`) as { cases: { name: string }[] }
+      const names = cases.map(c => c.name)
+      return names.filter((n, i) => names.indexOf(n) !== i).map(n => `${file}: ${n}`)
+    })
   }
 
   async version(): Promise<string> {

@@ -239,7 +239,7 @@ export function fingerprintText(error: IssueError): string {
   const lines = [error.type ?? 'Error']
   if (frames.length === 0) lines.push(normalMessage(error.message ?? ''))
   for (const f of frames) {
-    const where = f.module ?? (f.file === undefined ? '?' : normalFile(f.file))
+    const where = f.module ?? (typeof f.file === 'string' ? normalFile(f.file) : '?')
     lines.push(`${where}|${f.function ?? '?'}`)
   }
   return lines.join('\n')

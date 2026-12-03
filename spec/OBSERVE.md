@@ -284,14 +284,18 @@ personal data. Use a key rule when the key is known.
 
 A `pattern` MUST use only this portable subset, so that it has the same meaning in each language:
 
-- Literal characters, and `\` before a punctuation character.
-- `.`, and character classes with explicit ranges (`[A-Z0-9_]`, `[^,]`).
+- Literal characters. `\` only before one of these characters: `\ . * + ? ( ) [ ] { } | / ^ $`.
+  JavaScript with the `u` flag refuses other escapes, for example `\-` outside a class.
+- Character classes with explicit ranges (`[A-Z0-9_]`, `[^,]`). In a class, `\n`, `\r`, `\t`
+  and `\-` are also permitted.
 - The quantifiers `*`, `+`, `?`, `{m}`, `{m,}`, `{m,n}`, and their lazy forms with `?`.
 - Groups `(...)` and `(?:...)`, and alternation `|`.
 
-A pattern MUST NOT use anchors (`^`, `$`), lookaround, back references, named groups, inline flags
-or the classes `\d`, `\w`, `\s` and `\b`. A pattern MUST NOT match the empty string. The result of
-a pattern outside the subset is not defined. The dashboard form refuses it (Phase 21).
+A pattern MUST NOT use `.`. JavaScript `.` does not match `\r`, U+2028 and U+2029, but Ruby and
+Python `.` do. Use a class such as `[^\n]`. A pattern MUST NOT use anchors (`^`, `$`),
+lookaround, back references, named groups, inline flags or the classes `\d`, `\w`, `\s` and
+`\b`. A pattern MUST NOT match the empty string. The result of a pattern outside the subset is not
+defined. The dashboard form refuses it (Phase 21).
 
 ### 4.5 How redaction works
 
@@ -412,7 +416,7 @@ its UTF-8 bytes.
    `function`, `<function>` is `?`.
 4. If there are no frames, add one line: the normal form of `message` (below), or an empty line
    when there is no `message`.
-5. Join the lines with `\n`. There is no `\n` at the end.
+5. Join the lines with `\n`. Do not add a `\n` after the last line.
 
 The normal form of a file:
 

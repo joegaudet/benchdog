@@ -388,6 +388,24 @@
       }
     },
     {
+      "name": "a custom pattern with an escape",
+      "rules": {
+        "redact": [
+          {
+            "id": "p",
+            "pattern": "ID\\([0-9]+\\)",
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "msg": "see ID(42) and ID() and ID(7)"
+      },
+      "output": {
+        "msg": "see [REDACTED] and ID() and [REDACTED]"
+      }
+    },
+    {
       "name": "a key rule wins over an earlier value rule",
       "rules": {
         "salt": "s3cret",
