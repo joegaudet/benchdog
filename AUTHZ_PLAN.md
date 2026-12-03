@@ -633,3 +633,13 @@ AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autoc
   `directory-workos`: only the webhook needs it.
 - A12a: the only SCIM event source is WorkOS Directory Sync. Auth0, Clerk, Supabase and Firebase
   do not send SCIM group events. Benchdog does not run a SCIM server.
+- A12b: the Ruby and Python directory adapters are in `benchdog-authz` (`Benchdog::Authz::Directory`
+  and `benchdog_authz.directory`), not in separate gems and packages. They use plain HTTP, so
+  they add no runtime dependency. The WorkOS webhook uses the `workos` gem or package to check
+  the signature. It is an optional dependency (the Gemfile, and the `workos` extra).
+- A12b: there is no Firebase Admin SDK for Ruby, so the Ruby Firebase adapter uses the Identity
+  Toolkit REST API with an `access_token` callable. The Python adapter takes the `auth` of
+  `firebase_admin` (a structural type), as TS does.
+- A12b: the Ruby and Python admin APIs do not have the Authz routes (only TS has them), so the
+  adapters are for host code. The `tenant` of an Identity Platform user is in `firebase.tenant`,
+  so the Firebase adapters do not write a `tenant` custom claim.
