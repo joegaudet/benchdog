@@ -607,3 +607,7 @@ AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autoc
 - A11a: the Python core uses JSON-shaped dicts (as the Ruby core uses hashes), with typed
   `TypedDict` shapes for mypy. The store and filter contracts are in the package
   (`store_contract`, `filter_contract`), as the Python flag core does for its contracts.
+- A11b: the Python OPA, Cerbos and OpenFGA engines use plain HTTP (`urllib.request`), with no
+  vendor package, as the Ruby engines do. The Casbin engine uses `pycasbin` (the `casbin` extra).
+  The service tests are in `tests/services`; the default `pytest` run leaves them out, and the
+  CI services job runs them.
