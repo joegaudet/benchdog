@@ -532,6 +532,45 @@ importers:
         specifier: ^4.13.23
         version: 4.13.23
 
+  packages/identity-auth0:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/identity-oidc':
+        specifier: workspace:^
+        version: link:../identity-oidc
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/identity-clerk:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/identity-oidc':
+        specifier: workspace:^
+        version: link:../identity-oidc
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/identity-firebase:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/identity-oidc':
+        specifier: workspace:^
+        version: link:../identity-oidc
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
   packages/identity-oidc:
     dependencies:
       '@benchdog-ts/authz':
@@ -540,6 +579,32 @@ importers:
       jose:
         specifier: ^6.2.19
         version: 6.2.19
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/identity-supabase:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/identity-oidc':
+        specifier: workspace:^
+        version: link:../identity-oidc
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/identity-workos:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/identity-oidc':
+        specifier: workspace:^
+        version: link:../identity-oidc
     devDependencies:
       '@benchdog-ts/authz-tests':
         specifier: workspace:*

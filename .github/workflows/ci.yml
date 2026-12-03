@@ -156,6 +156,30 @@ jobs:
       - run: pnpm build
       - run: pnpm test:databases
 
+  # The live IdP tests (ADR 0106). With no secrets, the test files are not included, and the
+  # job passes.
+  authz-live:
+    name: authz live IdPs (auth0, clerk, workos)
+    runs-on: ubuntu-latest
+    env:
+      BENCHDOG_LIVE_AUTH0_DOMAIN: ${{ secrets.BENCHDOG_LIVE_AUTH0_DOMAIN }}
+      BENCHDOG_LIVE_AUTH0_CLIENT_ID: ${{ secrets.BENCHDOG_LIVE_AUTH0_CLIENT_ID }}
+      BENCHDOG_LIVE_AUTH0_CLIENT_SECRET: ${{ secrets.BENCHDOG_LIVE_AUTH0_CLIENT_SECRET }}
+      BENCHDOG_LIVE_CLERK_DOMAIN: ${{ secrets.BENCHDOG_LIVE_CLERK_DOMAIN }}
+      BENCHDOG_LIVE_CLERK_CLIENT_SECRET: ${{ secrets.BENCHDOG_LIVE_CLERK_CLIENT_SECRET }}
+      BENCHDOG_LIVE_WORKOS_CLIENT_ID: ${{ secrets.BENCHDOG_LIVE_WORKOS_CLIENT_ID }}
+      BENCHDOG_LIVE_WORKOS_CLIENT_SECRET: ${{ secrets.BENCHDOG_LIVE_WORKOS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:authz-live
+
   # The policy engines and the OIDC stand-in for the Authz tests (ADR 0106).
   authz-services:
     name: authz services (opa, cerbos, openfga, oidc)

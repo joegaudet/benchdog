@@ -509,3 +509,11 @@ so all context must be in the repo.
 - A4a: the cloud session ran `mock-oauth2-server` 7.0.2 from its Maven Central jars (the proxy
   blocks the `ghcr.io` image). The claims vectors still say that Keycloak `realm_access.roles`
   is not checked against a real Keycloak token: the proxy also blocks `quay.io`.
+- A4b: the readers for the host libraries are plain functions on the shapes of those libraries
+  (`fromNextjsAuth0`, `fromExpressOpenidConnect`, `fromClerkAuth`, `fromAuthKit`,
+  `fromSupabaseClaims`, `fromFirebaseIdToken`, `fromAuthJsToken`, `fromPassportUser`). The
+  identity packages do not depend on those libraries.
+- A4b: `pnpm test:authz-live` runs the live IdP tests (Auth0 M2M, a Clerk session token and a
+  WorkOS AuthKit token). With no `BENCHDOG_LIVE_<IDP>_CLIENT_SECRET`, the test files are not
+  included. The CI job `authz live` runs them with the repository secrets. Clerk also needs
+  `BENCHDOG_LIVE_CLERK_DOMAIN` (the Frontend API host).
