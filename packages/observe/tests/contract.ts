@@ -7,6 +7,7 @@ import type {
   LogQuery,
   ObserveStore,
   PrivacyStore,
+  SourceMapStore,
   TimeRange,
 } from '@benchdog-ts/core'
 import { beforeAll, describe, it } from 'vitest'
@@ -16,22 +17,66 @@ import { contractData } from './fixture.js'
 
 /** A store and a way to put OTLP data in it: the memory store, or the Collector and ClickHouse. */
 export interface ContractTarget {
-  store: ObserveStore & PrivacyStore
+  store: ObserveStore & PrivacyStore & SourceMapStore
   ingest(data: { logs: OtlpLogsRequest; traces: OtlpTracesRequest }): Promise<void>
 }
 
 /** An {@link ObserveStore} as a harness. The results are plain data for `should`. */
 export class ObserveStoreHarness extends ComponentHarness {
   /** `run` is the prefix of the environment names of one contract run. */
-  static create(store: ObserveStore & PrivacyStore, run = ''): ObserveStoreHarness {
+  static create(
+    store: ObserveStore & PrivacyStore & SourceMapStore,
+    run = '',
+  ): ObserveStoreHarness {
     const harness = new ObserveStoreHarness({ driver: 'none' })
     harness.store = store
     harness.prefix = run ? `${run}-` : ''
     return harness
   }
 
-  store!: ObserveStore & PrivacyStore
+  store!: ObserveStore & PrivacyStore & SourceMapStore
   prefix = ''
+
+  /**
+   * Each issue as `<fingerprint 1st char> <type> <message> <count> <first>-<last> <releases>`,
+   * with the times as `hh:mm:ss`.
+   */
+  async issues(range: TimeRange): Promise<string[]> {
+    const time = (iso: string) => iso.slice(11, 19)
+    return (await this.store.issues(this.prefix + 'errors', range)).map(
+      i =>
+        `${i.fingerprint[0]} ${i.type} ${i.message} ${i.count} ${time(i.firstSeen)}-${time(i.lastSeen)} ${i.releases.map(r => `${r.release}@${time(r.firstSeen)}-${time(r.lastSeen)}`).join(',')}`,
+    )
+  }
+
+  /** Each error record of an issue as `<hh:mm:ss> <release or -> <message> <trace id>`. */
+  async issueEvents(fingerprint: string, range: TimeRange, limit: number): Promise<string[]> {
+    const events = await this.store.issueEvents(this.prefix + 'errors', {
+      ...range,
+      fingerprint,
+      limit,
+    })
+    return events.map(
+      e =>
+        `${e.timestamp.slice(11, 19)} ${e.resource['service.version'] ?? '-'} ${e.attributes['exception.message']} ${e.traceId}`,
+    )
+  }
+
+  async putSourceMap(release: string, file: string, map: string, uploadedAt: string) {
+    await this.store.putSourceMap(this.prefix + 'errors', { release, file, map, uploadedAt })
+  }
+
+  /** The source maps of a release as `<file> <map>`. */
+  async sourceMaps(release: string): Promise<string[]> {
+    const maps = await this.store.sourceMaps(this.prefix + 'errors', release)
+    return maps.map(m => `${m.file} ${m.map}`).sort()
+  }
+
+  /** The releases with source maps as `<release> <files> <uploadedAt>`. */
+  async sourceMapReleases(): Promise<string[]> {
+    const releases = await this.store.sourceMapReleases(this.prefix + 'errors')
+    return releases.map(r => `${r.release} ${[...r.files].sort().join(',')} ${r.uploadedAt}`)
+  }
 
   /** Records a consent choice and an alias for the actor. */
   async recordFor(environment: string, actor: string, anonymousId: string): Promise<void> {
@@ -283,6 +328,47 @@ export function observeStoreContract(
     })
 
     // These change the data, so they come last.
+    it('groups the error records into issues by fingerprint, with their releases', async () => {
+      await store
+        .issues(range)
+        .should.eql([
+          'a TypeError No user 2 3 10:00:00-10:02:00 1.0@10:00:00-10:01:00,1.1@10:02:00-10:02:00',
+          'b RangeError Bad page 2 10:00:30-10:01:30 1.1@10:00:30-10:00:30',
+        ])
+      await store
+        .issues({ from: at(10, 1), to: at(10, 2) })
+        .should.eql([
+          'b RangeError Bad page 1 10:01:30-10:01:30 ',
+          'a TypeError No user 1 1 10:01:00-10:01:00 1.0@10:01:00-10:01:00',
+        ])
+    })
+
+    it('gives the error records of an issue, newest first', async () => {
+      await store
+        .issueEvents('a'.repeat(64), range, 2)
+        .should.eql([
+          '10:02:00 1.1 No user 2 1af7651916cd43dd8448eb211c80319c',
+          '10:01:00 1.0 No user 1 1af7651916cd43dd8448eb211c80319c',
+        ])
+      await store.issueEvents('c'.repeat(64), range, 10).should.eql([])
+    })
+
+    it('keeps the source maps of each release, and replaces a map of the same file', async () => {
+      await store.putSourceMap('1.0', 'assets/app.js', '{"v":0}', '2026-12-01T10:00:00.000Z')
+      await store.putSourceMap('1.1', 'assets/app.js', '{"v":1}', '2026-12-02T10:00:00.000Z')
+      await store.putSourceMap('1.1', 'assets/vendor.js', '{"v":2}', '2026-12-02T10:00:01.000Z')
+      await store.putSourceMap('1.1', 'assets/app.js', '{"v":3}', '2026-12-02T10:00:02.000Z')
+      await store
+        .sourceMaps('1.1')
+        .should.eql(['assets/app.js {"v":3}', 'assets/vendor.js {"v":2}'])
+      await store
+        .sourceMapReleases()
+        .should.eql([
+          '1.1 assets/app.js,assets/vendor.js 2026-12-02T10:00:02.000Z',
+          '1.0 assets/app.js 2026-12-01T10:00:00.000Z',
+        ])
+    })
+
     it('exports the events, the consent choices and the aliases of a person', async () => {
       await store.recordFor('production', 'user:1', 'anon-1')
       await store.exportOf('production', 'user:1').should.eql({

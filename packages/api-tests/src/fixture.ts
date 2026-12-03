@@ -65,6 +65,7 @@ export function observeContractOptions(observe: boolean) {
     ...contractOptions(),
     observe: store,
     privacy: store,
+    sourceMaps: store,
     observeConfig: new MemoryObserveConfigStore(),
   }
 }

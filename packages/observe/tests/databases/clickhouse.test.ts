@@ -59,6 +59,9 @@ class ClickHouseSchemaHarness extends ComponentHarness {
     await config.write('production', { kind: 'rules', rules: { unmask: ['#a'] } }, audit)
     await config.write('production', { kind: 'rules', rules: { unmask: ['#b'] } }, audit)
     await config.write('production', { kind: 'events', events: { events: { e: {} } } }, audit)
+    const issue = { fingerprint: 'f1', state: 'resolved' as const, at: '2026-12-03T00:00:00.000Z' }
+    await config.write('production', { kind: 'issue', issue }, audit)
+    await config.write('production', { kind: 'sourceMap', release: '1.1', file: 'app.js' }, audit)
     return {
       production: await config.load('production'),
       development: await config.load('development'),
@@ -96,6 +99,7 @@ describe('migrate', () => {
         'bd_consent_log',
         'bd_event_rejects',
         'bd_events',
+        'bd_sourcemaps',
         'otel_logs',
         'otel_traces',
         'otel_traces_trace_id_ts',
@@ -105,12 +109,19 @@ describe('migrate', () => {
 
   it('keeps the Observe config of each environment, with an audit log', async () => {
     await schema.configRoundTrip().should.eql({
-      production: { rules: { unmask: ['#b'] }, events: { events: { e: {} } }, experiments: [] },
-      development: { rules: {}, events: null, experiments: [] },
+      production: {
+        rules: { unmask: ['#b'] },
+        events: { events: { e: {} } },
+        experiments: [],
+        issues: [{ fingerprint: 'f1', state: 'resolved', at: '2026-12-03T00:00:00.000Z' }],
+      },
+      development: { rules: {}, events: null, experiments: [], issues: [] },
       audit: [
         '1 observe.rules {"unmask":["#a"]}',
         '2 observe.rules {"unmask":["#b"]}',
         '3 observe.events {"events":{"e":{}}}',
+        '4 observe.issue {"fingerprint":"f1","state":"resolved","at":"2026-12-03T00:00:00.000Z"}',
+        '5 observe.sourcemap {"release":"1.1","file":"app.js"}',
       ],
     })
   })

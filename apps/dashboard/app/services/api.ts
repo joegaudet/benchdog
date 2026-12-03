@@ -16,8 +16,14 @@ import type {
   RejectCount,
   SubjectExport,
   Experiment,
+  IssueGroup,
+  IssueState,
+  IssueStatus,
+  LogRecord,
+  SourceMapRelease,
+  SpanRecord,
 } from '@benchdog-ts/core'
-import type { References } from '@benchdog-ts/admin-api'
+import type { IssueEvent, References } from '@benchdog-ts/admin-api'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
 
@@ -81,6 +87,18 @@ export interface ExperimentResults {
   arms: Record<string, number>
   srm: { p: number; mismatch: boolean }
   metrics: { id: string; role: 'primary' | 'guardrail'; comparisons: ResultComparison[] }[]
+}
+
+/** An issue, as `GET /observe/issues` gives it: the group, its state and its status. */
+export interface Issue extends IssueGroup {
+  state: IssueState | 'regressed'
+  status: IssueStatus | null
+}
+
+/** An error event of an issue, with the spans and the logs of its trace. */
+export interface IssueEventDetail extends IssueEvent {
+  spans: SpanRecord[]
+  logs: LogRecord[]
 }
 
 /** An error from the API (RFC 9457 problem). */
@@ -395,6 +413,80 @@ export default class ApiService extends Service {
   async deleteSubject(env: string, subject: string, reason: string) {
     const q = new URLSearchParams({ environment: env, reason })
     await this.#call('DELETE', `/observe/subjects/${encodeURIComponent(subject)}?${q}`)
+  }
+  async issues(env: string, state?: string) {
+    const q = new URLSearchParams({ environment: env, ...(state ? { state } : {}) })
+    return (await this.#call<{ issues: Issue[] }>('GET', `/observe/issues?${q}`)).data.issues
+  }
+  async issue(env: string, fingerprint: string, limit = 10) {
+    const q = new URLSearchParams({ environment: env, limit: String(limit) })
+    return (
+      await this.#call<{ issue: Issue; events: IssueEvent[] }>(
+        'GET',
+        `/observe/issues/${encodeURIComponent(fingerprint)}?${q}`,
+      )
+    ).data
+  }
+  async putIssueState(
+    env: string,
+    fingerprint: string,
+    state: IssueState,
+    release: string,
+    reason: string,
+  ) {
+    return (
+      await this.#call<IssueStatus>('PUT', `/observe/issues/${encodeURIComponent(fingerprint)}`, {
+        environment: env,
+        state,
+        ...(release ? { release } : {}),
+        reason,
+      })
+    ).data
+  }
+  /** The spans of a trace, or `[]` when the trace is not kept (sampling, retention). */
+  async trace(env: string, traceId: string): Promise<SpanRecord[]> {
+    try {
+      const q = new URLSearchParams({ environment: env })
+      return (await this.#call<{ spans: SpanRecord[] }>('GET', `/observe/traces/${traceId}?${q}`))
+        .data.spans
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return []
+      throw e
+    }
+  }
+  /** The log records of a trace, in the day around a time, newest first. */
+  async traceLogs(env: string, traceId: string, around: string) {
+    const at = Date.parse(around)
+    const q = new URLSearchParams({
+      environment: env,
+      traceId,
+      from: new Date(at - 43_200_000).toISOString(),
+      to: new Date(at + 43_200_000).toISOString(),
+      limit: '50',
+    })
+    return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
+  }
+  /** The releases with source maps, or `null` when the backend keeps no source maps (`404`). */
+  async sourceMapReleases(env: string): Promise<SourceMapRelease[] | null> {
+    try {
+      return (
+        await this.#call<{ releases: SourceMapRelease[] }>(
+          'GET',
+          `/observe/releases?environment=${env}`,
+        )
+      ).data.releases
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async putSourceMap(env: string, release: string, file: string, map: string, reason: string) {
+    await this.#call('PUT', `/observe/releases/${encodeURIComponent(release)}/sourcemaps`, {
+      environment: env,
+      file,
+      map,
+      reason,
+    })
   }
   async putEventsSchema(env: string, events: EventsFile, reason: string) {
     return (

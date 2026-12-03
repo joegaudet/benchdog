@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 
-import { applyObserveChange, observeAuditEntry } from '@benchdog-ts/core'
+import { FINGERPRINT_ATTRIBUTE, applyObserveChange, observeAuditEntry } from '@benchdog-ts/core'
 import type {
   AuditInput,
   EventCount,
@@ -18,7 +18,12 @@ import type {
   SubjectExport,
   ExperimentQuery,
   ExperimentUnit,
+  IssueEventQuery,
+  IssueGroup,
   RejectCount,
+  SourceMap,
+  SourceMapRelease,
+  SourceMapStore,
   SpanRecord,
   TimeRange,
 } from '@benchdog-ts/core'
@@ -215,7 +220,7 @@ const logRecord = (r: LogRow): LogRecord => ({
 })
 
 /** The {@link ObserveStore} on the Benchdog ClickHouse schema. */
-export class ClickHouseObserveStore implements ObserveStore, PrivacyStore {
+export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, SourceMapStore {
   readonly client: ClickHouseClient
 
   constructor(options: ClickHouseOptions | ClickHouseClient) {
@@ -478,6 +483,108 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore {
       pre: Number(r.pre),
     }))
   }
+
+  async issues(environment: string, range: TimeRange): Promise<IssueGroup[]> {
+    const where = `Environment = {env:String} AND ${RANGE} AND EventName = ''
+         AND LogAttributes['${FINGERPRINT_ATTRIBUTE}'] != ''`
+    const params = { env: environment, ...rangeParams(range) }
+    const [groups, releases] = await Promise.all([
+      this.client.query<{
+        fingerprint: string
+        type: string
+        message: string
+        count: string
+        first: string
+        last: string
+      }>(
+        `SELECT LogAttributes['${FINGERPRINT_ATTRIBUTE}'] AS fingerprint,
+                argMax(LogAttributes['exception.type'], Timestamp) AS type,
+                argMax(LogAttributes['exception.message'], Timestamp) AS message,
+                count() AS count,
+                toString(toUnixTimestamp64Nano(min(Timestamp))) AS first,
+                toString(toUnixTimestamp64Nano(max(Timestamp))) AS last
+         FROM ${this.db}.otel_logs
+         WHERE ${where}
+         GROUP BY fingerprint
+         ORDER BY max(Timestamp) DESC`,
+        params,
+      ),
+      this.client.query<{ fingerprint: string; release: string; first: string; last: string }>(
+        `SELECT LogAttributes['${FINGERPRINT_ATTRIBUTE}'] AS fingerprint,
+                ResourceAttributes['service.version'] AS release,
+                toString(toUnixTimestamp64Nano(min(Timestamp))) AS first,
+                toString(toUnixTimestamp64Nano(max(Timestamp))) AS last
+         FROM ${this.db}.otel_logs
+         WHERE ${where} AND release != ''
+         GROUP BY fingerprint, release
+         ORDER BY min(Timestamp)`,
+        params,
+      ),
+    ])
+    return groups.map(g => ({
+      fingerprint: g.fingerprint,
+      type: g.type,
+      message: g.message,
+      count: Number(g.count),
+      firstSeen: nanosToIso(g.first),
+      lastSeen: nanosToIso(g.last),
+      releases: releases
+        .filter(r => r.fingerprint === g.fingerprint)
+        .map(r => ({
+          release: r.release,
+          firstSeen: nanosToIso(r.first),
+          lastSeen: nanosToIso(r.last),
+        })),
+    }))
+  }
+
+  async issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]> {
+    const rows = await this.client.query<LogRow>(
+      `SELECT toString(toUnixTimestamp64Nano(Timestamp)) AS nanos, TraceId, SpanId, SeverityText,
+              SeverityNumber, ServiceName, Body, EventName, LogAttributes, ResourceAttributes
+       FROM ${this.db}.otel_logs
+       WHERE Environment = {env:String} AND ${RANGE} AND EventName = ''
+         AND LogAttributes['${FINGERPRINT_ATTRIBUTE}'] = {print:String}
+       ORDER BY Timestamp DESC
+       LIMIT {limit:UInt32}`,
+      { env: environment, ...rangeParams(query), print: query.fingerprint, limit: query.limit },
+    )
+    return rows.map(logRecord)
+  }
+
+  async putSourceMap(environment: string, map: SourceMap): Promise<void> {
+    await this.client.insert('bd_sourcemaps', [
+      {
+        Environment: environment,
+        Release: map.release,
+        File: map.file,
+        Map: map.map,
+        UploadedAt: chTime(map.uploadedAt),
+      },
+    ])
+  }
+
+  async sourceMaps(environment: string, release: string): Promise<SourceMap[]> {
+    const rows = await this.client.query<{ File: string; Map: string; at: string }>(
+      `SELECT File, Map, toString(UploadedAt) AS at FROM ${this.db}.bd_sourcemaps FINAL
+       WHERE Environment = {env:String} AND Release = {release:String}
+       ORDER BY File`,
+      { env: environment, release },
+    )
+    return rows.map(r => ({ release, file: r.File, map: r.Map, uploadedAt: isoTime(r.at) }))
+  }
+
+  async sourceMapReleases(environment: string): Promise<SourceMapRelease[]> {
+    const rows = await this.client.query<{ Release: string; files: string[]; at: string }>(
+      `SELECT Release, groupArray(File) AS files, toString(max(UploadedAt)) AS at
+       FROM ${this.db}.bd_sourcemaps FINAL
+       WHERE Environment = {env:String}
+       GROUP BY Release
+       ORDER BY max(UploadedAt) DESC`,
+      { env: environment },
+    )
+    return rows.map(r => ({ release: r.Release, files: r.files, uploadedAt: isoTime(r.at) }))
+  }
 }
 
 /**
@@ -497,11 +604,12 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
       `SELECT Kind, Value FROM ${this.client.database}.bd_config FINAL WHERE Environment = {env:String}`,
       { env: environment },
     )
-    const config: ObserveConfig = { rules: {}, events: null, experiments: [] }
+    const config: ObserveConfig = { rules: {}, events: null, experiments: [], issues: [] }
     for (const row of rows) {
       if (row.Kind === 'experiments') {
         config.experiments = JSON.parse(row.Value) as ObserveConfig['experiments']
       }
+      if (row.Kind === 'issues') config.issues = JSON.parse(row.Value) as ObserveConfig['issues']
       if (row.Kind === 'rules') config.rules = JSON.parse(row.Value) as ObserveConfig['rules']
       if (row.Kind === 'events') config.events = JSON.parse(row.Value) as ObserveConfig['events']
     }
@@ -525,14 +633,21 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
     await this.client.insert('bd_config_audit', [
       { Environment: environment, Seq: entry.seq, Entry: JSON.stringify(entry) },
     ])
-    if (change.kind !== 'subjectDeleted') {
-      const kind = change.kind === 'experiment' ? 'experiments' : change.kind
+    if (change.kind !== 'subjectDeleted' && change.kind !== 'sourceMap') {
+      const kind =
+        change.kind === 'experiment'
+          ? 'experiments'
+          : change.kind === 'issue'
+            ? 'issues'
+            : change.kind
       const value =
         change.kind === 'rules'
           ? next.rules
           : change.kind === 'events'
             ? next.events
-            : next.experiments
+            : change.kind === 'issue'
+              ? next.issues
+              : next.experiments
       await this.client.insert('bd_config', [
         { Environment: environment, Kind: kind, Value: JSON.stringify(value), Version: entry.seq },
       ])

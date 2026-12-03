@@ -153,6 +153,28 @@ export class DashboardPageHarness extends ComponentHarness {
     return this.childHarness(ExperimentResultsHarness)
   }
 
+  issues(): IssueListHarness {
+    return this.childHarness(IssueListHarness)
+  }
+
+  /** The error event of the issue page (the page has one in these tests). */
+  issueEvent(): IssueEventHarness {
+    return this.childHarness(IssueEventHarness)
+  }
+
+  /** Each row of a table with an accessible name, with no header row and ISO times as `<time>`. */
+  async tableRows(name: string): Promise<string[]> {
+    const table = this.childHarness(TableHarness)
+    table._scope = [...this._scope, role('table', { name })]
+    return (await table.rowTexts())
+      .slice(1)
+      .map(row => row.replace(/\d{4}-\d{2}-\d{2}T[0-9:.]+Z/g, '<time>'))
+  }
+
+  async follow(linkText: string | RegExp): Promise<void> {
+    await this.elementBy(role('link', { name: linkText })).click()
+  }
+
   async check(fieldLabel: string, on: boolean): Promise<void> {
     const box = this.elementBy(label(fieldLabel))
     if (on) await box.check()
@@ -232,3 +254,57 @@ export class ExperimentResultsHarness extends ComponentHarness {
   }
 }
 host(role('region', { name: 'Experiment results' }))(ExperimentResultsHarness)
+
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/** `<IssueList>`: a region named "Issues", with a table of issues. */
+export class IssueListHarness extends ComponentHarness {
+  /** Each issue row as its text, with the time of the last event as `<time>`. */
+  async rows(): Promise<string[]> {
+    const rows = await this.elementBy(role('row')).all()
+    const texts: string[] = []
+    for (const row of rows.slice(1)) {
+      texts.push(squash(await row.text()).replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, '<time>'))
+    }
+    return texts
+  }
+
+  async open(type: string): Promise<void> {
+    await this.elementBy(role('link', { name: new RegExp(`^${type} `) })).click()
+  }
+}
+host(role('region', { name: 'Issues' }))(IssueListHarness)
+
+/** `<IssueEventView>`: an article named "Error event". */
+export class IssueEventHarness extends ComponentHarness {
+  async stack(): Promise<string[]> {
+    return (await this.elementBy(label('Stack trace')).text()).split('\n')
+  }
+
+  async breadcrumbs(): Promise<string[]> {
+    const items = this.elementBy(role('listitem'))
+    return (await items.count()) ? items.texts() : []
+  }
+
+  /** Each span of the trace as its row text. */
+  async spans(): Promise<string[]> {
+    return this.rowsOf('Trace')
+  }
+
+  /** Each log of the trace as its row text, with no time. */
+  async logs(): Promise<string[]> {
+    return (await this.rowsOf('Logs')).map(r => r.replace(/^\d{2}:\d{2}:\d{2}\.\d{3} /, ''))
+  }
+
+  async hasNoTrace(): Promise<boolean> {
+    return (await this.elementBy(testId('no-trace')).count()) > 0
+  }
+
+  private async rowsOf(name: string): Promise<string[]> {
+    const table = this.childHarness(TableHarness)
+    table._scope = [...this._scope, role('table', { name })]
+    if (!(await this.elementBy(role('table', { name })).count())) return []
+    return (await table.rowTexts()).slice(1)
+  }
+}
+host(role('article', { name: 'Error event' }))(IssueEventHarness)

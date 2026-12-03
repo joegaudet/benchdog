@@ -300,4 +300,145 @@ module('Acceptance | Observe', function (hooks) {
         'Guardrail errors blue 0.00 0.00 0.00 0.00 to 0.00 1.000 No clear effect',
       ])
   })
+
+  test('lists the issues, and shows the stack with source maps, the breadcrumbs, the trace and the logs', async function () {
+    const trace = '0af7651916cd43dd8448eb211c80319c'
+    const at = now()
+    backend().observe.ingestLogs({
+      resourceLogs: [
+        {
+          resource: {
+            attributes: [
+              ...resource.attributes,
+              { key: 'service.name', value: { stringValue: 'shop-web' } },
+              { key: 'service.version', value: { stringValue: '1.1' } },
+            ],
+          },
+          scopeLogs: [
+            {
+              logRecords: [
+                {
+                  timeUnixNano: at,
+                  severityText: 'ERROR',
+                  severityNumber: 17,
+                  traceId: trace,
+                  spanId: 'b7ad6b7169203331',
+                  attributes: [
+                    { key: 'exception.type', value: { stringValue: 'TypeError' } },
+                    { key: 'exception.message', value: { stringValue: 'No user' } },
+                    {
+                      key: 'exception.stacktrace',
+                      value: {
+                        stringValue:
+                          'TypeError: No user\n    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)',
+                      },
+                    },
+                    { key: 'benchdog.fingerprint', value: { stringValue: 'f'.repeat(64) } },
+                    {
+                      key: 'benchdog.breadcrumbs',
+                      value: { stringValue: '["click [data-test-pay]"]' },
+                    },
+                  ],
+                },
+                {
+                  timeUnixNano: at,
+                  severityText: 'WARN',
+                  severityNumber: 13,
+                  traceId: trace,
+                  body: { stringValue: 'Slow payment' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    backend().observe.ingestTraces({
+      resourceSpans: [
+        {
+          resource: {
+            attributes: [
+              ...resource.attributes,
+              { key: 'service.name', value: { stringValue: 'shop-api' } },
+            ],
+          },
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  traceId: trace,
+                  spanId: 'b7ad6b7169203331',
+                  name: 'POST /checkout',
+                  kind: 2,
+                  startTimeUnixNano: at,
+                  endTimeUnixNano: `${BigInt(at) + 250_000_000n}`,
+                  status: { code: 2 },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    await backend().observe.putSourceMap('development', {
+      release: '1.1',
+      file: 'assets/app-3f9a2c1d.js',
+      map: JSON.stringify({
+        version: 3,
+        sources: ['src/cart.ts'],
+        names: ['renderCart'],
+        mappings: 'oGASEA',
+      }),
+      uploadedAt: new Date().toISOString(),
+    })
+
+    await visit('/issues')
+    await page().issues().rows().should.eql(['open TypeError No user 1 <time> 1.1'])
+    await page().issues().open('TypeError')
+    await page().heading().should.equal('TypeError No user')
+    const event = page().issueEvent()
+    await event.stack().should.eql(['TypeError: No user', '    at renderCart (src/cart.ts:10:3)'])
+    await event.breadcrumbs().should.eql(['click [data-test-pay]'])
+    await event.spans().should.eql(['POST /checkout shop-api 250.0 ms Error'])
+    await event.logs().should.eql(['ERROR TypeError: No user', 'WARN Slow payment'])
+
+    await page().select('State', 'ignored')
+    await page().fill('Fixed in release', '1.2')
+    await page().fill('Reason', 'Fixed the cart')
+    await page().submit('Save the state')
+    await page()
+      .fieldErrors()
+      .should.eql(['Clear the release. Only a resolved issue has a release with the fix.'])
+    await page().select('State', 'resolved')
+    await page().submit('Save the state')
+    await page().textOf('fixed-in').should.equal('Fixed in release 1.2.')
+    await StoredHarness.of(backend()).audit().should.eql(['observe.issue Fixed the cart'])
+
+    await visit('/issues?state=open')
+    await page().textOf('no-issues').should.equal('No issues.')
+    await visit('/issues?state=resolved')
+    await page().issues().rows().should.eql(['resolved TypeError No user 1 <time> 1.1'])
+  })
+
+  test('uploads a source map for a release, and checks it first', async function () {
+    await visit('/releases')
+    await page().textOf('no-releases').should.equal('No source maps yet.')
+    await page().fill('Release', '1.4.2')
+    await page().fill('File', '/assets/app.js')
+    await page().fill('Source map', '{"version":2}')
+    await page().submit('Upload the source map')
+    await page()
+      .fieldErrors()
+      .should.eql([
+        'Type the path of the minified file, with no host and no leading / (for example assets/app-3f9a2c1d.js).',
+        'Paste the .js.map file: a version 3 source map.',
+        'Say why you upload this map. It goes in the audit log.',
+      ])
+    await page().fill('File', 'assets/app.js')
+    await page().fill('Source map', '{"version":3,"mappings":""}')
+    await page().fill('Reason', 'Release 1.4.2')
+    await page().submit('Upload the source map')
+    await page().tableRows('Releases').should.eql([`1.4.2 assets/app.js <time>`])
+    await StoredHarness.of(backend()).audit().should.eql(['observe.sourcemap Release 1.4.2'])
+  })
 })

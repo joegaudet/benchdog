@@ -1858,3 +1858,19 @@ h3.bd-eyebrow {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* An error event of an issue. */
+.bd-issue-event h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.bd-stack {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  font-family: var(--bd-mono);
+  font-size: 0.8125rem;
+  white-space: pre;
+}
