@@ -18,6 +18,9 @@ import type {
   SubjectExport,
   ExperimentQuery,
   ExperimentUnit,
+  AiModelUsage,
+  TraceQuery,
+  TraceSummary,
   IssueEventQuery,
   IssueGroup,
   RejectCount,
@@ -550,6 +553,99 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       { env: environment, ...rangeParams(query), print: query.fingerprint, limit: query.limit },
     )
     return rows.map(logRecord)
+  }
+
+  async searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]> {
+    const filters = [
+      query.service === undefined ? '' : 'AND ServiceName = {service:String}',
+      query.name === undefined
+        ? ''
+        : 'AND positionCaseInsensitiveUTF8(SpanName, {name:String}) > 0',
+      query.errors ? "AND StatusCode = 'Error'" : '',
+      query.minDurationNs === undefined ? '' : 'AND Duration >= {min:UInt64}',
+    ].join(' ')
+    const rows = await this.client.query<{
+      TraceId: string
+      start: string
+      duration: string
+      root: string
+      service: string
+      spans: string
+      errors: string
+    }>(
+      `WITH matched AS (
+         SELECT TraceId, min(Timestamp) AS t FROM ${this.db}.otel_traces
+         WHERE Environment = {env:String} AND ${RANGE} ${filters}
+         GROUP BY TraceId ORDER BY t DESC LIMIT {limit:UInt32}
+       )
+       SELECT TraceId,
+              toString(min(toUnixTimestamp64Nano(Timestamp))) AS start,
+              toString(max(toUnixTimestamp64Nano(Timestamp) + Duration) - min(toUnixTimestamp64Nano(Timestamp))) AS duration,
+              if(countIf(ParentSpanId = '') > 0, argMinIf(SpanName, Timestamp, ParentSpanId = ''), argMin(SpanName, Timestamp)) AS root,
+              if(countIf(ParentSpanId = '') > 0, argMinIf(ServiceName, Timestamp, ParentSpanId = ''), argMin(ServiceName, Timestamp)) AS service,
+              count() AS spans,
+              countIf(StatusCode = 'Error') AS errors
+       FROM ${this.db}.otel_traces
+       WHERE Environment = {env:String} AND ${RANGE} AND TraceId IN (SELECT TraceId FROM matched)
+       GROUP BY TraceId
+       ORDER BY min(Timestamp) DESC`,
+      {
+        env: environment,
+        ...rangeParams(query),
+        limit: query.limit,
+        ...(query.service === undefined ? {} : { service: query.service }),
+        ...(query.name === undefined ? {} : { name: query.name }),
+        ...(query.minDurationNs === undefined ? {} : { min: query.minDurationNs }),
+      },
+    )
+    return rows.map(r => ({
+      traceId: r.TraceId,
+      start: nanosToIso(r.start),
+      durationNs: Number(r.duration),
+      rootName: r.root,
+      rootService: r.service,
+      spanCount: Number(r.spans),
+      errorCount: Number(r.errors),
+    }))
+  }
+
+  async aiUsage(environment: string, range: TimeRange): Promise<AiModelUsage[]> {
+    const a = (key: string) => `SpanAttributes['${key}']`
+    const rows = await this.client.query<{
+      provider: string
+      model: string
+      calls: string
+      errors: string
+      input: string
+      output: string
+      cost: number
+      mean: number
+    }>(
+      `SELECT if(${a('gen_ai.provider.name')} != '', ${a('gen_ai.provider.name')}, ${a('gen_ai.system')}) AS provider,
+              if(${a('gen_ai.response.model')} != '', ${a('gen_ai.response.model')}, ${a('gen_ai.request.model')}) AS model,
+              count() AS calls,
+              countIf(StatusCode = 'Error') AS errors,
+              sum(toUInt64OrZero(${a('gen_ai.usage.input_tokens')})) AS input,
+              sum(toUInt64OrZero(${a('gen_ai.usage.output_tokens')})) AS output,
+              sum(toFloat64OrZero(${a('benchdog.gen_ai.cost_usd')})) AS cost,
+              avg(Duration) AS mean
+       FROM ${this.db}.otel_traces
+       WHERE Environment = {env:String} AND ${RANGE}
+         AND (${a('gen_ai.operation.name')} != '' OR ${a('gen_ai.request.model')} != '')
+       GROUP BY provider, model
+       ORDER BY calls DESC, model`,
+      { env: environment, ...rangeParams(range) },
+    )
+    return rows.map(r => ({
+      provider: r.provider,
+      model: r.model,
+      calls: Number(r.calls),
+      errors: Number(r.errors),
+      inputTokens: Number(r.input),
+      outputTokens: Number(r.output),
+      costUsd: Number(r.cost),
+      meanDurationNs: Number(r.mean),
+    }))
   }
 
   async putSourceMap(environment: string, map: SourceMap): Promise<void> {

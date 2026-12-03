@@ -158,16 +158,23 @@ observeStoreContract('ClickHouseObserveStore, through the Collector', async () =
         a => a.key === 'deployment.environment.name',
       )!.value!.stringValue!
       // The exporter flushes in 5 seconds. Tail sampling decides a trace after 10 seconds.
-      const traceId = traces.resourceSpans[0]!.scopeSpans![0]!.spans![0]!.traceId
+      // Each trace of the data, with its environment and its number of spans.
+      const expected = traces.resourceSpans.map(r => ({
+        environment: r.resource!.attributes!.find(a => a.key === 'deployment.environment.name')!
+          .value!.stringValue!,
+        traceId: r.scopeSpans![0]!.spans![0]!.traceId,
+        count: r.scopeSpans![0]!.spans!.length,
+      }))
       for (let i = 0; i < 120; i++) {
         const day = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000)
         const range = { from: day.toISOString(), to: new Date(+day + 86_400_000).toISOString() }
-        const [spans, logRows, events] = await Promise.all([
-          store.trace(environment, traceId),
+        const [found, logRows, events] = await Promise.all([
+          Promise.all(expected.map(t => store.trace(t.environment, t.traceId))),
           store.logs(environment, { ...range, limit: 10 }),
           store.eventCounts(environment, { ...range, interval: 'day' }),
         ])
-        if (spans.length === 2 && logRows.length === 2 && events.length === 2) return
+        const allSpans = found.every((spans, n) => spans.length === expected[n]!.count)
+        if (allSpans && logRows.length === 2 && events.length === 2) return
         await new Promise(resolve => setTimeout(resolve, 500))
       }
       throw new Error('The Collector did not write the data in 60 seconds')

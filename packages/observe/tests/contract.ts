@@ -9,6 +9,7 @@ import type {
   PrivacyStore,
   SourceMapStore,
   TimeRange,
+  TraceQuery,
 } from '@benchdog-ts/core'
 import { beforeAll, describe, it } from 'vitest'
 
@@ -46,6 +47,24 @@ export class ObserveStoreHarness extends ComponentHarness {
     return (await this.store.issues(this.prefix + 'errors', range)).map(
       i =>
         `${i.fingerprint[0]} ${i.type} ${i.message} ${i.count} ${time(i.firstSeen)}-${time(i.lastSeen)} ${i.releases.map(r => `${r.release}@${time(r.firstSeen)}-${time(r.lastSeen)}`).join(',')}`,
+    )
+  }
+
+  /** Each trace as `<trace id 4 chars> <root> <root service> <spans> <errors> <duration ms>`. */
+  async searchTraces(environment: string, query: TraceQuery): Promise<string[]> {
+    const traces = await this.store.searchTraces(this.prefix + environment, query)
+    return traces.map(
+      t =>
+        `${t.traceId.slice(0, 4)} ${t.rootName} ${t.rootService.replace(this.prefix, '')} ${t.spanCount} ${t.errorCount} ${t.durationNs / 1e6}`,
+    )
+  }
+
+  /** Each model as `<provider> <model> <calls> <errors> <in> <out> <cost> <mean ms>`. */
+  async aiUsage(range: TimeRange): Promise<string[]> {
+    const usage = await this.store.aiUsage(this.prefix + 'ai', range)
+    return usage.map(
+      u =>
+        `${u.provider} ${u.model} ${u.calls} ${u.errors} ${u.inputTokens} ${u.outputTokens} ${u.costUsd.toFixed(5)} ${u.meanDurationNs / 1e6}`,
     )
   }
 
@@ -367,6 +386,36 @@ export function observeStoreContract(
           '1.1 assets/app.js,assets/vendor.js 2026-12-02T10:00:02.000Z',
           '1.0 assets/app.js 2026-12-01T10:00:00.000Z',
         ])
+    })
+
+    it('finds the traces with a span that matches the search', async () => {
+      const limit = 10
+      await store
+        .searchTraces('production', { ...range, limit })
+        .should.eql(['0af7 POST /checkout shop 2 1 250'])
+      await store
+        .searchTraces('production', { ...range, name: 'select', limit })
+        .should.eql(['0af7 POST /checkout shop 2 1 250'])
+      await store
+        .searchTraces('production', { ...range, errors: true, service: `${run}-shop`, limit })
+        .should.eql(['0af7 POST /checkout shop 2 1 250'])
+      await store
+        .searchTraces('production', { ...range, minDurationNs: 300_000_000, limit })
+        .should.eql([])
+      await store.searchTraces('production', { ...range, service: 'other', limit }).should.eql([])
+      await store
+        .searchTraces('ai', { ...range, name: 'CHAT', limit })
+        .should.eql(['3af7 POST /chat shop 4 2 900'])
+    })
+
+    it('sums the AI spans for each provider and model', async () => {
+      await store
+        .aiUsage(range)
+        .should.eql([
+          'openai gpt-4o-2024-08-06 2 1 170 30 0.00080 350',
+          'openai text-embedding-3-small 1 0 8 0 0.00001 50',
+        ])
+      await store.aiUsage({ from: at(11), to: at(12) }).should.eql([])
     })
 
     it('exports the events, the consent choices and the aliases of a person', async () => {

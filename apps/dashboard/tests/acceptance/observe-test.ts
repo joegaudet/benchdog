@@ -441,4 +441,113 @@ module('Acceptance | Observe', function (hooks) {
     await page().tableRows('Releases').should.eql([`1.4.2 assets/app.js <time>`])
     await StoredHarness.of(backend()).audit().should.eql(['observe.sourcemap Release 1.4.2'])
   })
+
+  test('searches the traces and the logs, and shows a trace as a waterfall with its AI span', async function () {
+    const trace = '5af7651916cd43dd8448eb211c80319c'
+    const at = BigInt(now())
+    const ms = (n: number) => `${at + BigInt(n) * 1_000_000n}`
+    const api = {
+      attributes: [
+        ...resource.attributes,
+        { key: 'service.name', value: { stringValue: 'shop-api' } },
+      ],
+    }
+    backend().observe.ingestTraces({
+      resourceSpans: [
+        {
+          resource: api,
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  traceId: trace,
+                  spanId: 'e000000000000001',
+                  name: 'POST /answer',
+                  kind: 2,
+                  startTimeUnixNano: ms(0),
+                  endTimeUnixNano: ms(500),
+                },
+                {
+                  traceId: trace,
+                  spanId: 'e000000000000002',
+                  parentSpanId: 'e000000000000001',
+                  name: 'chat gpt-4o',
+                  kind: 3,
+                  startTimeUnixNano: ms(100),
+                  endTimeUnixNano: ms(400),
+                  attributes: [
+                    { key: 'gen_ai.operation.name', value: { stringValue: 'chat' } },
+                    { key: 'gen_ai.provider.name', value: { stringValue: 'openai' } },
+                    { key: 'gen_ai.request.model', value: { stringValue: 'gpt-4o' } },
+                    { key: 'gen_ai.usage.input_tokens', value: { intValue: '120' } },
+                    { key: 'gen_ai.usage.output_tokens', value: { intValue: '30' } },
+                    { key: 'benchdog.gen_ai.cost_usd', value: { doubleValue: 0.0006 } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    backend().observe.ingestLogs({
+      resourceLogs: [
+        {
+          resource: api,
+          scopeLogs: [
+            {
+              logRecords: [
+                {
+                  timeUnixNano: ms(450),
+                  severityText: 'INFO',
+                  severityNumber: 9,
+                  traceId: trace,
+                  body: { stringValue: 'Answer sent' },
+                },
+                {
+                  timeUnixNano: ms(460),
+                  severityText: 'INFO',
+                  severityNumber: 9,
+                  body: { stringValue: 'Cache warm' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+
+    await visit('/traces')
+    await page().tableRows('Traces').should.eql(['POST /answer shop-api 2 0 500.0 ms <time>'])
+    await page().aiUsage().rows().should.eql(['openai gpt-4o 1 0 120 30 $0.0006 300 ms'])
+    await page().fill('Slower than (ms)', 'fast')
+    await page().submit('Search')
+    await page()
+      .fieldErrors()
+      .should.eql(['Type a number of milliseconds, 0 or more, or leave it empty.'])
+    await page().fill('Slower than (ms)', '600')
+    await page().submit('Search')
+    await page().textOf('no-traces').should.equal('No traces match.')
+    await page().fill('Slower than (ms)', '')
+    await page().fill('Span name', 'chat')
+    await page().submit('Search')
+    await page().tableRows('Traces').should.eql(['POST /answer shop-api 2 0 500.0 ms <time>'])
+
+    await page().follow('POST /answer')
+    await page()
+      .waterfall()
+      .rows()
+      .should.eql([
+        'POST /answer shop-api 500.0 ms',
+        '.chat gpt-4o shop-api gpt-4o · 120 in / 30 out · $0.000600 300.0 ms',
+      ])
+    await page().tableRows('Logs').should.eql(['<time> INFO shop-api Answer sent'])
+
+    await visit('/logs')
+    await page().fill('Text', 'answer')
+    await page().submit('Search')
+    await page().tableRows('Logs').should.eql(['<time> INFO shop-api Answer sent trace'])
+    await page().follow('Trace of Answer sent')
+    await page().heading().should.equal('Trace')
+  })
 })

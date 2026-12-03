@@ -22,6 +22,8 @@ import type {
   LogRecord,
   SourceMapRelease,
   SpanRecord,
+  AiModelUsage,
+  TraceSummary,
 } from '@benchdog-ts/core'
 import type { IssueEvent, References } from '@benchdog-ts/admin-api'
 
@@ -463,6 +465,48 @@ export default class ApiService extends Service {
       from: new Date(at - 43_200_000).toISOString(),
       to: new Date(at + 43_200_000).toISOString(),
       limit: '50',
+    })
+    return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
+  }
+  /** The traces of the last `days` days with a span that matches, newest first. */
+  async searchTraces(
+    env: string,
+    search: { service?: string; name?: string; errors?: boolean; minDurationMs?: number },
+    days = 7,
+  ) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+      ...(search.service ? { service: search.service } : {}),
+      ...(search.name ? { name: search.name } : {}),
+      ...(search.errors ? { errors: 'true' } : {}),
+      ...(search.minDurationMs === undefined
+        ? {}
+        : { minDurationMs: String(search.minDurationMs) }),
+    })
+    return (await this.#call<{ traces: TraceSummary[] }>('GET', `/observe/traces?${q}`)).data.traces
+  }
+  /** The AI spans of the last `days` days, for each provider and model. */
+  async aiUsage(env: string, days = 7) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+    })
+    return (await this.#call<{ models: AiModelUsage[] }>('GET', `/observe/ai?${q}`)).data.models
+  }
+  /** The log records of the last `days` days, newest first, with text in the body. */
+  async searchLogs(env: string, text: string, days = 7) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+      limit: '100',
+      ...(text ? { q: text } : {}),
     })
     return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
   }
