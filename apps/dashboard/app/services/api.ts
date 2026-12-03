@@ -15,6 +15,7 @@ import type {
   ObserveRules,
   RejectCount,
   SubjectExport,
+  Experiment,
 } from '@benchdog-ts/core'
 import type { References } from '@benchdog-ts/admin-api'
 
@@ -56,6 +57,30 @@ export interface ActorMatch {
   id: string
   name?: string
   note?: string
+}
+
+/** One comparison of a treatment with the control (`GET /observe/experiments/:key/results`). */
+export interface ResultComparison {
+  variant: string
+  control: { n: number; mean: number }
+  treatment: { n: number; mean: number }
+  ready: boolean
+  effect: number
+  interval: [number, number]
+  p: number
+  significant: boolean
+  harmful: boolean
+}
+
+/** The results of an experiment. */
+export interface ExperimentResults {
+  key: string
+  status: string
+  from: string
+  to: string
+  arms: Record<string, number>
+  srm: { p: number; mismatch: boolean }
+  metrics: { id: string; role: 'primary' | 'guardrail'; comparisons: ResultComparison[] }[]
 }
 
 /** An error from the API (RFC 9457 problem). */
@@ -326,6 +351,36 @@ export default class ApiService extends Service {
   async putObserveRules(env: string, rules: ObserveRules, reason: string) {
     return (
       await this.#call<ObserveConfig>('PUT', '/observe/rules', { environment: env, rules, reason })
+    ).data
+  }
+  async experiments(env: string) {
+    return (
+      await this.#call<{ experiments: Experiment[] }>(
+        'GET',
+        `/observe/experiments?environment=${env}`,
+      )
+    ).data.experiments
+  }
+  async putExperiment(env: string, experiment: Experiment, reason: string) {
+    return (
+      await this.#call<Experiment>(
+        'PUT',
+        `/observe/experiments/${encodeURIComponent(experiment.key)}`,
+        {
+          environment: env,
+          experiment,
+          reason,
+        },
+      )
+    ).data
+  }
+  async experimentResults(env: string, key: string) {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<ExperimentResults>(
+        'GET',
+        `/observe/experiments/${encodeURIComponent(key)}/results?${q}`,
+      )
     ).data
   }
   async exportSubject(env: string, subject: string) {

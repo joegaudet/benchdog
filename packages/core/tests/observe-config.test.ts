@@ -52,7 +52,9 @@ Harness({ host: testId('benchdog-observe-config') as Selector })(
 
 describe('MemoryObserveConfigStore', () => {
   it('starts with no rules and no events file', async () => {
-    await ObserveConfigHarness.create().load('production').should.eql({ rules: {}, events: null })
+    await ObserveConfigHarness.create()
+      .load('production')
+      .should.eql({ rules: {}, events: null, experiments: [] })
   })
 
   it('keeps the rules and the events file of each environment, with an audit entry', async () => {
@@ -63,8 +65,8 @@ describe('MemoryObserveConfigStore', () => {
     await config
       .write('production', { kind: 'events', events }, 'v2')
       .should.equal('2 observe.events')
-    await config.load('production').should.eql({ rules, events })
-    await config.load('development').should.eql({ rules: {}, events: null })
+    await config.load('production').should.eql({ rules, events, experiments: [] })
+    await config.load('development').should.eql({ rules: {}, events: null, experiments: [] })
     await config
       .audit('production')
       .should.eql([

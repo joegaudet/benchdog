@@ -3,6 +3,7 @@ import type { ObserveRules } from './redact.js'
 import type { AuditInput } from './store.js'
 import type { AuditSource } from './audit.js'
 import type { Json } from './types.js'
+import type { Experiment } from './observe-store.js'
 
 /** The Observe settings of one environment that the dashboard manages. */
 export interface ObserveConfig {
@@ -10,12 +11,16 @@ export interface ObserveConfig {
   rules: ObserveRules
   /** The events file (`benchdog.events.json`), or `null` when none is uploaded. */
   events: EventsFile | null
+  /** The experiments, by key. */
+  experiments: Experiment[]
 }
 
 /** One change to the Observe config. */
 export type ObserveConfigChange =
   | { kind: 'rules'; rules: ObserveRules }
   | { kind: 'events'; events: EventsFile }
+  /** Adds an experiment, or replaces the one with the same key. */
+  | { kind: 'experiment'; experiment: Experiment }
   /** Not a change of the config: the audit entry of a GDPR or CCPA delete. */
   | { kind: 'subjectDeleted'; subject: string }
 
@@ -24,7 +29,7 @@ export interface ObserveAuditEntry {
   seq: number
   at: string
   environment: string
-  action: 'observe.rules' | 'observe.events' | 'observe.subject.delete'
+  action: 'observe.rules' | 'observe.events' | 'observe.experiment' | 'observe.subject.delete'
   actor: { id: string; name?: string }
   source: AuditSource
   reason?: string
@@ -48,7 +53,7 @@ export interface ObserveConfigStore {
   auditLog(environment: string): Promise<ObserveAuditEntry[]>
 }
 
-const EMPTY: ObserveConfig = { rules: {}, events: null }
+const EMPTY: ObserveConfig = { rules: {}, events: null, experiments: [] }
 
 /** The audit entry for a change. A store calls this inside its write. */
 export function observeAuditEntry(
@@ -60,13 +65,21 @@ export function observeAuditEntry(
   now = Date.now(),
 ): ObserveAuditEntry {
   const before =
-    change.kind === 'rules' ? config.rules : change.kind === 'events' ? config.events : null
+    change.kind === 'rules'
+      ? config.rules
+      : change.kind === 'events'
+        ? config.events
+        : change.kind === 'experiment'
+          ? (config.experiments.find(e => e.key === change.experiment.key) ?? null)
+          : null
   const after =
     change.kind === 'rules'
       ? change.rules
       : change.kind === 'events'
         ? change.events
-        : { subject: change.subject }
+        : change.kind === 'experiment'
+          ? change.experiment
+          : { subject: change.subject }
   return {
     seq,
     at: new Date(now).toISOString(),
@@ -76,7 +89,9 @@ export function observeAuditEntry(
         ? 'observe.rules'
         : change.kind === 'events'
           ? 'observe.events'
-          : 'observe.subject.delete',
+          : change.kind === 'experiment'
+            ? 'observe.experiment'
+            : 'observe.subject.delete',
     actor: { ...audit.actor },
     source: audit.source,
     ...(audit.reason === undefined ? {} : { reason: audit.reason }),
@@ -92,6 +107,10 @@ export function applyObserveChange(
 ): ObserveConfig {
   if (change.kind === 'rules') return { ...config, rules: change.rules }
   if (change.kind === 'events') return { ...config, events: change.events }
+  if (change.kind === 'experiment') {
+    const others = config.experiments.filter(e => e.key !== change.experiment.key)
+    return { ...config, experiments: [...others, change.experiment] }
+  }
   return config
 }
 

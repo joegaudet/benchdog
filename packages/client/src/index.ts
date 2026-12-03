@@ -39,6 +39,11 @@ export interface ClientOptions<D extends FlagDeclarations> {
   persistOverrides?: boolean
   fetch?: (url: string, init: RequestInit) => Promise<Response>
   EventSource?: new (url: string) => EventSourceLike
+  /**
+   * Called when the app reads a flag that the payload has (not an override), with its
+   * variation. Give it `createExposureLogger` to log exposures (OBSERVE.md section 2).
+   */
+  onEvaluation?: (key: string, variation: string | null) => void
 }
 
 /** The browser client. */
@@ -130,8 +135,12 @@ export function createClient<D extends FlagDeclarations = FlagDeclarations>(
   const source = options.live && Source ? new Source(`${baseUrl}/stream${query}`) : undefined
   source?.addEventListener('change', () => void refresh().catch(() => undefined))
 
-  const read = (key: string): Json | undefined =>
-    key in local ? local[key] : payload?.flags[key]?.value
+  const read = (key: string): Json | undefined => {
+    if (key in local) return local[key]
+    const flag = payload?.flags[key]
+    if (flag) options.onEvaluation?.(key, flag.variation)
+    return flag?.value
+  }
 
   const setLocal = (next: Record<string, Json>) => {
     local = next

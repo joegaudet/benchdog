@@ -61,6 +61,23 @@ export class ObserveStoreHarness extends ComponentHarness {
     }
   }
 
+  /** Each unit of the experiment `checkout` as `<unit> <variant> <value> <pre>`. */
+  async units(aggregate: 'count' | 'sum' | 'conversion', range: TimeRange): Promise<string[]> {
+    const units = await this.store.experimentUnits(this.prefix + 'experiment', {
+      ...range,
+      flag: 'checkout',
+      metric: {
+        id: 'm',
+        event: 'purchase',
+        aggregate,
+        ...(aggregate === 'sum' ? { property: 'total' } : {}),
+        windowDays: 1,
+        direction: 'increase',
+      },
+    })
+    return units.map(u => `${u.unit} ${u.variant} ${u.value} ${u.pre}`)
+  }
+
   async deleteSubject(environment: string, subject: string): Promise<void> {
     await this.store.deleteSubject(this.prefix + environment, subject)
   }
@@ -230,6 +247,39 @@ export function observeStoreContract(
       await store
         .logs('production', { ...range, limit: 1 })
         .should.eql(['WARN Slow payment provider'])
+    })
+
+    it('gives the units of an experiment: the first variation, the metric after and before', async () => {
+      await store
+        .units('sum', range)
+        .should.eql([
+          'anon-c treatment 7 0',
+          'user:a control 10 5',
+          'user:b treatment 50 0',
+          'user:d control 0 0',
+        ])
+      await store
+        .units('count', range)
+        .should.eql([
+          'anon-c treatment 1 0',
+          'user:a control 1 1',
+          'user:b treatment 2 0',
+          'user:d control 0 0',
+        ])
+      await store
+        .units('conversion', range)
+        .should.eql([
+          'anon-c treatment 1 0',
+          'user:a control 1 1',
+          'user:b treatment 1 0',
+          'user:d control 0 0',
+        ])
+    })
+
+    it('counts only the units with a first exposure in the range', async () => {
+      await store
+        .units('count', { from: at(10, 1), to: at(12) })
+        .should.eql(['anon-c treatment 1 0', 'user:b treatment 2 0', 'user:d control 0 0'])
     })
 
     // These change the data, so they come last.

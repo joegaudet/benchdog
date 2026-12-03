@@ -1,6 +1,13 @@
 import { tracked } from '@glimmer/tracking'
 import { DETECTORS, checkPattern } from '@benchdog-ts/core'
-import type { Detector, EventsFile, ObserveRules, RedactRule } from '@benchdog-ts/core'
+import type {
+  Detector,
+  EventsFile,
+  Experiment,
+  Metric,
+  ObserveRules,
+  RedactRule,
+} from '@benchdog-ts/core'
 
 /** The matcher of a redaction rule (OBSERVE.md section 4.1). */
 export type MatcherKind = 'keys' | 'detect' | 'pattern'
@@ -192,3 +199,95 @@ export const validateSubjectDelete = (m: SubjectRequest): Record<string, string[
     ? {}
     : { reason: ['Say why you delete this data, for example the request number.'] }),
 })
+
+/** One metric of the metric builder. The first row is the primary metric. */
+export class MetricRow {
+  @tracked id: string
+  @tracked event: string
+  @tracked aggregate: Metric['aggregate']
+  @tracked property: string
+  @tracked windowDays: string
+  @tracked direction: Metric['direction']
+  constructor(m: Partial<Metric> = {}) {
+    this.id = m.id ?? ''
+    this.event = m.event ?? ''
+    this.aggregate = m.aggregate ?? 'conversion'
+    this.property = m.property ?? ''
+    this.windowDays = String(m.windowDays ?? 7)
+    this.direction = m.direction ?? 'increase'
+  }
+
+  toMetric(): Metric {
+    return {
+      id: this.id.trim(),
+      event: this.event.trim(),
+      aggregate: this.aggregate,
+      ...(this.aggregate === 'sum' ? { property: this.property.trim() } : {}),
+      windowDays: Number(this.windowDays),
+      direction: this.direction,
+    }
+  }
+}
+
+/** The problems of the metric rows, in words that say what to do. */
+export function metricProblems(rows: MetricRow[]): string[] {
+  const found = new Set<string>()
+  if (rows.length === 0) found.add('Add a primary metric.')
+  const ids = rows.map(r => r.id.trim())
+  if (ids.some(id => !id)) found.add('Give each metric an id.')
+  if (new Set(ids).size !== ids.length) found.add('Give each metric its own id.')
+  for (const row of rows) {
+    const name = row.id.trim() || 'with no id'
+    if (!row.event.trim()) found.add(`Metric ${name}: type the event name.`)
+    if (row.aggregate === 'sum' && !row.property.trim())
+      found.add(`Metric ${name}: type the property to sum.`)
+    const days = Number(row.windowDays)
+    if (!Number.isInteger(days) || days < 1 || days > 90)
+      found.add(`Metric ${name}: use a window of 1 to 90 days.`)
+  }
+  return [...found]
+}
+
+/** The experiment form. */
+export class ExperimentDraft {
+  @tracked key = ''
+  @tracked flag = ''
+  @tracked control = ''
+  /** The treatment variations, separated by commas. */
+  @tracked treatments = ''
+  @tracked minimumEffect = ''
+  @tracked metrics: MetricRow[] = [new MetricRow()]
+  @tracked start = true
+  @tracked reason = ''
+
+  toExperiment(now = new Date()): Experiment {
+    const [primary, ...guardrails] = this.metrics.map(m => m.toMetric())
+    return {
+      key: this.key.trim(),
+      flag: this.flag.trim(),
+      control: this.control.trim(),
+      treatments: list(this.treatments),
+      primary: primary!,
+      guardrails,
+      minimumEffect: Number(this.minimumEffect),
+      status: this.start ? 'running' : 'draft',
+      ...(this.start ? { startedAt: now.toISOString() } : {}),
+    }
+  }
+}
+
+export const validateExperiment = (m: ExperimentDraft): Record<string, string[]> => {
+  const errors: Record<string, string[]> = {}
+  if (!/^[a-z0-9][a-z0-9_.-]*$/.test(m.key))
+    errors.key = ['Use lowercase letters, digits and . _ - (for example blue-button).']
+  if (!m.flag.trim()) errors.flag = ['Type the key of a variant flag.']
+  if (!m.control.trim()) errors.control = ['Type the control variation.']
+  if (list(m.treatments).length === 0) errors.treatments = ['Type one treatment variation or more.']
+  if (!(Number(m.minimumEffect) > 0))
+    errors.minimumEffect = ['Type the smallest effect that matters, above 0.']
+  const rows = metricProblems(m.metrics)
+  if (rows.length) errors.metrics = rows
+  if (!m.reason.trim())
+    errors.reason = ['Say why you run this experiment. It goes in the audit log.']
+  return errors
+}

@@ -1,4 +1,4 @@
-import { ComponentHarness, Harness, configure, label, role, testId } from '@harnessed-ts/core'
+import { ComponentHarness, Harness, configure, label, role, testId, text } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 
 // The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
@@ -144,5 +144,91 @@ export class DashboardPageHarness extends ComponentHarness {
   events(): EventsSummaryHarness {
     return this.childHarness(EventsSummaryHarness)
   }
+
+  metrics(): MetricRowsHarness {
+    return this.childHarness(MetricRowsHarness)
+  }
+
+  results(): ExperimentResultsHarness {
+    return this.childHarness(ExperimentResultsHarness)
+  }
+
+  async check(fieldLabel: string, on: boolean): Promise<void> {
+    const box = this.elementBy(label(fieldLabel))
+    if (on) await box.check()
+    else await box.uncheck()
+  }
 }
 host(role('main'))(DashboardPageHarness)
+
+/** One metric as the rows give it. */
+export interface MetricRowValues {
+  id?: string
+  event?: string
+  aggregate?: 'count' | 'sum' | 'conversion'
+  property?: string
+  windowDays?: string
+  direction?: 'increase' | 'decrease'
+}
+
+/** `<MetricRowsControl>`: a group named "Metrics", with one list item for each metric. */
+export class MetricRowsHarness extends ComponentHarness {
+  /** Each metric as `<role> <id> <event> <aggregate> <window> <direction>`. */
+  async metrics(): Promise<string[]> {
+    const count = await this.elementBy(role('listitem')).count()
+    const rows: string[] = []
+    for (let n = 1; n <= count; n++) {
+      const values = await Promise.all(
+        ['Id', 'Event', 'Aggregate', 'Direction'].map(f =>
+          this.elementBy(label(`${f} of metric ${n}`)).inputValue(),
+        ),
+      )
+      const days = await this.elementBy(label(`Window of metric ${n} in days`)).inputValue()
+      rows.push(
+        `${n === 1 ? 'primary' : 'guardrail'} ${values[0]} ${values[1]} ${values[2]} ${days} ${values[3]}`,
+      )
+    }
+    return rows
+  }
+
+  async addGuardrail(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Add a guardrail' })).click()
+  }
+
+  /** Sets the fields of metric `n` (from 1). */
+  async set(n: number, values: MetricRowValues): Promise<void> {
+    const field = (name: string) => this.elementBy(label(`${name} of metric ${n}`))
+    if (values.id !== undefined) await field('Id').fill(values.id)
+    if (values.event !== undefined) await field('Event').fill(values.event)
+    if (values.aggregate !== undefined) await field('Aggregate').selectOption(values.aggregate)
+    if (values.property !== undefined) await field('Property').fill(values.property)
+    if (values.windowDays !== undefined) {
+      await this.elementBy(label(`Window of metric ${n} in days`)).fill(values.windowDays)
+    }
+    if (values.direction !== undefined) await field('Direction').selectOption(values.direction)
+  }
+
+  async remove(n: number): Promise<void> {
+    await this.elementBy(role('button', { name: `Remove metric ${n}` })).click()
+  }
+}
+host(role('group', { name: 'Metrics' }))(MetricRowsHarness)
+
+/** `<ExperimentResults>`: a region named "Experiment results". */
+export class ExperimentResultsHarness extends ComponentHarness {
+  /** Each row: the cells joined by a space, with no empty cells. */
+  async rows(): Promise<string[]> {
+    const table = this.childHarness(TableHarness)
+    table._scope = [...this._scope, role('table', { name: 'Metrics' })]
+    return (await table.rowTexts()).slice(1)
+  }
+
+  async units(): Promise<string> {
+    return (await this.elementBy(text(/^Units:/)).text()).trim()
+  }
+
+  async hasMismatch(): Promise<boolean> {
+    return (await this.elementBy(text('Sample ratio mismatch')).count()) > 0
+  }
+}
+host(role('region', { name: 'Experiment results' }))(ExperimentResultsHarness)

@@ -1,4 +1,4 @@
-import { REJECT_ATTRIBUTE } from '@benchdog-ts/core'
+import { EXPOSURE_EVENT, REJECT_ATTRIBUTE } from '@benchdog-ts/core'
 import type {
   EventCount,
   EventCountQuery,
@@ -10,6 +10,8 @@ import type {
   AliasEntry,
   ConsentEntry,
   SubjectExport,
+  ExperimentQuery,
+  ExperimentUnit,
   SpanRecord,
   TimeRange,
 } from '@benchdog-ts/core'
@@ -224,5 +226,43 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore {
     this.aliases = this.aliases.filter(
       a => a.environment !== environment || !(ids.includes(a.actor) || ids.includes(a.anonymousId)),
     )
+  }
+
+  async experimentUnits(environment: string, query: ExperimentQuery): Promise<ExperimentUnit[]> {
+    const unitOf = (a: Record<string, string>) => a['user.id'] || a['benchdog.anonymous_id'] || ''
+    const to = isoToNanos(query.to)
+    const first = new Map<string, { variant: string; nanos: bigint }>()
+    for (const { environment: env, nanos, record } of this.logRecords) {
+      const a = record.attributes
+      if (env !== environment || record.eventName !== EXPOSURE_EVENT || nanos >= to) continue
+      if (a['feature_flag.key'] !== query.flag || !unitOf(a)) continue
+      const known = first.get(unitOf(a))
+      if (!known || nanos < known.nanos) {
+        first.set(unitOf(a), { variant: a['feature_flag.result.variant'] ?? '', nanos })
+      }
+    }
+    const { metric } = query
+    const window = BigInt(metric.windowDays) * 86_400_000_000_000n
+    const from = isoToNanos(query.from)
+    const units: ExperimentUnit[] = []
+    for (const [unit, { variant, nanos: t }] of first) {
+      if (t < from) continue
+      let value = 0
+      let pre = 0
+      for (const { environment: env, nanos, record } of this.logRecords) {
+        if (env !== environment || record.eventName !== metric.event) continue
+        if (unitOf(record.attributes) !== unit) continue
+        const amount =
+          metric.aggregate === 'sum' ? Number(record.attributes[metric.property ?? '']) || 0 : 1
+        if (nanos >= t && nanos < t + window) value += amount
+        else if (nanos >= t - window && nanos < t) pre += amount
+      }
+      if (metric.aggregate === 'conversion') {
+        value = value > 0 ? 1 : 0
+        pre = pre > 0 ? 1 : 0
+      }
+      units.push({ unit, variant, value, pre })
+    }
+    return units.sort((a, b) => (a.unit < b.unit ? -1 : 1))
   }
 }

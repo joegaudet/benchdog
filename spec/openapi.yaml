@@ -652,7 +652,16 @@ paths:
                         seq: { type: integer, minimum: 1 }
                         at: { type: string, format: date-time }
                         environment: { type: string }
-                        action: { enum: [observe.rules, observe.events, observe.subject.delete] }
+                        action:
+                          {
+                            enum:
+                              [
+                                observe.rules,
+                                observe.events,
+                                observe.experiment,
+                                observe.subject.delete,
+                              ],
+                          }
                         actor:
                           type: object
                           required: [id]
@@ -823,6 +832,123 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments:
+    get:
+      tags: [observe]
+      operationId: listExperiments
+      summary: The experiments of an environment
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The experiments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [experiments]
+                properties:
+                  experiments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Experiment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/{experiment}:
+    put:
+      tags: [observe]
+      operationId: putExperiment
+      summary: Add or replace an experiment
+      description: |
+        Needs the `editor` role. The flag must exist in the environment and have the control and
+        each treatment as variations. The Observe audit log gets an `observe.experiment` entry.
+      parameters:
+        - { name: experiment, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, experiment, reason]
+              properties:
+                environment: { type: string }
+                experiment: { $ref: '#/components/schemas/Experiment' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The experiment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Experiment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/{experiment}/results:
+    get:
+      tags: [observe]
+      operationId: getExperimentResults
+      summary: The results of an experiment (OBSERVE.md section 10)
+      description: |
+        The units with a first exposure from `startedAt` to `to`. For each metric and treatment:
+        the CUPED-adjusted effect, the always-valid interval and p-value (mSPRT, with
+        `tau2 = minimumEffect^2`), and if a guardrail is harmful. Also the sample ratio check.
+      parameters:
+        - { name: experiment, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/environmentQuery'
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: The results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, status, from, to, arms, srm, metrics]
+                properties:
+                  key: { type: string }
+                  status: { type: string }
+                  from: { type: string }
+                  to: { type: string }
+                  arms: { type: object, additionalProperties: { type: integer } }
+                  srm:
+                    type: object
+                    properties: { p: { type: number }, mismatch: { type: boolean } }
+                  metrics: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/check:
+    post:
+      tags: [observe]
+      operationId: checkExperiments
+      summary: Stop the running experiments that a guardrail finds harmful
+      description: |
+        For a cron job, with `Authorization: Bearer <cron secret>`, as `POST /cron/schedules`.
+        The actor `benchdog:experiments` sets the fallthrough of the flag to the control, or asks
+        for an approval in a protected environment, and stops the experiment.
+      responses:
+        '200':
+          description: The stopped experiments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stopped]
+                properties:
+                  stopped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        environment: { type: string }
+                        experiment: { type: string }
+                        metric: { type: string }
+                        approval: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /observe/traces/{traceId}:
     get:
       tags: [observe]
@@ -976,15 +1102,44 @@ components:
         observe:
           type: boolean
           description: The API has the Observe query routes (`/observe/...`)
+    Metric:
+      type: object
+      required: [id, event, aggregate, windowDays, direction]
+      properties:
+        id: { type: string, minLength: 1 }
+        event: { type: string, minLength: 1 }
+        aggregate: { enum: [count, sum, conversion] }
+        property: { type: string }
+        windowDays: { type: integer, minimum: 1, maximum: 90 }
+        direction: { enum: [increase, decrease] }
+    Experiment:
+      type: object
+      required: [key, flag, control, treatments, primary, guardrails, minimumEffect, status]
+      properties:
+        key: { type: string }
+        flag: { type: string }
+        control: { type: string }
+        treatments: { type: array, minItems: 1, items: { type: string } }
+        weights: { type: object, additionalProperties: { type: number } }
+        primary: { $ref: '#/components/schemas/Metric' }
+        guardrails: { type: array, items: { $ref: '#/components/schemas/Metric' } }
+        minimumEffect: { type: number, exclusiveMinimum: 0 }
+        alpha: { type: number }
+        status: { enum: [draft, running, stopped] }
+        startedAt: { type: string, format: date-time }
+        stoppedReason: { type: string }
     ObserveConfig:
       type: object
-      required: [rules, events]
+      required: [rules, events, experiments]
       properties:
         rules: { $ref: 'schema/observe-rules.schema.json' }
         events:
           oneOf:
             - $ref: 'schema/events.schema.json'
             - type: 'null'
+        experiments:
+          type: array
+          items: { $ref: '#/components/schemas/Experiment' }
     Attributes:
       type: object
       description: Flat attributes. A value that is not a string is its string form.

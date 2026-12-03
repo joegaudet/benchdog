@@ -55,7 +55,7 @@ export type {
   ReplayElement,
 } from './observe.js'
 export { DETECTORS, MASK, redact } from './redact.js'
-export { createTracker, otlpHttpSender } from './track.js'
+export { EXPOSURE_EVENT, createExposureLogger, createTracker, otlpHttpSender } from './track.js'
 export {
   MemoryObserveConfigStore,
   applyObserveChange,
@@ -72,6 +72,10 @@ export type { EventIdentity, OtlpHttpSenderOptions, Tracker, TrackerOptions } fr
 export type { Detector, ObserveRules, RedactRule } from './redact.js'
 export type { ClientPayload } from './payload.js'
 export type {
+  Experiment,
+  ExperimentQuery,
+  ExperimentUnit,
+  Metric,
   AliasEntry,
   ConsentEntry,
   PrivacyStore,

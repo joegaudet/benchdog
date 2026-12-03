@@ -8,6 +8,45 @@ import type { Host } from './index.js'
 
 const ns = (iso: string, ms = 0) => `${BigInt(Date.parse(iso) + ms) * 1_000_000n}`
 
+/** An event of a unit, on 2026-12-05 (outside the ranges of the other tests). */
+const unitEvent = (
+  minute: number,
+  name: string,
+  unit: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  timeUnixNano: ns(`2026-12-05T10:${String(minute).padStart(2, '0')}:00Z`),
+  eventName: name,
+  attributes: [
+    { key: 'user.id', value: { stringValue: unit } },
+    ...Object.entries(extra).map(([key, value]) => ({
+      key,
+      value: typeof value === 'number' ? { doubleValue: value } : { stringValue: String(value) },
+    })),
+  ],
+})
+const exposed = (unit: string, variant: string) =>
+  unitEvent(0, 'feature_flag.evaluation', unit, {
+    'feature_flag.key': 'checkout',
+    'feature_flag.result.variant': variant,
+  })
+
+/**
+ * The experiment data: 3 units for each variation of the flag `checkout`. `blue` sells more,
+ * and shows an error to each of its units.
+ */
+const EXPERIMENT_RECORDS = [
+  ...['c1', 'c2', 'c3'].map(u => exposed(`user:${u}`, 'control')),
+  ...['t1', 't2', 't3'].map(u => exposed(`user:${u}`, 'blue')),
+  unitEvent(5, 'purchase', 'user:c1', { total: 10 }),
+  unitEvent(5, 'purchase', 'user:c2', { total: 12 }),
+  unitEvent(5, 'purchase', 'user:c3', { total: 11 }),
+  unitEvent(5, 'purchase', 'user:t1', { total: 20 }),
+  unitEvent(5, 'purchase', 'user:t2', { total: 22 }),
+  unitEvent(5, 'purchase', 'user:t3', { total: 21 }),
+  ...['t1', 't2', 't3'].map(u => unitEvent(6, 'error.shown', `user:${u}`)),
+]
+
 const resource = (environment: string) => ({
   attributes: [
     { key: 'service.name', value: { stringValue: 'shop' } },
@@ -35,6 +74,7 @@ export const OBSERVE_FIXTURE = {
                 eventName: 'cart.viewed',
                 attributes: [{ key: 'benchdog.reject', value: { stringValue: 'TYPE /items' } }],
               },
+              ...EXPERIMENT_RECORDS,
               {
                 timeUnixNano: ns('2026-12-05T09:00:00Z'),
                 eventName: 'signup.completed',
@@ -150,6 +190,55 @@ export class ObserveApiHarness extends ComponentHarness {
         a => `${a.anonymousId} ${a.actor}`,
       ),
     }
+  }
+
+  /** A `POST` with headers and no user: `<status> <body JSON>`. */
+  async cron(path: string, secret: string): Promise<string> {
+    const response = await fetch(`${this.host.baseUrl}${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${secret}` },
+    })
+    return `${response.status} ${await response.text()}`
+  }
+
+  /** The results of an experiment, in short: the arms, the sample ratio, and each comparison. */
+  async results(path: string): Promise<string[]> {
+    const { status, body } = await this.get(path)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    const r = body as {
+      arms: Record<string, number>
+      srm: { mismatch: boolean }
+      metrics: {
+        id: string
+        role: string
+        comparisons: {
+          variant: string
+          control: { mean: number }
+          treatment: { mean: number }
+          significant: boolean
+          harmful: boolean
+        }[]
+      }[]
+    }
+    return [
+      `arms ${JSON.stringify(r.arms)} mismatch ${r.srm.mismatch}`,
+      ...r.metrics.flatMap(m =>
+        m.comparisons.map(
+          c =>
+            `${m.role} ${m.id} ${c.variant} ${c.control.mean} -> ${c.treatment.mean}${c.significant ? ' significant' : ''}${c.harmful ? ' harmful' : ''}`,
+        ),
+      ),
+    ]
+  }
+
+  /** The fallthrough of a flag, and the status of an experiment. */
+  async flagAndExperiment(environment: string, flag: string, experiment: string) {
+    const f = (await this.get(`/environments/${environment}/flags/${flag}`)).body
+    const list = (await this.get(`/observe/experiments?environment=${environment}`)).body
+    const e = (list.experiments as { key: string; status: string; stoppedReason?: string }[]).find(
+      x => x.key === experiment,
+    )
+    return { fallthrough: f.fallthrough, status: e?.status, stoppedReason: e?.stoppedReason }
   }
 
   /** A `PUT` with a JSON body: `<status>`, or `<status> <code>: <title>` for a problem. */
@@ -350,7 +439,7 @@ export function observeApiContract(
       withHost(true, async host => {
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules: {}, events: null })
+          .should.eql({ rules: {}, events: null, experiments: [] })
       }),
     )
 
@@ -367,7 +456,7 @@ export function observeApiContract(
           .should.equal('200')
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules, events: null })
+          .should.eql({ rules, events: null, experiments: [] })
         await as(host, 'val')
           .configAudit('production')
           .should.eql(['1 observe.rules alice Hash the order ids'])
@@ -430,7 +519,7 @@ export function observeApiContract(
           .should.equal('200')
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules: {}, events })
+          .should.eql({ rules: {}, events, experiments: [] })
         await as(host, 'alice')
           .put('/observe/events-schema', {
             environment: 'production',
@@ -548,6 +637,117 @@ export function observeApiContract(
         await as(host, 'val')
           .delete('/observe/subjects/user%3Aeve?environment=production&reason=x')
           .should.equal('403 FORBIDDEN')
+      }),
+    )
+
+    const FLAG = {
+      key: 'checkout',
+      type: 'string',
+      enabled: true,
+      offVariation: 'control',
+      onVariation: 'control',
+      variations: [
+        { key: 'control', value: 'control' },
+        { key: 'blue', value: 'blue' },
+      ],
+      fallthrough: {
+        rollout: [
+          { variation: 'control', weight: 50 },
+          { variation: 'blue', weight: 50 },
+        ],
+      },
+    }
+    const metric = (id: string, event: string, extra: Record<string, unknown>) => ({
+      id,
+      event,
+      windowDays: 1,
+      ...extra,
+    })
+    const EXPERIMENT = {
+      key: 'checkout-test',
+      flag: 'checkout',
+      control: 'control',
+      treatments: ['blue'],
+      primary: metric('revenue', 'purchase', {
+        aggregate: 'sum',
+        property: 'total',
+        direction: 'increase',
+      }),
+      guardrails: [metric('errors', 'error.shown', { aggregate: 'count', direction: 'decrease' })],
+      minimumEffect: 1,
+      status: 'running',
+      startedAt: '2026-12-05T00:00:00.000Z',
+    }
+    const start = async (host: Host) => {
+      await as(host, 'alice')
+        .put('/environments/production/flags/checkout', { flag: FLAG, reason: 'test' })
+        .should.equal('200')
+      await as(host, 'alice')
+        .put('/observe/experiments/checkout-test', {
+          environment: 'production',
+          experiment: EXPERIMENT,
+          reason: 'Test the blue button',
+        })
+        .should.equal('200')
+    }
+
+    it(
+      'stores an experiment, and checks that its flag has the variations',
+      withHost(true, async host => {
+        await start(host)
+        await as(host, 'val')
+          .body('/observe/experiments?environment=production')
+          .should.eql({ experiments: [EXPERIMENT] })
+        await as(host, 'alice')
+          .put('/observe/experiments/checkout-test', {
+            environment: 'production',
+            experiment: { ...EXPERIMENT, treatments: ['green'] },
+            reason: 'x',
+          })
+          .should.equal('422 INVALID: The flag "checkout" has no variation "green"')
+        await as(host, 'val')
+          .put('/observe/experiments/checkout-test', {
+            environment: 'production',
+            experiment: EXPERIMENT,
+            reason: 'x',
+          })
+          .should.equal('403 FORBIDDEN: This needs the editor role in production')
+      }),
+    )
+
+    it(
+      'gives the results: the arms, the sample ratio, the primary metric and the guardrails',
+      withHost(true, async host => {
+        await start(host)
+        await as(host, 'val')
+          .results(
+            '/observe/experiments/checkout-test/results?environment=production&to=2026-12-06T00:00:00Z',
+          )
+          .should.eql([
+            'arms {"blue":3,"control":3} mismatch false',
+            'primary revenue blue 11 -> 21 significant',
+            'guardrail errors blue 0 -> 1 significant harmful',
+          ])
+      }),
+    )
+
+    it(
+      'stops an experiment when a guardrail is harmful, as benchdog:experiments',
+      withHost(true, async host => {
+        await start(host)
+        await as(host, null).cron('/observe/experiments/check', 'wrong').should.match(/^401 /)
+        await as(host, null)
+          .cron('/observe/experiments/check?to=2026-12-06T00:00:00Z', 'contract-cron')
+          .should.equal(
+            '200 {"stopped":[{"environment":"production","experiment":"checkout-test","metric":"errors","approval":false}]}',
+          )
+        await as(host, 'val')
+          .flagAndExperiment('production', 'checkout', 'checkout-test')
+          .should.eql({
+            fallthrough: { variation: 'control' },
+            status: 'stopped',
+            stoppedReason: 'The guardrail "errors" is harmful for "blue"',
+          })
       }),
     )
 

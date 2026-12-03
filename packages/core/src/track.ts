@@ -1,4 +1,10 @@
-import { consentDecision, eventRecord, otlpAttributes, validateEvent } from './observe.js'
+import {
+  consentDecision,
+  eventRecord,
+  otlpAttributes,
+  shouldExpose,
+  validateEvent,
+} from './observe.js'
 import type { ConsentState, EventRecord, EventsFile } from './observe.js'
 import { redact } from './redact.js'
 import type { ObserveRules } from './redact.js'
@@ -100,5 +106,29 @@ export function otlpHttpSender(
       }),
     })
     if (!response.ok) throw new Error(`OTLP export failed: ${response.status}`)
+  }
+}
+
+/** The event name of an exposure: the OTel semantic convention for a flag evaluation. */
+export const EXPOSURE_EVENT = 'feature_flag.evaluation'
+
+/**
+ * Logs the exposures of variant flags (OBSERVE.md section 2): one event for each actor, flag
+ * and session. The actor is the actor id, else the anonymous id. With neither, no exposure.
+ * Give it to `createClient({ onEvaluation })` or `createBenchdog({ onEvaluation })`.
+ */
+export function createExposureLogger(options: {
+  tracker: Tracker
+  identity: () => EventIdentity
+}): (flag: string, variation: string | null) => void {
+  const seen = new Set<string>()
+  return (flag, variation) => {
+    const id = options.identity()
+    const exposure = { actor: id.actor ?? id.anonymousId, flag, session: id.session, variation }
+    if (!shouldExpose(seen, exposure)) return
+    void options.tracker.track(EXPOSURE_EVENT, {
+      'feature_flag.key': flag,
+      'feature_flag.result.variant': variation,
+    })
   }
 }
