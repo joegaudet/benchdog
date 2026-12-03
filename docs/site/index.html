@@ -14,7 +14,7 @@
     <meta property="og:title" content="Benchdog: feature flags for Ember, Rails, Django and Node" />
     <meta
       property="og:description"
-      content="Gates, rollouts, variants, audit and a control dashboard, with the same results in every language."
+      content="Gates, rollouts, variants, audit and a control dashboard, with the same results in each language."
     />
     <meta property="og:url" content="https://joegaudet.com/benchdog/" />
     <link
@@ -44,38 +44,90 @@
         </ul>
         <ul>
           <li><a href="guide/">Guide</a></li>
-          <li><a href="#demo-title">Demo</a></li>
+          <li class="wide-only"><a href="#demo-title">Demo</a></li>
           <li><a href="stories/">Stories</a></li>
           <li><a href="https://github.com/joegaudet/benchdog">GitHub</a></li>
         </ul>
       </div>
     </nav>
-    <main>
-      <section class="hero container" aria-labelledby="title">
-        <div class="hero-mark">
-          <img src="logo.svg" alt="" width="72" height="72" />
-          <h1 id="title">Benchdog</h1>
+    <header class="hero-band">
+      <div class="wood" aria-hidden="true"></div>
+      <script>
+        // A new wood grain on each load: a random seed and grain size.
+        ;(() => {
+          const wood = document.currentScript.previousElementSibling
+          const s = Math.floor(Math.random() * 10000)
+          const f = `${(0.0004 + Math.random() * 0.0004).toFixed(5)} ${(0.007 + Math.random() * 0.005).toFixed(4)}`
+          const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='2' seed='${s}'/><feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 0.83  0 0 0 0 0.64  1 0 0 0 0'/><feComponentTransfer><feFuncA type='table' tableValues='0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0'/></feComponentTransfer></filter><rect width='1600' height='900' filter='url(#g)'/></svg>`
+          wood.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
+        })()
+      </script>
+      <div class="container hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Feature flags for Ember, Rails, Django and Node</p>
+          <h1>Turn a feature on for <span class="gradient-text">some users, then all</span>.</h1>
+          <p class="hero-sub">
+            Turn a feature on for one actor, a group or a percentage of users. Each change goes into
+            an audit log with a hash chain, and one dashboard controls the flags for each language.
+          </p>
+          <div class="hero-actions">
+            <a href="guide/" role="button">Read the guide</a>
+            <a href="#demo-title" role="button" class="ghost">Try the dashboard</a>
+          </div>
+          <div class="install">
+            <span class="prompt" aria-hidden="true">$</span>
+            <code>pnpm add @benchdog-ts/core @benchdog-ts/ember</code>
+          </div>
+          <p class="install-note">
+            <span class="status"
+              >Released: <a href="https://www.npmjs.com/package/@benchdog-ts/core">npm</a>,
+              <a href="https://rubygems.org/gems/benchdog-rails">RubyGems</a>,
+              <a href="https://pypi.org/project/benchdog-django/">PyPI</a></span
+            >
+          </p>
         </div>
-        <p class="eyebrow">Ember Workbench</p>
-        <p class="lede">
-          Feature flags for Ember, Rails, Django and Node. Turn a feature on for one actor, a group
-          or a percentage of users. Every change goes in an audit log, and one dashboard controls it
-          all.
-        </p>
-        <p>
-          A bench dog is a peg that you raise or drop into a hole in the workbench. When it is up,
-          it holds the work. When it is down, the bench is clear.
-        </p>
-        <p>
-          <a href="guide/" role="button">Read the guide</a>
-          <span class="status"
-            >Released: <a href="https://www.npmjs.com/package/@benchdog-ts/core">npm</a>,
-            <a href="https://rubygems.org/gems/benchdog-rails">RubyGems</a>,
-            <a href="https://pypi.org/project/benchdog-django/">PyPI</a></span
-          >
-        </p>
-      </section>
 
+        <figure
+          class="hero-art"
+          aria-label="A flag at 25% of actors in production, with its audit log"
+        >
+          <div class="flag">
+            <div class="flag-head">
+              <code>new-checkout</code>
+              <span class="flag-on">On</span>
+            </div>
+            <dl class="flag-envs">
+              <div>
+                <dt>development</dt>
+                <dd>100%</dd>
+              </div>
+              <div>
+                <dt>staging</dt>
+                <dd>100%</dd>
+              </div>
+              <div class="cur">
+                <dt>production</dt>
+                <dd>25%</dd>
+              </div>
+            </dl>
+            <p class="flag-label">Percentage of actors in production</p>
+            <div class="flag-bar" role="presentation"><i style="width: 25%"></i></div>
+            <ol class="flag-log">
+              <li><b>joe</b> set percentageOfActors to 25 <span>2 min</span></li>
+              <li><b>ana</b> added the group staff <span>1 h</span></li>
+              <li><b>joe</b> turned it on in staging <span>1 d</span></li>
+            </ol>
+            <p class="flag-chain">Audit chain: 3 of 3 hashes match</p>
+          </div>
+          <figcaption>
+            A drawing of one flag in the dashboard.
+            <a href="#demo-title">The real dashboard</a> runs below, in your browser.
+          </figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <main>
       <section class="container bd-demo" aria-labelledby="demo-title">
         <h2 id="demo-title">Try the dashboard</h2>
         <p>
@@ -96,23 +148,23 @@
           </p>
         </article>
         <article>
-          <h3>Same answer everywhere</h3>
+          <h3>The same answer in each language</h3>
           <p>
             One spec and shared test vectors. The real Flipper gem checks the vectors, and each core
             must pass all of them.
           </p>
         </article>
         <article>
-          <h3>Audit you can trust</h3>
+          <h3>A hash-chained audit log</h3>
           <p>
             Each change records who, when, why and from where, in a SHA-256 hash chain. The
             dashboard checks the chain.
           </p>
         </article>
         <article>
-          <h3>Fast reads</h3>
+          <h3>Reads from memory</h3>
           <p>
-            Each process keeps the flag set in memory. Redis shares it, and pub/sub tells every
+            Each process keeps the flag set in memory. Redis shares it, and pub/sub tells each
             process about a change.
           </p>
         </article>
@@ -377,6 +429,13 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
             </tbody>
           </table>
         </div>
+      </section>
+      <section class="container" aria-labelledby="name-title">
+        <h2 id="name-title">The name</h2>
+        <p>
+          A bench dog is a peg that you raise or drop into a hole in the workbench. When it is up,
+          it holds the work. When it is down, the bench is clear.
+        </p>
       </section>
     </main>
     <!-- workbench-footer: written by scripts/workbench-footer/footer.mjs; do not edit -->

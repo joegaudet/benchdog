@@ -197,3 +197,20 @@ test('scripts/build-site.mjs needs the built guide and stories', async () => {
     ],
   )
 })
+
+test('the hero is the dark band of the siblings, with a picture of a rollout', () => {
+  const html = read('index.html')
+  const css = read('site.css')
+  assert.match(html, /<header class="hero-band">/)
+  assert.match(html, /<h1>[^<]*<span class="gradient-text">[^<]+<\/span>\.<\/h1>/)
+  assert.match(html, /<figure\s+class="hero-art"/)
+  assert.match(html, /class="install"/)
+  // The band is dark in both themes and has the faint grid of the siblings.
+  assert.match(css, /\.hero-band\s*\{[^}]*background-color:\s*#0b0b14/)
+  assert.match(css, /\.hero-band::before\s*\{[^}]*background-size:\s*48px 48px/)
+})
+
+test('the landing page copy avoids the slogan patterns', () => {
+  const text = read('index.html').replace(/<[^>]+>/g, ' ')
+  assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
+})
