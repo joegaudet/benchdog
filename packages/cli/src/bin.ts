@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { collectorYaml } from '@benchdog-ts/observe'
 import type { EventsFile, ObserveRules } from '@benchdog-ts/core'
 
-import { eventsCodegen, findReferences, flagKeys } from './index.js'
+import { eventsCodegen, findReferences, flagKeys, uploadSourceMaps } from './index.js'
 import type { CodegenLanguage } from './index.js'
 
 const HELP = `benchdog: the Benchdog command line
@@ -24,6 +24,12 @@ const HELP = `benchdog: the Benchdog command line
   benchdog events codegen --schema <benchdog.events.json> --lang <ts|ruby|python>
       Prints types for the events: a TypeScript interface, Ruby classes or Python dataclasses.
       Send a Ruby or Python event with tracker.track_event(event).
+
+  benchdog sourcemaps upload --api <url> --env <name> --release <release> --dir <build dir>
+      [--prefix <url path>] [--token <token>] [--reason <text>]
+      Uploads each .js.map file under --dir for the release (the release of the RUM). The file
+      of a map is --prefix and its path under --dir, with no .map (--prefix assets/ gives
+      assets/app-3f9a2c1d.js). The server applies the maps to the stack traces of the issues.
 
   benchdog collector-config [--config <config.json>] [--rules <rules.json>]
       [--clickhouse <tcp://host:9000>]
@@ -183,9 +189,44 @@ function events(argv: string[]) {
   }
 }
 
+async function sourcemaps(argv: string[]) {
+  const [sub, ...args] = argv
+  if (sub !== 'upload') fail('sourcemaps needs a command: upload')
+  const { values } = parseArgs({
+    args,
+    options: {
+      api: { type: 'string' },
+      env: { type: 'string' },
+      release: { type: 'string' },
+      dir: { type: 'string' },
+      prefix: { type: 'string' },
+      token: { type: 'string' },
+      reason: { type: 'string' },
+    },
+  })
+  if (!values.api || !values.env || !values.release || !values.dir) {
+    fail('sourcemaps upload needs --api <url>, --env <name>, --release <release> and --dir <dir>')
+  }
+  try {
+    const files = await uploadSourceMaps({
+      api: values.api!,
+      environment: values.env!,
+      release: values.release!,
+      dir: values.dir!,
+      ...(values.prefix ? { prefix: values.prefix } : {}),
+      ...(values.token ? { token: values.token } : {}),
+      ...(values.reason ? { reason: values.reason } : {}),
+    })
+    process.stdout.write(`Uploaded ${files.length} source maps for ${values.release}.\n`)
+  } catch (e) {
+    fail((e as Error).message)
+  }
+}
+
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'refs') await refs(rest)
 else if (command === 'audit-verify') await auditVerify(rest)
 else if (command === 'collector-config') collectorConfigCommand(rest)
 else if (command === 'events') events(rest)
+else if (command === 'sourcemaps') await sourcemaps(rest)
 else process.stdout.write(HELP)

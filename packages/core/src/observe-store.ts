@@ -81,6 +81,40 @@ export interface LogQuery extends TimeRange {
   limit: number
 }
 
+/** The log attribute that puts an error record in an issue (OBSERVE.md section 6). */
+export const FINGERPRINT_ATTRIBUTE = 'benchdog.fingerprint'
+
+/** One release (`service.version`) of an issue: its first and its last error record. */
+export interface IssueRelease {
+  release: string
+  firstSeen: string
+  lastSeen: string
+}
+
+/**
+ * One issue: the error records with the same fingerprint (OBSERVE.md section 6). An error record
+ * is a log record with the attribute {@link FINGERPRINT_ATTRIBUTE}.
+ */
+export interface IssueGroup {
+  fingerprint: string
+  /** `exception.type` of the newest record. */
+  type: string
+  /** `exception.message` of the newest record. */
+  message: string
+  count: number
+  firstSeen: string
+  lastSeen: string
+  /** The releases of the records, oldest first. A record with no release is in no release. */
+  releases: IssueRelease[]
+}
+
+/** The query of {@link ObserveStore.issueEvents}. */
+export interface IssueEventQuery extends TimeRange {
+  fingerprint: string
+  /** 1 through 100. */
+  limit: number
+}
+
 /** The data that the query routes read. */
 export interface ObserveStore {
   /** Event counts for each name and bucket, sorted by bucket and then by name. */
@@ -93,6 +127,41 @@ export interface ObserveStore {
   logs(environment: string, query: LogQuery): Promise<LogRecord[]>
   /** The units of an experiment: each one exposed to the flag in the range, sorted by unit. */
   experimentUnits(environment: string, query: ExperimentQuery): Promise<ExperimentUnit[]>
+  /** The issues with an error record in the range, the newest `lastSeen` first. */
+  issues(environment: string, range: TimeRange): Promise<IssueGroup[]>
+  /** The error records of one issue, newest first. */
+  issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]>
+}
+
+/** A source map of one file of a release. */
+export interface SourceMap {
+  release: string
+  /**
+   * The path of the minified file, with no scheme and host (`assets/app-3f9a2c1d.js`). A stack
+   * frame uses the map when its file path ends with this path.
+   */
+  file: string
+  /** The source map JSON. */
+  map: string
+  uploadedAt: string
+}
+
+/** A release that has source maps. */
+export interface SourceMapRelease {
+  release: string
+  files: string[]
+  /** The time of the last upload. */
+  uploadedAt: string
+}
+
+/** Where the source maps of each release are kept (`benchdog sourcemaps upload`). */
+export interface SourceMapStore {
+  /** Adds a source map, or replaces the one of the same release and file. */
+  putSourceMap(environment: string, map: SourceMap): Promise<void>
+  /** The source maps of a release. */
+  sourceMaps(environment: string, release: string): Promise<SourceMap[]>
+  /** The releases with source maps, the newest upload first. */
+  sourceMapReleases(environment: string): Promise<SourceMapRelease[]>
 }
 
 /** One consent choice, as the consent log keeps it (OBSERVE.md section 3). */

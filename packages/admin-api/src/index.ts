@@ -6,6 +6,7 @@ import {
   auditCsv,
   clientPayload,
   evaluate,
+  issueState,
   staleFlags,
   verifyAuditChain,
 } from '@benchdog-ts/core'
@@ -32,9 +33,14 @@ import type {
   PrivacyStore,
   EventsFile,
   Experiment,
+  IssueState,
+  IssueStatus,
+  LogRecord,
   Metric,
+  SourceMapStore,
 } from '@benchdog-ts/core'
 
+import { applySourceMaps, checkSourceMap } from './sourcemaps.js'
 import {
   validateEventsFile,
   validateExpression,
@@ -147,6 +153,11 @@ export interface AdminApiOptions {
    * `@benchdog-ts/observe` are privacy stores too.
    */
   privacy?: PrivacyStore
+  /**
+   * The source maps of each release, for `benchdog sourcemaps upload` and the stack traces of the
+   * issue routes. The Observe stores of `@benchdog-ts/observe` are source map stores too.
+   */
+  sourceMaps?: SourceMapStore
   /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
   audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
@@ -302,6 +313,48 @@ function readRange(url: URL): { from: string; to: string } {
   if (start >= end) throw invalid('"from" must be before "to"')
   if (end - start > MAX_RANGE_MS) throw invalid('The time range must be 400 days or less')
   return { from: new Date(start).toISOString(), to: new Date(end).toISOString() }
+}
+
+/** One error record of an issue, as `GET /observe/issues/:fingerprint` gives it. */
+export interface IssueEvent {
+  timestamp: string
+  traceId: string
+  spanId: string
+  serviceName: string
+  /** `service.version`, or `''`. */
+  release: string
+  /** `url.path` of a browser error, or `''`. */
+  path: string
+  type: string
+  message: string
+  /** The stack trace, with the source maps of the release applied. */
+  stack: string
+  /** The breadcrumbs before the error, oldest first. */
+  breadcrumbs: string[]
+}
+
+const ISSUE_STATES: readonly IssueState[] = ['open', 'resolved', 'ignored']
+
+const readBreadcrumbs = (text: string | undefined): string[] => {
+  try {
+    const list: unknown = JSON.parse(text ?? '[]')
+    return Array.isArray(list) ? list.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+/** The days of the default range of the issue routes: the retention of the logs. */
+const ISSUE_DAYS = 14
+
+/** The `from` and `to` of an issue route. Default: the last {@link ISSUE_DAYS} days. */
+function issueRange(url: URL): { from: string; to: string } {
+  if (url.searchParams.has('from') || url.searchParams.has('to')) return readRange(url)
+  const to = Date.now()
+  return {
+    from: new Date(to - ISSUE_DAYS * 86_400_000).toISOString(),
+    to: new Date(to + 1).toISOString(),
+  }
 }
 
 /** The smallest salt for a hash rule: the Collector `hmac-sha256` needs a key of 32 bytes. */
@@ -483,6 +536,39 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     environment(env)
     await need(user, env, role)
     return { config, user }
+  }
+
+  const sourceMapStore = (): SourceMapStore => {
+    if (!options.sourceMaps)
+      throw new Problem(404, 'NOT_FOUND', 'The source map store is not configured')
+    return options.sourceMaps
+  }
+
+  /** An error record with the source maps of its release applied. */
+  const issueEvent = async (env: string, record: LogRecord): Promise<IssueEvent> => {
+    const a = record.attributes
+    const release = record.resource['service.version'] ?? ''
+    const stack = a['exception.stacktrace'] ?? ''
+    const maps =
+      release && options.sourceMaps ? await options.sourceMaps.sourceMaps(env, release) : []
+    return {
+      timestamp: record.timestamp,
+      traceId: record.traceId,
+      spanId: record.spanId,
+      serviceName: record.serviceName,
+      release,
+      path: a['url.path'] ?? '',
+      type: a['exception.type'] ?? '',
+      message: a['exception.message'] ?? '',
+      stack: maps.length ? applySourceMaps(stack, maps) : stack,
+      breadcrumbs: readBreadcrumbs(a['benchdog.breadcrumbs']),
+    }
+  }
+
+  /** The status that a user set for each issue. With no config store, each issue is open. */
+  const issueStatuses = async (env: string): Promise<Map<string, IssueStatus>> => {
+    const issues = options.observeConfig ? (await options.observeConfig.load(env)).issues : []
+    return new Map(issues.map(i => [i.fingerprint, i]))
   }
 
   const privacyStore = (): PrivacyStore => {
@@ -1278,6 +1364,125 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           }
         }
         return json({ stopped })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/issues$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const state = url.searchParams.get('state')
+        if (state !== null && ![...ISSUE_STATES, 'regressed'].includes(state)) {
+          throw invalid('"state" must be open, resolved, ignored or regressed')
+        }
+        const [groups, statuses] = await Promise.all([
+          observe.issues(env, issueRange(url)),
+          issueStatuses(env),
+        ])
+        const issues = groups
+          .map(g => {
+            const status = statuses.get(g.fingerprint)
+            return { ...g, state: issueState(g, status), status: status ?? null }
+          })
+          .filter(i => state === null || i.state === state)
+        return json({ issues })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/issues\/([^/]+)$/,
+      async (request, [fingerprint], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = issueRange(url)
+        const limit = Number(url.searchParams.get('limit') ?? 20)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+          throw invalid('"limit" must be a whole number from 1 to 100')
+        }
+        const group = (await observe.issues(env, range)).find(g => g.fingerprint === fingerprint)
+        if (!group) throw new Problem(404, 'NOT_FOUND', `No issue "${fingerprint}" in ${env}`)
+        const status = (await issueStatuses(env)).get(fingerprint!)
+        const records = await observe.issueEvents(env, {
+          ...range,
+          fingerprint: fingerprint!,
+          limit,
+        })
+        return json({
+          issue: { ...group, state: issueState(group, status), status: status ?? null },
+          events: await Promise.all(records.map(r => issueEvent(env, r))),
+        })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/issues\/([^/]+)$/,
+      async (request, [fingerprint]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const state = body.state as IssueState
+        if (!ISSUE_STATES.includes(state)) {
+          throw invalid('"state" must be open, resolved or ignored')
+        }
+        if (
+          body.release !== undefined &&
+          (state !== 'resolved' || typeof body.release !== 'string' || !body.release)
+        ) {
+          throw invalid('"release" is the release with the fix, only for a resolved issue')
+        }
+        const issue: IssueStatus = {
+          fingerprint: fingerprint!,
+          state,
+          at: new Date().toISOString(),
+          ...(typeof body.release === 'string' ? { release: body.release } : {}),
+        }
+        await config.write(env, { kind: 'issue', issue }, auditInput(request, user, reason))
+        return json(issue)
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/releases$/,
+      async (request, _params, url) => {
+        const user = await signedIn(request)
+        const maps = sourceMapStore()
+        const env = queryEnvironment(url)
+        await need(user, env, 'viewer')
+        return json({ releases: await maps.sourceMapReleases(env) })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/releases\/([^/]+)\/sourcemaps$/,
+      async (request, [release]) => {
+        const maps = sourceMapStore()
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const file = typeof body.file === 'string' ? body.file : ''
+        if (!file || /^[a-z][a-z0-9+.-]*:|^\/|[?#]/i.test(file)) {
+          throw invalid(
+            '"file" is the path of the minified file, with no scheme, host, leading / or query',
+          )
+        }
+        if (typeof body.map !== 'string') throw invalid('"map" is the source map JSON text')
+        const mapError = checkSourceMap(body.map)
+        if (mapError) throw invalid(mapError)
+        await maps.putSourceMap(env, {
+          release: release!,
+          file,
+          map: body.map,
+          uploadedAt: new Date().toISOString(),
+        })
+        await config.write(
+          env,
+          { kind: 'sourceMap', release: release!, file },
+          auditInput(request, user, reason),
+        )
+        return new Response(null, { status: 204 })
       },
     ],
     [

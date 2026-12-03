@@ -7,10 +7,11 @@ import type { OtlpLogsRequest, OtlpTracesRequest } from '../src/index.js'
 export function contractData(run: string, base: number) {
   const service = `${run}-shop`
   const ns = (ms: number) => `${BigInt(base + ms) * 1_000_000n}`
-  const resource = (environment: string) => ({
+  const resource = (environment: string, release?: string) => ({
     attributes: [
       { key: 'service.name', value: { stringValue: service } },
       { key: 'deployment.environment.name', value: { stringValue: `${run}-${environment}` } },
+      ...(release ? [{ key: 'service.version', value: { stringValue: release } }] : []),
     ],
   })
   const event = (ms: number, name: string, actor: string) => ({
@@ -45,6 +46,26 @@ export function contractData(run: string, base: number) {
     timeUnixNano: ns(ms),
     eventName: name,
     attributes: [{ key: 'benchdog.reject', value: { stringValue: reason } }],
+  })
+
+  // An error record of the RUM or a backend SDK: the fingerprint puts it in an issue.
+  const error = (ms: number, print: string, type: string, message: string) => ({
+    timeUnixNano: ns(ms),
+    severityText: 'ERROR',
+    severityNumber: 17,
+    traceId: '1af7651916cd43dd8448eb211c80319c',
+    spanId: 'a7ad6b7169203331',
+    attributes: [
+      { key: 'exception.type', value: { stringValue: type } },
+      { key: 'exception.message', value: { stringValue: message } },
+      { key: 'benchdog.fingerprint', value: { stringValue: print } },
+    ],
+  })
+  const A = 'a'.repeat(64)
+  const B = 'b'.repeat(64)
+  const errorsOf = (release: string | undefined, logRecords: ReturnType<typeof error>[]) => ({
+    resource: resource('errors', release),
+    scopeLogs: [{ logRecords }],
   })
 
   const logs: OtlpLogsRequest = {
@@ -113,6 +134,32 @@ export function contractData(run: string, base: number) {
                 severityText: 'INFO',
                 severityNumber: 9,
                 body: { stringValue: 'Payment accepted in development' },
+              },
+            ],
+          },
+        ],
+      },
+      errorsOf('1.0', [
+        error(0, A, 'TypeError', 'No user 1'),
+        error(60_000, A, 'TypeError', 'No user 1'),
+      ]),
+      errorsOf('1.1', [
+        error(120_000, A, 'TypeError', 'No user 2'),
+        error(30_000, B, 'RangeError', 'Bad page'),
+        // Out of the range of the contract.
+        error(2 * 86_400_000, B, 'RangeError', 'Bad page'),
+      ]),
+      {
+        resource: resource('errors'),
+        scopeLogs: [
+          {
+            logRecords: [
+              error(90_000, B, 'RangeError', 'Bad page'),
+              {
+                timeUnixNano: ns(100_000),
+                severityText: 'ERROR',
+                severityNumber: 17,
+                body: { stringValue: 'An error log with no fingerprint is not an issue' },
               },
             ],
           },

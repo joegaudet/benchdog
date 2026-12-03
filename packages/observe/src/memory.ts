@@ -1,4 +1,4 @@
-import { EXPOSURE_EVENT, REJECT_ATTRIBUTE } from '@benchdog-ts/core'
+import { EXPOSURE_EVENT, FINGERPRINT_ATTRIBUTE, REJECT_ATTRIBUTE } from '@benchdog-ts/core'
 import type {
   EventCount,
   EventCountQuery,
@@ -12,6 +12,11 @@ import type {
   SubjectExport,
   ExperimentQuery,
   ExperimentUnit,
+  IssueEventQuery,
+  IssueGroup,
+  SourceMap,
+  SourceMapRelease,
+  SourceMapStore,
   SpanRecord,
   TimeRange,
 } from '@benchdog-ts/core'
@@ -43,12 +48,13 @@ const DAY = 24 * HOUR
  * An {@link ObserveStore} in memory, for tests, demos and the guide. It takes OTLP JSON, as the
  * Collector does. It does not redact or sample: the SDKs and the Collector do that.
  */
-export class MemoryObserveStore implements ObserveStore, PrivacyStore {
+export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMapStore {
   private readonly spans: Row<SpanRecord>[] = []
   private readonly logRecords: Row<LogRecord>[] = []
   private readonly rejects: Row<LogRecord>[] = []
   private consentLog: ConsentEntry[] = []
   private aliases: AliasEntry[] = []
+  private readonly maps: (SourceMap & { environment: string })[] = []
 
   /** Adds the log records of an OTLP logs request. */
   ingestLogs(request: OtlpLogsRequest): void {
@@ -264,5 +270,88 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore {
       units.push({ unit, variant, value, pre })
     }
     return units.sort((a, b) => (a.unit < b.unit ? -1 : 1))
+  }
+
+  /** The error records of an environment in a range, oldest first. */
+  private errors(environment: string, range: TimeRange): Row<LogRecord>[] {
+    return this.logRecords
+      .filter(
+        ({ environment: env, nanos, record }) =>
+          env === environment &&
+          !record.eventName &&
+          Boolean(record.attributes[FINGERPRINT_ATTRIBUTE]) &&
+          inRange(nanos, range),
+      )
+      .sort((a, b) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0))
+  }
+
+  async issues(environment: string, range: TimeRange): Promise<IssueGroup[]> {
+    const groups = new Map<string, IssueGroup>()
+    for (const { record } of this.errors(environment, range)) {
+      const print = record.attributes[FINGERPRINT_ATTRIBUTE]!
+      const group = groups.get(print) ?? {
+        fingerprint: print,
+        type: '',
+        message: '',
+        count: 0,
+        firstSeen: record.timestamp,
+        lastSeen: record.timestamp,
+        releases: [],
+      }
+      group.type = record.attributes['exception.type'] ?? ''
+      group.message = record.attributes['exception.message'] ?? ''
+      group.count += 1
+      group.lastSeen = record.timestamp
+      const name = record.resource['service.version']
+      const release = group.releases.find(r => r.release === name)
+      if (release) release.lastSeen = record.timestamp
+      else if (name) {
+        group.releases.push({
+          release: name,
+          firstSeen: record.timestamp,
+          lastSeen: record.timestamp,
+        })
+      }
+      groups.set(print, group)
+    }
+    return [...groups.values()].sort((a, b) => (a.lastSeen > b.lastSeen ? -1 : 1))
+  }
+
+  async issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]> {
+    return this.errors(environment, query)
+      .filter(row => row.record.attributes[FINGERPRINT_ATTRIBUTE] === query.fingerprint)
+      .reverse()
+      .slice(0, query.limit)
+      .map(row => row.record)
+  }
+
+  async putSourceMap(environment: string, map: SourceMap): Promise<void> {
+    const same = this.maps.findIndex(
+      m => m.environment === environment && m.release === map.release && m.file === map.file,
+    )
+    if (same >= 0) this.maps.splice(same, 1)
+    this.maps.push({ ...map, environment })
+  }
+
+  async sourceMaps(environment: string, release: string): Promise<SourceMap[]> {
+    return this.maps
+      .filter(m => m.environment === environment && m.release === release)
+      .map(({ environment: _, ...map }) => map)
+  }
+
+  async sourceMapReleases(environment: string): Promise<SourceMapRelease[]> {
+    const releases = new Map<string, SourceMapRelease>()
+    for (const m of this.maps) {
+      if (m.environment !== environment) continue
+      const release = releases.get(m.release) ?? {
+        release: m.release,
+        files: [],
+        uploadedAt: m.uploadedAt,
+      }
+      release.files.push(m.file)
+      if (m.uploadedAt > release.uploadedAt) release.uploadedAt = m.uploadedAt
+      releases.set(m.release, release)
+    }
+    return [...releases.values()].sort((a, b) => (a.uploadedAt > b.uploadedAt ? -1 : 1))
   }
 }

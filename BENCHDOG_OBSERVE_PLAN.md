@@ -475,6 +475,34 @@ Done in `feature/joe/observe-26-backend` (2026-12-03):
 - `benchdog sourcemaps upload` in the CLI. The server applies source maps to stack traces.
 - Dashboard: issue list and issue page, with the trace, logs and breadcrumbs of each event.
 
+Done in `feature/joe/observe-27-errors` (2026-12-03):
+
+- An error record is a log record with `benchdog.fingerprint` (the RUM sets it). The Observe
+  stores have `issues(range)` (count, first and last seen, the newest type and message, and the
+  first and last record of each release) and `issueEvents`. ClickHouse reads them from
+  `otel_logs`, so the issues need no new pipeline.
+- The state of an issue is in the Observe config (`issues`, change kind `issue`, audit action
+  `observe.issue`). `issueState` gives `regressed` when a resolved issue has an error after the
+  resolve. With a fix release, only that release, or a release first seen after the resolve,
+  makes it regress: the old release can still run for some time. This rule is for the server
+  only, so it is not in `spec/OBSERVE.md`.
+- Source maps: `SourceMapStore` (memory, and `bd_sourcemaps` in schema 004), `PUT
+/observe/releases/:release/sourcemaps` (editor, audited as `observe.sourcemap`) and `benchdog
+sourcemaps upload`. A frame uses the map of the file that its URL path ends with. The admin
+  API applies the maps with `@jridgewell/trace-mapping` when it gives the events of an issue.
+- Dashboard: the issue list (with a state filter), the issue page (the state form, and the
+  stack, breadcrumbs, trace spans and logs of each of the last 10 events) and the releases page
+  (the source map form). `IssueList` and `IssueEventView` have Jig stories.
+- shortcut: the fingerprint comes from the SDK, so the server applies source maps to the stack
+  that it shows, not before the fingerprint step (OBSERVE.md section 6). Minified names can thus
+  give a new issue for each release. Upgrade with a Collector processor or an ingest worker that
+  maps the frames first.
+- shortcut: the backend SDKs record exceptions as span events with no fingerprint, so only the
+  RUM errors make issues now. Upgrade by adding the fingerprint to the exceptions of
+  `@benchdog-ts/otel`, the gem and the wheel.
+- shortcut: the issue routes read the last 14 days by default (the log retention), and the
+  regression check uses the releases in that range.
+
 ### Phase 28: Traces, logs and AI spans
 
 - Trace waterfall, trace search, log search with trace links.

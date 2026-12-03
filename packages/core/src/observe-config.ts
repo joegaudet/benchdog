@@ -3,7 +3,19 @@ import type { ObserveRules } from './redact.js'
 import type { AuditInput } from './store.js'
 import type { AuditSource } from './audit.js'
 import type { Json } from './types.js'
-import type { Experiment } from './observe-store.js'
+import type { Experiment, IssueGroup } from './observe-store.js'
+
+/** The state that a user gives an issue. */
+export type IssueState = 'open' | 'resolved' | 'ignored'
+
+/** The state of an issue that a user set, with the time of the change. */
+export interface IssueStatus {
+  fingerprint: string
+  state: IssueState
+  at: string
+  /** For `resolved`: the release with the fix. Older releases do not make the issue regress. */
+  release?: string
+}
 
 /** The Observe settings of one environment that the dashboard manages. */
 export interface ObserveConfig {
@@ -13,6 +25,12 @@ export interface ObserveConfig {
   events: EventsFile | null
   /** The experiments, by key. */
   experiments: Experiment[]
+  /**
+   * The issues that a user changed, by fingerprint. An issue with no status is open.
+   * shortcut: one config row holds all of them. Upgrade to a table when an environment has
+   * thousands of changed issues.
+   */
+  issues: IssueStatus[]
 }
 
 /** One change to the Observe config. */
@@ -21,6 +39,10 @@ export type ObserveConfigChange =
   | { kind: 'events'; events: EventsFile }
   /** Adds an experiment, or replaces the one with the same key. */
   | { kind: 'experiment'; experiment: Experiment }
+  /** Sets the status of an issue, or replaces the one with the same fingerprint. */
+  | { kind: 'issue'; issue: IssueStatus }
+  /** Not a change of the config: the audit entry of a source map upload. */
+  | { kind: 'sourceMap'; release: string; file: string }
   /** Not a change of the config: the audit entry of a GDPR or CCPA delete. */
   | { kind: 'subjectDeleted'; subject: string }
 
@@ -29,7 +51,13 @@ export interface ObserveAuditEntry {
   seq: number
   at: string
   environment: string
-  action: 'observe.rules' | 'observe.events' | 'observe.experiment' | 'observe.subject.delete'
+  action:
+    | 'observe.rules'
+    | 'observe.events'
+    | 'observe.experiment'
+    | 'observe.issue'
+    | 'observe.sourcemap'
+    | 'observe.subject.delete'
   actor: { id: string; name?: string }
   source: AuditSource
   reason?: string
@@ -53,7 +81,7 @@ export interface ObserveConfigStore {
   auditLog(environment: string): Promise<ObserveAuditEntry[]>
 }
 
-const EMPTY: ObserveConfig = { rules: {}, events: null, experiments: [] }
+const EMPTY: ObserveConfig = { rules: {}, events: null, experiments: [], issues: [] }
 
 /** The audit entry for a change. A store calls this inside its write. */
 export function observeAuditEntry(
@@ -71,7 +99,9 @@ export function observeAuditEntry(
         ? config.events
         : change.kind === 'experiment'
           ? (config.experiments.find(e => e.key === change.experiment.key) ?? null)
-          : null
+          : change.kind === 'issue'
+            ? (config.issues.find(i => i.fingerprint === change.issue.fingerprint) ?? null)
+            : null
   const after =
     change.kind === 'rules'
       ? change.rules
@@ -79,19 +109,24 @@ export function observeAuditEntry(
         ? change.events
         : change.kind === 'experiment'
           ? change.experiment
-          : { subject: change.subject }
+          : change.kind === 'issue'
+            ? change.issue
+            : change.kind === 'sourceMap'
+              ? { release: change.release, file: change.file }
+              : { subject: change.subject }
+  const actions = {
+    rules: 'observe.rules',
+    events: 'observe.events',
+    experiment: 'observe.experiment',
+    issue: 'observe.issue',
+    sourceMap: 'observe.sourcemap',
+    subjectDeleted: 'observe.subject.delete',
+  } as const
   return {
     seq,
     at: new Date(now).toISOString(),
     environment,
-    action:
-      change.kind === 'rules'
-        ? 'observe.rules'
-        : change.kind === 'events'
-          ? 'observe.events'
-          : change.kind === 'experiment'
-            ? 'observe.experiment'
-            : 'observe.subject.delete',
+    action: actions[change.kind],
     actor: { ...audit.actor },
     source: audit.source,
     ...(audit.reason === undefined ? {} : { reason: audit.reason }),
@@ -111,7 +146,31 @@ export function applyObserveChange(
     const others = config.experiments.filter(e => e.key !== change.experiment.key)
     return { ...config, experiments: [...others, change.experiment] }
   }
+  if (change.kind === 'issue') {
+    const others = config.issues.filter(i => i.fingerprint !== change.issue.fingerprint)
+    return { ...config, issues: [...others, change.issue] }
+  }
   return config
+}
+
+/**
+ * The state of an issue: the status that a user set, or `regressed` when a resolved issue has an
+ * error after the resolve. With a fix release, only that release or a release first seen after
+ * the resolve makes it regress, because the old release can still run for some time.
+ */
+export function issueState(
+  group: IssueGroup,
+  status: IssueStatus | undefined,
+): IssueState | 'regressed' {
+  if (!status || status.state !== 'resolved') return status?.state ?? 'open'
+  const at = Date.parse(status.at)
+  const after = (iso: string) => Date.parse(iso) > at
+  const regressed = status.release
+    ? group.releases.some(
+        r => after(r.lastSeen) && (r.release === status.release || after(r.firstSeen)),
+      )
+    : after(group.lastSeen)
+  return regressed ? 'regressed' : 'resolved'
 }
 
 /** An {@link ObserveConfigStore} in memory, for tests, demos and one-process apps. */

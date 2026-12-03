@@ -4,8 +4,13 @@ import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { describe, it } from 'vitest'
 
-import { MemoryObserveConfigStore, checkPattern } from '../src/index.js'
-import type { ObserveConfigChange, ObserveConfigStore } from '../src/index.js'
+import { MemoryObserveConfigStore, checkPattern, issueState } from '../src/index.js'
+import type {
+  IssueGroup,
+  IssueStatus,
+  ObserveConfigChange,
+  ObserveConfigStore,
+} from '../src/index.js'
 
 /** An Observe config store, as a harness. */
 class ObserveConfigHarness extends ComponentHarness {
@@ -41,6 +46,10 @@ class ObserveConfigHarness extends ComponentHarness {
   async checkPattern(pattern: string): Promise<string[]> {
     return checkPattern(pattern)
   }
+
+  async issueState(group: IssueGroup, status: IssueStatus | undefined): Promise<string> {
+    return issueState(group, status)
+  }
 }
 Harness({ host: testId('benchdog-observe-config') as Selector })(
   ObserveConfigHarness as abstract new (
@@ -54,7 +63,7 @@ describe('MemoryObserveConfigStore', () => {
   it('starts with no rules and no events file', async () => {
     await ObserveConfigHarness.create()
       .load('production')
-      .should.eql({ rules: {}, events: null, experiments: [] })
+      .should.eql({ rules: {}, events: null, experiments: [], issues: [] })
   })
 
   it('keeps the rules and the events file of each environment, with an audit entry', async () => {
@@ -65,8 +74,10 @@ describe('MemoryObserveConfigStore', () => {
     await config
       .write('production', { kind: 'events', events }, 'v2')
       .should.equal('2 observe.events')
-    await config.load('production').should.eql({ rules, events, experiments: [] })
-    await config.load('development').should.eql({ rules: {}, events: null, experiments: [] })
+    await config.load('production').should.eql({ rules, events, experiments: [], issues: [] })
+    await config
+      .load('development')
+      .should.eql({ rules: {}, events: null, experiments: [], issues: [] })
     await config
       .audit('production')
       .should.eql([
@@ -96,5 +107,98 @@ describe('checkPattern (OBSERVE.md section 4.4)', () => {
     await config.checkPattern('a*').should.eql(['The pattern must not match the empty text.'])
     await config.checkPattern('(a').should.eql(['The pattern is not a valid regular expression.'])
     await config.checkPattern('').should.eql(['The pattern must not match the empty text.'])
+  })
+})
+
+describe('issue states', () => {
+  const group = (releases: [string, string, string][], lastSeen: string): IssueGroup => ({
+    fingerprint: 'f1',
+    type: 'TypeError',
+    message: 'boom',
+    count: 3,
+    firstSeen: '2026-12-01T00:00:00.000000000Z',
+    lastSeen,
+    releases: releases.map(([release, firstSeen, last]) => ({
+      release,
+      firstSeen,
+      lastSeen: last,
+    })),
+  })
+  const resolved = (at: string, release?: string): IssueStatus => ({
+    fingerprint: 'f1',
+    state: 'resolved',
+    at,
+    ...(release ? { release } : {}),
+  })
+  const config = ObserveConfigHarness.create()
+
+  it('is open with no status, and ignored when a user ignores it', async () => {
+    const g = group([], '2026-12-02T00:00:00.000000000Z')
+    await config.issueState(g, undefined).should.equal('open')
+    await config
+      .issueState(g, { fingerprint: 'f1', state: 'ignored', at: '2026-12-01T12:00:00.000Z' })
+      .should.equal('ignored')
+  })
+
+  it('is regressed when an error comes after the resolve, with no release', async () => {
+    await config
+      .issueState(group([], '2026-12-02T00:00:00.000000000Z'), resolved('2026-12-03T00:00:00.000Z'))
+      .should.equal('resolved')
+    await config
+      .issueState(group([], '2026-12-04T00:00:00.000000000Z'), resolved('2026-12-03T00:00:00.000Z'))
+      .should.equal('regressed')
+  })
+
+  it('with a release, is regressed only by that release or a newer one', async () => {
+    const at = '2026-12-03T00:00:00.000Z'
+    // 1.0 still runs after the resolve: the fix is in 1.1, so this is not a regression.
+    const old = group(
+      [['1.0', '2026-12-01T00:00:00.000000000Z', '2026-12-04T00:00:00.000000000Z']],
+      '2026-12-04T00:00:00.000000000Z',
+    )
+    await config.issueState(old, resolved(at, '1.1')).should.equal('resolved')
+    const fixed = group(
+      [
+        ['1.0', '2026-12-01T00:00:00.000000000Z', '2026-12-04T00:00:00.000000000Z'],
+        ['1.1', '2026-12-05T00:00:00.000000000Z', '2026-12-05T00:00:00.000000000Z'],
+      ],
+      '2026-12-05T00:00:00.000000000Z',
+    )
+    await config.issueState(fixed, resolved(at, '1.1')).should.equal('regressed')
+    const newer = group(
+      [
+        ['1.0', '2026-12-01T00:00:00.000000000Z', '2026-12-02T00:00:00.000000000Z'],
+        ['1.2', '2026-12-06T00:00:00.000000000Z', '2026-12-06T00:00:00.000000000Z'],
+      ],
+      '2026-12-06T00:00:00.000000000Z',
+    )
+    await config.issueState(newer, resolved(at, '1.1')).should.equal('regressed')
+  })
+
+  it('keeps the status of each issue, with an audit entry, and audits a source map upload', async () => {
+    const store = ObserveConfigHarness.create()
+    const ignored: IssueStatus = {
+      fingerprint: 'f1',
+      state: 'ignored',
+      at: '2026-12-03T00:00:00.000Z',
+    }
+    await store
+      .write('production', { kind: 'issue', issue: ignored })
+      .should.equal('1 observe.issue')
+    const open: IssueStatus = { fingerprint: 'f1', state: 'open', at: '2026-12-04T00:00:00.000Z' }
+    await store.write('production', { kind: 'issue', issue: open }).should.equal('2 observe.issue')
+    await store
+      .write('production', { kind: 'sourceMap', release: '1.1', file: 'assets/app.js' })
+      .should.equal('3 observe.sourcemap')
+    await store
+      .load('production')
+      .should.eql({ rules: {}, events: null, experiments: [], issues: [open] })
+    await store
+      .audit('production')
+      .should.eql([
+        `1 observe.issue alice test null -> ${JSON.stringify(ignored)}`,
+        `2 observe.issue alice test ${JSON.stringify(ignored)} -> ${JSON.stringify(open)}`,
+        '3 observe.sourcemap alice test null -> {"release":"1.1","file":"assets/app.js"}',
+      ])
   })
 })

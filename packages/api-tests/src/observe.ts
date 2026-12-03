@@ -54,6 +54,39 @@ const resource = (environment: string) => ({
   ],
 })
 
+/** The fingerprint of the issue of the fixture. */
+export const ISSUE = 'c'.repeat(64)
+
+/** A source map of `assets/app-3f9a2c1d.js`: column 101 of line 1 is `renderCart` in `src/cart.ts:10:3`. */
+export const CART_MAP = JSON.stringify({
+  version: 3,
+  sources: ['src/cart.ts'],
+  names: ['renderCart'],
+  mappings: 'oGASEA',
+})
+
+/** A browser error on 2026-12-02, as the RUM sends it. */
+const browserError = (time: string, message: string) => ({
+  timeUnixNano: ns(time),
+  severityText: 'ERROR',
+  severityNumber: 17,
+  traceId: '2af7651916cd43dd8448eb211c80319c',
+  spanId: 'c7ad6b7169203331',
+  attributes: [
+    { key: 'exception.type', value: { stringValue: 'TypeError' } },
+    { key: 'exception.message', value: { stringValue: message } },
+    {
+      key: 'exception.stacktrace',
+      value: {
+        stringValue: `TypeError: ${message}\n    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)`,
+      },
+    },
+    { key: 'benchdog.fingerprint', value: { stringValue: ISSUE } },
+    { key: 'benchdog.breadcrumbs', value: { stringValue: '["click [data-test-pay]"]' } },
+    { key: 'url.path', value: { stringValue: '/cart' } },
+  ],
+})
+
 /**
  * The OTLP data that a host MUST put in its Observe store for {@link observeApiContract}. The
  * environments are those of the admin API contract fixture.
@@ -61,6 +94,22 @@ const resource = (environment: string) => ({
 export const OBSERVE_FIXTURE = {
   logs: {
     resourceLogs: [
+      {
+        resource: {
+          attributes: [
+            ...resource('production').attributes,
+            { key: 'service.version', value: { stringValue: '1.1' } },
+          ],
+        },
+        scopeLogs: [
+          {
+            logRecords: [
+              browserError('2026-12-02T10:00:00Z', 'No user'),
+              browserError('2026-12-02T11:00:00Z', 'No user 2'),
+            ],
+          },
+        ],
+      },
       {
         resource: resource('production'),
         scopeLogs: [
@@ -279,6 +328,77 @@ export class ObserveApiHarness extends ComponentHarness {
     return (await this.get(path)).body
   }
 
+  /** Each issue as `<fingerprint 1st char> <state> <type> <message> <count> <releases>`. */
+  async issues(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/issues?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.issues as {
+        fingerprint: string
+        state: string
+        type: string
+        message: string
+        count: number
+        releases: { release: string }[]
+      }[]
+    ).map(
+      i =>
+        `${i.fingerprint[0]} ${i.state} ${i.type} ${i.message} ${i.count} ${i.releases.map(r => r.release).join(',')}`,
+    )
+  }
+
+  /** An issue page: the state, and each event with its stack, breadcrumbs and trace. */
+  async issue(query: string) {
+    const { status, body } = await this.get(`/observe/issues/${ISSUE}?${query}`)
+    if (status !== 200) return `${status} ${String(body.code)}`
+    const { issue, events } = body as {
+      issue: { state: string; status: { state: string; release?: string } | null }
+      events: {
+        timestamp: string
+        release: string
+        path: string
+        message: string
+        stack: string
+        breadcrumbs: string[]
+        traceId: string
+      }[]
+    }
+    return {
+      state: issue.state,
+      release: issue.status?.release ?? null,
+      events: events.map(e => ({
+        at: e.timestamp.slice(0, 19),
+        release: e.release,
+        path: e.path,
+        message: e.message,
+        stack: e.stack.split('\n'),
+        breadcrumbs: e.breadcrumbs,
+        traceId: e.traceId,
+      })),
+    }
+  }
+
+  /** The stack lines of the newest event of the issue. */
+  async newestStack(query: string): Promise<string[]> {
+    const page = (await this.issue(`${query}&limit=1`)) as { events: { stack: string[] }[] }
+    return page.events[0]?.stack ?? []
+  }
+
+  /** The state of the issue and the release of its status: `resolved 1.2`. */
+  async issueState(query: string): Promise<string> {
+    const page = (await this.issue(query)) as { state: string; release: string | null }
+    return `${page.state} ${page.release ?? '-'}`
+  }
+
+  /** The releases with source maps as `<release> <files>`. */
+  async releases(environment: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/releases?environment=${environment}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (body.releases as { release: string; files: string[] }[]).map(
+      r => `${r.release} ${r.files.join(',')}`,
+    )
+  }
+
   /** The `observe` field of `GET /capabilities`. */
   async observeCapability(): Promise<unknown> {
     return (await this.get('/capabilities')).body.observe
@@ -306,6 +426,7 @@ Harness({ host: testId('benchdog-observe-api') as Selector })(
 )
 
 const RANGE = 'from=2026-12-03T00:00:00Z&to=2026-12-04T00:00:00Z'
+const ISSUE_RANGE = 'from=2026-12-02T00:00:00Z&to=2026-12-03T00:00:00Z'
 const TRACE = '0af7651916cd43dd8448eb211c80319c'
 
 /**
@@ -435,11 +556,134 @@ export function observeApiContract(
     )
 
     it(
+      'groups the error records into issues, with their releases',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .issues(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['c open TypeError No user 2 2 1.1'])
+        await as(host, 'val').issues(`environment=development&${ISSUE_RANGE}`).should.eql([])
+        await as(host, 'val')
+          .issues(`environment=production&${ISSUE_RANGE}&state=bad`)
+          .should.eql(['422 INVALID'])
+      }),
+    )
+
+    it(
+      'gives the events of an issue with the stack, the breadcrumbs and the trace',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .issue(`environment=production&${ISSUE_RANGE}&limit=1`)
+          .should.eql({
+            state: 'open',
+            release: null,
+            events: [
+              {
+                at: '2026-12-02T11:00:00',
+                release: '1.1',
+                path: '/cart',
+                message: 'No user 2',
+                stack: [
+                  'TypeError: No user 2',
+                  '    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)',
+                ],
+                breadcrumbs: ['click [data-test-pay]'],
+                traceId: '2af7651916cd43dd8448eb211c80319c',
+              },
+            ],
+          })
+        await as(host, 'val')
+          .issue(`environment=development&${ISSUE_RANGE}`)
+          .should.equal('404 NOT_FOUND')
+      }),
+    )
+
+    it(
+      'applies the source maps of the release to the stack, after an upload with audit',
+      withHost(true, async host => {
+        const upload = {
+          environment: 'production',
+          file: 'assets/app-3f9a2c1d.js',
+          map: CART_MAP,
+          reason: 'Release 1.1',
+        }
+        await as(host, 'val')
+          .put('/observe/releases/1.1/sourcemaps', upload)
+          .should.equal('403 FORBIDDEN: This needs the editor role in production')
+        await as(host, 'alice')
+          .put('/observe/releases/1.1/sourcemaps', { ...upload, map: '{}' })
+          .should.equal('422 INVALID: The map must be a version 3 source map with "mappings"')
+        await as(host, 'alice')
+          .put('/observe/releases/1.1/sourcemaps', {
+            ...upload,
+            file: 'https://shop.example/assets/app-3f9a2c1d.js',
+          })
+          .should.equal(
+            '422 INVALID: "file" is the path of the minified file, with no scheme, host, leading / or query',
+          )
+        await as(host, 'alice').put('/observe/releases/1.1/sourcemaps', upload).should.equal('204')
+        await as(host, 'val').releases('production').should.eql(['1.1 assets/app-3f9a2c1d.js'])
+        await as(host, 'val')
+          .newestStack(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['TypeError: No user 2', '    at renderCart (src/cart.ts:10:3)'])
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql(['1 observe.sourcemap alice Release 1.1'])
+      }),
+    )
+
+    it(
+      'keeps the state of an issue with audit: resolved in a release, ignored, open again',
+      withHost(true, async host => {
+        const put = (body: Record<string, unknown>) =>
+          as(host, 'alice').put(`/observe/issues/${ISSUE}`, {
+            environment: 'production',
+            reason: 'Triage',
+            ...body,
+          })
+        await as(host, 'val')
+          .put(`/observe/issues/${ISSUE}`, {
+            environment: 'production',
+            state: 'ignored',
+            reason: 'x',
+          })
+          .should.equal('403 FORBIDDEN: This needs the editor role in production')
+        await put({ state: 'closed' }).should.equal(
+          '422 INVALID: "state" must be open, resolved or ignored',
+        )
+        await put({ state: 'ignored', release: '1.2' }).should.equal(
+          '422 INVALID: "release" is the release with the fix, only for a resolved issue',
+        )
+        await put({ state: 'resolved', release: '1.2' }).should.equal('200')
+        const query = `environment=production&${ISSUE_RANGE}`
+        await as(host, 'val')
+          .issues(`${query}&state=resolved`)
+          .should.eql(['c resolved TypeError No user 2 2 1.1'])
+        await as(host, 'val').issues(`${query}&state=open`).should.eql([])
+        await as(host, 'val').issueState(query).should.equal('resolved 1.2')
+        await put({ state: 'ignored' }).should.equal('200')
+        await as(host, 'val')
+          .issues(`${query}&state=ignored`)
+          .should.eql(['c ignored TypeError No user 2 2 1.1'])
+        await put({ state: 'open' }).should.equal('200')
+        await as(host, 'val')
+          .issues(`${query}&state=open`)
+          .should.eql(['c open TypeError No user 2 2 1.1'])
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql([
+            '1 observe.issue alice Triage',
+            '2 observe.issue alice Triage',
+            '3 observe.issue alice Triage',
+          ])
+      }),
+    )
+
+    it(
       'starts with an empty config',
       withHost(true, async host => {
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules: {}, events: null, experiments: [] })
+          .should.eql({ rules: {}, events: null, experiments: [], issues: [] })
       }),
     )
 
@@ -456,7 +700,7 @@ export function observeApiContract(
           .should.equal('200')
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules, events: null, experiments: [] })
+          .should.eql({ rules, events: null, experiments: [], issues: [] })
         await as(host, 'val')
           .configAudit('production')
           .should.eql(['1 observe.rules alice Hash the order ids'])
@@ -519,7 +763,7 @@ export function observeApiContract(
           .should.equal('200')
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules: {}, events, experiments: [] })
+          .should.eql({ rules: {}, events, experiments: [], issues: [] })
         await as(host, 'alice')
           .put('/observe/events-schema', {
             environment: 'production',

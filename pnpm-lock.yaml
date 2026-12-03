@@ -337,6 +337,9 @@ importers:
       '@benchdog-ts/stats':
         specifier: workspace:^
         version: link:../stats
+      '@jridgewell/trace-mapping':
+        specifier: ^0.3.31
+        version: 0.3.31
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -428,7 +431,14 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
 
-  packages/dashboard: {}
+  packages/dashboard:
+    devDependencies:
+      '@benchdog-ts/admin-api':
+        specifier: workspace:^
+        version: link:../admin-api
+      '@benchdog-ts/core':
+        specifier: workspace:^
+        version: link:../core
 
   packages/ember:
     dependencies:

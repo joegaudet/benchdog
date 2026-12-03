@@ -60,9 +60,12 @@ export {
   MemoryObserveConfigStore,
   applyObserveChange,
   checkPattern,
+  issueState,
   observeAuditEntry,
 } from './observe-config.js'
 export type {
+  IssueState,
+  IssueStatus,
   ObserveAuditEntry,
   ObserveConfig,
   ObserveConfigChange,
@@ -75,6 +78,12 @@ export type {
   Experiment,
   ExperimentQuery,
   ExperimentUnit,
+  IssueEventQuery,
+  IssueGroup,
+  IssueRelease,
+  SourceMap,
+  SourceMapRelease,
+  SourceMapStore,
   Metric,
   AliasEntry,
   ConsentEntry,
@@ -89,7 +98,7 @@ export type {
   SpanRecord,
   TimeRange,
 } from './observe-store.js'
-export { REJECT_ATTRIBUTE } from './observe-store.js'
+export { FINGERPRINT_ATTRIBUTE, REJECT_ATTRIBUTE } from './observe-store.js'
 export {
   ALL_CAPABILITIES,
   MemoryChangeFeed,

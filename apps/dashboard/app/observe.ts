@@ -4,6 +4,7 @@ import type {
   Detector,
   EventsFile,
   Experiment,
+  IssueState,
   Metric,
   ObserveRules,
   RedactRule,
@@ -289,5 +290,54 @@ export const validateExperiment = (m: ExperimentDraft): Record<string, string[]>
   if (rows.length) errors.metrics = rows
   if (!m.reason.trim())
     errors.reason = ['Say why you run this experiment. It goes in the audit log.']
+  return errors
+}
+
+/** The state form of an issue. */
+export class IssueStatusDraft {
+  /** `null` when the user clears the select. */
+  @tracked state: IssueState | null
+  /** For `resolved`: the release with the fix. */
+  @tracked release = ''
+  @tracked reason = ''
+  constructor(state: IssueState = 'resolved') {
+    this.state = state
+  }
+}
+
+export const validateIssueStatus = (m: IssueStatusDraft): Record<string, string[]> => {
+  const errors: Record<string, string[]> = {}
+  if (!m.state) errors.state = ['Choose a state.']
+  if (m.release.trim() && m.state !== 'resolved')
+    errors.release = ['Clear the release. Only a resolved issue has a release with the fix.']
+  if (!m.reason.trim()) errors.reason = ['Say why the state changes. It goes in the audit log.']
+  return errors
+}
+
+/** The upload form of one source map. */
+export class SourceMapDraft {
+  @tracked release = ''
+  @tracked file = ''
+  @tracked map = ''
+  @tracked reason = ''
+}
+
+export const validateSourceMap = (m: SourceMapDraft): Record<string, string[]> => {
+  const errors: Record<string, string[]> = {}
+  if (!m.release.trim())
+    errors.release = ['Type the release, as the RUM sends it (for example 1.4.2).']
+  if (!m.file.trim() || /^[a-z][a-z0-9+.-]*:|^\/|[?#]/i.test(m.file.trim()))
+    errors.file = [
+      'Type the path of the minified file, with no host and no leading / (for example assets/app-3f9a2c1d.js).',
+    ]
+  let doc: { version?: unknown; mappings?: unknown } | null = null
+  try {
+    doc = JSON.parse(m.map) as { version?: unknown; mappings?: unknown }
+  } catch {
+    doc = null
+  }
+  if (doc?.version !== 3 || typeof doc.mappings !== 'string')
+    errors.map = ['Paste the .js.map file: a version 3 source map.']
+  if (!m.reason.trim()) errors.reason = ['Say why you upload this map. It goes in the audit log.']
   return errors
 }
