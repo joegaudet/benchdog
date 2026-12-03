@@ -120,3 +120,27 @@ export function engineVectors(
     }
   })
 }
+
+export interface ClaimsCase {
+  name: string
+  idp: string
+  config?: Record<string, unknown>
+  claims: Record<string, unknown>
+  expect: Principal
+}
+
+/**
+ * Runs the `claims` vectors of one IdP against a claim mapper (SPEC 11.8). `map` gets the raw
+ * claims and the `config` of the case.
+ */
+export function claimsVectors(
+  idp: string,
+  map: (claims: Record<string, unknown>, config: Record<string, unknown>) => Principal,
+): void {
+  const doc = authzVectors<{ cases: ClaimsCase[] }>('claims')
+  const cases = doc.cases.filter(c => c.idp === idp)
+  describe(`${idp}: spec/vectors/authz/claims.json`, () => {
+    it('has cases', () => expect(cases.length).toBeGreaterThan(0))
+    for (const c of cases) it(c.name, () => expect(map(c.claims, c.config ?? {})).toEqual(c.expect))
+  })
+}

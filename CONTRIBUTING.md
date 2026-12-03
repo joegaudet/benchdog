@@ -69,6 +69,12 @@ pnpm build && pnpm test:authz-services
 sh scripts/authz-services.sh stop
 ```
 
+When `ghcr.io` is not available, set `BENCHDOG_CERBOS_IMAGE=cerbos/cerbos:0.58.0` (Docker Hub).
+`mock-oauth2-server` also runs from its Maven Central jars:
+`java -cp "lib/*" no.nav.security.mock.oauth2.StandaloneMockOAuth2ServerKt` with
+`SERVER_PORT=18090` (get `lib/` with `mvn dependency:copy-dependencies` for
+`no.nav.security:mock-oauth2-server:7.0.2`).
+
 The live IdP tests (Auth0, Clerk, WorkOS) need the `BENCHDOG_LIVE_<IDP>_*` secrets. With no
 secrets, they do not run.
 
