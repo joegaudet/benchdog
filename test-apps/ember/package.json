@@ -51,6 +51,9 @@
     "vite": "^8.3.8",
     "@benchdog-ts/ember": "workspace:*",
     "@benchdog-ts/client": "workspace:*",
-    "@benchdog-ts/authz": "workspace:^"
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/admin-api": "workspace:^",
+    "@benchdog-ts/authz-elements": "workspace:^",
+    "@benchdog-ts/core": "workspace:^"
   }
 }

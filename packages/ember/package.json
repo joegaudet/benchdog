@@ -61,13 +61,15 @@
   },
   "dependencies": {
     "@benchdog-ts/client": "workspace:^",
+    "@ember/test-waiters": "^4.1.2",
     "@embroider/addon-shim": "^1.10.3",
     "decorator-transforms": "^2.4.0"
   },
   "peerDependencies": {
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-elements": "workspace:^",
     "@ember/test-helpers": ">= 4.0.0",
-    "ember-source": ">= 5.12.0",
-    "@benchdog-ts/authz": "workspace:^"
+    "ember-source": ">= 5.12.0"
   },
   "publishConfig": {
     "access": "public"
@@ -91,6 +93,7 @@
     "@babel/plugin-transform-typescript": "^7.29.15",
     "@babel/runtime": "^7.29.15",
     "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-elements": "workspace:^",
     "@benchdog-ts/core": "workspace:^",
     "@ember/library-tsconfig": "^3.0.0",
     "@ember/test-helpers": "^5.8.1",
@@ -110,6 +113,9 @@
       "optional": true
     },
     "@benchdog-ts/authz": {
+      "optional": true
+    },
+    "@benchdog-ts/authz-elements": {
       "optional": true
     }
   }

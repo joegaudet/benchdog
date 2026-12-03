@@ -412,6 +412,39 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/authz-elements:
+    devDependencies:
+      '@benchdog-ts/admin-api':
+        specifier: workspace:^
+        version: link:../admin-api
+      '@benchdog-ts/api-tests':
+        specifier: workspace:*
+        version: link:../api-tests
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+      '@benchdog-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      jsdom:
+        specifier: ^29.1.1
+        version: 29.1.1
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+
   packages/authz-opa:
     dependencies:
       '@benchdog-ts/authz':
@@ -494,6 +527,9 @@ importers:
       '@benchdog-ts/client':
         specifier: workspace:^
         version: link:../client
+      '@ember/test-waiters':
+        specifier: ^4.1.2
+        version: 4.1.2
       '@embroider/addon-shim':
         specifier: ^1.10.3
         version: 1.11.0
@@ -513,6 +549,9 @@ importers:
       '@benchdog-ts/authz':
         specifier: workspace:^
         version: link:../authz
+      '@benchdog-ts/authz-elements':
+        specifier: workspace:^
+        version: link:../authz-elements
       '@benchdog-ts/core':
         specifier: workspace:^
         version: link:../core
@@ -928,12 +967,21 @@ importers:
       '@babel/runtime':
         specifier: ^7.29.15
         version: 7.29.16
+      '@benchdog-ts/admin-api':
+        specifier: workspace:^
+        version: link:../../packages/admin-api
       '@benchdog-ts/authz':
         specifier: workspace:^
         version: link:../../packages/authz
+      '@benchdog-ts/authz-elements':
+        specifier: workspace:^
+        version: link:../../packages/authz-elements
       '@benchdog-ts/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@benchdog-ts/core':
+        specifier: workspace:^
+        version: link:../../packages/core
       '@benchdog-ts/ember':
         specifier: workspace:*
         version: link:../../packages/ember
