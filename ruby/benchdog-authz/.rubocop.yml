@@ -1,0 +1,33 @@
+plugins:
+  - rubocop-rspec
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  SuggestExtensions: false
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+# The admin API is a port of packages/admin-api. Each route keeps the order of the TypeScript
+# handler, so that the two are easy to compare. These limits fit that port.
+Metrics/AbcSize:
+  Max: 35
+Metrics/MethodLength:
+  Max: 16
+Metrics/CyclomaticComplexity:
+  Max: 10
+Metrics/PerceivedComplexity:
+  Max: 10
+Metrics/ModuleLength:
+  Max: 150
+Metrics/ClassLength:
+  Max: 150
+Metrics/ParameterLists:
+  Max: 6
+
+# The store contract and the client tests check several values of one result in one example.
+RSpec/MultipleExpectations:
+  Max: 6
+RSpec/ExampleLength:
+  Max: 25

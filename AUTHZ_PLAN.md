@@ -340,6 +340,8 @@ Each phase is a draft PR, stacked on the one before. Each phase writes the faili
 - `benchdog-rails`: controller concern (`authorize!`, `can?`), view helpers, ActiveRecord scope
   from a plan, readers for OmniAuth, Devise and Rodauth, ActiveJob principal.
 - `benchdog-sidekiq`: principal in the job payload, check in a server middleware.
+- Split into three PRs: **A10a** the gem core (vectors, claims, store, filter), **A10b** the four
+  engines in Ruby, **A10c** Rails and Sidekiq.
 
 ### A11: Python, Django, FastAPI, Flask and Celery
 
@@ -581,3 +583,7 @@ so all context must be in the repo.
   addon build of that package.
 - A9b: the Jig panel waits. `@jig-ts/core` 0.2.0 has no public panel API (the panels are built
   in), as the base plan says for the flags panel. The Jig stories come with A14.
+- A10 (2026-12-03): A10 is three PRs: A10a (the `benchdog-authz` core), A10b (the engines) and
+  A10c (Rails and Sidekiq).
+- A10a: the Ruby core uses JSON-shaped hashes with string keys (as the Ruby flag core does). It
+  uses `Benchdog::Audit` of the `benchdog` gem for the authz audit chain.
