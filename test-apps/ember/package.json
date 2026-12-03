@@ -31,6 +31,8 @@
     "@embroider/router": "^3.0.6",
     "@embroider/vite": "^1.8.1",
     "@glimmer/component": "^2.2.1",
+    "@harnessed-ts/core": "0.10.0",
+    "@harnessed-ts/ember": "0.10.0",
     "@glimmer/tracking": "^1.1.2",
     "@glint/ember-tsc": "^1.14.4",
     "@glint/template": "^1.11.1",

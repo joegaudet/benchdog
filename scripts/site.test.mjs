@@ -58,6 +58,14 @@ test('the landing page embeds the live demo and links the guide', () => {
     assert.match(html, new RegExp(stack))
 })
 
+test('the landing page has an Authz section that links the Authz guide', () => {
+  const html = readFileSync(new URL('index.html', site), 'utf8')
+  assert.match(html, /<h2 id="authz-title">Authz/)
+  assert.match(html, /href="guide\/authz\/concepts\.md"/)
+  for (const engine of ['Casbin', 'OPA', 'Cerbos', 'OpenFGA'])
+    assert.match(html, new RegExp(engine))
+})
+
 test('the landing page has the sibling nav and footer', () => {
   const html = read('index.html')
   assert.match(html, /<nav class="site-nav"[^>]*>/)
@@ -86,6 +94,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     'concepts',
     'servers',
     'front-ends',
+    'authz',
     'operations',
     'more',
   ])
@@ -105,6 +114,19 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'redis',
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
+    authz: [
+      'concepts',
+      'node',
+      'rails',
+      'python',
+      'front-ends',
+      'engines',
+      'identity',
+      'stores',
+      'admin',
+      'testing',
+      'vectors',
+    ],
     operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
     more: ['from-flipper'],
   }

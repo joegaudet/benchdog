@@ -643,3 +643,10 @@ AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autoc
 - A12b: the Ruby and Python admin APIs do not have the Authz routes (only TS has them), so the
   adapters are for host code. The `tenant` of an Identity Platform user is in `firebase.tenant`,
   so the Firebase adapters do not write a `tenant` custom claim.
+- A13: the guide has one Authz section with 11 pages. The quick starts are one page for each
+  language (Node, Rails, Python), not one page for each host, because the hosts of one language
+  share one API. `MemberListHarness` (`@benchdog-ts/ember/authz/harnesses`) comes with A13, so
+  that the testing page can use it.
+- A13: the session does not release. The Workbench site tool card is in another repository; the
+  owner updates it. Before the release, the owner sets the new gem and Python versions by hand
+  (`benchdog-rails` and `benchdog-django` changed, and `0.1.0` is already on the registries).

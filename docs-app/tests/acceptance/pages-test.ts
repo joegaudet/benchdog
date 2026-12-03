@@ -47,6 +47,7 @@ module('Acceptance | guide pages', function (hooks) {
       'Concepts',
       'Servers',
       'Front Ends',
+      'Authz',
       'Operations',
       'More',
     ])
