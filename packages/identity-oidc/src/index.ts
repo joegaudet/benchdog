@@ -87,3 +87,19 @@ export function bearerToken(header: string | null | undefined): string | undefin
   const match = /^Bearer\s+(\S+)$/i.exec(header ?? '')
   return match?.[1]
 }
+
+/**
+ * Auth.js: the JWT of the `jwt` callback (`getToken()` on the server). Keep the profile claims
+ * in the `jwt` callback, then give the token here.
+ */
+export const fromAuthJsToken = (token: Claims | null | undefined): TokenOrClaims =>
+  token ? { claims: token } : null
+
+/** Passport: `claimsOf` reads the claims that the strategy put on `req.user`. */
+export function fromPassportUser<User>(
+  req: { user?: User },
+  claimsOf: (user: User) => Claims | undefined,
+): TokenOrClaims {
+  const claims = req.user === undefined ? undefined : claimsOf(req.user)
+  return claims ? { claims } : null
+}

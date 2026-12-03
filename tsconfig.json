@@ -23,6 +23,21 @@
       "path": "./packages/identity-oidc"
     },
     {
+      "path": "./packages/identity-firebase"
+    },
+    {
+      "path": "./packages/identity-supabase"
+    },
+    {
+      "path": "./packages/identity-workos"
+    },
+    {
+      "path": "./packages/identity-clerk"
+    },
+    {
+      "path": "./packages/identity-auth0"
+    },
+    {
       "path": "./packages/client"
     },
     {
