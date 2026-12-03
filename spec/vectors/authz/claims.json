@@ -1,0 +1,535 @@
+{
+  "common": "attributes: email, groups, amr, acr and aal, each only when the token has it. A scope a:b becomes the permission a.b.",
+  "idps": {
+    "auth0": {
+      "source": "https://auth0.com/docs/manage-users/organizations/using-tokens and https://auth0.com/docs/get-started/apis/enable-role-based-access-control-for-apis",
+      "read": "2026-12-03",
+      "rules": "id from sub. tenant from org_id. roles from the claim named by config.rolesClaim (Auth0 needs an Action to add roles; default https://benchdog.dev/roles). permissions from permissions. kind is service when gty is client-credentials; then permissions come from scope."
+    },
+    "clerk": {
+      "source": "https://clerk.com/docs/guides/sessions/session-tokens",
+      "read": "2026-12-03",
+      "rules": "id from sub. Version 2 (v: 2): tenant from o.id, roles from o.rol. o.per needs the fpm map to decode, so the mapper does not read permissions from version 2. Version 1: tenant from org_id, roles from org_role without the org: prefix, permissions from org_permissions (org:<feature>:<name> becomes <feature>.<name>)."
+    },
+    "workos": {
+      "source": "https://workos.com/docs/reference/authkit/session-tokens/access-token",
+      "read": "2026-12-03",
+      "rules": "id from sub. tenant from org_id. roles from roles, or [role] when roles is not there. permissions from permissions."
+    },
+    "supabase": {
+      "source": "https://supabase.com/docs/guides/auth/jwt-fields",
+      "read": "2026-12-03",
+      "rules": "id from sub. Supabase has no organizations: tenant from app_metadata.tenant and roles from app_metadata.roles (a host convention; app_metadata is not editable by the user). attributes.amr from the method of each amr item. attributes.aal from aal."
+    },
+    "firebase": {
+      "source": "https://firebase.google.com/docs/auth/admin/custom-claims and the DecodedIdToken type of firebase-admin (firebase.tenant, firebase.sign_in_provider)",
+      "read": "2026-12-03",
+      "rules": "id from sub. Custom claims are top-level: roles from roles. tenant from firebase.tenant (Identity Platform multi-tenancy). attributes.amr is [firebase.sign_in_provider]."
+    },
+    "oidc": {
+      "source": "https://openid.net/specs/openid-connect-core-1_0.html (sub, acr, amr); Keycloak realm_access.roles; Microsoft Entra roles and tid",
+      "read": "2026-12-03",
+      "rules": "id from sub. config.rolesClaim, config.tenantClaim and config.groupsClaim are dot paths. kind is service when gty is client-credentials or idtyp is app; then permissions come from scope (or scp)."
+    }
+  },
+  "cases": [
+    {
+      "name": "auth0 user in an organization",
+      "idp": "auth0",
+      "config": {
+        "rolesClaim": "https://benchdog.dev/roles"
+      },
+      "claims": {
+        "iss": "https://example.us.auth0.com/",
+        "sub": "auth0|65f0c0ffee",
+        "aud": "https://api.example.com",
+        "iat": 1764720000,
+        "exp": 1764806400,
+        "scope": "openid profile email",
+        "org_id": "org_vIK75NKFvaozQsFy",
+        "org_name": "acme",
+        "permissions": [
+          "invoice:read",
+          "invoice:approve"
+        ],
+        "https://benchdog.dev/roles": [
+          "approver"
+        ],
+        "amr": [
+          "mfa"
+        ]
+      },
+      "expect": {
+        "id": "auth0|65f0c0ffee",
+        "kind": "user",
+        "tenant": "org_vIK75NKFvaozQsFy",
+        "roles": [
+          "approver"
+        ],
+        "permissions": [
+          "invoice.read",
+          "invoice.approve"
+        ],
+        "attributes": {
+          "amr": [
+            "mfa"
+          ]
+        }
+      }
+    },
+    {
+      "name": "auth0 user with no roles claim",
+      "idp": "auth0",
+      "config": {},
+      "claims": {
+        "iss": "https://example.us.auth0.com/",
+        "sub": "auth0|1",
+        "aud": "https://api.example.com",
+        "permissions": [],
+        "email": "ana@example.com"
+      },
+      "expect": {
+        "id": "auth0|1",
+        "kind": "user",
+        "roles": [],
+        "permissions": [],
+        "attributes": {
+          "email": "ana@example.com"
+        }
+      }
+    },
+    {
+      "name": "auth0 machine to machine token",
+      "idp": "auth0",
+      "config": {},
+      "claims": {
+        "iss": "https://example.us.auth0.com/",
+        "sub": "Xk3abc@clients",
+        "aud": "https://api.example.com",
+        "azp": "Xk3abc",
+        "gty": "client-credentials",
+        "scope": "invoice:read report:export",
+        "org_id": "org_vIK75NKFvaozQsFy"
+      },
+      "expect": {
+        "id": "Xk3abc@clients",
+        "kind": "service",
+        "tenant": "org_vIK75NKFvaozQsFy",
+        "roles": [],
+        "permissions": [
+          "invoice.read",
+          "report.export"
+        ],
+        "attributes": {}
+      }
+    },
+    {
+      "name": "clerk session token version 2",
+      "idp": "clerk",
+      "config": {},
+      "claims": {
+        "azp": "https://app.example.com",
+        "exp": 1764806400,
+        "fva": [
+          5,
+          -1
+        ],
+        "iat": 1764720000,
+        "iss": "https://clerk.example.com",
+        "nbf": 1764720000,
+        "sid": "sess_2abc",
+        "sub": "user_2xyz",
+        "v": 2,
+        "o": {
+          "id": "org_2acme",
+          "slg": "acme",
+          "rol": "admin",
+          "per": "manage,read",
+          "fpm": "3,2"
+        }
+      },
+      "expect": {
+        "id": "user_2xyz",
+        "kind": "user",
+        "tenant": "org_2acme",
+        "roles": [
+          "admin"
+        ],
+        "permissions": [],
+        "attributes": {}
+      }
+    },
+    {
+      "name": "clerk session token version 2 with no organization",
+      "idp": "clerk",
+      "config": {},
+      "claims": {
+        "iss": "https://clerk.example.com",
+        "sid": "sess_2abc",
+        "sub": "user_2xyz",
+        "v": 2
+      },
+      "expect": {
+        "id": "user_2xyz",
+        "kind": "user",
+        "roles": [],
+        "permissions": [],
+        "attributes": {}
+      }
+    },
+    {
+      "name": "clerk session token version 1",
+      "idp": "clerk",
+      "config": {},
+      "claims": {
+        "iss": "https://clerk.example.com",
+        "sid": "sess_1abc",
+        "sub": "user_1xyz",
+        "org_id": "org_1acme",
+        "org_slug": "acme",
+        "org_role": "org:admin",
+        "org_permissions": [
+          "org:invoice:read",
+          "org:invoice:approve"
+        ]
+      },
+      "expect": {
+        "id": "user_1xyz",
+        "kind": "user",
+        "tenant": "org_1acme",
+        "roles": [
+          "admin"
+        ],
+        "permissions": [
+          "invoice.read",
+          "invoice.approve"
+        ],
+        "attributes": {}
+      }
+    },
+    {
+      "name": "workos access token with roles",
+      "idp": "workos",
+      "config": {},
+      "claims": {
+        "iss": "https://api.workos.com/user_management/client_123456789",
+        "sub": "user_01HBEQKA6K4QJAS93VPE39W1JD",
+        "client_id": "client_123456789",
+        "org_id": "org_01HRDMC6CM357W30QMHMQ96Q0S",
+        "role": "member",
+        "roles": [
+          "member",
+          "billing"
+        ],
+        "permissions": [
+          "invoice:read"
+        ],
+        "entitlements": [
+          "audit-logs"
+        ],
+        "sid": "session_01HQSXZGF8FHF7A9ZZFCW4387R",
+        "jti": "01HQSXZXPPFPKMDD32RKTFR6PV",
+        "exp": 1709193857,
+        "iat": 1709193557
+      },
+      "expect": {
+        "id": "user_01HBEQKA6K4QJAS93VPE39W1JD",
+        "kind": "user",
+        "tenant": "org_01HRDMC6CM357W30QMHMQ96Q0S",
+        "roles": [
+          "member",
+          "billing"
+        ],
+        "permissions": [
+          "invoice.read"
+        ],
+        "attributes": {}
+      }
+    },
+    {
+      "name": "workos access token with one role",
+      "idp": "workos",
+      "config": {},
+      "claims": {
+        "iss": "https://api.workos.com/user_management/client_123456789",
+        "sub": "user_01A",
+        "org_id": "org_01B",
+        "role": "admin",
+        "permissions": []
+      },
+      "expect": {
+        "id": "user_01A",
+        "kind": "user",
+        "tenant": "org_01B",
+        "roles": [
+          "admin"
+        ],
+        "permissions": [],
+        "attributes": {}
+      }
+    },
+    {
+      "name": "supabase user with mfa",
+      "idp": "supabase",
+      "config": {},
+      "claims": {
+        "iss": "https://abc.supabase.co/auth/v1",
+        "aud": "authenticated",
+        "sub": "123e4567-e89b-12d3-a456-426614174000",
+        "role": "authenticated",
+        "aal": "aal2",
+        "amr": [
+          {
+            "method": "password",
+            "timestamp": 1640991600
+          },
+          {
+            "method": "totp",
+            "timestamp": 1640991660
+          }
+        ],
+        "session_id": "s1",
+        "is_anonymous": false,
+        "email": "ana@example.com",
+        "app_metadata": {
+          "provider": "email",
+          "providers": [
+            "email"
+          ],
+          "roles": [
+            "viewer"
+          ],
+          "tenant": "acme"
+        },
+        "user_metadata": {
+          "roles": [
+            "admin"
+          ]
+        }
+      },
+      "expect": {
+        "id": "123e4567-e89b-12d3-a456-426614174000",
+        "kind": "user",
+        "tenant": "acme",
+        "roles": [
+          "viewer"
+        ],
+        "permissions": [],
+        "attributes": {
+          "email": "ana@example.com",
+          "amr": [
+            "password",
+            "totp"
+          ],
+          "aal": "aal2"
+        }
+      }
+    },
+    {
+      "name": "supabase user with no app roles",
+      "idp": "supabase",
+      "config": {},
+      "claims": {
+        "sub": "u2",
+        "role": "authenticated",
+        "aal": "aal1",
+        "session_id": "s2",
+        "is_anonymous": false,
+        "email": "bo@example.com",
+        "app_metadata": {
+          "provider": "email",
+          "providers": [
+            "email"
+          ]
+        }
+      },
+      "expect": {
+        "id": "u2",
+        "kind": "user",
+        "roles": [],
+        "permissions": [],
+        "attributes": {
+          "email": "bo@example.com",
+          "aal": "aal1"
+        }
+      }
+    },
+    {
+      "name": "firebase user in a tenant",
+      "idp": "firebase",
+      "config": {},
+      "claims": {
+        "iss": "https://securetoken.google.com/demo-project",
+        "aud": "demo-project",
+        "auth_time": 1764720000,
+        "user_id": "uid1",
+        "sub": "uid1",
+        "iat": 1764720000,
+        "exp": 1764723600,
+        "email": "ana@example.com",
+        "roles": [
+          "editor"
+        ],
+        "firebase": {
+          "identities": {
+            "email": [
+              "ana@example.com"
+            ]
+          },
+          "sign_in_provider": "password",
+          "tenant": "tenant-a"
+        }
+      },
+      "expect": {
+        "id": "uid1",
+        "kind": "user",
+        "tenant": "tenant-a",
+        "roles": [
+          "editor"
+        ],
+        "permissions": [],
+        "attributes": {
+          "email": "ana@example.com",
+          "amr": [
+            "password"
+          ]
+        }
+      }
+    },
+    {
+      "name": "keycloak realm roles and groups",
+      "idp": "oidc",
+      "config": {
+        "rolesClaim": "realm_access.roles",
+        "groupsClaim": "groups"
+      },
+      "claims": {
+        "iss": "http://localhost:8080/realms/acme",
+        "sub": "f1e2d3",
+        "aud": "account",
+        "azp": "web",
+        "acr": "1",
+        "realm_access": {
+          "roles": [
+            "viewer",
+            "offline_access"
+          ]
+        },
+        "groups": [
+          "/blue"
+        ],
+        "email": "ana@example.com"
+      },
+      "expect": {
+        "id": "f1e2d3",
+        "kind": "user",
+        "roles": [
+          "viewer",
+          "offline_access"
+        ],
+        "permissions": [],
+        "attributes": {
+          "email": "ana@example.com",
+          "groups": [
+            "/blue"
+          ],
+          "acr": "1"
+        }
+      }
+    },
+    {
+      "name": "entra app roles and tenant",
+      "idp": "oidc",
+      "config": {
+        "rolesClaim": "roles",
+        "tenantClaim": "tid",
+        "groupsClaim": "groups"
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "sub": "AAAAAAAAAAAAAAAAAAAAAIkzqFVrSaSaFHy782bbtaQ",
+        "tid": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "roles": [
+          "Invoice.Approver"
+        ],
+        "groups": [
+          "0a1b"
+        ],
+        "amr": [
+          "pwd",
+          "mfa"
+        ]
+      },
+      "expect": {
+        "id": "AAAAAAAAAAAAAAAAAAAAAIkzqFVrSaSaFHy782bbtaQ",
+        "kind": "user",
+        "tenant": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "roles": [
+          "Invoice.Approver"
+        ],
+        "permissions": [],
+        "attributes": {
+          "groups": [
+            "0a1b"
+          ],
+          "amr": [
+            "pwd",
+            "mfa"
+          ]
+        }
+      }
+    },
+    {
+      "name": "entra app-only token",
+      "idp": "oidc",
+      "config": {
+        "rolesClaim": "roles",
+        "tenantClaim": "tid"
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/t1/v2.0",
+        "sub": "app-object-id",
+        "tid": "t1",
+        "idtyp": "app",
+        "roles": [
+          "Reports.Export"
+        ],
+        "scp": "invoice:read"
+      },
+      "expect": {
+        "id": "app-object-id",
+        "kind": "service",
+        "tenant": "t1",
+        "roles": [
+          "Reports.Export"
+        ],
+        "permissions": [
+          "invoice.read"
+        ],
+        "attributes": {}
+      }
+    },
+    {
+      "name": "generic oidc with no config",
+      "idp": "oidc",
+      "config": {},
+      "claims": {
+        "iss": "https://idp.example.com",
+        "sub": "s1",
+        "email": "x@example.com",
+        "roles": [
+          "viewer"
+        ]
+      },
+      "expect": {
+        "id": "s1",
+        "kind": "user",
+        "roles": [],
+        "permissions": [],
+        "attributes": {
+          "email": "x@example.com"
+        }
+      }
+    }
+  ]
+}
