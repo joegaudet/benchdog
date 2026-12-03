@@ -352,6 +352,16 @@ importers:
         specifier: workspace:*
         version: link:../authz-tests
 
+  packages/authz-opa:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
   packages/authz-tests:
     dependencies:
       '@benchdog-ts/authz':

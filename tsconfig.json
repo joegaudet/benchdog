@@ -11,6 +11,9 @@
       "path": "./packages/authz-casbin"
     },
     {
+      "path": "./packages/authz-opa"
+    },
+    {
       "path": "./packages/client"
     },
     {
