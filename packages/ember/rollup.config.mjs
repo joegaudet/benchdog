@@ -13,6 +13,7 @@ export default {
       'services/benchdog.js',
       'authz.js',
       'services/authz.js',
+      'authz-harnesses.js',
     ]),
     // Apps get the service without a file of their own.
     addon.appReexports(['services/benchdog.js']),

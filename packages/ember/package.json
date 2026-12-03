@@ -34,6 +34,10 @@
       "types": "./declarations/authz.d.ts",
       "default": "./dist/authz.js"
     },
+    "./authz/harnesses": {
+      "types": "./declarations/authz-harnesses.d.ts",
+      "default": "./dist/authz-harnesses.js"
+    },
     "./services/authz": {
       "types": "./declarations/services/authz.d.ts",
       "default": "./dist/services/authz.js"
@@ -69,6 +73,7 @@
     "@benchdog-ts/authz": "workspace:^",
     "@benchdog-ts/authz-elements": "workspace:^",
     "@ember/test-helpers": ">= 4.0.0",
+    "@harnessed-ts/core": ">= 0.10.0",
     "ember-source": ">= 5.12.0"
   },
   "publishConfig": {
@@ -96,6 +101,7 @@
     "@benchdog-ts/authz-elements": "workspace:^",
     "@benchdog-ts/core": "workspace:^",
     "@ember/library-tsconfig": "^3.0.0",
+    "@harnessed-ts/core": "0.10.0",
     "@ember/test-helpers": "^5.8.1",
     "@embroider/addon-dev": "^8.5.0",
     "@glimmer/component": "^2.2.1",
@@ -116,6 +122,9 @@
       "optional": true
     },
     "@benchdog-ts/authz-elements": {
+      "optional": true
+    },
+    "@harnessed-ts/core": {
       "optional": true
     }
   }

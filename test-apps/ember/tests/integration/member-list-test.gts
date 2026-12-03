@@ -1,11 +1,13 @@
 import { module, test } from 'qunit'
 import { setupRenderingTest } from 'ember-qunit'
-import { render, select, settled } from '@ember/test-helpers'
+import { render, settled } from '@ember/test-helpers'
+import { ember } from '@harnessed-ts/ember'
 import { createAdminApi } from '@benchdog-ts/admin-api'
 import { authzAdmin } from '@benchdog-ts/admin-api/authz'
 import { MemoryGrantStore } from '@benchdog-ts/authz'
 import { ElementsClient } from '@benchdog-ts/authz-elements'
 import { MemberList } from '@benchdog-ts/ember/authz'
+import { MemberListHarness } from '@benchdog-ts/ember/authz/harnesses'
 import { MemoryStore } from '@benchdog-ts/core'
 
 async function client() {
@@ -33,11 +35,12 @@ module('Integration | MemberList (Authz)', function (hooks) {
     const c = await client()
     await render(<template><MemberList @client={{c}} @tenant="acme" @reason="Admin area" /></template>)
     await settled()
-    assert.dom('[data-testid="member"]').includesText('Ana (u1)')
-    assert.dom('[data-testid="role-picker-u1"]').hasValue('viewer')
-    await select('[data-testid="role-picker-u1"]', 'accountant')
+    const list = new MemberListHarness(ember())
+    assert.true((await list.members.texts())[0]!.includes('Ana (u1)'))
+    assert.strictEqual(await list.roleOf('u1'), 'viewer')
+    await list.setRole('u1', 'accountant')
     await settled()
     assert.deepEqual((await c.members('acme'))[0]!.roles, ['accountant'])
-    assert.dom('[data-testid="role-picker-u1"]').hasValue('accountant')
+    assert.strictEqual(await list.roleOf('u1'), 'accountant')
   })
 })
