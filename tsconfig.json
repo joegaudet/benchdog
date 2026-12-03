@@ -14,6 +14,9 @@
       "path": "./packages/authz-opa"
     },
     {
+      "path": "./packages/authz-cerbos"
+    },
+    {
       "path": "./packages/client"
     },
     {

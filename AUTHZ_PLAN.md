@@ -476,3 +476,16 @@ so all context must be in the repo.
 - A3a: in the cloud session, Docker needed a manual `dockerd` start. The proxy blocks the
   `ghcr.io` image downloads, so Cerbos and `mock-oauth2-server` could not come from `ghcr.io`.
   OPA and OpenFGA come from Docker Hub.
+- A3b: the Cerbos engine uses one Cerbos resource kind (default `benchdog`) for all Benchdog
+  kinds. The permission `<kind>.<action>` is the Cerbos action `<kind>:<action>`, so the
+  pattern `invoice.*` is the Cerbos wildcard `invoice:*`. Thus one policy holds all kinds, and a
+  role with `*` covers a kind that the policy does not name.
+- A3b: `cerbosPolicies` writes two resource policies: the decision policy and an explain policy
+  (`<kind>_explain`). Cerbos stops at the first rule that decides, so the rule outputs of the
+  decision policy cannot give the first name in sorted order (SPEC 11.5). The one rule of the
+  explain policy lists all the names that match.
+- A3b: the Cerbos adapter puts the tenant, the direct permissions, the permission of the check
+  and the context in attributes with the `bd_` prefix. CEL has no `context` and no action
+  variable. A host attribute must not use these names.
+- A3b: `scripts/authz-services.sh` reads `BENCHDOG_CERBOS_IMAGE` and `BENCHDOG_OIDC_IMAGE`. The
+  cloud session used `cerbos/cerbos:0.58.0` from Docker Hub, because the proxy blocks `ghcr.io`.
