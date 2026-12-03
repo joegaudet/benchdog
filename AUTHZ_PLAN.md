@@ -229,6 +229,29 @@ what it uses.
 
 Phase A0 checks each row against the current releases before code uses it.
 
+**A0 check (2026-12-03).** Current releases:
+
+- TS: `casbin` 5.51.1, `@cerbos/grpc` 0.29.4, `@cerbos/http` 0.30.3,
+  `@open-policy-agent/opa-wasm` 1.10.0, `@openfga/sdk` 0.9.8, `jose` 6.2.19.
+- Ruby: `casbin-ruby` 1.1.1 (last release 2023-08-24), `cerbos` 0.14.0, `jwt` 3.3.2,
+  `omniauth-auth0` 3.2.0, `omniauth_openid_connect` 0.8.2.
+- Python: `casbin` (pycasbin) 1.43.0, `cerbos` 0.16.1, `openfga-sdk` 0.11.0, `PyJWT` 2.15.1.
+- Servers (Docker): OPA 1.23.0, Cerbos 0.58.0, OpenFGA v1.23.0, `mock-oauth2-server` 7.0.2.
+
+Gap: `casbin-ruby` has had no release for more than two years. Choice: the Ruby Casbin adapter
+tries `casbin-ruby` first in A10. If it fails the vectors, the adapter uses a thin port of the
+default matcher, and the gap goes in "Changes to the plan".
+
+**Names (checked 2026-12-03).** All are free:
+
+- npm (`@benchdog-ts/*`): `authz`, `authz-casbin`, `authz-cerbos`, `authz-opa`, `authz-openfga`,
+  `identity-oidc`, `identity-auth0`, `identity-clerk`, `identity-workos`, `identity-supabase`,
+  `identity-firebase`, `directory-auth0`, `directory-clerk`, `directory-workos`,
+  `directory-supabase`, `directory-firebase`, `authz-prisma`, `authz-drizzle`, `authz-elements`.
+  A new npm name publishes once through `bootstrap-publish.yml`. That is a step for Joe.
+- RubyGems: `benchdog-authz`, `benchdog-sidekiq`.
+- PyPI: `benchdog-authz`, `benchdog-fastapi`, `benchdog-flask`, `benchdog-celery`.
+
 ## Phases (one PR each; main stays green; test first)
 
 Each phase is a draft PR, stacked on the one before. Each phase writes the failing tests first
@@ -389,4 +412,9 @@ so all context must be in the repo.
 
 ## Changes to the plan
 
-(None yet.)
+- A0 (2026-12-03): the work ran on Joe's machine, not in a cloud session. Docker was there, so
+  the container tests ran in the session. Pushes used the `joegaudet` login of this machine.
+- A0: the admin API contract suite has 41 tests, not 23. The A8 rule stays: all of them pass
+  with no change.
+- A0: Authz has its own spec version, `spec/AUTHZ_VERSION` (ADR 0102). The flag `spec/VERSION`
+  does not change.

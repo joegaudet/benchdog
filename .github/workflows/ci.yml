@@ -155,3 +155,30 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:databases
+
+  # The policy engines and the OIDC stand-in for the Authz tests (ADR 0106).
+  authz-services:
+    name: authz services (opa, cerbos, openfga, oidc)
+    runs-on: ubuntu-latest
+    env:
+      BENCHDOG_TEST_OPA_URL: http://127.0.0.1:8181
+      BENCHDOG_TEST_CERBOS_URL: http://127.0.0.1:3592
+      BENCHDOG_TEST_OPENFGA_URL: http://127.0.0.1:8080
+      BENCHDOG_TEST_OIDC_URL: http://127.0.0.1:8090
+    steps:
+      - uses: actions/checkout@v7
+      - name: start the servers
+        run: |
+          mkdir -p packages/authz-cerbos/policies
+          docker run -d --name opa -p 8181:8181 openpolicyagent/opa:1.23.0 run --server --addr 0.0.0.0:8181
+          docker run -d --name cerbos -p 3592:3592 -v "$PWD/packages/authz-cerbos/policies:/policies" ghcr.io/cerbos/cerbos:0.58.0 server --set=storage.disk.directory=/policies --set=storage.disk.watchForChanges=true
+          docker run -d --name openfga -p 8080:8080 openfga/openfga:v1.23.0 run
+          docker run -d --name oidc -p 8090:8080 ghcr.io/navikt/mock-oauth2-server:7.0.2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:authz-services
