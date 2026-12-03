@@ -16,6 +16,7 @@
         "additionalProperties": false,
         "properties": { "value": true, "variation": { "type": ["string", "null"] } }
       }
-    }
+    },
+    "rules": { "$ref": "observe-rules.schema.json" }
   }
 }

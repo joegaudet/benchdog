@@ -1,0 +1,131 @@
+{
+  "description": "shouldExpose(seen, evaluation), with a new seen set for each case (OBSERVE.md section 2).",
+  "cases": [
+    {
+      "name": "one exposure for each actor, flag and session",
+      "evaluations": [
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": "s1",
+          "variation": "ocean"
+        },
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": "s1",
+          "variation": "ocean"
+        },
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": "s1",
+          "variation": "forest"
+        },
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": "s2",
+          "variation": "ocean"
+        },
+        {
+          "actor": "user:2",
+          "flag": "theme",
+          "session": "s1",
+          "variation": "ocean"
+        },
+        {
+          "actor": "user:1",
+          "flag": "checkout",
+          "session": "s1",
+          "variation": "on"
+        }
+      ],
+      "expose": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "no actor or no variation gives no exposure",
+      "evaluations": [
+        {
+          "actor": null,
+          "flag": "theme",
+          "session": "s1",
+          "variation": "ocean"
+        },
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": "s1",
+          "variation": null
+        },
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": "s1",
+          "variation": "ocean"
+        }
+      ],
+      "expose": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "name": "a null session is not the empty session",
+      "evaluations": [
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": null,
+          "variation": "ocean"
+        },
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": null,
+          "variation": "ocean"
+        },
+        {
+          "actor": "user:1",
+          "flag": "theme",
+          "session": "",
+          "variation": "ocean"
+        }
+      ],
+      "expose": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "name": "a : in an ID does not make two keys equal",
+      "evaluations": [
+        {
+          "actor": "user:1",
+          "flag": "a",
+          "session": null,
+          "variation": "on"
+        },
+        {
+          "actor": "user",
+          "flag": "1:a",
+          "session": null,
+          "variation": "on"
+        }
+      ],
+      "expose": [
+        true,
+        true
+      ]
+    }
+  ]
+}
