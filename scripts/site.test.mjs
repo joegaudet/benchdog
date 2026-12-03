@@ -210,6 +210,34 @@ test('the hero is the dark band of the siblings, with a picture of a rollout', (
   assert.match(css, /\.hero-band::before\s*\{[^}]*background-size:\s*48px 48px/)
 })
 
+test('the landing page shows Observe as a key feature, above the demo', () => {
+  const html = read('index.html')
+  const hero = html.slice(html.indexOf('<header class="hero-band">'), html.indexOf('</header>'))
+  assert.match(hero, /experiments/i)
+  assert.match(hero, /traces/i)
+  assert.match(html, /<li><a href="#observe-title">Observe<\/a><\/li>/)
+  const observe = html.indexOf('id="observe-title"')
+  assert.ok(
+    observe > 0 && observe < html.indexOf('id="demo-title"'),
+    'Observe comes before the demo',
+  )
+  // The trace picture: one click, through the backend, into a job.
+  assert.match(html, /<figure\s+class="trace"/)
+  for (const span of ['click', 'POST /orders', 'OrdersController#create', 'ReceiptJob'])
+    assert.ok(html.includes(span), `the trace shows ${span}`)
+  for (const feature of [
+    'Typed events',
+    'Experiments',
+    'Consent',
+    'Errors',
+    'Session replay',
+    'Logs',
+    'Alerts',
+    'AI spans',
+  ])
+    assert.match(html, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
+})
+
 test('the landing page copy avoids the slogan patterns', () => {
   const text = read('index.html').replace(/<[^>]+>/g, ' ')
   assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
