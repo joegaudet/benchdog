@@ -20,6 +20,9 @@
       "path": "./packages/authz-openfga"
     },
     {
+      "path": "./packages/identity-oidc"
+    },
+    {
       "path": "./packages/client"
     },
     {

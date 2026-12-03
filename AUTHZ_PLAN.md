@@ -293,6 +293,8 @@ Each phase is a draft PR, stacked on the one before. Each phase writes the faili
   claim mappers and readers for the native host libraries.
 - M2M: `client_credentials` tokens become `kind: 'service'` principals with scopes as permissions.
 - Must pass the `claims` vectors. Live tests run when `BENCHDOG_LIVE_<IDP>_*` secrets exist.
+- Split into two PRs: **A4a** `identity-oidc` and M2M, **A4b** the five IdP packages and the
+  readers for the host libraries.
 
 ### A5: TS hosts
 
@@ -500,3 +502,10 @@ so all context must be in the repo.
   `UnsupportedPlanError`. The 7 plan vectors with a condition plan have
   `unsupported: ["openfga"]`, and SPEC 11.9 now says that a plan case can have `unsupported`.
   The results of the vectors do not change, so `AUTHZ_VERSION` stays 1.
+- A4 (2026-12-03): A4 is two PRs: A4a (`identity-oidc`, the token check and M2M) and A4b (the
+  five IdP packages and the host library readers).
+- A4a: an identity adapter takes `{ token }` or `{ claims }` (claims that a host library
+  already checked). A token that does not pass the check gives `null`, not an error.
+- A4a: the cloud session ran `mock-oauth2-server` 7.0.2 from its Maven Central jars (the proxy
+  blocks the `ghcr.io` image). The claims vectors still say that Keycloak `realm_access.roles`
+  is not checked against a real Keycloak token: the proxy also blocks `quay.io`.
