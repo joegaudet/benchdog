@@ -95,6 +95,11 @@ describe('pipelines', () => {
       table: [
         {
           context: 'log',
+          condition: 'log.event_name == "benchdog.replay"',
+          pipelines: ['logs/replays'],
+        },
+        {
+          context: 'log',
           condition: 'log.attributes["benchdog.reject"] != nil',
           pipelines: ['logs/rejects'],
         },
@@ -104,6 +109,9 @@ describe('pipelines', () => {
     await compiler
       .pipeline({ clickhouse }, 'logs/events')
       .should.eql(['routing/events', '|', '|', 'clickhouse/events'])
+    await compiler
+      .pipeline({ clickhouse }, 'logs/replays')
+      .should.eql(['routing/events', '|', '|', 'clickhouse/replays'])
     await compiler.exporter({ clickhouse }, 'clickhouse/events').should.eql({
       endpoint: 'tcp://clickhouse:9000',
       database: 'benchdog',
@@ -304,7 +312,7 @@ describe('the events file', () => {
         {
           context: 'log',
           statements: [
-            'set(log.attributes["benchdog.reject"], "UNKNOWN_EVENT ") where log.event_name != "" and not (log.event_name == "checkout.completed" or log.event_name == "page.opened")',
+            'set(log.attributes["benchdog.reject"], "UNKNOWN_EVENT ") where log.event_name != "" and log.event_name != "benchdog.replay" and not (log.event_name == "checkout.completed" or log.event_name == "page.opened")',
             `set(log.attributes["benchdog.reject"], "TYPE /a~1b") where ${is('checkout.completed')} and ${a('a/b')} != nil and not (IsString(${a('a/b')}) or IsBool(${a('a/b')}))`,
             `set(log.attributes["benchdog.reject"], "REQUIRED /order_id") where ${is('checkout.completed')} and ${a('order_id')} == nil`,
             `set(log.attributes["benchdog.reject"], "ENUM /plan") where ${is('checkout.completed')} and ${a('plan')} != nil and not (${a('plan')} == "free" or ${a('plan')} == "pro" or ${a('plan')} == nil)`,
@@ -325,7 +333,7 @@ describe('the events file', () => {
           {
             context: 'log',
             statements: [
-              'set(log.attributes["benchdog.reject"], "UNKNOWN_EVENT ") where log.event_name != ""',
+              'set(log.attributes["benchdog.reject"], "UNKNOWN_EVENT ") where log.event_name != "" and log.event_name != "benchdog.replay"',
             ],
           },
         ],

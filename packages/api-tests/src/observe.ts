@@ -65,6 +65,18 @@ export const CART_MAP = JSON.stringify({
   mappings: 'oGASEA',
 })
 
+/** A chunk of the session replay `replay-1`. */
+const replayChunk = (time: string, seq: number, events: unknown[]) => ({
+  timeUnixNano: ns(time),
+  eventName: 'benchdog.replay',
+  body: { stringValue: JSON.stringify(events) },
+  attributes: [
+    { key: 'benchdog.replay.id', value: { stringValue: 'replay-1' } },
+    { key: 'benchdog.replay.seq', value: { intValue: String(seq) } },
+    { key: 'session.id', value: { stringValue: 'session-1' } },
+  ],
+})
+
 /** A browser error on 2026-12-02, as the RUM sends it. */
 const browserError = (time: string, message: string) => ({
   timeUnixNano: ns(time),
@@ -84,6 +96,7 @@ const browserError = (time: string, message: string) => ({
     { key: 'benchdog.fingerprint', value: { stringValue: ISSUE } },
     { key: 'benchdog.breadcrumbs', value: { stringValue: '["click [data-test-pay]"]' } },
     { key: 'url.path', value: { stringValue: '/cart' } },
+    { key: 'benchdog.replay.id', value: { stringValue: 'replay-1' } },
   ],
 })
 
@@ -116,6 +129,21 @@ export const OBSERVE_FIXTURE = {
           {
             logRecords: [
               { timeUnixNano: ns('2026-12-03T10:00:00Z'), eventName: 'checkout.completed' },
+              // Two chunks of a session replay. They are not events.
+              replayChunk('2026-12-03T10:00:05Z', 1, [{ type: 3, timestamp: 2 }]),
+              replayChunk('2026-12-03T10:00:00Z', 0, [
+                { type: 4, timestamp: 0 },
+                { type: 2, timestamp: 1 },
+              ]),
+              {
+                timeUnixNano: ns('2026-12-03T10:00:06Z'),
+                eventName: 'benchdog.replay',
+                body: { stringValue: 'not json' },
+                attributes: [
+                  { key: 'benchdog.replay.id', value: { stringValue: 'replay-1' } },
+                  { key: 'benchdog.replay.seq', value: { intValue: '2' } },
+                ],
+              },
               { timeUnixNano: ns('2026-12-03T10:30:00Z'), eventName: 'checkout.completed' },
               { timeUnixNano: ns('2026-12-03T11:15:00Z'), eventName: 'cart.viewed' },
               {
@@ -364,6 +392,24 @@ export class ObserveApiHarness extends ComponentHarness {
     )
   }
 
+  /** Each replay as `<id> <chunks> <session>`, or the problem. */
+  async replays(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/replays?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (body.replays as { replayId: string; chunks: number; sessionId: string }[]).map(
+      r => `${r.replayId} ${r.chunks} ${r.sessionId}`,
+    )
+  }
+
+  /** The events of a replay as `<type>@<timestamp>`, or the problem. */
+  async replayEvents(id: string, environment: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/replays/${id}?environment=${environment}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (body.events as { type: number; timestamp: number }[]).map(
+      e => `${e.type}@${e.timestamp}`,
+    )
+  }
+
   /** Each model as `<provider> <model> <calls> <errors> <in> <out> <cost> <mean ms>`. */
   async ai(query: string): Promise<string[]> {
     const { status, body } = await this.get(`/observe/ai?${query}`)
@@ -418,6 +464,7 @@ export class ObserveApiHarness extends ComponentHarness {
         stack: string
         breadcrumbs: string[]
         traceId: string
+        replayId: string
       }[]
     }
     return {
@@ -431,6 +478,7 @@ export class ObserveApiHarness extends ComponentHarness {
         stack: e.stack.split('\n'),
         breadcrumbs: e.breadcrumbs,
         traceId: e.traceId,
+        replayId: e.replayId,
       })),
     }
   }
@@ -600,6 +648,20 @@ export function observeApiContract(
     )
 
     it(
+      'lists the session replays, and gives the events of one in order',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        await api.replays(`environment=production&${RANGE}`).should.eql(['replay-1 3 session-1'])
+        await api.replays(`environment=development&${RANGE}`).should.eql([])
+        await api.replayEvents('replay-1', 'production').should.eql(['4@0', '2@1', '3@2'])
+        await api.replayEvents('replay-1', 'development').should.eql(['404 NOT_FOUND'])
+        await api
+          .body(`/observe/events?environment=production&${RANGE}&interval=day&name=benchdog.replay`)
+          .should.eql({ counts: [] })
+      }),
+    )
+
+    it(
       'sums the AI spans for each provider and model',
       withHost(true, async host => {
         await as(host, 'val')
@@ -679,6 +741,7 @@ export function observeApiContract(
                 ],
                 breadcrumbs: ['click [data-test-pay]'],
                 traceId: '2af7651916cd43dd8448eb211c80319c',
+                replayId: 'replay-1',
               },
             ],
           })

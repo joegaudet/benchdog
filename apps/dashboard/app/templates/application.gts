@@ -63,6 +63,10 @@ export default class Application extends Component {
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12M4 8h12M4 12h8M4 16h10" /></svg>
               Logs
             </LinkTo>
+            <LinkTo @route="replays" data-test-nav-replays>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1.5" /><path d="m8.5 7.5 4 2.5-4 2.5z" /></svg>
+              Replays
+            </LinkTo>
             <LinkTo @route="privacy" data-test-nav-privacy>
               <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="9" width="10" height="8" rx="1" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>
               Privacy

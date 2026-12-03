@@ -33,3 +33,25 @@ await rum.track('checkout.completed', { total: 42 })
   spans and events do not go out.
 - The Collector must allow the page origin (CORS): `benchdog collector-config --cors
 https://shop.example`.
+
+## Session replay
+
+Replay is a second entry, `@benchdog-ts/rum/replay`, with `rrweb` as an optional peer
+dependency. It is not in the 15 kB budget: it loads only when a page records.
+
+```ts
+import { startReplay } from '@benchdog-ts/rum/replay'
+
+// `null` with no replay consent, or when this page load is not in the sample.
+const replay = await startReplay(rum, { unmask: payload.rules?.unmask, sampleRate: 0.1 })
+```
+
+- Replay masks all text and all input values. An element in the `unmask` list (Harnessed
+  selectors, `spec/OBSERVE.md` section 5), or with `data-benchdog-unmask`, shows its text.
+  `data-benchdog-mask` masks a part of it again. Passwords and card fields always stay masked.
+- The chunks go out through the RUM core as `benchdog.replay` log records. The Collector writes
+  them to `bd_replays` (30 days).
+- The spans and errors of the page carry `benchdog.replay.id`, so the Collector keeps their
+  traces, and the dashboard links an issue or a trace to its replay.
+- When the user takes back replay consent, the replay stops and drops the events that are not
+  sent.

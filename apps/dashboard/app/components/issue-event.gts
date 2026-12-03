@@ -1,4 +1,5 @@
 import type { TOC } from '@ember/component/template-only'
+import { LinkTo } from '@ember/routing'
 
 import type { LogRecord } from '@benchdog-ts/core'
 
@@ -23,6 +24,9 @@ const IssueEventView: TOC<{ Element: HTMLElement; Args: { event: IssueEventDetai
       {{#if @event.serviceName}}· {{@event.serviceName}}{{/if}}
       {{#if @event.path}}· <span class="bd-mono">{{@event.path}}</span>{{/if}}
     </p>
+    {{#if @event.replayId}}
+      <p><LinkTo @route="replay" @model={{@event.replayId}}>Watch the replay</LinkTo></p>
+    {{/if}}
     <h3>Stack trace</h3>
     <pre class="bd-stack" aria-label="Stack trace">{{@event.stack}}</pre>
     <h3>Breadcrumbs</h3>

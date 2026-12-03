@@ -21,6 +21,7 @@ const event: IssueEventDetail = {
     '    at flush (node_modules/rsvp/dist/rsvp.js:120:7)',
   ].join('\n'),
   breadcrumbs: ['navigate /cart', 'click [data-test-pay]', 'POST /api/checkout 500'],
+  replayId: '',
   spans: [
     {
       timestamp: '2026-12-03T10:15:01.900000000Z',

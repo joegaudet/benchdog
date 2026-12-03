@@ -9,6 +9,7 @@ import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
 import { DashboardPageHarness } from '../harnesses/observe.ts'
+import { replayEvents } from '../replay-events.ts'
 
 /** What the test backend stored, as a harness. No method uses the DOM. */
 class StoredHarness extends ComponentHarness {
@@ -152,6 +153,7 @@ module('Acceptance | Observe', function (hooks) {
     await rules.add()
     await rules.set(2, { id: 'orders', kind: 'detect', value: 'emails', action: 'mask' })
     await page().fill('Salt', 'short')
+    await page().fill('Replay unmask list', '[data-test-price]\nnav > a')
     await page().submit('Save the rules')
     await page()
       .fieldErrors()
@@ -161,6 +163,7 @@ module('Acceptance | Observe', function (hooks) {
         'Rule orders: Do not use ".". Use a class such as [^\\n].',
         'Rule orders: use only the detectors email, jwt, api_key, card, ipv6, ipv4, phone.',
         'Use 32 characters or more, or leave it empty and the server makes one.',
+        'Replay cannot use "nav > a". Use one compound selector: a tag, #id, .class, [attr] or [attr="value"].',
         'Say why you change the rules. It goes in the audit log.',
       ])
 
@@ -549,5 +552,89 @@ module('Acceptance | Observe', function (hooks) {
     await page().tableRows('Logs').should.eql(['<time> INFO shop-api Answer sent trace'])
     await page().follow('Trace of Answer sent')
     await page().heading().should.equal('Trace')
+  })
+
+  test('lists the replays, plays one, and links to it from its error and its trace', async function () {
+    const at = BigInt(now())
+    const ms = (n: number) => `${at + BigInt(n) * 1_000_000n}`
+    const events = replayEvents(Number(at / 1_000_000n))
+    const replay = [{ key: 'benchdog.replay.id', value: { stringValue: 'replay-7' } }]
+    const trace = '6af7651916cd43dd8448eb211c80319c'
+    backend().observe.ingestLogs({
+      resourceLogs: [
+        {
+          resource,
+          scopeLogs: [
+            {
+              logRecords: [
+                {
+                  timeUnixNano: ms(0),
+                  eventName: 'benchdog.replay',
+                  body: { stringValue: JSON.stringify(events.slice(0, 2)) },
+                  attributes: [
+                    ...replay,
+                    { key: 'benchdog.replay.seq', value: { intValue: '0' } },
+                    { key: 'user.id', value: { stringValue: 'user:7' } },
+                  ],
+                },
+                {
+                  timeUnixNano: ms(3200),
+                  eventName: 'benchdog.replay',
+                  body: { stringValue: JSON.stringify(events.slice(2)) },
+                  attributes: [...replay, { key: 'benchdog.replay.seq', value: { intValue: '1' } }],
+                },
+                {
+                  timeUnixNano: ms(100),
+                  severityText: 'ERROR',
+                  severityNumber: 17,
+                  traceId: trace,
+                  attributes: [
+                    ...replay,
+                    { key: 'exception.type', value: { stringValue: 'TypeError' } },
+                    { key: 'exception.message', value: { stringValue: 'No cart' } },
+                    { key: 'benchdog.fingerprint', value: { stringValue: 'e'.repeat(64) } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    backend().observe.ingestTraces({
+      resourceSpans: [
+        {
+          resource,
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  traceId: trace,
+                  spanId: 'f000000000000001',
+                  name: 'click [data-test-pay]',
+                  startTimeUnixNano: ms(50),
+                  endTimeUnixNano: ms(150),
+                  attributes: [...replay, { key: 'benchdog.replay', value: { boolValue: true } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+
+    await visit('/replays')
+    await page().tableRows('Replays').should.eql(['replay-7 user:7 2 <time>'])
+    await page().follow('replay-7')
+    await page().player().ready().should.be.true()
+    await page().player().meta().should.equal('3 events · 3.2 s')
+    await page().player().page().textOf('price').should.equal('$42.00')
+
+    await visit(`/issues/${'e'.repeat(64)}`)
+    await page().follow('Watch the replay')
+    await page().heading().should.equal('Replay')
+    await visit(`/traces/${trace}`)
+    await page().follow('Watch the replay')
+    await page().player().meta().should.equal('3 events · 3.2 s')
   })
 })

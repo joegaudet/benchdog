@@ -24,6 +24,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./replay": {
+      "types": "./dist/replay.d.ts",
+      "default": "./dist/replay.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -46,10 +50,19 @@
     "@harnessed-ts/core": "^0.10.0",
     "@harnessed-ts/should": "^0.10.0",
     "esbuild": "^0.27.7",
-    "jsdom": "^29.1.1"
+    "jsdom": "^29.1.1",
+    "rrweb": "2.2.2"
   },
   "dependencies": {
-    "@benchdog-ts/core": "workspace:^",
-    "@benchdog-ts/client": "workspace:^"
+    "@benchdog-ts/client": "workspace:^",
+    "@benchdog-ts/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "rrweb": "^2.2.2"
+  },
+  "peerDependenciesMeta": {
+    "rrweb": {
+      "optional": true
+    }
   }
 }

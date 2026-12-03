@@ -1,5 +1,5 @@
 import { DETECTORS, MASK } from '@benchdog-ts/core'
-import { REJECT_ATTRIBUTE } from '@benchdog-ts/core'
+import { REJECT_ATTRIBUTE, REPLAY_EVENT } from '@benchdog-ts/core'
 import type { Detector, EventSchema, EventType, EventsFile, ObserveRules } from '@benchdog-ts/core'
 import { stringify } from 'yaml'
 
@@ -242,7 +242,10 @@ function eventChecks(events: EventsFile): string[] {
   const names = Object.keys(events.events).sort(byCodeUnit)
   const known = names.map(n => `log.event_name == ${ottlString(n)}`).join(' or ')
   const statements = [
-    set('UNKNOWN_EVENT ', `log.event_name != ""${names.length ? ` and not (${known})` : ''}`),
+    set(
+      'UNKNOWN_EVENT ',
+      `log.event_name != "" and log.event_name != "${REPLAY_EVENT}"${names.length ? ` and not (${known})` : ''}`,
+    ),
   ]
   for (const name of names) {
     const schema: EventSchema = events.events[name]!
@@ -273,7 +276,7 @@ function eventChecks(events: EventsFile): string[] {
 /**
  * The OTel Collector (contrib) config for Benchdog: OTLP in, the redaction rules, tail sampling,
  * and the ClickHouse exporter with `create_schema: false` on the Benchdog schema. Log records
- * with an event name go to `bd_events`.
+ * with an event name go to `bd_events`, and the replay chunks go to `bd_replays`.
  */
 export function collectorConfig(options: CollectorOptions): CollectorConfig {
   const redaction = compileRedaction(options.rules)
@@ -314,6 +317,11 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
       'routing/events': {
         default_pipelines: ['logs/otel'],
         table: [
+          {
+            context: 'log',
+            condition: `log.event_name == "${REPLAY_EVENT}"`,
+            pipelines: ['logs/replays'],
+          },
           {
             context: 'log',
             condition: `log.attributes["${REJECT_ATTRIBUTE}"] != nil`,
@@ -359,6 +367,7 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
       clickhouse: exporter(),
       'clickhouse/events': exporter({ logs_table_name: 'bd_events' }),
       'clickhouse/rejects': exporter({ logs_table_name: 'bd_event_rejects' }),
+      'clickhouse/replays': exporter({ logs_table_name: 'bd_replays' }),
     },
     service: {
       pipelines: {
@@ -387,6 +396,11 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
           receivers: ['routing/events'],
           processors: [],
           exporters: ['clickhouse/events'],
+        },
+        'logs/replays': {
+          receivers: ['routing/events'],
+          processors: [],
+          exporters: ['clickhouse/replays'],
         },
       },
     },

@@ -1,4 +1,13 @@
-import { ComponentHarness, Harness, configure, label, role, testId, text } from '@harnessed-ts/core'
+import {
+  ComponentHarness,
+  Harness,
+  configure,
+  frame,
+  label,
+  role,
+  testId,
+  text,
+} from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 
 // The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
@@ -155,6 +164,10 @@ export class DashboardPageHarness extends ComponentHarness {
 
   waterfall(): TraceWaterfallHarness {
     return this.childHarness(TraceWaterfallHarness)
+  }
+
+  player(): ReplayPlayerHarness {
+    return this.childHarness(ReplayPlayerHarness)
   }
 
   aiUsage(): AiUsageHarness {
@@ -343,3 +356,46 @@ export class AiUsageHarness extends ComponentHarness {
   }
 }
 host(role('region', { name: 'AI models' }))(AiUsageHarness)
+
+/** `<ReplayPlayer>`: a region named "Replay player". */
+export class ReplayPlayerHarness extends ComponentHarness {
+  /** `<events> events · <duration>`. */
+  async meta(): Promise<string> {
+    return (await this.elementBy(testId('replay-meta')).text()).trim()
+  }
+
+  /** The play or pause button is ready when the replay is loaded. */
+  async ready(): Promise<boolean> {
+    return this.elementBy(role('button', { name: /Play|Pause/ })).isEnabled()
+  }
+
+  async toggle(): Promise<void> {
+    await this.elementBy(role('button', { name: /Play|Pause/ })).click()
+  }
+
+  async button(): Promise<string> {
+    return (await this.elementBy(role('button', { name: /Play|Pause/ })).text()).trim()
+  }
+
+  /** The replayed page, in the iframe of rrweb. */
+  page(): ReplayPageHarness {
+    return this.childHarness(ReplayPageHarness)
+  }
+}
+host(role('region', { name: 'Replay player' }))(ReplayPlayerHarness)
+
+/**
+ * The page in the iframe of the replay player. rrweb hides the iframe from the accessibility
+ * tree, so the methods use test ids and text, not roles.
+ */
+export class ReplayPageHarness extends ComponentHarness {
+  /** The text of the element with `data-test-<id>`. */
+  async textOf(id: string): Promise<string> {
+    return (await this.elementBy(testId(id)).text()).trim()
+  }
+
+  async hasText(value: string): Promise<boolean> {
+    return (await this.elementBy(text(value)).count()) > 0
+  }
+}
+host(frame(testId('replay-frame')))(ReplayPageHarness)
