@@ -267,6 +267,48 @@ Done in `feature/joe/observe-20-ingest` (2026-12-03):
   events with wrong types, and counts them in the dashboard.
 - Dashboard: an events page (volume, schema, rejects) and the schema upload form.
 
+Done in `feature/joe/observe-21-events` (2026-12-03):
+
+- `spec/OBSERVE.md` 0.2: section 8, event records. `eventRecord(event)` makes the OTLP log
+  record of an event: the time in nanoseconds, the event name, and the attributes sorted by key,
+  with `user.id`, `benchdog.anonymous_id` and `session.id`. A whole number is an `intValue`, as
+  in section 1.1. `vectors/observe/track.json` has 6 cases. The TS, Ruby and Python cores pass.
+  Section 8.1 says what the ingest checks.
+- `track()`: `createTracker` in the TS core (it runs in the browser and in Node), and
+  `Benchdog::Observe::Tracker` and `benchdog.observe.Tracker`. Each one checks the event against
+  the events file, redacts the properties, makes the record and sends it. A rejected event is
+  counted by `<name> <code> <path>`. `otlpHttpSender` posts to the Collector. shortcut: one
+  request for each event, with no batch. Upgrade in the RUM core (Phase 24).
+- `benchdog events codegen --lang ts|ruby|python` writes a TS interface and a `TrackEvent` type,
+  Ruby classes (required keyword arguments) and Python dataclasses. `track_event(event)` sends
+  one in Ruby and Python. The Ruby and Python suites load the files that the generator writes
+  from `packages/cli/tests/fixtures/benchdog.events.json`, and a TS test checks that the files
+  are up to date.
+- The ingest rejects: with an events file, the Collector config sets `benchdog.reject` on an
+  event that fails it (OTTL in a `transform` processor, top level only), and the routing
+  connector sends it to `bd_event_rejects` (schema 002). A real Collector checks it in
+  `tests/databases/events.test.ts`. `GET /observe/events/rejects` counts the rejects.
+- The Observe config store (closes the Phase 19 item "store the rules with audit and a form"):
+  `ObserveConfigStore` in the core with a memory store, and `ClickHouseObserveConfigStore`
+  (`bd_config`, `bd_config_audit`). Routes: `GET /observe/config`, `GET /observe/config/audit`,
+  and `PUT /observe/rules` and `PUT /observe/events-schema` for the admin role. The Observe
+  config has its own audit log, because the flag audit actions are frozen at 1.0. `GET /client`
+  serves the stored rules. The API checks custom patterns with `checkPattern` (closes the
+  Phase 19 item "the check of custom patterns"), and makes a salt of 32 bytes for a hash rule
+  that has none. `benchdog collector-config --config` takes `GET /observe/config`.
+- Dashboard: Events (the counts of 7 days, the rejects, which names the file has), the events
+  file form, and Privacy (the redaction rules as rows, the salt, the unmask list). The forms
+  follow `new-flag.gts`. `RedactRulesControl` and `EventsSummary` have Harnessed harnesses
+  (`apps/dashboard/tests/harnesses/observe.ts`) and Jig stories. The dashboard now has Jig
+  (`pnpm --filter benchdog-dashboard start`, then `/jig/`), and its stories run as tests.
+- Bug fix: the generated admin API validators read `.default` of a CommonJS helper. Vite and
+  other bundlers give `exports.default` for such a module, so a rule with `minLength` threw
+  there. The generator now uses namespace imports and a small interop function.
+- shortcut: the config routes do not use approvals in a protected environment. They need the
+  admin role. Upgrade if a team asks for four eyes on privacy rules.
+- shortcut: `ClickHouseObserveConfigStore` has no lock, so two writers at the same time can give
+  two audit entries the same `seq`.
+
 ### Phase 22: Consent and identity
 
 - The consent service in each front-end package, cookieless mode, GPC, Consent Mode v2, and the

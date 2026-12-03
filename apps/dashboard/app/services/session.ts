@@ -16,6 +16,8 @@ export default class SessionService extends Service {
   @tracked backend = ''
   /** Does the backend have the audience routes (`/audience`, `/actors`, `/flags/<key>/check`)? */
   @tracked audience = false
+  /** Does the backend have the Observe query routes (`/observe/...`)? */
+  @tracked observe = false
   @tracked environment = ''
 
   async load(): Promise<void> {
@@ -29,6 +31,7 @@ export default class SessionService extends Service {
     this.capabilities = capabilities.capabilities
     this.backend = capabilities.backend
     this.audience = capabilities.audience === true
+    this.observe = capabilities.observe === true
     if (!environments.some(e => e.name === this.environment))
       this.environment = environments[0]?.name ?? ''
   }

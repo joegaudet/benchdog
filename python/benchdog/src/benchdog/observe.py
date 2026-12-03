@@ -5,11 +5,12 @@ import hashlib
 import hmac
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any, Final
 
 from .audit import canonical_json
 
-OBSERVE_VERSION: Final = "0.1"
+OBSERVE_VERSION: Final = "0.2"
 """The version of spec/OBSERVE_VERSION that this package follows."""
 
 MASK: Final = "[REDACTED]"
@@ -331,3 +332,106 @@ def fingerprint_text(error: dict[str, Any]) -> str:
 def fingerprint(error: dict[str, Any]) -> str:
     """The lowercase hex SHA-256 of :func:`fingerprint_text`."""
     return hashlib.sha256(fingerprint_text(error).encode("utf-8")).hexdigest()
+
+
+# ---- Event records (section 8) ----
+
+_SAFE_INTEGER: Final = 2**53 - 1
+_IDENTITY: Final = (
+    ("actor", "user.id"),
+    ("anonymousId", "benchdog.anonymous_id"),
+    ("session", "session.id"),
+)
+
+
+def otlp_value(value: Any) -> dict[str, Any]:
+    """A JSON value as an OTLP ``AnyValue`` (OBSERVE.md section 8, step 4)."""
+    if isinstance(value, str):
+        return {"stringValue": value}
+    if isinstance(value, bool):
+        return {"boolValue": value}
+    if isinstance(value, int | float):
+        if float(value).is_integer() and abs(value) <= _SAFE_INTEGER:
+            return {"intValue": str(int(value))}
+        return {"doubleValue": float(value)}
+    if isinstance(value, list):
+        return {"arrayValue": {"values": [otlp_value(v) for v in value]}}
+    if isinstance(value, dict):
+        return {"kvlistValue": {"values": otlp_attributes(value)}}
+    return {}
+
+
+def otlp_attributes(mapping: dict[str, Any]) -> list[dict[str, Any]]:
+    """A dict as OTLP attributes, sorted by key in UTF-16 code unit order."""
+    return [{"key": k, "value": otlp_value(mapping[k])} for k in sorted(mapping, key=_utf16)]
+
+
+def event_record(event: dict[str, Any]) -> dict[str, Any]:
+    """The OTLP log record of an event (OBSERVE.md section 8)."""
+    time = datetime.fromisoformat(event["time"].replace("Z", "+00:00"))
+    ms = int(time.timestamp()) * 1000 + time.microsecond // 1000
+    attributes = dict(event["properties"])
+    for field, key in _IDENTITY:
+        if event.get(field) is not None:
+            attributes[key] = event[field]
+    return {
+        "timeUnixNano": str(ms * 1_000_000),
+        "eventName": event["name"],
+        "attributes": otlp_attributes(attributes),
+    }
+
+
+class Tracker:
+    """``track()`` for a backend: it checks the event against the schema, redacts the
+    properties, makes the event record (OBSERVE.md section 8) and gives it to ``send``."""
+
+    def __init__(
+        self,
+        send: Callable[[dict[str, Any]], object],
+        *,
+        schema: dict[str, Any] | None = None,
+        rules: dict[str, Any] | None = None,
+        identity: Callable[[], dict[str, Any]] | None = None,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self._send = send
+        self._schema = schema
+        self._rules = rules
+        self._identity = identity
+        self._clock = clock
+        self._rejects: dict[str, int] = {}
+
+    def track(self, name: str, properties: dict[str, Any] | None = None) -> str:
+        """Returns ``sent``, or ``rejected`` when the event does not match the schema."""
+        props = properties or {}
+        if self._schema is not None:
+            result = validate_event(self._schema, name, props)
+            if not result["valid"]:
+                first = result["errors"][0]
+                key = f"{name} {first['code']} {first['path']}"
+                self._rejects[key] = self._rejects.get(key, 0) + 1
+                return "rejected"
+        clean = redact(props, self._rules) if self._rules else props
+        now = self._clock() if self._clock else datetime.now(UTC)
+        identity = self._identity() if self._identity else {}
+        self._send(
+            event_record(
+                {
+                    "name": name,
+                    "properties": clean,
+                    "time": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                    "actor": identity.get("actor"),
+                    "anonymousId": identity.get("anonymousId"),
+                    "session": identity.get("session"),
+                }
+            )
+        )
+        return "sent"
+
+    def track_event(self, event: Any) -> str:
+        """Sends an event of a class that ``benchdog events codegen`` wrote."""
+        return self.track(event.EVENT_NAME, event.properties())
+
+    def rejects(self) -> dict[str, int]:
+        """The count of rejected events, by ``<name> <code> <path>`` of the first error."""
+        return dict(self._rejects)

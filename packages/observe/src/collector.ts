@@ -1,5 +1,6 @@
 import { DETECTORS, MASK } from '@benchdog-ts/core'
-import type { Detector, ObserveRules } from '@benchdog-ts/core'
+import { REJECT_ATTRIBUTE } from '@benchdog-ts/core'
+import type { Detector, EventSchema, EventType, EventsFile, ObserveRules } from '@benchdog-ts/core'
 import { stringify } from 'yaml'
 
 /** Options for {@link collectorConfig}. */
@@ -8,6 +9,8 @@ export interface CollectorOptions {
   clickhouse: { endpoint: string; database?: string; username?: string; password?: string }
   /** The Observe rules. The Collector applies the redaction rules again (OBSERVE.md 4). */
   rules?: ObserveRules
+  /** The events file. The Collector sends the events that fail it to `bd_event_rejects`. */
+  events?: EventsFile | null
   sampling?: {
     /** The percentage of the other traces that the Collector keeps. Default 10. */
     keepPercent?: number
@@ -211,6 +214,62 @@ function compileRedaction(rules: ObserveRules | undefined): Redaction {
   return { processors, names }
 }
 
+const ottlString = (text: string) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+const pointer = (name: string) => `/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+const IS: Record<EventType, string[]> = {
+  string: ['IsString'],
+  number: ['IsInt', 'IsDouble'],
+  integer: ['IsInt'],
+  boolean: ['IsBool'],
+  null: [],
+  array: ['IsList'],
+  object: ['IsMap'],
+}
+
+const ottlLiteral = (value: string | number | boolean | null) =>
+  value === null ? 'nil' : typeof value === 'string' ? ottlString(value) : String(value)
+
+/**
+ * The statements that mark a rejected event (OBSERVE.md section 8.1): each one sets the log
+ * attribute `benchdog.reject` to `<code> <path>`, if no statement before it set it. Only the top
+ * level: OTTL cannot walk a map.
+ */
+function eventChecks(events: EventsFile): string[] {
+  const set = (reason: string, condition: string) =>
+    `set(log.attributes["${REJECT_ATTRIBUTE}"], ${ottlString(reason)}) where ${condition}`
+  const names = Object.keys(events.events).sort(byCodeUnit)
+  const known = names.map(n => `log.event_name == ${ottlString(n)}`).join(' or ')
+  const statements = [
+    set('UNKNOWN_EVENT ', `log.event_name != ""${names.length ? ` and not (${known})` : ''}`),
+  ]
+  for (const name of names) {
+    const schema: EventSchema = events.events[name]!
+    const is = `log.event_name == ${ottlString(name)} and log.attributes["${REJECT_ATTRIBUTE}"] == nil`
+    const properties = schema.properties ?? {}
+    const required = new Set(schema.required ?? [])
+    for (const prop of [...new Set([...Object.keys(properties), ...required])].sort(byCodeUnit)) {
+      const a = `log.attributes[${ottlString(prop)}]`
+      const sub = properties[prop]
+      if (required.has(prop))
+        statements.push(set(`REQUIRED ${pointer(prop)}`, `${is} and ${a} == nil`))
+      const types = sub?.type === undefined ? [] : [sub.type].flat()
+      const checks = types.flatMap(t => IS[t])
+      // A null value is no attribute, so the `!= nil` guard lets it through.
+      if (checks.length > 0) {
+        const any = checks.map(f => `${f}(${a})`).join(' or ')
+        statements.push(set(`TYPE ${pointer(prop)}`, `${is} and ${a} != nil and not (${any})`))
+      }
+      if (sub?.enum) {
+        const any = sub.enum.map(v => `${a} == ${ottlLiteral(v)}`).join(' or ')
+        statements.push(set(`ENUM ${pointer(prop)}`, `${is} and ${a} != nil and not (${any})`))
+      }
+    }
+  }
+  return statements
+}
+
 /**
  * The OTel Collector (contrib) config for Benchdog: OTLP in, the redaction rules, tail sampling,
  * and the ClickHouse exporter with `create_schema: false` on the Benchdog schema. Log records
@@ -237,6 +296,16 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
     }
   }
 
+  const checks: Record<string, unknown> = {}
+  const checkNames: string[] = []
+  if (options.events) {
+    checks['transform/benchdog_events'] = {
+      error_mode: 'ignore',
+      log_statements: [{ context: 'log', statements: eventChecks(options.events) }],
+    }
+    checkNames.push('transform/benchdog_events')
+  }
+
   return {
     receivers: {
       otlp: { protocols: { grpc: { endpoint: options.otlp?.grpc ?? '0.0.0.0:4317' }, http } },
@@ -244,11 +313,19 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
     connectors: {
       'routing/events': {
         default_pipelines: ['logs/otel'],
-        table: [{ context: 'log', condition: 'log.event_name != ""', pipelines: ['logs/events'] }],
+        table: [
+          {
+            context: 'log',
+            condition: `log.attributes["${REJECT_ATTRIBUTE}"] != nil`,
+            pipelines: ['logs/rejects'],
+          },
+          { context: 'log', condition: 'log.event_name != ""', pipelines: ['logs/events'] },
+        ],
       },
     },
     processors: {
       memory_limiter: { check_interval: '1s', limit_percentage: 80, spike_limit_percentage: 20 },
+      ...checks,
       ...redaction.processors,
       tail_sampling: {
         decision_wait: '10s',
@@ -281,6 +358,7 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
     exporters: {
       clickhouse: exporter(),
       'clickhouse/events': exporter({ logs_table_name: 'bd_events' }),
+      'clickhouse/rejects': exporter({ logs_table_name: 'bd_event_rejects' }),
     },
     service: {
       pipelines: {
@@ -296,10 +374,15 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
         },
         logs: {
           receivers: ['otlp'],
-          processors: ['memory_limiter', ...redaction.names],
+          processors: ['memory_limiter', ...checkNames, ...redaction.names],
           exporters: ['routing/events'],
         },
         'logs/otel': { receivers: ['routing/events'], processors: [], exporters: ['clickhouse'] },
+        'logs/rejects': {
+          receivers: ['routing/events'],
+          processors: [],
+          exporters: ['clickhouse/rejects'],
+        },
         'logs/events': {
           receivers: ['routing/events'],
           processors: [],

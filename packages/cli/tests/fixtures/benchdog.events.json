@@ -1,0 +1,23 @@
+{
+  "events": {
+    "checkout.completed": {
+      "description": "The user paid for an order.",
+      "properties": {
+        "order_id": { "type": "string" },
+        "total": { "type": "number" },
+        "items": { "type": "array", "items": { "type": "integer" } },
+        "plan": { "enum": ["free", "pro"] },
+        "coupon": { "type": ["string", "null"] },
+        "address": {
+          "type": "object",
+          "properties": { "city": { "type": "string" } },
+          "required": ["city"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["order_id", "total"],
+      "additionalProperties": false
+    },
+    "page.opened": {}
+  }
+}

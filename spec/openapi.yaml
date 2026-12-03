@@ -579,6 +579,149 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /observe/events/rejects:
+    get:
+      tags: [observe]
+      operationId: getRejectCounts
+      summary: The rejected events, counted by name and reason (OBSERVE.md section 8.1)
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+      responses:
+        '200':
+          description: The counts, sorted by name and then by reason
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rejects]
+                properties:
+                  rejects:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, reason, count]
+                      properties:
+                        name: { type: string }
+                        reason: { type: string, description: '`<code> <path>`' }
+                        count: { type: integer, minimum: 1 }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/config:
+    get:
+      tags: [observe]
+      operationId: getObserveConfig
+      summary: The Observe rules and the events file of an environment
+      description: A host with no Observe config store gives `404`.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The config
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/config/audit:
+    get:
+      tags: [observe]
+      operationId: getObserveConfigAudit
+      summary: The audit log of the Observe config, oldest first
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [seq, at, environment, action, actor, source, before, after]
+                      properties:
+                        seq: { type: integer, minimum: 1 }
+                        at: { type: string, format: date-time }
+                        environment: { type: string }
+                        action: { enum: [observe.rules, observe.events] }
+                        actor:
+                          type: object
+                          required: [id]
+                          properties: { id: { type: string }, name: { type: string } }
+                        source: { type: string }
+                        reason: { type: string }
+                        before: {}
+                        after: {}
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/rules:
+    put:
+      tags: [observe]
+      operationId: putObserveRules
+      summary: Replace the Observe rules of an environment
+      description: |
+        Needs the `admin` role. Each custom pattern must be in the portable subset (OBSERVE.md
+        section 4.4). A rule set with a `hash` rule needs a salt of 32 bytes or more, because the
+        Collector `hmac-sha256` needs it. With no salt, the server makes one (64 hex characters).
+        `GET /client` then serves these rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, rules, reason]
+              properties:
+                environment: { type: string }
+                rules: { $ref: 'schema/observe-rules.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The config after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/events-schema:
+    put:
+      tags: [observe]
+      operationId: putEventsSchema
+      summary: Replace the events file of an environment
+      description: Needs the `admin` role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, events, reason]
+              properties:
+                environment: { type: string }
+                events: { $ref: 'schema/events.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The config after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /observe/traces/{traceId}:
     get:
       tags: [observe]
@@ -732,6 +875,15 @@ components:
         observe:
           type: boolean
           description: The API has the Observe query routes (`/observe/...`)
+    ObserveConfig:
+      type: object
+      required: [rules, events]
+      properties:
+        rules: { $ref: 'schema/observe-rules.schema.json' }
+        events:
+          oneOf:
+            - $ref: 'schema/events.schema.json'
+            - type: 'null'
     Attributes:
       type: object
       description: Flat attributes. A value that is not a string is its string form.

@@ -1,10 +1,13 @@
+import { REJECT_ATTRIBUTE } from '@benchdog-ts/core'
 import type {
   EventCount,
   EventCountQuery,
   LogQuery,
   LogRecord,
   ObserveStore,
+  RejectCount,
   SpanRecord,
+  TimeRange,
 } from '@benchdog-ts/core'
 
 import {
@@ -37,6 +40,7 @@ const DAY = 24 * HOUR
 export class MemoryObserveStore implements ObserveStore {
   private readonly spans: Row<SpanRecord>[] = []
   private readonly logRecords: Row<LogRecord>[] = []
+  private readonly rejects: Row<LogRecord>[] = []
 
   /** Adds the log records of an OTLP logs request. */
   ingestLogs(request: OtlpLogsRequest): void {
@@ -45,7 +49,11 @@ export class MemoryObserveStore implements ObserveStore {
       for (const { logRecords } of scopeLogs ?? []) {
         for (const log of logRecords ?? []) {
           const nanos = BigInt(log.timeUnixNano ?? log.observedTimeUnixNano ?? 0)
-          this.logRecords.push({
+          const attributes = otlpAttributes(log.attributes)
+          // The Collector sends a rejected event to its own table.
+          const table =
+            log.eventName && attributes[REJECT_ATTRIBUTE] ? this.rejects : this.logRecords
+          table.push({
             environment: resourceMap[ENVIRONMENT_ATTRIBUTE] ?? '',
             nanos,
             record: {
@@ -57,7 +65,7 @@ export class MemoryObserveStore implements ObserveStore {
               serviceName: resourceMap['service.name'] ?? '',
               body: otlpString(log.body),
               eventName: log.eventName ?? '',
-              attributes: otlpAttributes(log.attributes),
+              attributes,
               resource: resourceMap,
             },
           })
@@ -111,6 +119,21 @@ export class MemoryObserveStore implements ObserveStore {
     }
     return [...counts.values()].sort((a, b) =>
       a.bucket === b.bucket ? (a.name < b.name ? -1 : 1) : a.bucket < b.bucket ? -1 : 1,
+    )
+  }
+
+  async rejectCounts(environment: string, range: TimeRange): Promise<RejectCount[]> {
+    const counts = new Map<string, RejectCount>()
+    for (const { environment: env, nanos, record } of this.rejects) {
+      if (env !== environment || !inRange(nanos, range)) continue
+      const reason = record.attributes[REJECT_ATTRIBUTE]!
+      const key = `${record.eventName}\n${reason}`
+      const count = counts.get(key) ?? { name: record.eventName, reason, count: 0 }
+      count.count += 1
+      counts.set(key, count)
+    }
+    return [...counts.values()].sort((a, b) =>
+      a.name === b.name ? (a.reason < b.reason ? -1 : 1) : a.name < b.name ? -1 : 1,
     )
   }
 

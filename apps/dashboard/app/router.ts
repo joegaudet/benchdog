@@ -13,4 +13,7 @@ Router.map(function () {
   this.route('audience')
   this.route('audit')
   this.route('approvals')
+  this.route('events')
+  this.route('events-schema', { path: '/events/schema' })
+  this.route('privacy', { path: '/settings/privacy' })
 })

@@ -1,0 +1,337 @@
+{
+  "description": "eventRecord(event): the OTLP log record of an event (OBSERVE.md section 8).",
+  "cases": [
+    {
+      "name": "the example of the spec",
+      "event": {
+        "name": "checkout.completed",
+        "properties": {
+          "order_id": "o-1",
+          "total": 10.5
+        },
+        "time": "2026-12-03T10:00:00.250Z",
+        "actor": "user:42",
+        "anonymousId": null,
+        "session": "s-1"
+      },
+      "expect": {
+        "timeUnixNano": "1796292000250000000",
+        "eventName": "checkout.completed",
+        "attributes": [
+          {
+            "key": "order_id",
+            "value": {
+              "stringValue": "o-1"
+            }
+          },
+          {
+            "key": "session.id",
+            "value": {
+              "stringValue": "s-1"
+            }
+          },
+          {
+            "key": "total",
+            "value": {
+              "doubleValue": 10.5
+            }
+          },
+          {
+            "key": "user.id",
+            "value": {
+              "stringValue": "user:42"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "no properties and no identity",
+      "event": {
+        "name": "page.opened",
+        "properties": {},
+        "time": "2026-12-03T10:00:00Z",
+        "actor": null,
+        "anonymousId": null,
+        "session": null
+      },
+      "expect": {
+        "timeUnixNano": "1796292000000000000",
+        "eventName": "page.opened",
+        "attributes": []
+      }
+    },
+    {
+      "name": "each value type",
+      "event": {
+        "name": "all.types",
+        "properties": {
+          "s": "x",
+          "t": true,
+          "f": false,
+          "i": 42,
+          "whole": 1.0,
+          "neg": -7,
+          "d": 0.5,
+          "big": 9007199254740992,
+          "n": null,
+          "list": [
+            1,
+            "a",
+            null
+          ],
+          "obj": {
+            "b": 2,
+            "a": {
+              "c": false
+            }
+          }
+        },
+        "time": "2026-12-03T10:00:00.250Z",
+        "actor": null,
+        "anonymousId": null,
+        "session": null
+      },
+      "expect": {
+        "timeUnixNano": "1796292000250000000",
+        "eventName": "all.types",
+        "attributes": [
+          {
+            "key": "big",
+            "value": {
+              "doubleValue": 9007199254740992
+            }
+          },
+          {
+            "key": "d",
+            "value": {
+              "doubleValue": 0.5
+            }
+          },
+          {
+            "key": "f",
+            "value": {
+              "boolValue": false
+            }
+          },
+          {
+            "key": "i",
+            "value": {
+              "intValue": "42"
+            }
+          },
+          {
+            "key": "list",
+            "value": {
+              "arrayValue": {
+                "values": [
+                  {
+                    "intValue": "1"
+                  },
+                  {
+                    "stringValue": "a"
+                  },
+                  {}
+                ]
+              }
+            }
+          },
+          {
+            "key": "n",
+            "value": {}
+          },
+          {
+            "key": "neg",
+            "value": {
+              "intValue": "-7"
+            }
+          },
+          {
+            "key": "obj",
+            "value": {
+              "kvlistValue": {
+                "values": [
+                  {
+                    "key": "a",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "c",
+                            "value": {
+                              "boolValue": false
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "key": "b",
+                    "value": {
+                      "intValue": "2"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "key": "s",
+            "value": {
+              "stringValue": "x"
+            }
+          },
+          {
+            "key": "t",
+            "value": {
+              "boolValue": true
+            }
+          },
+          {
+            "key": "whole",
+            "value": {
+              "intValue": "1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an identity attribute replaces a property with the same key",
+      "event": {
+        "name": "login",
+        "properties": {
+          "user.id": "fake",
+          "session.id": 3,
+          "plan": "pro"
+        },
+        "time": "2026-12-03T10:00:00.250Z",
+        "actor": "user:1",
+        "anonymousId": "anon-9",
+        "session": "s-2"
+      },
+      "expect": {
+        "timeUnixNano": "1796292000250000000",
+        "eventName": "login",
+        "attributes": [
+          {
+            "key": "benchdog.anonymous_id",
+            "value": {
+              "stringValue": "anon-9"
+            }
+          },
+          {
+            "key": "plan",
+            "value": {
+              "stringValue": "pro"
+            }
+          },
+          {
+            "key": "session.id",
+            "value": {
+              "stringValue": "s-2"
+            }
+          },
+          {
+            "key": "user.id",
+            "value": {
+              "stringValue": "user:1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a null identity keeps the property",
+      "event": {
+        "name": "login",
+        "properties": {
+          "user.id": "from-app"
+        },
+        "time": "2026-12-03T10:00:00.250Z",
+        "actor": null,
+        "anonymousId": "anon-1",
+        "session": null
+      },
+      "expect": {
+        "timeUnixNano": "1796292000250000000",
+        "eventName": "login",
+        "attributes": [
+          {
+            "key": "benchdog.anonymous_id",
+            "value": {
+              "stringValue": "anon-1"
+            }
+          },
+          {
+            "key": "user.id",
+            "value": {
+              "stringValue": "from-app"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "keys sort in UTF-16 code unit order",
+      "event": {
+        "name": "sort",
+        "properties": {
+          "b": 1,
+          "B": 2,
+          "a.z": 3,
+          "a": 4,
+          "é": 5,
+          "~": 6
+        },
+        "time": "2026-12-03T10:00:00.250Z",
+        "actor": null,
+        "anonymousId": null,
+        "session": null
+      },
+      "expect": {
+        "timeUnixNano": "1796292000250000000",
+        "eventName": "sort",
+        "attributes": [
+          {
+            "key": "B",
+            "value": {
+              "intValue": "2"
+            }
+          },
+          {
+            "key": "a",
+            "value": {
+              "intValue": "4"
+            }
+          },
+          {
+            "key": "a.z",
+            "value": {
+              "intValue": "3"
+            }
+          },
+          {
+            "key": "b",
+            "value": {
+              "intValue": "1"
+            }
+          },
+          {
+            "key": "~",
+            "value": {
+              "intValue": "6"
+            }
+          },
+          {
+            "key": "é",
+            "value": {
+              "intValue": "5"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -24,6 +24,11 @@ module Benchdog
     def self?.replay_masked?: (Array[String] unmask, Array[json_hash] path) -> bool
     def self?.selector_match?: (String selector, json_hash element) -> bool
     def self?.part_match?: (Hash[String, String] attrs, untyped groups) -> bool
+    SAFE_INTEGER: Integer
+    def self?.event_record: (json_hash event) -> json_hash
+    def self?.otlp_attributes: (json_hash hash) -> Array[json_hash]
+    def self?.otlp_value: (json value) -> json_hash
+    def self?.otlp_number: (Integer | Float value) -> json_hash
     def self?.fingerprint_text: (json_hash error) -> String
     def self?.fingerprint: (json_hash error) -> String
     def self?.normal_file: (String file) -> String
@@ -43,6 +48,21 @@ module Benchdog
 
       def patterns: (json_hash rule) -> Array[[Regexp, bool]]
       def apply: (json_hash rule, Regexp regexp, bool card, json text) -> json
+    end
+
+    class Tracker
+      @send: ^(json_hash) -> untyped
+      @schema: json_hash?
+      @rules: json_hash?
+      @identity: (^() -> json_hash)?
+      @clock: ^() -> Time
+      @rejects: Hash[String, Integer]
+      def initialize: (send: ^(json_hash) -> untyped, ?schema: json_hash?, ?rules: json_hash?, ?identity: (^() -> json_hash)?, ?clock: (^() -> Time)?) -> void
+      def track: (String name, ?json_hash properties) -> Symbol
+      def rejects: () -> Hash[String, Integer]
+      def track_event: (untyped event) -> Symbol
+      private def reject?: (String name, json_hash properties) -> bool
+      private def event: (String name, json_hash properties) -> json_hash
     end
   end
 end

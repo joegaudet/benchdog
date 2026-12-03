@@ -4,7 +4,7 @@ import { canonicalJson } from './audit.js'
  * The version of `spec/OBSERVE_VERSION` that this package follows. The Ruby and Python cores
  * have the same constant, and each test suite checks it against that file.
  */
-export const OBSERVE_VERSION = '0.1'
+export const OBSERVE_VERSION = '0.2'
 
 // UTF-16 code unit order, as for the keys of canonical JSON.
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
@@ -252,4 +252,74 @@ export async function fingerprint(error: IssueError): Promise<string> {
     new TextEncoder().encode(fingerprintText(error)),
   )
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+// ---- Event records (OBSERVE.md section 8) ----
+
+/** The input of {@link eventRecord}. */
+export interface EventInput {
+  name: string
+  properties: Record<string, unknown>
+  /** ISO 8601 in UTC, with milliseconds at most. */
+  time: string
+  actor: string | null
+  anonymousId: string | null
+  session: string | null
+}
+
+/** An OTLP `AnyValue`. */
+export type OtlpAnyValue =
+  | { stringValue: string }
+  | { boolValue: boolean }
+  | { intValue: string }
+  | { doubleValue: number }
+  | { arrayValue: { values: OtlpAnyValue[] } }
+  | { kvlistValue: { values: OtlpAttribute[] } }
+  | Record<string, never>
+
+/** An OTLP `KeyValue`. */
+export interface OtlpAttribute {
+  key: string
+  value: OtlpAnyValue
+}
+
+/** The OTLP log record of an event. */
+export interface EventRecord {
+  timeUnixNano: string
+  eventName: string
+  attributes: OtlpAttribute[]
+}
+
+/** A JSON value as an OTLP `AnyValue` (OBSERVE.md section 8, step 4). */
+export function otlpValue(value: unknown): OtlpAnyValue {
+  if (typeof value === 'string') return { stringValue: value }
+  if (typeof value === 'boolean') return { boolValue: value }
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) ? { intValue: String(value) } : { doubleValue: value }
+  }
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(otlpValue) } }
+  if (isObject(value)) return { kvlistValue: { values: otlpAttributes(value) } }
+  return {}
+}
+
+/** An object as OTLP attributes, sorted by key in UTF-16 code unit order. */
+export function otlpAttributes(object: Record<string, unknown>): OtlpAttribute[] {
+  return Object.keys(object)
+    .sort(byCodeUnit)
+    .map(key => ({ key, value: otlpValue(object[key]) }))
+}
+
+/** The OTLP log record of an event (OBSERVE.md section 8). */
+export function eventRecord(event: EventInput): EventRecord {
+  const ms = Date.parse(event.time)
+  if (Number.isNaN(ms)) throw new RangeError(`Not an ISO 8601 time: ${event.time}`)
+  const attributes: Record<string, unknown> = { ...event.properties }
+  if (event.actor !== null) attributes['user.id'] = event.actor
+  if (event.anonymousId !== null) attributes['benchdog.anonymous_id'] = event.anonymousId
+  if (event.session !== null) attributes['session.id'] = event.session
+  return {
+    timeUnixNano: `${BigInt(ms) * 1_000_000n}`,
+    eventName: event.name,
+    attributes: otlpAttributes(attributes),
+  }
 }

@@ -54,6 +54,17 @@ export interface EventCount {
   count: number
 }
 
+/** The count of the rejected events of one name and reason (OBSERVE.md section 8.1). */
+export interface RejectCount {
+  name: string
+  /** `<code> <path>`, for example `REQUIRED /total`. */
+  reason: string
+  count: number
+}
+
+/** The log attribute that the Collector sets on a rejected event. */
+export const REJECT_ATTRIBUTE = 'benchdog.reject'
+
 /** The query of {@link ObserveStore.eventCounts}. */
 export interface EventCountQuery extends TimeRange {
   interval: 'hour' | 'day'
@@ -74,6 +85,8 @@ export interface LogQuery extends TimeRange {
 export interface ObserveStore {
   /** Event counts for each name and bucket, sorted by bucket and then by name. */
   eventCounts(environment: string, query: EventCountQuery): Promise<EventCount[]>
+  /** The rejected events, counted by name and reason, sorted by name and then by reason. */
+  rejectCounts(environment: string, range: TimeRange): Promise<RejectCount[]>
   /** The spans of one trace, sorted by start time. An unknown trace gives `[]`. */
   trace(environment: string, traceId: string): Promise<SpanRecord[]>
   /** Log records (not events), newest first. */

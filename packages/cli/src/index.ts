@@ -69,3 +69,6 @@ export async function flagKeys(path: string): Promise<string[]> {
   const set = JSON.parse(await readFile(path, 'utf8')) as { flags?: Record<string, unknown> }
   return Object.keys(set.flags ?? {}).sort()
 }
+
+export { eventsCodegen } from './codegen.js'
+export type { CodegenLanguage } from './codegen.js'

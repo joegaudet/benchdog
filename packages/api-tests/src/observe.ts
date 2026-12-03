@@ -31,6 +31,11 @@ export const OBSERVE_FIXTURE = {
               { timeUnixNano: ns('2026-12-03T10:30:00Z'), eventName: 'checkout.completed' },
               { timeUnixNano: ns('2026-12-03T11:15:00Z'), eventName: 'cart.viewed' },
               {
+                timeUnixNano: ns('2026-12-03T11:20:00Z'),
+                eventName: 'cart.viewed',
+                attributes: [{ key: 'benchdog.reject', value: { stringValue: 'TYPE /items' } }],
+              },
+              {
                 timeUnixNano: ns('2026-12-03T10:00:01Z'),
                 severityText: 'ERROR',
                 severityNumber: 17,
@@ -88,11 +93,48 @@ export class ObserveApiHarness extends ComponentHarness {
   host!: Host
   user: User = null
 
-  private async get(path: string): Promise<{ status: number; body: Record<string, unknown> }> {
+  private async get(
+    path: string,
+    method = 'GET',
+    body?: unknown,
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
     const response = await fetch(`${this.host.baseUrl}${path}`, {
-      headers: this.user ? { authorization: `Bearer ${this.user}` } : {},
+      method,
+      headers: {
+        ...(this.user ? { authorization: `Bearer ${this.user}` } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
     return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+  }
+
+  /** A `PUT` with a JSON body: `<status>`, or `<status> <code>: <title>` for a problem. */
+  async put(path: string, body: unknown): Promise<string> {
+    const { status, body: answer } = await this.get(path, 'PUT', body)
+    return status < 300
+      ? String(status)
+      : `${status} ${String(answer.code)}: ${String(answer.title)}`
+  }
+
+  /** The `salt` of the stored rules: `64 hex` for a salt that the server made. */
+  async saltShape(environment: string): Promise<string> {
+    const { body } = await this.get(`/observe/config?environment=${environment}`)
+    const salt = (body.rules as { salt?: string }).salt ?? ''
+    return /^[0-9a-f]{64}$/.test(salt) ? '64 hex' : salt
+  }
+
+  /** Each audit entry of the Observe config as `<seq> <action> <actor> <reason>`. */
+  async configAudit(environment: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/config/audit?environment=${environment}`)
+    return (
+      body.entries as { seq: number; action: string; actor: { id: string }; reason: string }[]
+    ).map(e => `${e.seq} ${e.action} ${e.actor.id} ${e.reason}`)
+  }
+
+  /** The `rules` field of `GET /client`. */
+  async clientRules(environment: string): Promise<unknown> {
+    return (await this.get(`/client?env=${environment}`)).body.rules ?? null
   }
 
   /** `<status>` and, for a problem, its code: `200`, `404 NOT_FOUND`. */
@@ -136,8 +178,8 @@ const TRACE = '0af7651916cd43dd8448eb211c80319c'
 
 /**
  * The contract of the Observe query routes. `makeHost(true)` gives a host with the admin API
- * contract fixture and an Observe store that has {@link OBSERVE_FIXTURE}. `makeHost(false)`
- * gives a host with no Observe store.
+ * contract fixture, an Observe store that has {@link OBSERVE_FIXTURE}, and an empty Observe
+ * config store. `makeHost(false)` gives a host with neither.
  */
 export function observeApiContract(
   name: string,
@@ -174,6 +216,12 @@ export function observeApiContract(
           .should.equal('404 NOT_FOUND')
         await as(host, 'val')
           .status(`/observe/logs?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status('/observe/config?environment=production')
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/events/rejects?environment=production&${RANGE}`)
           .should.equal('404 NOT_FOUND')
       }),
     )
@@ -242,6 +290,128 @@ export function observeApiContract(
         await as(host, 'val')
           .body(`/observe/events?environment=development&${RANGE}&interval=day`)
           .should.eql({ counts: [] })
+      }),
+    )
+
+    it(
+      'counts the rejected events by name and reason',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .body(`/observe/events/rejects?environment=production&${RANGE}`)
+          .should.eql({ rejects: [{ name: 'cart.viewed', reason: 'TYPE /items', count: 1 }] })
+      }),
+    )
+
+    it(
+      'starts with an empty config',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .body('/observe/config?environment=production')
+          .should.eql({ rules: {}, events: null })
+      }),
+    )
+
+    it(
+      'stores the rules with an audit entry, and serves them in the client payload',
+      withHost(true, async host => {
+        const rules = {
+          salt: '0123456789abcdef0123456789abcdef',
+          redact: [{ id: 'orders', pattern: 'ORD-[0-9]{6}', action: 'hash' }],
+          unmask: ['[data-test-price]'],
+        }
+        await as(host, 'alice')
+          .put('/observe/rules', { environment: 'production', rules, reason: 'Hash the order ids' })
+          .should.equal('200')
+        await as(host, 'val')
+          .body('/observe/config?environment=production')
+          .should.eql({ rules, events: null })
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql(['1 observe.rules alice Hash the order ids'])
+        await as(host, 'val').clientRules('production').should.eql(rules)
+        await as(host, 'val').clientRules('development').should.equal(null)
+      }),
+    )
+
+    it(
+      'makes a salt of 32 bytes for a hash rule with no salt, and refuses a short salt',
+      withHost(true, async host => {
+        const redact = [{ id: 'people', detect: ['email'], action: 'hash' }]
+        await as(host, 'alice')
+          .put('/observe/rules', { environment: 'production', rules: { redact }, reason: 'x' })
+          .should.equal('200')
+        await as(host, 'val').saltShape('production').should.equal('64 hex')
+        await as(host, 'alice')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules: { salt: 'short', redact },
+            reason: 'x',
+          })
+          .should.equal(
+            '422 INVALID: The salt must have 32 bytes or more, because the Collector hash needs it. Leave it out, and the server makes one.',
+          )
+      }),
+    )
+
+    it(
+      'refuses rules that are not valid, and custom patterns outside the portable subset',
+      withHost(true, async host => {
+        await as(host, 'alice')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules: { redact: [{ id: 'x', action: 'zap', keys: ['a'] }] },
+            reason: 'x',
+          })
+          .should.match(/^422 INVALID: The rules are not valid/)
+        await as(host, 'alice')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules: { redact: [{ id: 'p', pattern: '^a.b$', action: 'mask' }] },
+            reason: 'x',
+          })
+          .should.equal(
+            '422 INVALID: The pattern of rule "p": Do not use the anchors ^ and $. Do not use ".". Use a class such as [^\\n].',
+          )
+        await as(host, 'alice')
+          .put('/observe/rules', { environment: 'production', rules: {} })
+          .should.equal('422 INVALID: A reason (1 to 1000 characters) is required')
+      }),
+    )
+
+    it(
+      'stores the events file, and refuses one that is not valid',
+      withHost(true, async host => {
+        const events = { events: { 'page.opened': { properties: { path: { type: 'string' } } } } }
+        await as(host, 'alice')
+          .put('/observe/events-schema', { environment: 'production', events, reason: 'v1' })
+          .should.equal('200')
+        await as(host, 'val')
+          .body('/observe/config?environment=production')
+          .should.eql({ rules: {}, events })
+        await as(host, 'alice')
+          .put('/observe/events-schema', {
+            environment: 'production',
+            events: { events: { e: { type: 'object', minimum: 1 } } },
+            reason: 'v2',
+          })
+          .should.match(/^422 INVALID: The events file is not valid/)
+        await as(host, 'val').configAudit('production').should.eql(['1 observe.events alice v1'])
+      }),
+    )
+
+    it(
+      'needs the admin role to change the config',
+      withHost(true, async host => {
+        await as(host, 'eve')
+          .put('/observe/rules', { environment: 'development', rules: {}, reason: 'x' })
+          .should.equal('403 FORBIDDEN: This needs the admin role in development')
+        await as(host, 'eve')
+          .put('/observe/events-schema', {
+            environment: 'development',
+            events: { events: {} },
+            reason: 'x',
+          })
+          .should.equal('403 FORBIDDEN: This needs the admin role in development')
       }),
     )
 

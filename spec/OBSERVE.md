@@ -1,6 +1,6 @@
 # Benchdog Observe specification
 
-Version 0.1. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
+Version 0.2. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
 constant, and a test checks it against that file.
 
 This file is the source of truth for the rules of Benchdog Observe that more than one language
@@ -457,7 +457,71 @@ The client payload (SPEC section 9) has an optional field `rules`, the Observe r
 A host gives the rules to the payload function as an option. When it gives none, the payload has
 no `rules` field, so an older client sees no change. The rules are the same for all actors.
 
-## 8. Vectors
+## 8. Event records
+
+`track(name, properties)` in each SDK sends one OTLP log record (OTLP/HTTP JSON). The record has
+the event name, the time and the properties. The Collector sends a record with an event name to
+the events table. `eventRecord(event)` makes the record. The input is:
+
+```json
+{
+  "name": "checkout.completed",
+  "properties": { "order_id": "o-1", "total": 10.5 },
+  "time": "2026-12-03T10:00:00.250Z",
+  "actor": "user:42",
+  "anonymousId": null,
+  "session": "s-1"
+}
+```
+
+`actor`, `anonymousId` and `session` can be `null`. The output is:
+
+```json
+{
+  "timeUnixNano": "1796292000250000000",
+  "eventName": "checkout.completed",
+  "attributes": [
+    { "key": "order_id", "value": { "stringValue": "o-1" } },
+    { "key": "session.id", "value": { "stringValue": "s-1" } },
+    { "key": "total", "value": { "doubleValue": 10.5 } },
+    { "key": "user.id", "value": { "stringValue": "user:42" } }
+  ]
+}
+```
+
+1. `timeUnixNano` is the time in nanoseconds since the Unix epoch, as a decimal string. `time` is
+   ISO 8601 in UTC with milliseconds at most, so the last 6 digits are `0`.
+2. Start with the properties. Then set the identity attributes: `user.id` to `actor`,
+   `benchdog.anonymous_id` to `anonymousId`, and `session.id` to `session`, when the value is not
+   `null`. An identity attribute replaces a property with the same key.
+3. Sort the attributes by key, in UTF-16 code unit order.
+4. Encode each value as an OTLP `AnyValue`:
+   - a string: `{ "stringValue": s }`.
+   - a boolean: `{ "boolValue": b }`.
+   - a number with no fraction part, from -(2^53 - 1) to 2^53 - 1: `{ "intValue": "<decimal>" }`.
+     Thus `1.0` is `{ "intValue": "1" }`, as in section 1.1.
+   - another number: `{ "doubleValue": n }`.
+   - `null`: `{}` (an empty value).
+   - an array: `{ "arrayValue": { "values": [...] } }`, with each item encoded.
+   - an object: `{ "kvlistValue": { "values": [...] } }`, with the keys sorted as in step 3.
+
+The SDK checks the event against the events file before it makes the record, when it has the
+file. It redacts the properties (section 4) before step 2, so the identity attributes are not
+redacted. Consent (section 3) decides if the record goes out at all.
+
+### 8.1 Rejects at the ingest
+
+An app with no Benchdog SDK can send event records too. So the Collector checks each record that
+has an event name against the events file of the environment. A record that fails goes to a
+rejects table, with the reason `<code> <path>`, for example `REQUIRED /total`. The dashboard
+counts the rejects.
+
+shortcut: the Collector checks only the top level: the event name, and `required`, `type` and
+`enum` of each property. It does not check `additionalProperties`, or inside objects and arrays,
+because OTTL cannot walk a map. A `null` value passes the `type` check. The SDKs check all of
+section 1. Upgrade when OTTL can walk a map.
+
+## 9. Vectors
 
 Each core MUST pass every file in `vectors/observe/`:
 
@@ -469,6 +533,7 @@ Each core MUST pass every file in `vectors/observe/`:
 - `replay.json`: unmask lists, element paths and the result of `replayMasked`.
 - `fingerprint.json`: errors, their fingerprint texts and their fingerprints.
 - `payload.json`: a flag set, a context, the rules, and the expected client payload.
+- `track.json`: events and the expected event records (section 8).
 
 The hashes in `redact.json` and `fingerprint.json` come from Python's `hmac` and `hashlib`
 modules in `tools/observe-vectors.py`, not from a Benchdog core.

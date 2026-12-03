@@ -13,6 +13,10 @@ connectors:
       - logs/otel
     table:
       - context: log
+        condition: log.attributes["benchdog.reject"] != nil
+        pipelines:
+          - logs/rejects
+      - context: log
         condition: log.event_name != ""
         pipelines:
           - logs/events
@@ -93,6 +97,17 @@ exporters:
       batch:
         flush_timeout: 5s
         min_size: 10000
+  clickhouse/rejects:
+    endpoint: tcp://clickhouse:9000
+    database: benchdog
+    username: ${env:CLICKHOUSE_USER}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    create_schema: false
+    logs_table_name: bd_event_rejects
+    sending_queue:
+      batch:
+        flush_timeout: 5s
+        min_size: 10000
 service:
   pipelines:
     traces:
@@ -126,6 +141,12 @@ service:
       processors: []
       exporters:
         - clickhouse
+    logs/rejects:
+      receivers:
+        - routing/events
+      processors: []
+      exporters:
+        - clickhouse/rejects
     logs/events:
       receivers:
         - routing/events

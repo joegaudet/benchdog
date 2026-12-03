@@ -1,4 +1,4 @@
-"""Writes vectors/observe/*.json (OBSERVE.md section 8).
+"""Writes vectors/observe/*.json (OBSERVE.md section 9).
 
 The expected results are written by hand here. Only the hashes are computed, with Python's hmac
 and hashlib modules, not with a Benchdog core. The TypeScript, Ruby and Python cores must give
@@ -693,6 +693,162 @@ write(
                 "name": "with no rules",
                 "context": {"actor": {"id": "user:1"}},
                 "expect": PAYLOAD,
+            },
+        ],
+    },
+)
+
+
+# Section 8: event records.
+T = "2026-12-03T10:00:00.250Z"
+T_NS = "1796292000250000000"
+
+
+def s(value: str) -> dict:
+    return {"stringValue": value}
+
+
+def kv(key: str, value: dict) -> dict:
+    return {"key": key, "value": value}
+
+
+def track(name: str, properties: object, actor=None, anonymous=None, session=None, time=T) -> dict:
+    return {
+        "name": name,
+        "properties": properties,
+        "time": time,
+        "actor": actor,
+        "anonymousId": anonymous,
+        "session": session,
+    }
+
+
+write(
+    "track.json",
+    {
+        "description": "eventRecord(event): the OTLP log record of an event (OBSERVE.md section 8).",
+        "cases": [
+            {
+                "name": "the example of the spec",
+                "event": track(
+                    "checkout.completed", {"order_id": "o-1", "total": 10.5}, "user:42", None, "s-1"
+                ),
+                "expect": {
+                    "timeUnixNano": T_NS,
+                    "eventName": "checkout.completed",
+                    "attributes": [
+                        kv("order_id", s("o-1")),
+                        kv("session.id", s("s-1")),
+                        kv("total", {"doubleValue": 10.5}),
+                        kv("user.id", s("user:42")),
+                    ],
+                },
+            },
+            {
+                "name": "no properties and no identity",
+                "event": track("page.opened", {}, time="2026-12-03T10:00:00Z"),
+                "expect": {
+                    "timeUnixNano": "1796292000000000000",
+                    "eventName": "page.opened",
+                    "attributes": [],
+                },
+            },
+            {
+                "name": "each value type",
+                "event": track(
+                    "all.types",
+                    {
+                        "s": "x",
+                        "t": True,
+                        "f": False,
+                        "i": 42,
+                        "whole": 1.0,
+                        "neg": -7,
+                        "d": 0.5,
+                        "big": 9007199254740992,
+                        "n": None,
+                        "list": [1, "a", None],
+                        "obj": {"b": 2, "a": {"c": False}},
+                    },
+                ),
+                "expect": {
+                    "timeUnixNano": T_NS,
+                    "eventName": "all.types",
+                    "attributes": [
+                        kv("big", {"doubleValue": 9007199254740992}),
+                        kv("d", {"doubleValue": 0.5}),
+                        kv("f", {"boolValue": False}),
+                        kv("i", {"intValue": "42"}),
+                        kv(
+                            "list",
+                            {"arrayValue": {"values": [{"intValue": "1"}, s("a"), {}]}},
+                        ),
+                        kv("n", {}),
+                        kv("neg", {"intValue": "-7"}),
+                        kv(
+                            "obj",
+                            {
+                                "kvlistValue": {
+                                    "values": [
+                                        kv("a", {"kvlistValue": {"values": [kv("c", {"boolValue": False})]}}),
+                                        kv("b", {"intValue": "2"}),
+                                    ]
+                                }
+                            },
+                        ),
+                        kv("s", s("x")),
+                        kv("t", {"boolValue": True}),
+                        kv("whole", {"intValue": "1"}),
+                    ],
+                },
+            },
+            {
+                "name": "an identity attribute replaces a property with the same key",
+                "event": track(
+                    "login",
+                    {"user.id": "fake", "session.id": 3, "plan": "pro"},
+                    "user:1",
+                    "anon-9",
+                    "s-2",
+                ),
+                "expect": {
+                    "timeUnixNano": T_NS,
+                    "eventName": "login",
+                    "attributes": [
+                        kv("benchdog.anonymous_id", s("anon-9")),
+                        kv("plan", s("pro")),
+                        kv("session.id", s("s-2")),
+                        kv("user.id", s("user:1")),
+                    ],
+                },
+            },
+            {
+                "name": "a null identity keeps the property",
+                "event": track("login", {"user.id": "from-app"}, None, "anon-1", None),
+                "expect": {
+                    "timeUnixNano": T_NS,
+                    "eventName": "login",
+                    "attributes": [
+                        kv("benchdog.anonymous_id", s("anon-1")),
+                        kv("user.id", s("from-app")),
+                    ],
+                },
+            },
+            {
+                "name": "keys sort in UTF-16 code unit order",
+                "event": track("sort", {"b": 1, "B": 2, "a.z": 3, "a": 4, "é": 5, "~": 6}),
+                "expect": {
+                    "timeUnixNano": T_NS,
+                    "eventName": "sort",
+                    "attributes": [
+                        kv("B", {"intValue": "2"}),
+                        kv("a", {"intValue": "4"}),
+                        kv("a.z", {"intValue": "3"}),
+                        kv("b", {"intValue": "1"}),
+                        kv("~", {"intValue": "6"}),
+                        kv("é", {"intValue": "5"}),
+                    ],
+                },
             },
         ],
     },

@@ -1,12 +1,20 @@
 import { readFileSync, readdirSync } from 'node:fs'
 
+import { applyObserveChange, observeAuditEntry } from '@benchdog-ts/core'
 import type {
+  AuditInput,
   EventCount,
   EventCountQuery,
   LogQuery,
   LogRecord,
+  ObserveAuditEntry,
+  ObserveConfig,
+  ObserveConfigChange,
+  ObserveConfigStore,
   ObserveStore,
+  RejectCount,
   SpanRecord,
+  TimeRange,
 } from '@benchdog-ts/core'
 
 import { isoToNanos, nanosToIso } from './otlp.js'
@@ -65,6 +73,13 @@ export class ClickHouseClient {
     await this.send(sql, params)
   }
 
+  /** Inserts rows (`FORMAT JSONEachRow`). */
+  async insert(table: string, rows: Record<string, unknown>[]): Promise<void> {
+    await this.send(
+      `INSERT INTO ${this.database}.${table} FORMAT JSONEachRow\n${rows.map(r => JSON.stringify(r)).join('\n')}`,
+    )
+  }
+
   /** Runs a query, and gives its rows (`FORMAT JSONEachRow`). */
   async query<T>(sql: string, params?: Record<string, Param>): Promise<T[]> {
     const text = await this.send(`${sql}\nFORMAT JSONEachRow`, params)
@@ -103,6 +118,8 @@ export interface Retention {
   logsDays?: number
   /** Analytics events. Default 395 (13 months). */
   eventsDays?: number
+  /** Rejected events. Default 30. */
+  rejectsDays?: number
 }
 
 const TTL_COLUMNS: [keyof Retention, string, string][] = [
@@ -110,6 +127,7 @@ const TTL_COLUMNS: [keyof Retention, string, string][] = [
   ['tracesDays', 'otel_traces_trace_id_ts', 'Start'],
   ['logsDays', 'otel_logs', 'Timestamp'],
   ['eventsDays', 'bd_events', 'Timestamp'],
+  ['rejectsDays', 'bd_event_rejects', 'Timestamp'],
 ]
 
 /**
@@ -134,7 +152,7 @@ export async function migrate(client: ClickHouseClient, retention: Retention = {
   }
 }
 
-const range = `Timestamp >= fromUnixTimestamp64Nano({from:Int64}) AND Timestamp < fromUnixTimestamp64Nano({to:Int64})`
+const RANGE = `Timestamp >= fromUnixTimestamp64Nano({from:Int64}) AND Timestamp < fromUnixTimestamp64Nano({to:Int64})`
 
 const rangeParams = (query: { from: string; to: string }) => ({
   from: isoToNanos(query.from),
@@ -186,7 +204,7 @@ export class ClickHouseObserveStore implements ObserveStore {
     const rows = await this.client.query<{ name: string; bucket: number; count: string }>(
       `SELECT EventName AS name, toUnixTimestamp(${start}(Timestamp, 'UTC')) AS bucket, count() AS count
        FROM ${this.db}.bd_events
-       WHERE Environment = {env:String} AND ${range}
+       WHERE Environment = {env:String} AND ${RANGE}
          ${query.name === undefined ? '' : 'AND EventName = {name:String}'}
        GROUP BY name, bucket
        ORDER BY bucket, name`,
@@ -201,6 +219,18 @@ export class ClickHouseObserveStore implements ObserveStore {
       bucket: new Date(r.bucket * 1000).toISOString(),
       count: Number(r.count),
     }))
+  }
+
+  async rejectCounts(environment: string, range: TimeRange): Promise<RejectCount[]> {
+    const rows = await this.client.query<{ name: string; reason: string; count: string }>(
+      `SELECT EventName AS name, Reason AS reason, count() AS count
+       FROM ${this.db}.bd_event_rejects
+       WHERE Environment = {env:String} AND ${RANGE}
+       GROUP BY name, reason
+       ORDER BY name, reason`,
+      { env: environment, ...rangeParams(range) },
+    )
+    return rows.map(r => ({ name: r.name, reason: r.reason, count: Number(r.count) }))
   }
 
   async trace(environment: string, traceId: string): Promise<SpanRecord[]> {
@@ -236,7 +266,7 @@ export class ClickHouseObserveStore implements ObserveStore {
       `SELECT toString(toUnixTimestamp64Nano(Timestamp)) AS nanos, TraceId, SpanId, SeverityText,
               SeverityNumber, ServiceName, Body, EventName, LogAttributes, ResourceAttributes
        FROM ${this.db}.otel_logs
-       WHERE Environment = {env:String} AND ${range}
+       WHERE Environment = {env:String} AND ${RANGE}
          ${query.q === undefined ? '' : 'AND positionCaseInsensitiveUTF8(Body, {q:String}) > 0'}
          ${query.traceId === undefined ? '' : 'AND TraceId = {trace:String}'}
        ORDER BY Timestamp DESC
@@ -261,5 +291,67 @@ export class ClickHouseObserveStore implements ObserveStore {
       attributes: r.LogAttributes,
       resource: r.ResourceAttributes,
     }))
+  }
+}
+
+/**
+ * The {@link ObserveConfigStore} in ClickHouse: `bd_config` and `bd_config_audit`.
+ * shortcut: two writers at the same time can give two entries the same `seq`, because ClickHouse
+ * has no transactions. Upgrade with a Keeper lock, or keep the config in the flag store database.
+ */
+export class ClickHouseObserveConfigStore implements ObserveConfigStore {
+  readonly client: ClickHouseClient
+
+  constructor(options: ClickHouseOptions | ClickHouseClient) {
+    this.client = options instanceof ClickHouseClient ? options : new ClickHouseClient(options)
+  }
+
+  async load(environment: string): Promise<ObserveConfig> {
+    const rows = await this.client.query<{ Kind: string; Value: string }>(
+      `SELECT Kind, Value FROM ${this.client.database}.bd_config FINAL WHERE Environment = {env:String}`,
+      { env: environment },
+    )
+    const config: ObserveConfig = { rules: {}, events: null }
+    for (const row of rows) {
+      if (row.Kind === 'rules') config.rules = JSON.parse(row.Value) as ObserveConfig['rules']
+      if (row.Kind === 'events') config.events = JSON.parse(row.Value) as ObserveConfig['events']
+    }
+    return config
+  }
+
+  async write(
+    environment: string,
+    change: ObserveConfigChange,
+    audit: AuditInput,
+  ): Promise<ObserveAuditEntry> {
+    const [config, [last]] = await Promise.all([
+      this.load(environment),
+      this.client.query<{ seq: string }>(
+        `SELECT max(Seq) AS seq FROM ${this.client.database}.bd_config_audit WHERE Environment = {env:String}`,
+        { env: environment },
+      ),
+    ])
+    const entry = observeAuditEntry(environment, config, change, audit, Number(last?.seq ?? 0) + 1)
+    const next = applyObserveChange(config, change)
+    await this.client.insert('bd_config_audit', [
+      { Environment: environment, Seq: entry.seq, Entry: JSON.stringify(entry) },
+    ])
+    await this.client.insert('bd_config', [
+      {
+        Environment: environment,
+        Kind: change.kind,
+        Value: JSON.stringify(change.kind === 'rules' ? next.rules : next.events),
+        Version: entry.seq,
+      },
+    ])
+    return entry
+  }
+
+  async auditLog(environment: string): Promise<ObserveAuditEntry[]> {
+    const rows = await this.client.query<{ Entry: string }>(
+      `SELECT Entry FROM ${this.client.database}.bd_config_audit WHERE Environment = {env:String} ORDER BY Seq`,
+      { env: environment },
+    )
+    return rows.map(r => JSON.parse(r.Entry) as ObserveAuditEntry)
   }
 }

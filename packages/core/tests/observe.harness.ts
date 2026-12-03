@@ -9,6 +9,7 @@ import {
   OBSERVE_VERSION,
   clientPayload,
   consentDecision,
+  eventRecord,
   fingerprint,
   fingerprintText,
   redact,
@@ -20,6 +21,8 @@ import type {
   ClientPayload,
   ConsentDecision,
   ConsentState,
+  EventInput,
+  EventRecord,
   EventValidation,
   EventsFile,
   Exposure,
@@ -101,6 +104,10 @@ export class ObserveCoreHarness extends ComponentHarness {
 
   async replayMasked(unmask: string[], path: ReplayElement[]): Promise<boolean> {
     return replayMasked(unmask, path)
+  }
+
+  async eventRecord(event: EventInput): Promise<EventRecord> {
+    return eventRecord(event)
   }
 
   async fingerprintText(error: IssueError): Promise<string> {

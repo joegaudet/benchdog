@@ -14,10 +14,22 @@ import { parse } from 'yaml'
 // The built command, as in refs.test.ts: `pnpm build` runs before the tests.
 const bin = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
 
-/** `benchdog collector-config`, run as a process, as a harness. */
-class CollectorConfigCommandHarness extends ComponentHarness {
-  static create(): CollectorConfigCommandHarness {
-    return new CollectorConfigCommandHarness({ driver: 'none' })
+/** The `benchdog` command, run as a process, as a harness. */
+class CliHarness extends ComponentHarness {
+  static create(): CliHarness {
+    return new CliHarness({ driver: 'none' })
+  }
+
+  /** The output of any command, or its error output when it fails. */
+  async exec(args: string[]): Promise<string> {
+    try {
+      return execFileSync(process.execPath, [bin, ...args], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (e) {
+      return (e as { stderr: string }).stderr.trim()
+    }
   }
 
   /** The exit code and the output of the command. */
@@ -43,15 +55,12 @@ class CollectorConfigCommandHarness extends ComponentHarness {
     )
   }
 }
-Harness({ host: testId('benchdog-cli-collector-config') as Selector })(
-  CollectorConfigCommandHarness as abstract new (
-    env: EnvConfig,
-    parentScope?: readonly Selector[],
-  ) => unknown,
+Harness({ host: testId('benchdog-cli-command') as Selector })(
+  CliHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
   undefined as never,
 )
 
-const command = CollectorConfigCommandHarness.create()
+const command = CliHarness.create()
 
 const rulesFile = (rules: unknown) => {
   const path = join(mkdtempSync(join(tmpdir(), 'benchdog-rules-')), 'rules.json')
@@ -112,4 +121,21 @@ it('fails with the message of the compiler', async () => {
     output:
       'The Collector hash (hmac-sha256) needs a salt of 32 bytes or more. The salt has 5 bytes.',
   })
+})
+
+it('takes the rules and the events file of GET /observe/config', async () => {
+  const config = rulesFile({ rules: {}, events: { events: { 'page.opened': {} } } })
+  await command
+    .config(['--config', config], ['service', 'pipelines', 'logs', 'processors'])
+    .should.eql(['memory_limiter', 'transform/benchdog_events', 'transform/benchdog'])
+})
+
+it('prints the types of an events file', async () => {
+  const schema = fileURLToPath(new URL('./fixtures/benchdog.events.json', import.meta.url))
+  await command
+    .exec(['events', 'codegen', '--schema', schema, '--lang', 'python'])
+    .should.match(/^class CheckoutCompleted:$/m)
+  await command
+    .exec(['events', 'codegen', '--schema', schema, '--lang', 'go'])
+    .should.equal('--lang must be ts, ruby or python')
 })

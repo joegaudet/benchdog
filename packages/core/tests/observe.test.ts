@@ -8,6 +8,8 @@ import type {
   ClientPayload,
   ConsentDecision,
   ConsentState,
+  EventInput,
+  EventRecord,
   EventValidation,
   EventsFile,
   Exposure,
@@ -160,4 +162,15 @@ describe('spec/schema and the observe vectors', () => {
   it('each vector file has unique case names', async () => {
     await core.duplicateCaseNames().should.eql([])
   })
+})
+
+describe('spec/vectors/observe/track.json', () => {
+  const doc = vectors<{ cases: { name: string; event: EventInput; expect: EventRecord }[] }>(
+    'track.json',
+  )
+  for (const c of doc.cases) {
+    it(c.name, async () => {
+      await core.eventRecord(c.event).should.eql(c.expect)
+    })
+  }
 })

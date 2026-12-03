@@ -1,6 +1,7 @@
 export { MemoryObserveStore } from './memory.js'
 export {
   ClickHouseClient,
+  ClickHouseObserveConfigStore,
   ClickHouseObserveStore,
   migrate,
   schemaFiles,

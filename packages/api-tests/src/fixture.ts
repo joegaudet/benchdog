@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-import { MemoryStore } from '@benchdog-ts/core'
+import { MemoryObserveConfigStore, MemoryStore } from '@benchdog-ts/core'
 import { MemoryObserveStore } from '@benchdog-ts/observe'
 
 import { CONTRACT_FIXTURE, OBSERVE_FIXTURE } from './index.js'
@@ -54,14 +54,14 @@ export function contractOptions() {
 
 /**
  * The admin API options for the Observe contract: {@link contractOptions}, and, when `observe` is
- * `true`, a memory Observe store with `OBSERVE_FIXTURE`.
+ * `true`, a memory Observe store with `OBSERVE_FIXTURE` and an empty Observe config store.
  */
 export function observeContractOptions(observe: boolean) {
   if (!observe) return contractOptions()
   const store = new MemoryObserveStore()
   store.ingestLogs(OBSERVE_FIXTURE.logs)
   store.ingestTraces(OBSERVE_FIXTURE.traces)
-  return { ...contractOptions(), observe: store }
+  return { ...contractOptions(), observe: store, observeConfig: new MemoryObserveConfigStore() }
 }
 
 /** Serves a Node request handler on a free port, for a contract run. */
