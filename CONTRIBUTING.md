@@ -57,6 +57,21 @@ redis-server --port 16379 --save '' --appendonly no
 
 The tests create their tables with `prisma db push`. Use a database for tests only.
 
+## Authz servers
+
+The Authz engine and identity tests need OPA, Cerbos, OpenFGA and an OIDC stand-in
+(`mock-oauth2-server`). `pnpm test` does not need them. To run them:
+
+```bash
+sh scripts/authz-services.sh start
+eval "$(sh scripts/authz-services.sh env)"
+pnpm build && pnpm test:authz-services
+sh scripts/authz-services.sh stop
+```
+
+The live IdP tests (Auth0, Clerk, WorkOS) need the `BENCHDOG_LIVE_<IDP>_*` secrets. With no
+secrets, they do not run.
+
 ## The spec and the vectors
 
 `spec/VERSION` holds the spec version. Each core has a `SPEC_VERSION` constant, and its tests
