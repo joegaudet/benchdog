@@ -205,6 +205,13 @@ Done in `feature/joe/observe-spec` (2026-12-03):
   Google Consent Mode (Phase 22), a pattern check for custom regex (the Phase 21 form), and
   custom fingerprints (Phase 27).
 
+Status (paused 2026-12-03): the work is done and pushed. Left: open the draft PR (base
+`test/joe/harnessed-should-and-stories`) if it is not open. The last gate was green: format,
+build, lint and typecheck pass; Vitest 715 passed and 2 skipped (the Ruby contract suites, which
+`ruby:check` runs); node:test 66 passed; Ember QUnit 15, 103 and 42 passed; RSpec 344, 16 and
+25 passed, and the Ruby contract 76 passed; pytest 341 and 16 passed, and the Django contract 76
+passed.
+
 ### Phase 20: Ingest base
 
 - The SigNoz and HyperDX schema check (recorded here).
