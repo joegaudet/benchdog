@@ -112,6 +112,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The authz host contract imports @benchdog-ts/authz, so the packages must be built.
+      - run: pnpm build
       - run: sh scripts/python-check.sh
 
   # The store and cache tests that need real databases.
