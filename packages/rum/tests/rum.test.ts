@@ -144,7 +144,10 @@ class RumHarness extends ComponentHarness {
 
   async click(html: string): Promise<void> {
     document.body.innerHTML = html
-    document.body.querySelector<HTMLElement>('[data-click]')!.click()
+    const target = document.body.querySelector<HTMLElement>('[data-click]')!
+    // A link click must not navigate: jsdom fires the hash change later, in the next test.
+    target.addEventListener('click', event => event.preventDefault())
+    target.click()
   }
 
   async throwError(message: string): Promise<void> {
