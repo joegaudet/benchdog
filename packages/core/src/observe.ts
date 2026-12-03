@@ -1,0 +1,255 @@
+import { canonicalJson } from './audit.js'
+
+/**
+ * The version of `spec/OBSERVE_VERSION` that this package follows. The Ruby and Python cores
+ * have the same constant, and each test suite checks it against that file.
+ */
+export const OBSERVE_VERSION = '0.1'
+
+// UTF-16 code unit order, as for the keys of canonical JSON.
+const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+// ---- Typed events (OBSERVE.md section 1) ----
+
+/** A type name of the event schema subset. */
+export type EventType = 'string' | 'number' | 'integer' | 'boolean' | 'null' | 'array' | 'object'
+
+/** A schema of the event schema subset (OBSERVE.md section 1.1). */
+export interface EventSchema {
+  description?: string
+  type?: EventType | EventType[]
+  enum?: (string | number | boolean | null)[]
+  properties?: Record<string, EventSchema>
+  required?: string[]
+  additionalProperties?: boolean
+  items?: EventSchema
+}
+
+/** The `benchdog.events.json` file. */
+export interface EventsFile {
+  events: Record<string, EventSchema>
+}
+
+/** The code of an event validation error. */
+export type EventErrorCode = 'UNKNOWN_EVENT' | 'TYPE' | 'ENUM' | 'REQUIRED' | 'ADDITIONAL'
+
+/** The result of {@link validateEvent}. */
+export type EventValidation =
+  { valid: true } | { valid: false; errors: { path: string; code: EventErrorCode }[] }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const hasType = (value: unknown, type: EventType): boolean => {
+  switch (type) {
+    case 'null':
+      return value === null
+    case 'array':
+      return Array.isArray(value)
+    case 'object':
+      return isObject(value)
+    case 'integer':
+      return Number.isInteger(value)
+    default:
+      return typeof value === type
+  }
+}
+
+const pointer = (path: string, name: string | number): string =>
+  `${path}/${String(name).replace(/~/g, '~0').replace(/\//g, '~1')}`
+
+/** Checks one event against the events file (OBSERVE.md section 1.2). */
+export function validateEvent(
+  file: EventsFile,
+  name: string,
+  properties: unknown,
+): EventValidation {
+  const schema = Object.hasOwn(file.events, name) ? file.events[name] : undefined
+  if (!schema) return { valid: false, errors: [{ path: '', code: 'UNKNOWN_EVENT' }] }
+  const errors: { path: string; code: EventErrorCode }[] = []
+
+  const check = (s: EventSchema, value: unknown, path: string): void => {
+    if (s.type !== undefined && ![s.type].flat().some(t => hasType(value, t))) {
+      errors.push({ path, code: 'TYPE' })
+      return
+    }
+    if (s.enum && !s.enum.some(item => typeof item === typeof value && item === value)) {
+      errors.push({ path, code: 'ENUM' })
+      return
+    }
+    if (isObject(value)) {
+      for (const key of s.required ?? []) {
+        if (!Object.hasOwn(value, key)) errors.push({ path: pointer(path, key), code: 'REQUIRED' })
+      }
+      for (const [key, v] of Object.entries(value)) {
+        const sub = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : undefined
+        if (sub) check(sub, v, pointer(path, key))
+        else if (s.additionalProperties === false) {
+          errors.push({ path: pointer(path, key), code: 'ADDITIONAL' })
+        }
+      }
+    }
+    if (Array.isArray(value) && s.items) {
+      const items = s.items
+      value.forEach((v, i) => check(items, v, pointer(path, i)))
+    }
+  }
+
+  // An event schema is an object schema.
+  check({ type: 'object', ...schema }, properties, '')
+  if (errors.length === 0) return { valid: true }
+  errors.sort((a, b) => byCodeUnit(a.path, b.path) || byCodeUnit(a.code, b.code))
+  return { valid: false, errors }
+}
+
+// ---- Exposure dedupe (OBSERVE.md section 2) ----
+
+/** One flag evaluation, for the exposure dedupe. */
+export interface Exposure {
+  actor: string | null
+  flag: string
+  session: string | null
+  variation: string | null
+}
+
+/**
+ * Is this the first exposure for its actor, flag and session? It adds the key to `seen`.
+ * shortcut: `seen` has no size limit, upgrade to a bounded set in the RUM core (Phase 24).
+ */
+export function shouldExpose(seen: Set<string>, evaluation: Exposure): boolean {
+  const { actor, flag, session, variation } = evaluation
+  if (actor === null || variation === null) return false
+  const key = canonicalJson([actor, flag, session])
+  if (seen.has(key)) return false
+  seen.add(key)
+  return true
+}
+
+// ---- Consent (OBSERVE.md section 3) ----
+
+/** The consent choice of a user, and Global Privacy Control. */
+export interface ConsentState {
+  choice: { analytics?: boolean; replay?: boolean; marketing?: boolean } | null
+  gpc: boolean
+}
+
+/** What the SDK does with one record. */
+export type ConsentDecision = 'full' | 'anonymous' | 'drop'
+
+const ANONYMOUS_KINDS = ['page_view', 'web_vital', 'error']
+const ANALYTICS_KINDS = ['event', 'exposure', 'identify', 'span', 'log']
+
+/** What consent lets through for one kind of record (OBSERVE.md section 3.1). */
+export function consentDecision(state: ConsentState, kind: string): ConsentDecision {
+  const analytics = state.choice?.analytics === true
+  if (kind === 'consent') return 'full'
+  if (ANONYMOUS_KINDS.includes(kind)) return analytics ? 'full' : 'anonymous'
+  if (ANALYTICS_KINDS.includes(kind)) return analytics ? 'full' : 'drop'
+  if (kind === 'replay') return analytics && state.choice?.replay === true ? 'full' : 'drop'
+  if (kind === 'marketing') return state.choice?.marketing === true && !state.gpc ? 'full' : 'drop'
+  return 'drop'
+}
+
+// ---- Replay masks (OBSERVE.md section 5) ----
+
+/** An element in a replay path. */
+export interface ReplayElement {
+  tag: string
+  attrs: Record<string, string>
+}
+
+const asciiLower = (text: string): string => text.replace(/[A-Z]/g, c => c.toLowerCase())
+
+const SELECTOR =
+  /^([A-Za-z][A-Za-z0-9-]*)?((?:#[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+|\[[A-Za-z0-9_:.-]+(?:="[^"]*")?\])*)$/
+const PART = /#([A-Za-z0-9_-]+)|\.([A-Za-z0-9_-]+)|\[([A-Za-z0-9_:.-]+)(?:="([^"]*)")?\]/g
+
+/** Does an element match one compound selector of the subset (OBSERVE.md section 5.1)? */
+function matches(selector: string, element: ReplayElement): boolean {
+  const m = SELECTOR.exec(selector)
+  if (!m || selector === '') return false
+  const [, tag, parts = ''] = m
+  if (tag !== undefined && asciiLower(tag) !== asciiLower(element.tag)) return false
+  const { attrs } = element
+  return [...parts.matchAll(PART)].every(([, id, cls, attr, value]) => {
+    if (id !== undefined) return attrs.id === id
+    if (cls !== undefined) return (attrs.class ?? '').split(/[ \t\n\f\r]+/).includes(cls)
+    if (!Object.hasOwn(attrs, attr!)) return false
+    return value === undefined || attrs[attr!] === value
+  })
+}
+
+/** Must replay mask the text and value of the last element of `path`? */
+export function replayMasked(unmask: string[], path: ReplayElement[]): boolean {
+  const element = path.at(-1)
+  if (!element) return true
+  const { attrs } = element
+  if (asciiLower(element.tag) === 'input' && asciiLower(attrs.type ?? '') === 'password') {
+    return true
+  }
+  if ((attrs.autocomplete ?? '').startsWith('cc-')) return true
+  for (const e of [...path].reverse()) {
+    if (Object.hasOwn(e.attrs, 'data-benchdog-mask')) return true
+    if (Object.hasOwn(e.attrs, 'data-benchdog-unmask') || unmask.some(s => matches(s, e))) {
+      return false
+    }
+  }
+  return true
+}
+
+// ---- Issue fingerprints (OBSERVE.md section 6) ----
+
+/** One stack frame, innermost first. */
+export interface IssueFrame {
+  function?: string
+  module?: string
+  file?: string
+  line?: number
+  column?: number
+  inApp?: boolean
+}
+
+/** A structured error, after the SDK parsed its stack and the server applied source maps. */
+export interface IssueError {
+  type?: string
+  message?: string
+  frames?: IssueFrame[]
+}
+
+const normalFile = (file: string): string =>
+  file
+    .replace(/[?#].*$/s, '')
+    .replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/]*/, '')
+    .replace(/[.-][0-9a-f]{8,}(?=\.[^./]+$)/, '')
+
+const normalMessage = (message: string): string =>
+  message
+    .replace(
+      /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g,
+      '<uuid>',
+    )
+    .replace(/[0-9a-f]{8,}/g, '<hex>')
+    .replace(/[0-9]+/g, '<n>')
+
+/** The text that the fingerprint hashes (OBSERVE.md section 6). */
+export function fingerprintText(error: IssueError): string {
+  const all = error.frames ?? []
+  const inApp = all.filter(f => f.inApp === true)
+  const frames = (inApp.length > 0 ? inApp : all).slice(0, 5)
+  const lines = [error.type ?? 'Error']
+  if (frames.length === 0) lines.push(normalMessage(error.message ?? ''))
+  for (const f of frames) {
+    const where = f.module ?? (f.file === undefined ? '?' : normalFile(f.file))
+    lines.push(`${where}|${f.function ?? '?'}`)
+  }
+  return lines.join('\n')
+}
+
+/** The issue fingerprint: the lowercase hex SHA-256 of {@link fingerprintText}. */
+export async function fingerprint(error: IssueError): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(fingerprintText(error)),
+  )
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+}

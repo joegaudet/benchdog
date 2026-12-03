@@ -21,6 +21,7 @@ import type {
   Expression,
   Flag,
   FlagSet,
+  ObserveRules,
   FlagStore,
   Gate,
   GroupRegistry,
@@ -111,6 +112,11 @@ export interface AdminApiOptions {
   /** Each write publishes here. `GET /stream` listens here. */
   feed?: ChangeFeed
   groups?: GroupRegistry
+  /**
+   * The Observe rules for `GET /client` (OBSERVE.md section 7). shortcut: the host gives them in
+   * config, and no route writes them. Phase 20 or 21 stores them, with audit and a dashboard form.
+   */
+  observeRules?: ObserveRules
   /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
   audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
@@ -762,7 +768,12 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             ? { id: user.id }
             : undefined
         const set = await store.load(env)
-        return json(clientPayload(set, actor ? { actor } : {}, { groups: options.groups }))
+        return json(
+          clientPayload(set, actor ? { actor } : {}, {
+            groups: options.groups,
+            ...(options.observeRules ? { rules: options.observeRules } : {}),
+          }),
+        )
       },
     ],
     [
