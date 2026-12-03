@@ -397,6 +397,12 @@ importers:
         specifier: workspace:^
         version: link:../core
     devDependencies:
+      '@harnessed-ts/core':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
+      '@harnessed-ts/should':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
@@ -426,6 +432,9 @@ importers:
       '@benchdog-ts/client':
         specifier: workspace:^
         version: link:../client
+      '@benchdog-ts/core':
+        specifier: workspace:^
+        version: link:../core
       '@embroider/addon-shim':
         specifier: ^1.10.3
         version: 1.11.0
@@ -445,9 +454,9 @@ importers:
       '@babel/runtime':
         specifier: ^7.29.15
         version: 7.29.16
-      '@benchdog-ts/core':
-        specifier: workspace:^
-        version: link:../core
+      '@ember-joinery/ember':
+        specifier: ^1.0.1
+        version: 1.0.1(@babel/core@7.29.16(supports-color@7.2.0))(@glimmer/component@2.2.1)(@glint/template@1.11.1)(@switchyard-ts/graph@0.5.0(@switchyard-ts/core@0.5.0(@real-enums/core@2.3.0)))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.1))(ember-source@7.3.1(@glimmer/component@2.2.1)(supports-color@7.2.0))(supports-color@7.2.0)
       '@ember/library-tsconfig':
         specifier: ^3.0.0
         version: 3.0.0
@@ -646,6 +655,12 @@ importers:
         specifier: workspace:^
         version: link:../client
     devDependencies:
+      '@harnessed-ts/core':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
+      '@harnessed-ts/should':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
@@ -707,6 +722,12 @@ importers:
         specifier: workspace:^
         version: link:../client
     devDependencies:
+      '@harnessed-ts/core':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
+      '@harnessed-ts/should':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
@@ -720,6 +741,12 @@ importers:
         specifier: workspace:^
         version: link:../client
     devDependencies:
+      '@harnessed-ts/core':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
+      '@harnessed-ts/should':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
@@ -759,6 +786,9 @@ importers:
       '@benchdog-ts/ember':
         specifier: workspace:*
         version: link:../../packages/ember
+      '@ember-joinery/ember':
+        specifier: ^1.0.1
+        version: 1.0.1(@babel/core@7.29.16(supports-color@7.2.0))(@glimmer/component@2.2.1)(@glint/template@1.11.1)(@switchyard-ts/graph@0.5.0(@switchyard-ts/core@0.5.0(@real-enums/core@2.3.0)))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.1))(ember-source@7.3.1(@glimmer/component@2.2.1)(supports-color@7.2.0))(supports-color@7.2.0)
       '@ember/app-tsconfig':
         specifier: ^2.1.0
         version: 2.1.0

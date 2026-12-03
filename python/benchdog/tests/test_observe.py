@@ -89,3 +89,15 @@ def test_admin_api_serves_the_rules(rules: dict[str, Any] | None) -> None:
 @pytest.mark.parametrize("case", cases("track.json"))
 def test_event_record(case: dict[str, Any]) -> None:
     assert observe.event_record(case["event"]) == case["expect"]
+
+
+@pytest.mark.parametrize(
+    "case", [pytest.param(c, id=c["name"]) for c in vectors("consent-mode.json")["initial"]]
+)
+def test_initial_consent(case: dict[str, Any]) -> None:
+    assert observe.initial_consent(case["mode"], case["gpc"]) == case["expect"]
+
+
+@pytest.mark.parametrize("case", cases("consent-mode.json"))
+def test_consent_mode(case: dict[str, Any]) -> None:
+    assert observe.consent_mode(case["state"]) == case["expect"]

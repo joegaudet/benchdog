@@ -138,3 +138,57 @@ export const validateEventsUpload = (m: EventsUpload): Record<string, string[]> 
   if (!m.reason.trim()) errors.reason = ['Say why you change the events. It goes in the audit log.']
   return errors
 }
+
+/** The consent settings form (OBSERVE.md section 3.3). */
+export class ConsentSettings {
+  @tracked mode: 'opt-in' | 'opt-out' | null
+  @tracked version: string
+  @tracked policyUrl: string
+  @tracked reason = ''
+  constructor(rules: ObserveRules = {}) {
+    this.mode = rules.consent?.mode ?? 'opt-in'
+    this.version = rules.consent?.version ?? ''
+    this.policyUrl = rules.consent?.policyUrl ?? ''
+  }
+
+  /** The rules with these consent settings. The other rules stay as they are. */
+  apply(rules: ObserveRules): ObserveRules {
+    const policyUrl = this.policyUrl.trim()
+    return {
+      ...rules,
+      consent: {
+        mode: this.mode ?? 'opt-in',
+        version: this.version.trim(),
+        ...(policyUrl ? { policyUrl } : {}),
+      },
+    }
+  }
+}
+
+export const validateConsentSettings = (m: ConsentSettings): Record<string, string[]> => {
+  const errors: Record<string, string[]> = {}
+  if (!m.version.trim())
+    errors.version = ['Type a version, for example 2026-12. A new version asks each user again.']
+  const url = m.policyUrl.trim()
+  if (url && !/^https?:\/\/\S+$/.test(url))
+    errors.policyUrl = ['Type a full URL, for example https://shop.example/privacy.']
+  if (!m.reason.trim())
+    errors.reason = ['Say why you change the consent settings. It goes in the audit log.']
+  return errors
+}
+
+/** The form of a GDPR or CCPA request for one person. */
+export class SubjectRequest {
+  @tracked subject = ''
+  @tracked reason = ''
+}
+
+export const validateSubjectExport = (m: SubjectRequest): Record<string, string[]> =>
+  m.subject.trim() ? {} : { subject: ['Type an actor id or an anonymous id, for example user:42.'] }
+
+export const validateSubjectDelete = (m: SubjectRequest): Record<string, string[]> => ({
+  ...validateSubjectExport(m),
+  ...(m.reason.trim()
+    ? {}
+    : { reason: ['Say why you delete this data, for example the request number.'] }),
+})

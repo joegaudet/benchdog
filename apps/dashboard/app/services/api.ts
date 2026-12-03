@@ -14,6 +14,7 @@ import type {
   ObserveConfig,
   ObserveRules,
   RejectCount,
+  SubjectExport,
 } from '@benchdog-ts/core'
 import type { References } from '@benchdog-ts/admin-api'
 
@@ -326,6 +327,19 @@ export default class ApiService extends Service {
     return (
       await this.#call<ObserveConfig>('PUT', '/observe/rules', { environment: env, rules, reason })
     ).data
+  }
+  async exportSubject(env: string, subject: string) {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<SubjectExport>(
+        'GET',
+        `/observe/subjects/${encodeURIComponent(subject)}?${q}`,
+      )
+    ).data
+  }
+  async deleteSubject(env: string, subject: string, reason: string) {
+    const q = new URLSearchParams({ environment: env, reason })
+    await this.#call('DELETE', `/observe/subjects/${encodeURIComponent(subject)}?${q}`)
   }
   async putEventsSchema(env: string, events: EventsFile, reason: string) {
     return (

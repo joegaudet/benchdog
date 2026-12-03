@@ -2,7 +2,13 @@ import '@harnessed-ts/should/register'
 
 import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
-import type { EventCountQuery, LogQuery, ObserveStore, TimeRange } from '@benchdog-ts/core'
+import type {
+  EventCountQuery,
+  LogQuery,
+  ObserveStore,
+  PrivacyStore,
+  TimeRange,
+} from '@benchdog-ts/core'
 import { beforeAll, describe, it } from 'vitest'
 
 import type { OtlpLogsRequest, OtlpTracesRequest } from '../src/index.js'
@@ -10,22 +16,54 @@ import { contractData } from './fixture.js'
 
 /** A store and a way to put OTLP data in it: the memory store, or the Collector and ClickHouse. */
 export interface ContractTarget {
-  store: ObserveStore
+  store: ObserveStore & PrivacyStore
   ingest(data: { logs: OtlpLogsRequest; traces: OtlpTracesRequest }): Promise<void>
 }
 
 /** An {@link ObserveStore} as a harness. The results are plain data for `should`. */
 export class ObserveStoreHarness extends ComponentHarness {
   /** `run` is the prefix of the environment names of one contract run. */
-  static create(store: ObserveStore, run = ''): ObserveStoreHarness {
+  static create(store: ObserveStore & PrivacyStore, run = ''): ObserveStoreHarness {
     const harness = new ObserveStoreHarness({ driver: 'none' })
     harness.store = store
     harness.prefix = run ? `${run}-` : ''
     return harness
   }
 
-  store!: ObserveStore
+  store!: ObserveStore & PrivacyStore
   prefix = ''
+
+  /** Records a consent choice and an alias for the actor. */
+  async recordFor(environment: string, actor: string, anonymousId: string): Promise<void> {
+    const env = this.prefix + environment
+    const at = new Date().toISOString()
+    await this.store.recordConsent({
+      environment: env,
+      at,
+      subject: actor,
+      actor,
+      anonymousId: null,
+      choice: { analytics: true },
+      gpc: false,
+      version: 'v1',
+    })
+    await this.store.alias({ environment: env, at, anonymousId, actor })
+  }
+
+  /** The export of a person: the ids, the event names in time order, and the counts. */
+  async exportOf(environment: string, subject: string) {
+    const found = await this.store.exportSubject(this.prefix + environment, subject)
+    return {
+      ids: found.ids,
+      events: found.events.map(e => e.eventName),
+      consent: found.consent.map(c => `${c.subject} ${c.version} ${JSON.stringify(c.choice)}`),
+      aliases: found.aliases.map(a => `${a.anonymousId} ${a.actor}`),
+    }
+  }
+
+  async deleteSubject(environment: string, subject: string): Promise<void> {
+    await this.store.deleteSubject(this.prefix + environment, subject)
+  }
 
   /** Each count as `<bucket> <name> <count>`. */
   async eventCounts(environment: string, query: EventCountQuery): Promise<string[]> {
@@ -192,6 +230,36 @@ export function observeStoreContract(
       await store
         .logs('production', { ...range, limit: 1 })
         .should.eql(['WARN Slow payment provider'])
+    })
+
+    // These change the data, so they come last.
+    it('exports the events, the consent choices and the aliases of a person', async () => {
+      await store.recordFor('production', 'user:1', 'anon-1')
+      await store.exportOf('production', 'user:1').should.eql({
+        ids: ['anon-1', 'user:1'],
+        events: ['checkout.completed', 'cart.viewed'],
+        consent: ['user:1 v1 {"analytics":true}'],
+        aliases: ['anon-1 user:1'],
+      })
+      await store.exportOf('development', 'user:1').should.eql({
+        ids: ['user:1'],
+        events: [],
+        consent: [],
+        aliases: [],
+      })
+    })
+
+    it('deletes all that it keeps about a person', async () => {
+      await store.deleteSubject('production', 'user:1')
+      await store.exportOf('production', 'user:1').should.eql({
+        ids: ['user:1'],
+        events: [],
+        consent: [],
+        aliases: [],
+      })
+      await store
+        .eventCounts('production', { ...range, interval: 'day' })
+        .should.eql([`${at(0)} checkout.completed 2`])
     })
   })
 }

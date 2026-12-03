@@ -652,7 +652,7 @@ paths:
                         seq: { type: integer, minimum: 1 }
                         at: { type: string, format: date-time }
                         environment: { type: string }
-                        action: { enum: [observe.rules, observe.events] }
+                        action: { enum: [observe.rules, observe.events, observe.subject.delete] }
                         actor:
                           type: object
                           required: [id]
@@ -718,6 +718,107 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/consent:
+    post:
+      tags: [observe]
+      operationId: recordConsent
+      summary: Record a consent choice (the consent log)
+      description: |
+        No sign-in is needed: the browser SDK calls it. The subject is the actor of the request
+        (as for `GET /client`), else `anonymousId`, else empty (the cookieless mode).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice, gpc, version]
+              properties:
+                environment: { type: string }
+                anonymousId: { type: string }
+                choice:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      additionalProperties: false
+                      properties:
+                        analytics: { type: boolean }
+                        replay: { type: boolean }
+                        marketing: { type: boolean }
+                gpc: { type: boolean }
+                version: { type: string, minLength: 1 }
+      responses:
+        '204': { description: Recorded }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/identify:
+    post:
+      tags: [observe]
+      operationId: identify
+      summary: Link an anonymous id to the actor of the request (an alias)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [anonymousId]
+              properties:
+                environment: { type: string }
+                anonymousId: { type: string, minLength: 1 }
+      responses:
+        '204': { description: Linked }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/subjects/{subject}:
+    parameters:
+      - name: subject
+        in: path
+        required: true
+        description: An actor id or an anonymous id
+        schema: { type: string }
+      - $ref: '#/components/parameters/environmentQuery'
+    get:
+      tags: [observe]
+      operationId: exportSubject
+      summary: All that Observe keeps about one person (GDPR and CCPA access)
+      description: Needs the `admin` role. The ids are the subject and the ids that an alias links.
+      responses:
+        '200':
+          description: The export
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, ids, consent, aliases, events]
+                properties:
+                  subject: { type: string }
+                  ids: { type: array, items: { type: string } }
+                  consent: { type: array, items: { type: object } }
+                  aliases: { type: array, items: { type: object } }
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/LogRecord' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [observe]
+      operationId: deleteSubject
+      summary: Delete all that Observe keeps about one person (GDPR and CCPA erasure)
+      description: |
+        Needs the `admin` role. It deletes the events, logs, spans, aliases and consent entries of
+        the subject and the ids that an alias links. The Observe audit log gets an entry
+        `observe.subject.delete`.
+      parameters:
+        - $ref: '#/components/parameters/reason'
+      responses:
+        '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }

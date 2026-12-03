@@ -13,6 +13,8 @@ export interface ObserveRules {
   salt?: string
   redact?: RedactRule[]
   unmask?: string[]
+  /** The consent mode and version (OBSERVE.md section 3.3). */
+  consent?: { mode: 'opt-in' | 'opt-out'; version: string; policyUrl?: string }
 }
 
 /** The text that `mask` puts in place of a value or a match. */

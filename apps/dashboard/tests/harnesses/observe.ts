@@ -119,6 +119,16 @@ export class DashboardPageHarness extends ComponentHarness {
     await this.elementBy(label(fieldLabel)).fill(value)
   }
 
+  async select(fieldLabel: string, value: string): Promise<void> {
+    await this.elementBy(label(fieldLabel)).selectOption(value)
+  }
+
+  /** The text of an element with a `data-test-<id>` attribute, or `''`. */
+  async textOf(id: string): Promise<string> {
+    const element = this.elementBy(testId(id))
+    return (await element.count()) ? (await element.text()).trim() : ''
+  }
+
   async submit(name: string): Promise<void> {
     await this.elementBy(role('button', { name })).click()
   }

@@ -27,6 +27,10 @@ class StoredHarness extends ComponentHarness {
     )
   }
 
+  async rules() {
+    return (await this.backend.observeConfig.load('development')).rules
+  }
+
   /** `64 hex` when the stored salt is one that the server made. */
   async saltShape(): Promise<string> {
     const { salt = '' } = (await this.backend.observeConfig.load('development')).rules
@@ -162,5 +166,73 @@ module('Acceptance | Observe', function (hooks) {
 
     await rules.remove(2)
     await rules.rules().should.eql(['orders pattern ^ORD.[0-9]+ mask'])
+  })
+
+  test('saves the consent settings, and keeps the other rules', async function () {
+    await backend().observeConfig.write(
+      'development',
+      { kind: 'rules', rules: { unmask: ['#total'] } },
+      { actor: { id: 'seed' }, source: 'code', reason: 'seed' },
+    )
+    await visit('/settings/consent')
+    await page().select('Mode', 'opt-out')
+    await page().fill('Privacy policy URL', 'not a url')
+    await page().submit('Save the consent settings')
+    await page()
+      .fieldErrors()
+      .should.eql([
+        'Type a version, for example 2026-12. A new version asks each user again.',
+        'Type a full URL, for example https://shop.example/privacy.',
+        'Say why you change the consent settings. It goes in the audit log.',
+      ])
+    await page().fill('Version', '2026-12')
+    await page().fill('Privacy policy URL', 'https://shop.example/privacy')
+    await page().fill('Reason', 'CCPA for the US site')
+    await page().submit('Save the consent settings')
+    await page().requestError().should.equal('')
+    await page().hasText('saved').should.be.true()
+    await StoredHarness.of(backend())
+      .rules()
+      .should.eql({
+        unmask: ['#total'],
+        consent: { mode: 'opt-out', version: '2026-12', policyUrl: 'https://shop.example/privacy' },
+      })
+  })
+
+  test('exports and deletes the data of one person', async function () {
+    backend().observe.ingestLogs({
+      resourceLogs: [
+        {
+          resource,
+          scopeLogs: [
+            {
+              logRecords: [
+                {
+                  timeUnixNano: now(),
+                  eventName: 'signup.completed',
+                  attributes: [{ key: 'user.id', value: { stringValue: 'user:7' } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    await visit('/settings/subjects')
+    await page().fill('Person to export', 'user:7')
+    await page().submit('Export')
+    await page()
+      .textOf('export-summary')
+      .should.equal('user:7: 1 events, 0 consent choices, 0 aliases')
+
+    await page().fill('Person to delete', 'user:7')
+    await page().submit('Delete the data')
+    await page()
+      .fieldErrors()
+      .should.eql(['Say why you delete this data, for example the request number.'])
+    await page().fill('Reason', 'Request 12')
+    await page().submit('Delete the data')
+    await page().textOf('deleted').should.equal('The data of user:7 is deleted.')
+    await StoredHarness.of(backend()).audit().should.eql(['observe.subject.delete Request 12'])
   })
 })

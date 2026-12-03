@@ -1,5 +1,5 @@
-import { eventRecord, otlpAttributes, validateEvent } from './observe.js'
-import type { EventRecord, EventsFile } from './observe.js'
+import { consentDecision, eventRecord, otlpAttributes, validateEvent } from './observe.js'
+import type { ConsentState, EventRecord, EventsFile } from './observe.js'
 import { redact } from './redact.js'
 import type { ObserveRules } from './redact.js'
 
@@ -19,14 +19,19 @@ export interface TrackerOptions {
   /** The Observe rules: the tracker redacts the properties. */
   rules?: ObserveRules
   identity?: () => EventIdentity
+  /** The consent state. Without analytics consent, the tracker drops each event. */
+  consent?: () => ConsentState
   /** Milliseconds since the epoch. Default `Date.now`. */
   clock?: () => number
 }
 
 /** The result of {@link createTracker}. */
 export interface Tracker {
-  /** Checks, redacts and sends one event. */
-  track(name: string, properties?: Record<string, unknown>): Promise<'sent' | 'rejected'>
+  /** Checks, redacts and sends one event. `dropped`: no consent (OBSERVE.md section 3). */
+  track(
+    name: string,
+    properties?: Record<string, unknown>,
+  ): Promise<'sent' | 'rejected' | 'dropped'>
   /** The count of rejected events, by `<name> <code> <path>` of the first error. */
   rejects(): Record<string, number>
 }
@@ -41,6 +46,8 @@ export function createTracker(options: TrackerOptions): Tracker {
   const counts: Record<string, number> = {}
   return {
     async track(name, properties = {}) {
+      if (options.consent && consentDecision(options.consent(), 'event') === 'drop')
+        return 'dropped'
       if (options.schema) {
         const result = validateEvent(options.schema, name, properties)
         if (!result.valid) {

@@ -113,7 +113,7 @@ export type BenchdogEventName = keyof BenchdogEvents
 export type TrackEvent = <N extends BenchdogEventName>(
   name: N,
   properties: BenchdogEvents[N],
-) => Promise<'sent' | 'rejected'>
+) => Promise<'sent' | 'rejected' | 'dropped'>
 `
 }
 

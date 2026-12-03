@@ -14,14 +14,17 @@ export interface ObserveConfig {
 
 /** One change to the Observe config. */
 export type ObserveConfigChange =
-  { kind: 'rules'; rules: ObserveRules } | { kind: 'events'; events: EventsFile }
+  | { kind: 'rules'; rules: ObserveRules }
+  | { kind: 'events'; events: EventsFile }
+  /** Not a change of the config: the audit entry of a GDPR or CCPA delete. */
+  | { kind: 'subjectDeleted'; subject: string }
 
 /** One audit entry of the Observe config. */
 export interface ObserveAuditEntry {
   seq: number
   at: string
   environment: string
-  action: 'observe.rules' | 'observe.events'
+  action: 'observe.rules' | 'observe.events' | 'observe.subject.delete'
   actor: { id: string; name?: string }
   source: AuditSource
   reason?: string
@@ -56,13 +59,24 @@ export function observeAuditEntry(
   seq: number,
   now = Date.now(),
 ): ObserveAuditEntry {
-  const before = change.kind === 'rules' ? config.rules : config.events
-  const after = change.kind === 'rules' ? change.rules : change.events
+  const before =
+    change.kind === 'rules' ? config.rules : change.kind === 'events' ? config.events : null
+  const after =
+    change.kind === 'rules'
+      ? change.rules
+      : change.kind === 'events'
+        ? change.events
+        : { subject: change.subject }
   return {
     seq,
     at: new Date(now).toISOString(),
     environment,
-    action: change.kind === 'rules' ? 'observe.rules' : 'observe.events',
+    action:
+      change.kind === 'rules'
+        ? 'observe.rules'
+        : change.kind === 'events'
+          ? 'observe.events'
+          : 'observe.subject.delete',
     actor: { ...audit.actor },
     source: audit.source,
     ...(audit.reason === undefined ? {} : { reason: audit.reason }),
@@ -76,9 +90,9 @@ export function applyObserveChange(
   config: ObserveConfig,
   change: ObserveConfigChange,
 ): ObserveConfig {
-  return change.kind === 'rules'
-    ? { ...config, rules: change.rules }
-    : { ...config, events: change.events }
+  if (change.kind === 'rules') return { ...config, rules: change.rules }
+  if (change.kind === 'events') return { ...config, events: change.events }
+  return config
 }
 
 /** An {@link ObserveConfigStore} in memory, for tests, demos and one-process apps. */

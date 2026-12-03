@@ -1,5 +1,9 @@
 import type { BooleanKey, ClientPayload, FlagDeclarations, Json, ValueOf } from '@benchdog-ts/core'
 
+export { createConsent } from './consent.js'
+export type { Consent, ConsentOptions, ConsentStorage } from './consent.js'
+export type { ConsentDecision, ConsentState, EventIdentity } from '@benchdog-ts/core'
+
 export type {
   BooleanKey,
   ClientPayload,
