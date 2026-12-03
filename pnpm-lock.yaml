@@ -352,6 +352,22 @@ importers:
         specifier: workspace:*
         version: link:../authz-tests
 
+  packages/authz-cerbos:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@cerbos/core':
+        specifier: ^0.33.3
+        version: 0.33.3(@bufbuild/protobuf@2.17.0)
+      '@cerbos/http':
+        specifier: ^0.30.3
+        version: 0.30.3(@bufbuild/protobuf@2.17.0)(@cerbos/api@0.11.3)
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
   packages/authz-opa:
     dependencies:
       '@benchdog-ts/authz':
@@ -1370,6 +1386,9 @@ packages:
     resolution: {integrity: sha512-TWjoxMCb5z1j19ZAVlGIkRkoq22F9F1+s+sTcJcw3GN+sEj/ZhWD+PPyol0feaRGZyajOA22FTCv95Ow26i6iA==}
     hasBin: true
 
+  '@bufbuild/protobuf@2.17.0':
+    resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
+
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
 
@@ -1378,6 +1397,23 @@ packages:
 
   '@casbin/expression-eval@5.3.0':
     resolution: {integrity: sha512-mMTHMYXcnBBv/zMvxMpcdVyt2bfw8Y0GnmRLbkFQ1CVJZb4XZp7xWjRh7ymOLuJdsu58rci9gmOOv/99DtJvPA==}
+
+  '@cerbos/api@0.11.3':
+    resolution: {integrity: sha512-89a9/lqfwxxayBZ/AQtPHNhFiBIXs8ea7R2j3TdJK2Ww3EesgJuxokWyUGM3EqVfc5tbLW71GgGU3VbC4tfjIA==}
+    engines: {node: '>= 22'}
+
+  '@cerbos/core@0.33.3':
+    resolution: {integrity: sha512-5KcU53TbjY/XKf4aP/l8XJpcvUFUseCsQAJrHKkWoa+SPkhGGnOMD+NDdYYibMTRWUkbayO/wAZ/jMd19XQFXA==}
+    engines: {node: '>= 22'}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.17.0
+
+  '@cerbos/http@0.30.3':
+    resolution: {integrity: sha512-cJfM2Ln5re7hMvPTzlH1HggJkL+I/UC4ljaAsSGGf1Ft9oPrTnRvCW6IwJDLhlPwFjd914gAdxhLUDNn4xJ5ow==}
+    engines: {node: '>= 22'}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.17.0
+      '@cerbos/api': ^0.11.3
 
   '@changesets/apply-release-plan@8.2.0':
     resolution: {integrity: sha512-ZtItaDXkswepcTn4U8smOs66iRvsIzqhTLAe3YmMA7rgmqr2DYsIFk83PZP8mbjGRtDQS8FQLskYwle17VLA7A==}
@@ -9277,6 +9313,8 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
+  '@bufbuild/protobuf@2.17.0': {}
+
   '@cacheable/memory@2.2.0':
     dependencies:
       '@cacheable/utils': 2.5.0
@@ -9292,6 +9330,22 @@ snapshots:
   '@casbin/expression-eval@5.3.0':
     dependencies:
       jsep: 0.3.5
+
+  '@cerbos/api@0.11.3':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+
+  '@cerbos/core@0.33.3(@bufbuild/protobuf@2.17.0)':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@cerbos/api': 0.11.3
+      uuid: 14.0.3
+
+  '@cerbos/http@0.30.3(@bufbuild/protobuf@2.17.0)(@cerbos/api@0.11.3)':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@cerbos/api': 0.11.3
+      '@cerbos/core': 0.33.3(@bufbuild/protobuf@2.17.0)
 
   '@changesets/apply-release-plan@8.2.0':
     dependencies:
