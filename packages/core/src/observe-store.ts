@@ -192,6 +192,15 @@ export interface ReplayChunk {
   events: string
 }
 
+/** A metric of an alert condition, over a time range. */
+export type AlertMetric =
+  /** The number of error records (the records of the issues). */
+  | { kind: 'errors' }
+  /** The p95 duration of the spans, in milliseconds. With `span`, only the spans of that name. */
+  | { kind: 'latency'; span?: string }
+  /** The p75 of a web vital of the RUM (`web_vital.value`). */
+  | { kind: 'vital'; name: 'LCP' | 'CLS' | 'INP' }
+
 /** The data that the query routes read. */
 export interface ObserveStore {
   /** Event counts for each name and bucket, sorted by bucket and then by name. */
@@ -219,6 +228,12 @@ export interface ObserveStore {
   replays(environment: string, range: TimeRange): Promise<ReplaySummary[]>
   /** The chunks of one replay, in `seq` order. An unknown replay gives `[]`. */
   replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]>
+  /**
+   * The value of an alert metric in the range, or `null` when there is no data (a quantile of
+   * no values). A quantile is the nearest rank: the value at place `ceil(q * n)` (from 1) of the
+   * sorted values.
+   */
+  alertMetric(environment: string, range: TimeRange, metric: AlertMetric): Promise<number | null>
 }
 
 /** A source map of one file of a release. */

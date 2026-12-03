@@ -1,6 +1,9 @@
 import { tracked } from '@glimmer/tracking'
 import { DETECTORS, checkPattern, isUnmaskSelector } from '@benchdog-ts/core'
 import type {
+  AlertChannel,
+  AlertCondition,
+  AlertRule,
   Detector,
   EventsFile,
   Experiment,
@@ -394,3 +397,132 @@ export class LogSearch {
 
 export const validateLogSearch = (m: LogSearch): Record<string, string[]> =>
   m.q.length > 200 ? { q: ['Use 200 characters or fewer.'] } : {}
+
+/** The kind of a condition row. */
+export type ConditionKind = AlertCondition['kind']
+export type VitalName = 'LCP' | 'CLS' | 'INP'
+
+/** One condition of an alert rule, as a row of the form holds it. Numbers are text. */
+export class ConditionRow {
+  @tracked kind: ConditionKind
+  @tracked threshold: string
+  @tracked span: string
+  @tracked vital: VitalName
+  constructor(
+    kind: ConditionKind = 'issue.new',
+    threshold = '',
+    span = '',
+    vital: VitalName = 'LCP',
+  ) {
+    this.kind = kind
+    this.threshold = threshold
+    this.span = span
+    this.vital = vital
+  }
+
+  toCondition(): AlertCondition {
+    const n = Number(this.threshold)
+    if (this.kind === 'errors') return { kind: 'errors', threshold: n }
+    if (this.kind === 'latency')
+      return {
+        kind: 'latency',
+        thresholdMs: n,
+        ...(this.span.trim() ? { span: this.span.trim() } : {}),
+      }
+    if (this.kind === 'vital') return { kind: 'vital', name: this.vital, threshold: n }
+    return { kind: this.kind }
+  }
+}
+
+/** The problems of the condition rows, in words that say what to do. */
+export function conditionProblems(rows: ConditionRow[]): string[] {
+  if (rows.length === 0) return ['Add a condition.']
+  const found = new Set<string>()
+  rows.forEach((row, i) => {
+    const needs = row.kind === 'errors' || row.kind === 'latency' || row.kind === 'vital'
+    if (needs && !(row.threshold.trim() !== '' && Number(row.threshold) >= 0))
+      found.add(`Condition ${i + 1}: type a threshold of 0 or more.`)
+  })
+  return [...found]
+}
+
+/** The alert rule form. */
+export class AlertRuleDraft {
+  @tracked id = ''
+  @tracked name = ''
+  @tracked conditions: ConditionRow[] = [new ConditionRow()]
+  @tracked windowMinutes = '15'
+  /** The channel ids, separated by commas. */
+  @tracked channels = ''
+  @tracked enabled = true
+  @tracked reason = ''
+
+  toRule(): AlertRule {
+    return {
+      id: this.id.trim(),
+      name: this.name.trim(),
+      conditions: this.conditions.map(c => c.toCondition()),
+      windowMinutes: Number(this.windowMinutes),
+      channels: list(this.channels),
+      enabled: this.enabled,
+    }
+  }
+}
+
+export const validateAlertRule = (m: AlertRuleDraft): Record<string, string[]> => {
+  const errors: Record<string, string[]> = {}
+  if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(m.id))
+    errors.id = ['Use lowercase letters, digits, _ and - (for example checkout-errors).']
+  if (!m.name.trim()) errors.name = ['Type a name that the alert shows.']
+  const rows = conditionProblems(m.conditions)
+  if (rows.length) errors.conditions = rows
+  const window = Number(m.windowMinutes)
+  if (!Number.isInteger(window) || window < 1 || window > 1440)
+    errors.windowMinutes = ['Use a window of 1 to 1440 minutes.']
+  if (list(m.channels).length === 0) errors.channels = ['Type the id of one channel or more.']
+  if (!m.reason.trim()) errors.reason = ['Say why you add this alert. It goes in the audit log.']
+  return errors
+}
+
+/** The alert channel form. */
+export class AlertChannelDraft {
+  @tracked id = ''
+  @tracked name = ''
+  /** `null` when the user clears the select. */
+  @tracked kind: AlertChannel['kind'] | null = 'webhook'
+  @tracked target = ''
+  @tracked reason = ''
+
+  toChannel(): Omit<AlertChannel, 'id' | 'secret'> {
+    return { name: this.name.trim(), kind: this.kind ?? 'webhook', target: this.target.trim() }
+  }
+}
+
+const isUrl = (text: string) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(text).protocol)
+  } catch {
+    return false
+  }
+}
+
+/** The problems of the channel fields that a test send also needs. */
+export const validateChannelTarget = (m: AlertChannelDraft): Record<string, string[]> => {
+  const errors: Record<string, string[]> = {}
+  if (!m.name.trim()) errors.name = ['Type a name for the channel.']
+  if (!m.kind) errors.kind = ['Choose a kind.']
+  const target = m.target.trim()
+  if (m.kind === 'email' ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target) : !isUrl(target))
+    errors.target = [
+      m.kind === 'email' ? 'Type an email address.' : 'Type the URL of the webhook (https://...).',
+    ]
+  return errors
+}
+
+export const validateAlertChannel = (m: AlertChannelDraft): Record<string, string[]> => {
+  const errors = validateChannelTarget(m)
+  if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(m.id))
+    errors.id = ['Use lowercase letters, digits, _ and - (for example ops).']
+  if (!m.reason.trim()) errors.reason = ['Say why you add this channel. It goes in the audit log.']
+  return errors
+}

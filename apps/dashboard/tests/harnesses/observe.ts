@@ -166,6 +166,10 @@ export class DashboardPageHarness extends ComponentHarness {
     return this.childHarness(TraceWaterfallHarness)
   }
 
+  conditions(): AlertConditionsHarness {
+    return this.childHarness(AlertConditionsHarness)
+  }
+
   player(): ReplayPlayerHarness {
     return this.childHarness(ReplayPlayerHarness)
   }
@@ -399,3 +403,50 @@ export class ReplayPageHarness extends ComponentHarness {
   }
 }
 host(frame(testId('replay-frame')))(ReplayPageHarness)
+
+/** One condition as the rows give it. */
+export interface ConditionRowValues {
+  kind?: string
+  threshold?: string
+  span?: string
+  vital?: string
+}
+
+/** `<AlertConditionsControl>`: a group named "Conditions", with one list item for each. */
+export class AlertConditionsHarness extends ComponentHarness {
+  /** Each condition as `<kind> <vital or span> <threshold>`, with `-` for a field it has not. */
+  async conditions(): Promise<string[]> {
+    const count = await this.elementBy(role('listitem')).count()
+    const rows: string[] = []
+    for (let n = 1; n <= count; n++) {
+      const field = async (name: string) => {
+        const input = this.elementBy(label(`${name} of condition ${n}`))
+        return (await input.count()) ? (await input.inputValue()) || '-' : '-'
+      }
+      const kind = await field('Kind')
+      const detail = kind === 'vital' ? await field('Vital') : await field('Span')
+      rows.push(`${kind} ${detail} ${await field('Threshold')}`)
+    }
+    return rows
+  }
+
+  async add(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Add a condition' })).click()
+  }
+
+  async set(n: number, values: ConditionRowValues): Promise<void> {
+    if (values.kind !== undefined)
+      await this.elementBy(label(`Kind of condition ${n}`)).selectOption(values.kind)
+    if (values.vital !== undefined)
+      await this.elementBy(label(`Vital of condition ${n}`)).selectOption(values.vital)
+    if (values.span !== undefined)
+      await this.elementBy(label(`Span of condition ${n}`)).fill(values.span)
+    if (values.threshold !== undefined)
+      await this.elementBy(label(`Threshold of condition ${n}`)).fill(values.threshold)
+  }
+
+  async remove(n: number): Promise<void> {
+    await this.elementBy(role('button', { name: `Remove condition ${n}` })).click()
+  }
+}
+host(role('group', { name: 'Conditions' }))(AlertConditionsHarness)

@@ -573,6 +573,32 @@ options)` gives `null`, and loads nothing, with no replay consent or out of the 
 - New and regressed issues, metric thresholds (error rate, p95, vitals), experiment guardrails.
 - Channels: Slack, email, webhook. A test send in the channel form.
 
+Done in `feature/joe/observe-30-alerts` (2026-12-03):
+
+- The Observe config has `alerts`: rules, channels and `active` (the signals of each rule that
+  fire now). Change kinds `alertRule`, `alertChannel` and `alertState`, with the audit actions
+  `observe.alert.rule`, `observe.alert.channel` and `observe.alert.fired`. The audit log and the
+  viewers see a channel with no secret and a masked target (`maskTarget`).
+- A rule has conditions (`issue.new`, `issue.regressed`, `errors`, `latency` (p95), `vital`
+  (p75 of LCP, CLS or INP), `guardrail`), a window in minutes, channels and `enabled`. Each
+  condition gives signals (`issue.new:<fingerprint>`, `errors`, `vital:LCP`, ...).
+- `POST /observe/alerts/check` (the cron secret, as the experiment check) works out the signals
+  of each rule, and `alertTransition` gives the new ones. Each new signal goes once to each
+  channel of the rule; a signal that stops firing can fire again later. The state change is a
+  write by `benchdog:alerts` (source `worker`), so the audit log is the alert history.
+- The Observe stores have `alertMetric` (errors; the p95 span duration; the p75 of a web vital),
+  with the nearest-rank quantile in memory and in ClickHouse.
+- Channels: Slack (`{ text }`), webhook (JSON, signed with `x-benchdog-signature`, the key
+  made by the server; `signWebhook` in the core), and email through the `sendEmail` option of
+  the admin API (without it, an email channel is refused). `POST /observe/alerts/test` sends a
+  test alert to the values of the channel form before a save; a failed send is `422 INVALID`
+  with the reason, because the error codes of the API are fixed.
+- Dashboard: the alerts page (rules and channels), the rule form with condition rows
+  (`AlertConditionsControl`, with a Jig story) and the channel form with "Send a test".
+- shortcut: no delete of a rule or a channel; a rule can be off. Upgrade when users ask.
+- shortcut: the check runs from cron, so an alert waits for the next run. Upgrade with a timer
+  in the server process if a host has no cron.
+
 ### Phase 31: Site and guide
 
 - The site section "Observe" and the guide pages for each phase that do not exist yet.

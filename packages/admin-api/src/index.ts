@@ -5,8 +5,10 @@ import {
   applyDueSchedules,
   auditCsv,
   clientPayload,
+  alertTransition,
   evaluate,
   issueState,
+  publicChannel,
   staleFlags,
   verifyAuditChain,
 } from '@benchdog-ts/core'
@@ -33,13 +35,18 @@ import type {
   PrivacyStore,
   EventsFile,
   Experiment,
+  AlertChannel,
+  AlertRule,
   IssueState,
   IssueStatus,
   LogRecord,
+  ObserveConfig,
   Metric,
   SourceMapStore,
 } from '@benchdog-ts/core'
 
+import { channelProblem, deliver, ruleProblem } from './alerts.js'
+import type { AlertEmail, AlertLine } from './alerts.js'
 import { applySourceMaps, checkSourceMap } from './sourcemaps.js'
 import {
   validateEventsFile,
@@ -173,6 +180,10 @@ export interface AdminApiOptions {
    * cron route is off.
    */
   cronSecret?: string
+  /** Sends the email of an alert channel. Without it, an email channel is refused. */
+  sendEmail?: (email: AlertEmail) => Promise<void>
+  /** The fetch that sends Slack and webhook alerts. Default `globalThis.fetch`. */
+  alertFetch?: (url: string, init: RequestInit) => Promise<Response>
   /** Where flag usage is kept, for `GET /usage` and the stale-flag report. */
   usage?: UsageStore
   /** A flag is stale after this many days. Default 30. */
@@ -415,6 +426,24 @@ function readChoice(
 /** The actor of the writes that a guardrail makes (as `SCHEDULER_ACTOR` for schedules). */
 export const EXPERIMENTS_ACTOR = 'benchdog:experiments'
 
+/** The system actor of the alert check (`POST /observe/alerts/check`). */
+export const ALERTS_ACTOR = 'benchdog:alerts'
+
+/** The Observe config for a viewer: each alert channel with no secret and a masked target. */
+const viewerConfig = (config: ObserveConfig): ObserveConfig => ({
+  ...config,
+  alerts: {
+    ...config.alerts,
+    channels: config.alerts.channels.map(c => publicChannel(c)!),
+  },
+})
+
+/** 32 random bytes as hex: the key of a webhook channel. */
+const newWebhookSecret = (): string =>
+  Array.from(globalThis.crypto.getRandomValues(new Uint8Array(32)), b =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 
 function readMetric(value: unknown, name: string): Metric {
@@ -572,6 +601,86 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
   const issueStatuses = async (env: string): Promise<Map<string, IssueStatus>> => {
     const issues = options.observeConfig ? (await options.observeConfig.load(env)).issues : []
     return new Map(issues.map(i => [i.fingerprint, i]))
+  }
+
+  const delivery = {
+    fetch: options.alertFetch ?? ((url: string, init: RequestInit) => globalThis.fetch(url, init)),
+    ...(options.sendEmail ? { sendEmail: options.sendEmail } : {}),
+  }
+
+  /** The signals of a rule at `to`, each with the line of its alert. */
+  const alertLines = async (
+    observe: ObserveStore,
+    env: string,
+    config: ObserveConfig,
+    rule: AlertRule,
+    to: Date,
+  ): Promise<AlertLine[]> => {
+    const from = new Date(+to - rule.windowMinutes * 60_000).toISOString()
+    const range = { from, to: to.toISOString() }
+    const window = `${rule.windowMinutes} min`
+    const lines: AlertLine[] = []
+    const issues = async () => {
+      const groups = await observe.issues(env, {
+        from: new Date(+to - ISSUE_DAYS * 86_400_000).toISOString(),
+        to: to.toISOString(),
+      })
+      const statuses = new Map(config.issues.map(i => [i.fingerprint, i]))
+      return groups.map(g => ({ group: g, state: issueState(g, statuses.get(g.fingerprint)) }))
+    }
+    for (const c of rule.conditions) {
+      if (c.kind === 'issue.new') {
+        for (const { group: g } of await issues()) {
+          if (Date.parse(g.firstSeen) < Date.parse(from)) continue
+          lines.push({
+            signal: `issue.new:${g.fingerprint}`,
+            message: `New issue: ${g.type}: ${g.message}`,
+          })
+        }
+      } else if (c.kind === 'issue.regressed') {
+        for (const { group: g, state } of await issues()) {
+          if (state !== 'regressed') continue
+          lines.push({
+            signal: `issue.regressed:${g.fingerprint}`,
+            message: `The issue regressed: ${g.type}: ${g.message}`,
+          })
+        }
+      } else if (c.kind === 'errors') {
+        const n = (await observe.alertMetric(env, range, { kind: 'errors' })) ?? 0
+        if (n > c.threshold) {
+          lines.push({
+            signal: 'errors',
+            message: `${n} errors in ${window} (more than ${c.threshold})`,
+          })
+        }
+      } else if (c.kind === 'latency') {
+        const metric = { kind: 'latency' as const, ...(c.span ? { span: c.span } : {}) }
+        const p95 = await observe.alertMetric(env, range, metric)
+        if (p95 !== null && p95 > c.thresholdMs) {
+          lines.push({
+            signal: c.span ? `latency:${c.span}` : 'latency',
+            message: `p95 ${c.span ? `of ${c.span} ` : ''}is ${p95} ms in ${window} (above ${c.thresholdMs} ms)`,
+          })
+        }
+      } else if (c.kind === 'vital') {
+        const p75 = await observe.alertMetric(env, range, { kind: 'vital', name: c.name })
+        if (p75 !== null && p75 > c.threshold) {
+          lines.push({
+            signal: `vital:${c.name}`,
+            message: `p75 ${c.name} is ${p75} in ${window} (above ${c.threshold})`,
+          })
+        }
+      } else {
+        for (const e of config.experiments) {
+          if (e.status !== 'stopped' || !e.stoppedReason?.startsWith('The guardrail')) continue
+          lines.push({
+            signal: `guardrail:${e.key}`,
+            message: `The experiment ${e.key} stopped: ${e.stoppedReason}`,
+          })
+        }
+      }
+    }
+    return lines
   }
 
   const privacyStore = (): PrivacyStore => {
@@ -1490,6 +1599,159 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     ],
     [
       'GET',
+      /^\/observe\/alerts$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config, user } = await observeConfig(request, env, 'viewer')
+        const { alerts } = await config.load(env)
+        // Only an admin sees the targets and the webhook secrets.
+        const admin = (await options.roleFor(user, env)) === 'admin'
+        return json({
+          ...alerts,
+          channels: admin ? alerts.channels : alerts.channels.map(c => publicChannel(c)!),
+          email: Boolean(options.sendEmail),
+        })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/alerts\/rules\/([^/]+)$/,
+      async (request, [id]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const { alerts } = await config.load(env)
+        const problem = ruleProblem(
+          body.rule,
+          id!,
+          alerts.channels.map(c => c.id),
+        )
+        if (problem) throw invalid(problem)
+        const rule = { ...(body.rule as AlertRule), id: id! }
+        await config.write(env, { kind: 'alertRule', rule }, auditInput(request, user, reason))
+        return json(rule)
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/alerts\/channels\/([^/]+)$/,
+      async (request, [id]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'admin')
+        const reason = readReason(body.reason)
+        if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id!)) {
+          throw invalid('The id must be 1 to 64 lowercase letters, digits, _ and -')
+        }
+        const problem = channelProblem(body.channel, Boolean(options.sendEmail))
+        if (problem) throw invalid(problem)
+        const input = body.channel as AlertChannel
+        const old = (await config.load(env)).alerts.channels.find(c => c.id === id)
+        const channel: AlertChannel = {
+          id: id!,
+          name: input.name,
+          kind: input.kind,
+          target: input.target,
+          // A webhook keeps its key, so the receiver does not need a new one.
+          ...(input.kind === 'webhook' ? { secret: old?.secret ?? newWebhookSecret() } : {}),
+        }
+        await config.write(
+          env,
+          { kind: 'alertChannel', channel },
+          auditInput(request, user, reason),
+        )
+        return json(channel)
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/alerts\/test$/,
+      async request => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        await observeConfig(request, env, 'admin')
+        const problem = channelProblem(body.channel, Boolean(options.sendEmail))
+        if (problem) throw invalid(problem)
+        const input = body.channel as AlertChannel
+        const id = typeof input.id === 'string' ? input.id : ''
+        const saved = id
+          ? (await options.observeConfig!.load(env)).alerts.channels.find(c => c.id === id)
+          : undefined
+        try {
+          await deliver(
+            { ...input, ...(saved?.secret ? { secret: saved.secret } : {}) },
+            { id: 'test', name: 'Test' },
+            env,
+            [{ signal: 'test', message: 'This is a test alert from the Benchdog dashboard.' }],
+            delivery,
+          )
+        } catch (e) {
+          throw invalid(`The test alert failed: ${(e as Error).message}`)
+        }
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/alerts\/check$/,
+      async (_request, _params, url) => {
+        const secret = options.cronSecret
+        if (!secret || _request.headers.get('authorization') !== `Bearer ${secret}`) {
+          throw new Problem(401, 'UNAUTHENTICATED', 'The cron secret is wrong or not set')
+        }
+        const { observe, observeConfig: config } = options
+        if (!observe || !config) throw new Problem(404, 'NOT_FOUND', 'Observe is not configured')
+        const to = new Date(url.searchParams.get('to') ?? Date.now())
+        if (Number.isNaN(+to)) throw invalid('"to" must be an ISO 8601 time')
+        const fired: { environment: string; rule: string; signals: string[]; failed: string[] }[] =
+          []
+        for (const { name: env } of environments) {
+          const current = await config.load(env)
+          for (const rule of current.alerts.rules) {
+            if (!rule.enabled) continue
+            const lines = await alertLines(observe, env, current, rule, to)
+            const { fired: news, active } = alertTransition(
+              current.alerts.active[rule.id] ?? [],
+              lines.map(l => l.signal),
+            )
+            const before = current.alerts.active[rule.id] ?? []
+            if (news.length === 0 && active.join() === before.join()) continue
+            const failed: string[] = []
+            if (news.length) {
+              const sent = lines.filter(l => news.includes(l.signal))
+              for (const channelId of rule.channels) {
+                const channel = current.alerts.channels.find(c => c.id === channelId)
+                if (!channel) continue
+                try {
+                  await deliver(channel, rule, env, sent, delivery)
+                } catch (e) {
+                  failed.push(`${channel.id}: ${(e as Error).message}`)
+                }
+              }
+            }
+            await config.write(
+              env,
+              { kind: 'alertState', rule: rule.id, active, fired: news },
+              {
+                actor: { id: ALERTS_ACTOR },
+                source: 'worker',
+                reason: news.length
+                  ? `The alert "${rule.name}" fired: ${news.join(', ')}`
+                  : `The alert "${rule.name}" stopped firing`,
+              },
+            )
+            if (news.length) fired.push({ environment: env, rule: rule.id, signals: news, failed })
+          }
+        }
+        return json({ fired })
+      },
+    ],
+    [
+      'GET',
       /^\/observe\/events\/rejects$/,
       async (request, _params, url) => {
         const { observe, env } = await observeQuery(request, url)
@@ -1502,7 +1764,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, _params, url) => {
         const env = queryEnvironment(url)
         const { config } = await observeConfig(request, env, 'viewer')
-        return json(await config.load(env))
+        return json(viewerConfig(await config.load(env)))
       },
     ],
     [
@@ -1526,7 +1788,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const rules = readRules(body.rules)
         await config.write(env, { kind: 'rules', rules }, auditInput(request, user, reason))
         await feed.publish(env)
-        return json(await config.load(env))
+        return json(viewerConfig(await config.load(env)))
       },
     ],
     [
@@ -1546,7 +1808,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         }
         const events = body.events as EventsFile
         await config.write(env, { kind: 'events', events }, auditInput(request, user, reason))
-        return json(await config.load(env))
+        return json(viewerConfig(await config.load(env)))
       },
     ],
     [

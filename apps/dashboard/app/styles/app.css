@@ -1943,3 +1943,10 @@ h3.bd-eyebrow {
 .bd-replay-stage iframe {
   border: 0;
 }
+
+/* A form with two buttons, for example "Send a test" and the submit. */
+.bd-form-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}

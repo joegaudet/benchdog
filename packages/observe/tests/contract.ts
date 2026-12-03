@@ -10,6 +10,7 @@ import type {
   SourceMapStore,
   TimeRange,
   TraceQuery,
+  AlertMetric,
 } from '@benchdog-ts/core'
 import { beforeAll, describe, it } from 'vitest'
 
@@ -57,6 +58,11 @@ export class ObserveStoreHarness extends ComponentHarness {
       t =>
         `${t.traceId.slice(0, 4)} ${t.rootName} ${t.rootService.replace(this.prefix, '')} ${t.spanCount} ${t.errorCount} ${t.durationNs / 1e6}`,
     )
+  }
+
+  /** The value of an alert metric in an environment, or `null`. */
+  async alertMetric(environment: string, range: TimeRange, metric: AlertMetric) {
+    return this.store.alertMetric(this.prefix + environment, range, metric)
   }
 
   /** Each replay as `<id> <start>-<end> <chunks> <session> <user> <anonymous id>` (`-` for none). */
@@ -445,6 +451,21 @@ export function observeStoreContract(
       await store.replayChunks('nope').should.eql([])
       await store.deleteSubject('replay', 'user:7')
       await store.replays(range).should.eql(['r2 10:01:00-10:01:00 1 - - anon-9'])
+    })
+
+    it('gives the alert metrics: the errors, the p95 latency and the p75 of a vital', async () => {
+      await store.alertMetric('errors', range, { kind: 'errors' }).should.equal(5)
+      await store.alertMetric('production', range, { kind: 'errors' }).should.equal(0)
+      await store.alertMetric('production', range, { kind: 'latency' }).should.equal(250)
+      await store
+        .alertMetric('production', range, { kind: 'latency', span: 'SELECT orders' })
+        .should.equal(20)
+      await store
+        .alertMetric('production', range, { kind: 'latency', span: 'nope' })
+        .should.equal(null)
+      await store.alertMetric('vitals', range, { kind: 'vital', name: 'LCP' }).should.equal(2500)
+      await store.alertMetric('vitals', range, { kind: 'vital', name: 'CLS' }).should.equal(0.1)
+      await store.alertMetric('vitals', range, { kind: 'vital', name: 'INP' }).should.equal(null)
     })
 
     it('exports the events, the consent choices and the aliases of a person', async () => {

@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { MemoryObserveConfigStore, MemoryStore } from '@benchdog-ts/core'
 import { MemoryObserveStore } from '@benchdog-ts/observe'
 
+import { SENT_EMAILS } from './alert-outbox.js'
 import { CONTRACT_FIXTURE, OBSERVE_FIXTURE } from './index.js'
 import type { Host } from './index.js'
 
@@ -58,6 +59,7 @@ export function contractOptions() {
  */
 export function observeContractOptions(observe: boolean) {
   if (!observe) return contractOptions()
+  SENT_EMAILS.length = 0
   const store = new MemoryObserveStore()
   store.ingestLogs(OBSERVE_FIXTURE.logs)
   store.ingestTraces(OBSERVE_FIXTURE.traces)
@@ -67,6 +69,8 @@ export function observeContractOptions(observe: boolean) {
     privacy: store,
     sourceMaps: store,
     observeConfig: new MemoryObserveConfigStore(),
+    sendEmail: async (email: { to: string; subject: string; text: string }) =>
+      void SENT_EMAILS.push({ ...email }),
   }
 }
 

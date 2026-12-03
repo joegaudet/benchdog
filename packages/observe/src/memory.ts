@@ -19,6 +19,7 @@ import type {
   ExperimentQuery,
   ExperimentUnit,
   AiModelUsage,
+  AlertMetric,
   ReplayChunk,
   ReplaySummary,
   TraceQuery,
@@ -51,6 +52,13 @@ interface Row<T> {
 
 const inRange = (nanos: bigint, query: { from: string; to: string }) =>
   nanos >= isoToNanos(query.from) && nanos < isoToNanos(query.to)
+
+/** The nearest-rank quantile: the value at place `ceil(q * n)` (from 1), or `null` for none. */
+const nearestRank = (values: number[], q: number): number | null => {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.max(Math.ceil(q * sorted.length), 1) - 1]!
+}
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -488,5 +496,36 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
         events: row.record.body,
       }))
       .sort((a, b) => a.seq - b.seq)
+  }
+
+  async alertMetric(
+    environment: string,
+    range: TimeRange,
+    metric: AlertMetric,
+  ): Promise<number | null> {
+    const logs = this.logRecords.filter(
+      row => row.environment === environment && !row.record.eventName && inRange(row.nanos, range),
+    )
+    if (metric.kind === 'errors') {
+      return logs.filter(row => row.record.attributes[FINGERPRINT_ATTRIBUTE]).length
+    }
+    if (metric.kind === 'vital') {
+      const values = logs
+        .filter(
+          ({ record: { attributes: a } }) =>
+            a['benchdog.kind'] === 'web_vital' && a['web_vital.name'] === metric.name,
+        )
+        .map(row => Number(row.record.attributes['web_vital.value']))
+      return nearestRank(values, 0.75)
+    }
+    const durations = this.spans
+      .filter(
+        row =>
+          row.environment === environment &&
+          inRange(row.nanos, range) &&
+          (metric.span === undefined || row.record.name === metric.span),
+      )
+      .map(row => row.record.durationNs / 1e6)
+    return nearestRank(durations, 0.95)
   }
 }

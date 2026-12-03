@@ -2,7 +2,13 @@ import '@harnessed-ts/should/register'
 
 import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
+import { verifyWebhookSignature } from '@benchdog-ts/core'
 import { describe, it } from 'vitest'
+
+import { SENT_EMAILS } from './alert-outbox.js'
 
 import type { Host } from './index.js'
 
@@ -53,6 +59,69 @@ const resource = (environment: string) => ({
     { key: 'deployment.environment.name', value: { stringValue: environment } },
   ],
 })
+
+/**
+ * A webhook and Slack receiver on a free port, as a harness: it keeps each POST. The contract
+ * host sends the alerts to it.
+ */
+export class AlertReceiverHarness extends ComponentHarness {
+  static async start(): Promise<AlertReceiverHarness> {
+    const harness = new AlertReceiverHarness({ driver: 'none' })
+    const server = createServer((req, res) => {
+      let body = ''
+      req.on('data', chunk => (body += String(chunk)))
+      req.on('end', () => {
+        harness.received.push({
+          path: req.url ?? '',
+          signature: String(req.headers['x-benchdog-signature'] ?? ''),
+          body,
+        })
+        res.writeHead(200).end('ok')
+      })
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    harness.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    harness.close = () =>
+      new Promise<void>(resolve => {
+        server.closeAllConnections()
+        server.close(() => resolve())
+      })
+    return harness
+  }
+
+  url = ''
+  received: { path: string; signature: string; body: string }[] = []
+  close: () => Promise<void> = async () => undefined
+
+  /** Each POST as `<path> <alert lines or text>`. */
+  async posts(): Promise<string[]> {
+    return this.received.map(r => {
+      const body = JSON.parse(r.body) as { text?: string; alerts?: { message: string }[] }
+      return `${r.path} ${body.text ?? (body.alerts ?? []).map(a => a.message).join(' | ')}`
+    })
+  }
+
+  /** Does each POST to `path` have a valid signature for the secret? */
+  async signed(path: string, secret: string): Promise<boolean[]> {
+    return Promise.all(
+      this.received
+        .filter(r => r.path === path)
+        .map(r => verifyWebhookSignature(r.body, r.signature, secret)),
+    )
+  }
+
+  /** The emails of the host, as `<to> <subject>`. */
+  async emails(): Promise<string[]> {
+    return SENT_EMAILS.map(e => `${e.to} ${e.subject}`)
+  }
+}
+Harness({ host: testId('benchdog-alert-receiver') as Selector })(
+  AlertReceiverHarness as abstract new (
+    env: EnvConfig,
+    parentScope?: readonly Selector[],
+  ) => unknown,
+  undefined as never,
+)
 
 /** The fingerprint of the issue of the fixture. */
 export const ISSUE = 'c'.repeat(64)
@@ -392,6 +461,53 @@ export class ObserveApiHarness extends ComponentHarness {
     )
   }
 
+  /** A `POST` with a JSON body: `<status>`, or `<status> <code>: <title>` for a problem. */
+  async postJson(path: string, body: unknown): Promise<string> {
+    const { status, body: answer } = await this.get(path, 'POST', body)
+    return status < 300
+      ? String(status)
+      : `${status} ${String(answer.code)}: ${String(answer.title)}`
+  }
+
+  /**
+   * A test alert of the channel form: `204`, or `<status> <code>: <title up to the first colon>`
+   * (the rest of the title names the error of the network).
+   */
+  async testAlert(environment: string, channel: unknown): Promise<string> {
+    const { status, body } = await this.get('/observe/alerts/test', 'POST', {
+      environment,
+      channel,
+    })
+    return status < 300
+      ? String(status)
+      : `${status} ${String(body.code)}: ${String(body.title).split(':')[0]}`
+  }
+
+  /** The alert channels as `<id> <kind> <target> <secret: 64 hex, or none>`. */
+  async channels(environment: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/alerts?environment=${environment}`)
+    return (body.channels as { id: string; kind: string; target: string; secret?: string }[]).map(
+      c =>
+        `${c.id} ${c.kind} ${c.target} ${c.secret && /^[0-9a-f]{64}$/.test(c.secret) ? '64 hex' : 'none'}`,
+    )
+  }
+
+  /** The secret of a webhook channel (for an admin). */
+  async channelSecret(environment: string, id: string): Promise<string> {
+    const { body } = await this.get(`/observe/alerts?environment=${environment}`)
+    return (body.channels as { id: string; secret?: string }[]).find(c => c.id === id)?.secret ?? ''
+  }
+
+  /** The rules as `<id> <conditions> <channels> <active signals>`. */
+  async alertRules(environment: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/alerts?environment=${environment}`)
+    const active = body.active as Record<string, string[]>
+    return (body.rules as { id: string; conditions: { kind: string }[]; channels: string[] }[]).map(
+      r =>
+        `${r.id} ${r.conditions.map(c => c.kind).join(',')} ${r.channels.join(',')} [${(active[r.id] ?? []).join(',')}]`,
+    )
+  }
+
   /** Each replay as `<id> <chunks> <session>`, or the problem. */
   async replays(query: string): Promise<string[]> {
     const { status, body } = await this.get(`/observe/replays?${query}`)
@@ -662,6 +778,190 @@ export function observeApiContract(
     )
 
     it(
+      'keeps the alert channels and rules with audit, and shows the targets to admins only',
+      withHost(true, async host => {
+        const receiver = await AlertReceiverHarness.start()
+        try {
+          const env = 'production'
+          const channel = (id: string, channel: unknown, user: User = 'alice') =>
+            as(host, user).put(`/observe/alerts/channels/${id}`, {
+              environment: env,
+              channel,
+              reason: 'On call',
+            })
+          const hook = { name: 'Ops hook', kind: 'webhook', target: `${receiver.url}/hook` }
+          await channel('ops', hook, 'val').should.equal(
+            '403 FORBIDDEN: This needs the admin role in production',
+          )
+          await channel('ops', hook).should.equal('200')
+          await channel('mail', {
+            name: 'Ops mail',
+            kind: 'email',
+            target: 'ops@shop.example',
+          }).should.equal('200')
+          await channel('chat', { name: 'Chat', kind: 'slack', target: 'not a url' }).should.equal(
+            '422 INVALID: The target of a slack channel is an http or https URL',
+          )
+          const rule = {
+            name: 'Checkout errors',
+            conditions: [{ kind: 'issue.new' }, { kind: 'errors', threshold: 1 }],
+            windowMinutes: 1440,
+            channels: ['ops', 'mail'],
+            enabled: true,
+          }
+          const putRule = (id: string, body: unknown, user: User = 'alice') =>
+            as(host, user).put(`/observe/alerts/rules/${id}`, {
+              environment: env,
+              rule: body,
+              reason: 'Watch checkout',
+            })
+          await putRule('errors', rule, 'eve').should.equal(
+            '403 FORBIDDEN: This needs the editor role in production',
+          )
+          await putRule('errors', { ...rule, channels: ['nope'] }).should.equal(
+            '422 INVALID: No channel "nope"',
+          )
+          await putRule('errors', {
+            ...rule,
+            conditions: [{ kind: 'latency', thresholdMs: -1 }],
+          }).should.equal('422 INVALID: A latency condition needs thresholdMs of 0 or more')
+          await putRule('errors', rule).should.equal('200')
+
+          const port = receiver.url.replace('http://', '')
+          await as(host, 'val')
+            .channels(env)
+            .should.eql([`ops webhook ${port}/**** none`, 'mail email ****@shop.example none'])
+          await as(host, 'alice')
+            .channels(env)
+            .should.eql([
+              `ops webhook ${receiver.url}/hook 64 hex`,
+              'mail email ops@shop.example none',
+            ])
+          await as(host, 'val').alertRules(env).should.eql(['errors issue.new,errors ops,mail []'])
+          await as(host, 'val')
+            .configAudit(env)
+            .should.eql([
+              '1 observe.alert.channel alice On call',
+              '2 observe.alert.channel alice On call',
+              '3 observe.alert.rule alice Watch checkout',
+            ])
+        } finally {
+          await receiver.close()
+        }
+      }),
+    )
+
+    it(
+      'sends a signed test alert from the channel form, and says when it fails',
+      withHost(true, async host => {
+        const receiver = await AlertReceiverHarness.start()
+        try {
+          const env = 'production'
+          const hook = { name: 'Ops hook', kind: 'webhook', target: `${receiver.url}/hook` }
+          await as(host, 'alice')
+            .put('/observe/alerts/channels/ops', { environment: env, channel: hook, reason: 'x' })
+            .should.equal('200')
+          await as(host, 'alice')
+            .postJson('/observe/alerts/test', { environment: env, channel: { ...hook, id: 'ops' } })
+            .should.equal('204')
+          await as(host, 'alice')
+            .postJson('/observe/alerts/test', {
+              environment: env,
+              channel: { name: 'Chat', kind: 'slack', target: `${receiver.url}/slack` },
+            })
+            .should.equal('204')
+          await receiver
+            .posts()
+            .should.eql([
+              '/hook This is a test alert from the Benchdog dashboard.',
+              '/slack Benchdog alert "Test" in production:\n- This is a test alert from the Benchdog dashboard.',
+            ])
+          const secret = await as(host, 'alice').channelSecret(env, 'ops')
+          await receiver.signed('/hook', secret).should.eql([true])
+          await as(host, 'alice')
+            .testAlert(env, { name: 'Down', kind: 'webhook', target: 'http://127.0.0.1:1/down' })
+            .should.equal('422 INVALID: The test alert failed')
+        } finally {
+          await receiver.close()
+        }
+      }),
+    )
+
+    it(
+      'the check sends each new signal once to each channel of the rule, with audit',
+      withHost(true, async host => {
+        const receiver = await AlertReceiverHarness.start()
+        try {
+          const env = 'production'
+          const admin = as(host, 'alice')
+          await admin
+            .put('/observe/alerts/channels/ops', {
+              environment: env,
+              channel: { name: 'Ops', kind: 'webhook', target: `${receiver.url}/hook` },
+              reason: 'x',
+            })
+            .should.equal('200')
+          await admin
+            .put('/observe/alerts/channels/mail', {
+              environment: env,
+              channel: { name: 'Mail', kind: 'email', target: 'ops@shop.example' },
+              reason: 'x',
+            })
+            .should.equal('200')
+          await admin
+            .put('/observe/alerts/rules/errors', {
+              environment: env,
+              rule: {
+                name: 'Checkout errors',
+                conditions: [{ kind: 'issue.new' }, { kind: 'errors', threshold: 1 }],
+                windowMinutes: 1440,
+                channels: ['ops', 'mail'],
+                enabled: true,
+              },
+              reason: 'x',
+            })
+            .should.equal('200')
+          const check = '/observe/alerts/check?to=2026-12-02T12:00:00Z'
+          await admin
+            .cron(check, 'wrong')
+            .should.equal(
+              '401 {"type":"about:blank","title":"The cron secret is wrong or not set","status":401,"code":"UNAUTHENTICATED"}',
+            )
+          await admin
+            .cron(check, 'contract-cron')
+            .should.equal(
+              `200 {"fired":[{"environment":"production","rule":"errors","signals":["errors","issue.new:${ISSUE}"],"failed":[]}]}`,
+            )
+          await receiver
+            .posts()
+            .should.eql([
+              '/hook New issue: TypeError: No user 2 | 2 errors in 1440 min (more than 1)',
+            ])
+          await receiver.emails().should.eql(['ops@shop.example Benchdog alert: Checkout errors'])
+          await admin.cron(check, 'contract-cron').should.equal('200 {"fired":[]}')
+          await receiver
+            .posts()
+            .should.eql([
+              '/hook New issue: TypeError: No user 2 | 2 errors in 1440 min (more than 1)',
+            ])
+          await as(host, 'val')
+            .alertRules(env)
+            .should.eql([`errors issue.new,errors ops,mail [errors,issue.new:${ISSUE}]`])
+          await as(host, 'val')
+            .configAudit(env)
+            .should.eql([
+              '1 observe.alert.channel alice x',
+              '2 observe.alert.channel alice x',
+              '3 observe.alert.rule alice x',
+              `4 observe.alert.fired benchdog:alerts The alert "Checkout errors" fired: errors, issue.new:${ISSUE}`,
+            ])
+        } finally {
+          await receiver.close()
+        }
+      }),
+    )
+
+    it(
       'sums the AI spans for each provider and model',
       withHost(true, async host => {
         await as(host, 'val')
@@ -837,7 +1137,13 @@ export function observeApiContract(
       withHost(true, async host => {
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules: {}, events: null, experiments: [], issues: [] })
+          .should.eql({
+            rules: {},
+            events: null,
+            experiments: [],
+            issues: [],
+            alerts: { rules: [], channels: [], active: {} },
+          })
       }),
     )
 
@@ -854,7 +1160,13 @@ export function observeApiContract(
           .should.equal('200')
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules, events: null, experiments: [], issues: [] })
+          .should.eql({
+            rules,
+            events: null,
+            experiments: [],
+            issues: [],
+            alerts: { rules: [], channels: [], active: {} },
+          })
         await as(host, 'val')
           .configAudit('production')
           .should.eql(['1 observe.rules alice Hash the order ids'])
@@ -917,7 +1229,13 @@ export function observeApiContract(
           .should.equal('200')
         await as(host, 'val')
           .body('/observe/config?environment=production')
-          .should.eql({ rules: {}, events, experiments: [], issues: [] })
+          .should.eql({
+            rules: {},
+            events,
+            experiments: [],
+            issues: [],
+            alerts: { rules: [], channels: [], active: {} },
+          })
         await as(host, 'alice')
           .put('/observe/events-schema', {
             environment: 'production',
