@@ -602,3 +602,8 @@ AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autoc
   module is Rails DSL, so its specs and the contract test it.
 - A10c: `.rubocop.yml` of the new `benchdog-sidekiq` gem sets the same
   `AllowRBSInlineAnnotation`.
+- A11 (2026-12-03): A11 is three PRs: A11a (the `benchdog-authz` Python core), A11b (the
+  engines) and A11c (Django, DRF, FastAPI, Flask and Celery).
+- A11a: the Python core uses JSON-shaped dicts (as the Ruby core uses hashes), with typed
+  `TypedDict` shapes for mypy. The store and filter contracts are in the package
+  (`store_contract`, `filter_contract`), as the Python flag core does for its contracts.
