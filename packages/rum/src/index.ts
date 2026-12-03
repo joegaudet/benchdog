@@ -45,6 +45,21 @@ export interface Rum {
   readonly tracker: Tracker
   /** Sends the records now. */
   flush(): void
+  /**
+   * Starts a route span (a child of the interaction, if there is one), and sends a page view.
+   * The router calls it when a transition starts. Call the result when the transition ends.
+   */
+  route(to: string, from?: string): () => void
+  /** Adds the variation of a flag check to the active span: `feature_flag.<key>`. */
+  flagChecked(key: string, variation: string | null): void
+  /** Adds a breadcrumb for each state change of a Switchyard machine (an interpreter). */
+  watchMachine(
+    name: string,
+    machine: {
+      configuration: string[]
+      subscribe(listener: (m: { configuration: string[] }) => void): () => void
+    },
+  ): () => void
   /** Waits for the error reports that are not done (the fingerprint is async). For tests. */
   settled(): Promise<void>
   /** Removes the instrumentation. */
@@ -153,6 +168,7 @@ export function createRum(options: RumOptions): Rum {
   const crumbs: string[] = []
   const cleanups: (() => void)[] = []
   let interaction: Span | undefined
+  let routeSpan: Span | undefined
   let interactionTimer: ReturnType<typeof setTimeout> | undefined
 
   /** What consent lets through for a kind, and the ids for a `full` record. */
@@ -183,8 +199,15 @@ export function createRum(options: RumOptions): Rum {
     if (crumbs.length > 30) crumbs.shift()
   }
 
-  const startSpan = (name: string, kind: number, attributes: Record<string, unknown>): Span => {
-    const parent = interaction
+  /** The span that new spans are children of: the route span, else the interaction. */
+  const active = () => routeSpan ?? interaction
+
+  const startSpan = (
+    name: string,
+    kind: number,
+    attributes: Record<string, unknown>,
+    parent = active(),
+  ): Span => {
     const span: Span = {
       traceId: parent?.traceId ?? random(16),
       spanId: random(8),
@@ -202,8 +225,9 @@ export function createRum(options: RumOptions): Rum {
   const endSpan = (span: Span) => {
     span.end = Date.now()
     if (gate('span')) spans.push(span)
-    const parent = interaction
-    if (parent && span.parentSpanId === parent.spanId) parent.children--
+    for (const open of [routeSpan, interaction]) {
+      if (open && span.parentSpanId === open.spanId) open.children--
+    }
   }
 
   const endInteraction = () => {
@@ -318,7 +342,8 @@ export function createRum(options: RumOptions): Rum {
   const report = (error: unknown) => {
     const e = error instanceof Error ? error : new Error(String(error))
     const frames = parseStack(e.stack ?? '', origin)
-    const trace = interaction ? { traceId: interaction.traceId, spanId: interaction.spanId } : {}
+    const current = active()
+    const trace = current ? { traceId: current.traceId, spanId: current.spanId } : {}
     const done: Promise<void> = Promise.all([
       redact({ message: e.message, stack: e.stack ?? '' }, options.rules ?? {}),
       fingerprint({ type: e.name, message: e.message, frames }),
@@ -473,6 +498,30 @@ export function createRum(options: RumOptions): Rum {
   })
 
   return {
+    route(to, from) {
+      if (routeSpan) endSpan(routeSpan)
+      const span = startSpan(
+        `route ${to}`,
+        KIND_INTERNAL,
+        { 'route.to': to, ...(from ? { 'route.from': from } : {}) },
+        interaction,
+      )
+      routeSpan = span
+      breadcrumb(`navigate ${to}`)
+      pageView()
+      return () => {
+        if (routeSpan !== span) return
+        routeSpan = undefined
+        endSpan(span)
+      }
+    },
+    flagChecked(key, variation) {
+      const span = active()
+      if (span) span.attributes[`feature_flag.${key}`] = variation
+    },
+    watchMachine(name, machine) {
+      return machine.subscribe(m => breadcrumb(`state ${name}: ${m.configuration.join(' ')}`))
+    },
     track: (name, properties) => tracker.track(name, properties),
     error: report,
     breadcrumb,

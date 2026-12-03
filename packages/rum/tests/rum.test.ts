@@ -160,6 +160,22 @@ class RumHarness extends ComponentHarness {
     this.observers[type]?.(entries)
   }
 
+  /** The attributes of the span with this name. */
+  async spanAttributes(name: string): Promise<Record<string, unknown>> {
+    await this.flush()
+    const span = this.spans().find(s => s.name === name)
+    return Object.fromEntries((span?.attributes ?? []).map(a => [a.key, Object.values(a.value)[0]]))
+  }
+
+  /** The breadcrumbs of the first error. */
+  async breadcrumbs(): Promise<string[]> {
+    await this.flush()
+    const error = this.logs().find(l => value(l.attributes, 'benchdog.kind') === 'error')
+    return JSON.parse(
+      String(error ? value(error.attributes, 'benchdog.breadcrumbs') : '[]'),
+    ) as string[]
+  }
+
   async pagehide(): Promise<void> {
     window.dispatchEvent(new Event('pagehide'))
   }
@@ -309,5 +325,44 @@ describe('createRum', () => {
         'page_view benchdog.anonymous_id=- session.id=-',
         'error benchdog.anonymous_id=- session.id=-',
       ])
+  })
+
+  it('makes a route span, a child of the interaction, with the flags that it checks', async () => {
+    rum = RumHarness.start()
+    await rum.click('<a data-test-cart data-click href="#">Cart</a>')
+    const end = rum.rum.route('cart', 'index')
+    rum.rum.flagChecked('new-checkout', 'on')
+    await rum.fetch('/api/cart')
+    end()
+    await rum
+      .spanList()
+      .should.eql([
+        'GET /api/cart 3 child of route cart 0 200',
+        'route cart 1 child of click [data-test-cart] 0 -',
+        'click [data-test-cart] 1 root 0 -',
+      ])
+    await rum
+      .spanAttributes('route cart')
+      .should.eql({ 'feature_flag.new-checkout': 'on', 'route.from': 'index', 'route.to': 'cart' })
+    await rum
+      .logList(['url.path'], 'page_view')
+      .should.eql(['page_view url.path=/', 'page_view url.path=/'])
+  })
+
+  it('adds a breadcrumb for each state change of a Switchyard machine', async () => {
+    rum = RumHarness.start()
+    let listener = (_: { configuration: string[] }) => {}
+    const machine = {
+      configuration: ['idle'],
+      subscribe(l: (m: { configuration: string[] }) => void) {
+        listener = l
+        return () => {}
+      },
+    }
+    rum.rum.watchMachine('checkout', machine)
+    machine.configuration = ['paying', 'paying.card']
+    listener(machine)
+    await rum.throwError('declined')
+    await rum.breadcrumbs().should.eql(['state checkout: paying paying.card'])
   })
 })

@@ -35,3 +35,31 @@ export function consentState(
   const read = () => ({ state: consent.state(), hasChoice: consent.hasChoice() })
   return readable(read(), set => consent.subscribe(() => set(read())))
 }
+
+/** The part of `@benchdog-ts/rum` that the router spans use. */
+export interface RumLike {
+  route(to: string, from?: string): () => void
+}
+
+/**
+ * A route span for each change of a path store, for example
+ * `derived(page, $page => $page.url.pathname)` in SvelteKit. The span ends after the current
+ * task, so the fetches that the new page starts at once are its children. Returns the
+ * unsubscribe function.
+ */
+export function routeSpans(rum: RumLike, path: Readable<string>): () => void {
+  let previous: string | undefined
+  let end: (() => void) | undefined
+  return path.subscribe(to => {
+    // A new path ends the span of the path before it.
+    end?.()
+    const current = rum.route(to, previous)
+    end = current
+    previous = to
+    setTimeout(() => {
+      if (end !== current) return
+      end = undefined
+      current()
+    }, 0)
+  })
+}

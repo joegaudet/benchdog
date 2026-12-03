@@ -420,6 +420,23 @@ Done in `feature/joe/observe-24-rum` (2026-12-03):
 - Ember: route transition spans, Switchyard breadcrumbs, flag-check attributes.
 - React and Next, Vue, Svelte: router spans in the existing packages.
 
+Done in `feature/joe/observe-25-frontend` (2026-12-03):
+
+- RUM: `route(to, from)` starts a route span (a child of the interaction) and a page view, and
+  gives the function that ends it. `flagChecked(key, variation)` adds `feature_flag.<key>` to the
+  active span (the route span, else the interaction). `watchMachine(name, interpreter)` adds a
+  breadcrumb for each state change of a Switchyard interpreter (`state checkout: paying
+paying.card`). It uses the shape of the interpreter (`configuration`, `subscribe`), so RUM does
+  not depend on Switchyard.
+- Ember: `instrumentRum(owner, rum)` makes a route span from `routeWillChange` to
+  `routeDidChange`, and sends each flag check of the `benchdog` service to the active span. The
+  `benchdog` service has `onEvaluation(listener)`.
+- React and Next: `useRumRoute(rum, path)` (in Next, `usePathname()`). Vue:
+  `instrumentRouter(router, rum)` with `beforeEach` and `afterEach`. Svelte and SvelteKit:
+  `routeSpans(rum, pathStore)`. Each one has the shape of the RUM core (`RumLike`), so no
+  front-end package depends on `@benchdog-ts/rum`.
+- No new UI part, so no new Jig story.
+
 ### Phase 26: Backend tracing and logs
 
 - `benchdog-otel` for Ruby, Python and Node, with the hosts and jobs in "Backends".
