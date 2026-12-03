@@ -715,6 +715,112 @@ paths:
       responses:
         '200': { description: The request after the decision }
         '409': { $ref: '#/components/responses/Problem' }
+  /authz/me:
+    get:
+      tags: [authz]
+      operationId: authzMe
+      summary: The dashboard permissions of the signed-in user, for each environment
+      responses:
+        '200': { description: The permissions for each environment }
+  /authz/users:
+    get:
+      tags: [authz]
+      operationId: listAuthzUsers
+      summary: The users
+      description: >-
+        With a directory adapter, the users of the IdP (`q` and `cursor` go to the IdP). With no
+        directory adapter, the subjects of the grants.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: The users, and the cursor of the next page }
+  /authz/users/invite:
+    post:
+      tags: [authz]
+      operationId: inviteAuthzUser
+      summary: Invite a user through the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, reason]
+              properties:
+                email: { type: string }
+                name: { type: string }
+                tenant: { type: string }
+                roles: { type: array, items: { type: string } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201': { description: The id of the new user, when the IdP gives it }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [authz]
+      operationId: getAuthzUser
+      summary: A user of the IdP directory
+      responses:
+        '200': { description: The user }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [authz]
+      operationId: removeAuthzUser
+      summary: Remove a user from the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: Removed }
+  /authz/users/{id}/{change}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: change, in: path, required: true, schema: { enum: [block, unblock] } }
+    post:
+      tags: [authz]
+      operationId: blockAuthzUser
+      summary: Block or unblock a user in the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The id of the user }
+  /authz/users/{id}/idp-roles:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [authz]
+      operationId: setAuthzUserIdpRoles
+      summary: Set the roles that the IdP gives to a user
+      description: Clerk and WorkOS roles are organization roles, so they need a tenant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles, reason]
+              properties:
+                roles: { type: array, items: { type: string } }
+                tenant: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The id and the roles }
 components:
   parameters:
     env:

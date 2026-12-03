@@ -529,6 +529,59 @@ importers:
 
   packages/dashboard: {}
 
+  packages/directory-auth0:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/directory-clerk:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/directory-firebase:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/directory-supabase:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+
+  packages/directory-workos:
+    dependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+    devDependencies:
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
+      '@workos-inc/node':
+        specifier: ^12.4.1
+        version: 12.4.1
+
   packages/ember:
     dependencies:
       '@benchdog-ts/client':
@@ -3912,6 +3965,10 @@ packages:
 
   '@vue/shared@3.5.46':
     resolution: {integrity: sha512-P1WePbdzHrcIciWtmY2Im9EFhdakd3rZxYqvalOa3SfoxtF35Q8Uhmj1tKn6bWP4utcOpN8ao6BoJUItq0Uf+g==}
+
+  '@workos-inc/node@12.4.1':
+    resolution: {integrity: sha512-3zFfl1qZk24UhtSYsSfFar74Wjn4jpfL0dvjjBGs0m1X5EQ0IFQyq3G3EBVwL68txiioEC3Dt5VXJhZQ27uAaw==}
+    engines: {node: '>=22.11.0'}
 
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
@@ -12519,6 +12576,8 @@ snapshots:
       '@vue/shared': 3.5.46
 
   '@vue/shared@3.5.46': {}
+
+  '@workos-inc/node@12.4.1': {}
 
   '@xmldom/xmldom@0.9.12': {}
 

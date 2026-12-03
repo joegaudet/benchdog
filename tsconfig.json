@@ -32,6 +32,21 @@
       "path": "./packages/identity-oidc"
     },
     {
+      "path": "./packages/directory-firebase"
+    },
+    {
+      "path": "./packages/directory-supabase"
+    },
+    {
+      "path": "./packages/directory-workos"
+    },
+    {
+      "path": "./packages/directory-clerk"
+    },
+    {
+      "path": "./packages/directory-auth0"
+    },
+    {
       "path": "./packages/identity-firebase"
     },
     {

@@ -618,3 +618,18 @@ AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autoc
   contract. The contract fixture is in `benchdog_authz.host_contract`.
 - A11c: `benchdog-celery` puts the principal in the task header `benchdog_principal` (JSON
   text), and `PrincipalTask` runs the task as it.
+- A12 (2026-12-03): A12 is two PRs: A12a (the TypeScript `directory-*` packages, the admin
+  user routes and the WorkOS Directory Sync webhook) and A12b (the Ruby and Python directory
+  adapters).
+- A12a: the admin API takes a `directory` adapter. With it, `GET /authz/users` lists the users of
+  the IdP, and `/authz/users/...` invites, blocks, unblocks and removes users and sets the IdP
+  roles (the new permission `authz.user.manage`). The IdP keeps its own log of these changes, so
+  they are not in the authz audit chain. Grant changes from the webhook are in the chain (actor
+  `scim:workos`, source `external`).
+- A12a: WorkOS has no user ban, so `block` deactivates the organization memberships of the
+  user. Clerk and WorkOS roles are organization roles: `setIdpRoles` needs a tenant and one role.
+- A12a: the Firebase adapter takes the `Auth` of `firebase-admin` (a structural type), so the
+  package does not depend on `firebase-admin`. `@workos-inc/node` is an optional peer of
+  `directory-workos`: only the webhook needs it.
+- A12a: the only SCIM event source is WorkOS Directory Sync. Auth0, Clerk, Supabase and Firebase
+  do not send SCIM group events. Benchdog does not run a SCIM server.
