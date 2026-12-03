@@ -46,6 +46,12 @@ export default class Application extends Component {
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z" /><path d="M8 9h5M8 12h5M8 15h3" /></svg>
             Audit log
           </LinkTo>
+          {{#if this.session.authz}}
+            <LinkTo @route="access.roles" data-testid="nav-access">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="1.5" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>
+              Access
+            </LinkTo>
+          {{/if}}
         </nav>
         <div class="bd-sidebar-foot">
           <label class="bd-env">

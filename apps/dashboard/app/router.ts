@@ -13,4 +13,10 @@ Router.map(function () {
   this.route('audience')
   this.route('audit')
   this.route('approvals')
+  this.route('access', function () {
+    this.route('users')
+    this.route('roles')
+    this.route('grants')
+    this.route('explain')
+  })
 })
