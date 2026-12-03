@@ -1,0 +1,181 @@
+import '@harnessed-ts/should/register'
+
+import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import type { EventCountQuery, LogQuery, ObserveStore } from '@benchdog-ts/core'
+import { beforeAll, describe, it } from 'vitest'
+
+import type { OtlpLogsRequest, OtlpTracesRequest } from '../src/index.js'
+import { contractData } from './fixture.js'
+
+/** A store and a way to put OTLP data in it: the memory store, or the Collector and ClickHouse. */
+export interface ContractTarget {
+  store: ObserveStore
+  ingest(data: { logs: OtlpLogsRequest; traces: OtlpTracesRequest }): Promise<void>
+}
+
+/** An {@link ObserveStore} as a harness. The results are plain data for `should`. */
+export class ObserveStoreHarness extends ComponentHarness {
+  /** `run` is the prefix of the environment names of one contract run. */
+  static create(store: ObserveStore, run = ''): ObserveStoreHarness {
+    const harness = new ObserveStoreHarness({ driver: 'none' })
+    harness.store = store
+    harness.prefix = run ? `${run}-` : ''
+    return harness
+  }
+
+  store!: ObserveStore
+  prefix = ''
+
+  /** Each count as `<bucket> <name> <count>`. */
+  async eventCounts(environment: string, query: EventCountQuery): Promise<string[]> {
+    const counts = await this.store.eventCounts(this.prefix + environment, query)
+    return counts.map(c => `${c.bucket} ${c.name} ${c.count}`)
+  }
+
+  /** Each span as `<parent or -> <id> <name> <kind> <status> <duration ns>`. */
+  async trace(environment: string, traceId: string): Promise<string[]> {
+    return (await this.store.trace(this.prefix + environment, traceId)).map(
+      s =>
+        `${s.parentSpanId || '-'} ${s.spanId} ${s.name} ${s.kind} ${s.statusCode} ${s.durationNs}`,
+    )
+  }
+
+  async spanAttributes(environment: string, traceId: string, spanId: string) {
+    const span = (await this.store.trace(this.prefix + environment, traceId)).find(
+      s => s.spanId === spanId,
+    )
+    return span ? { attributes: span.attributes, timestamp: span.timestamp } : null
+  }
+
+  /** Each log record as `<severity> <body>`. */
+  async logs(environment: string, query: LogQuery): Promise<string[]> {
+    return (await this.store.logs(this.prefix + environment, query)).map(
+      l => `${l.severityText} ${l.body}`,
+    )
+  }
+
+  async firstLog(environment: string, query: LogQuery) {
+    const [log] = await this.store.logs(this.prefix + environment, query)
+    return log
+      ? { traceId: log.traceId, attributes: log.attributes, timestamp: log.timestamp }
+      : null
+  }
+}
+Harness({ host: testId('benchdog-observe-store') as Selector })(
+  ObserveStoreHarness as abstract new (
+    env: EnvConfig,
+    parentScope?: readonly Selector[],
+  ) => unknown,
+  undefined as never,
+)
+
+// The data is from today, so that the TTL of ClickHouse keeps it.
+const DAY_MS = 86_400_000
+const day = Math.floor(Date.now() / DAY_MS) * DAY_MS
+const at = (hours: number, minutes = 0) =>
+  new Date(day + hours * 3_600_000 + minutes * 60_000).toISOString()
+const date = at(0).slice(0, 10)
+const range = { from: at(9), to: at(12) }
+
+/** The behavior that each {@link ObserveStore} must have. */
+export function observeStoreContract(
+  name: string,
+  makeTarget: () => Promise<ContractTarget>,
+): void {
+  describe(name, () => {
+    const run = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    let store: ObserveStoreHarness
+
+    beforeAll(async () => {
+      const target = await makeTarget()
+      await target.ingest(contractData(run, day + 10 * 3_600_000))
+      store = ObserveStoreHarness.create(target.store, run)
+    })
+
+    it('counts the events of an environment for each hour', async () => {
+      await store
+        .eventCounts('production', { ...range, interval: 'hour' })
+        .should.eql([
+          `${at(10)} cart.viewed 1`,
+          `${at(10)} checkout.completed 2`,
+          `${at(11)} checkout.completed 1`,
+        ])
+    })
+
+    it('counts the events for each day, and for one name', async () => {
+      await store
+        .eventCounts('production', { ...range, interval: 'day', name: 'checkout.completed' })
+        .should.eql([`${at(0)} checkout.completed 3`])
+    })
+
+    it('counts only the events in the time range', async () => {
+      await store
+        .eventCounts('production', {
+          from: at(10, 1),
+          to: at(11),
+          interval: 'hour',
+        })
+        .should.eql([`${at(10)} cart.viewed 1`, `${at(10)} checkout.completed 1`])
+    })
+
+    it('keeps the environments apart', async () => {
+      await store
+        .eventCounts('development', { ...range, interval: 'day' })
+        .should.eql([`${at(0)} checkout.completed 1`])
+      await store.eventCounts('staging', { ...range, interval: 'day' }).should.eql([])
+    })
+
+    it('gives the spans of a trace in start order', async () => {
+      await store
+        .trace('production', '0af7651916cd43dd8448eb211c80319c')
+        .should.eql([
+          '- b7ad6b7169203331 POST /checkout Server Error 250000000',
+          'b7ad6b7169203331 c8be7c827a314442 SELECT orders Client Unset 20000000',
+        ])
+    })
+
+    it('gives span attributes as strings, and the time with nanoseconds', async () => {
+      await store
+        .spanAttributes('production', '0af7651916cd43dd8448eb211c80319c', 'b7ad6b7169203331')
+        .should.eql({
+          attributes: { 'http.request.method': 'POST', 'http.response.status_code': '500' },
+          timestamp: `${date}T10:00:01.000000000Z`,
+        })
+    })
+
+    it('gives no spans for an unknown trace, or a trace of another environment', async () => {
+      await store.trace('production', 'ffffffffffffffffffffffffffffffff').should.eql([])
+      await store.trace('development', '0af7651916cd43dd8448eb211c80319c').should.eql([])
+    })
+
+    it('gives the log records, newest first, with no events', async () => {
+      await store
+        .logs('production', { ...range, limit: 50 })
+        .should.eql(['WARN Slow payment provider', 'INFO Payment accepted for order 42'])
+    })
+
+    it('finds log records by text in any letter case, and by trace', async () => {
+      await store
+        .logs('production', { ...range, q: 'PAYMENT ACCEPTED', limit: 50 })
+        .should.eql(['INFO Payment accepted for order 42'])
+      await store
+        .firstLog('production', {
+          ...range,
+          traceId: '0af7651916cd43dd8448eb211c80319c',
+          limit: 50,
+        })
+        .should.eql({
+          traceId: '0af7651916cd43dd8448eb211c80319c',
+          attributes: { 'order.id': '42' },
+          timestamp: `${date}T10:00:01.000000000Z`,
+        })
+    })
+
+    it('gives at most limit log records', async () => {
+      await store
+        .logs('production', { ...range, limit: 1 })
+        .should.eql(['WARN Slow payment provider'])
+    })
+  })
+}

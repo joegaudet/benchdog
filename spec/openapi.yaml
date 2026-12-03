@@ -24,6 +24,12 @@ tags:
   - name: audience
   - name: approvals
   - name: client
+  - name: observe
+    description: |
+      The Observe query routes. A host serves them when it has an Observe store. Without one,
+      each route gives `404`, and `GET /capabilities` gives `observe: false`. The environment of
+      a record is its resource attribute `deployment.environment.name`. The user needs the
+      `viewer` role in the environment.
 paths:
   /capabilities:
     get:
@@ -541,6 +547,100 @@ paths:
           content:
             text/event-stream:
               schema: { type: string }
+  /observe/events:
+    get:
+      tags: [observe]
+      operationId: getEventCounts
+      summary: The count of each event name in each time bucket
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: interval
+          in: query
+          schema: { enum: [hour, day], default: day }
+        - name: name
+          in: query
+          description: Only this event name.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The counts, sorted by bucket and then by name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts]
+                properties:
+                  counts:
+                    type: array
+                    items: { $ref: '#/components/schemas/EventCount' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/traces/{traceId}:
+    get:
+      tags: [observe]
+      operationId: getTrace
+      summary: The spans of one trace, in start order
+      parameters:
+        - name: traceId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{32}$' }
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The spans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [spans]
+                properties:
+                  spans:
+                    type: array
+                    items: { $ref: '#/components/schemas/Span' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/logs:
+    get:
+      tags: [observe]
+      operationId: getLogs
+      summary: Log records (not events), newest first
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: q
+          in: query
+          description: Text that the body contains, in any letter case.
+          schema: { type: string }
+        - name: traceId
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        '200':
+          description: The log records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs]
+                properties:
+                  logs:
+                    type: array
+                    items: { $ref: '#/components/schemas/LogRecord' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     env:
@@ -563,6 +663,18 @@ components:
       required: true
       description: The environment name. An unknown name gives `404`.
       schema: { type: string }
+    from:
+      name: from
+      in: query
+      required: true
+      description: The start of the time range (in the range), ISO 8601. The range is 400 days or less.
+      schema: { type: string, format: date-time }
+    to:
+      name: to
+      in: query
+      required: true
+      description: The end of the time range (not in the range), ISO 8601. It is after `from`.
+      schema: { type: string, format: date-time }
     reason:
       name: reason
       in: query
@@ -617,6 +729,76 @@ components:
         audience:
           type: boolean
           description: The API has `/audience`, `/actors` and `/flags/{key}/check`
+        observe:
+          type: boolean
+          description: The API has the Observe query routes (`/observe/...`)
+    Attributes:
+      type: object
+      description: Flat attributes. A value that is not a string is its string form.
+      additionalProperties: { type: string }
+    EventCount:
+      type: object
+      required: [name, bucket, count]
+      properties:
+        name: { type: string }
+        bucket: { type: string, format: date-time, description: The start of the bucket }
+        count: { type: integer, minimum: 1 }
+    Span:
+      type: object
+      required:
+        [
+          timestamp,
+          traceId,
+          spanId,
+          parentSpanId,
+          name,
+          kind,
+          serviceName,
+          durationNs,
+          statusCode,
+          statusMessage,
+          attributes,
+          resource,
+        ]
+      properties:
+        timestamp: { type: string, description: 'The start, ISO 8601 with nanoseconds' }
+        traceId: { type: string }
+        spanId: { type: string }
+        parentSpanId: { type: string, description: 'Empty for a root span' }
+        name: { type: string }
+        kind: { enum: [Unspecified, Internal, Server, Client, Producer, Consumer] }
+        serviceName: { type: string }
+        durationNs: { type: integer, minimum: 0 }
+        statusCode: { enum: [Unset, Ok, Error] }
+        statusMessage: { type: string }
+        attributes: { $ref: '#/components/schemas/Attributes' }
+        resource: { $ref: '#/components/schemas/Attributes' }
+    LogRecord:
+      type: object
+      required:
+        [
+          timestamp,
+          traceId,
+          spanId,
+          severityText,
+          severityNumber,
+          serviceName,
+          body,
+          eventName,
+          attributes,
+          resource,
+        ]
+      properties:
+        timestamp: { type: string, description: 'ISO 8601 with nanoseconds' }
+        traceId: { type: string }
+        spanId: { type: string }
+        severityText: { type: string }
+        severityNumber: { type: integer, minimum: 0, maximum: 24 }
+        serviceName: { type: string }
+        body: { type: string }
+        eventName: { type: string, description: 'Empty: the query routes give no events here' }
+        attributes: { $ref: '#/components/schemas/Attributes' }
+        resource: { $ref: '#/components/schemas/Attributes' }
     Audience:
       type: object
       required: [groups, actorTypes, actorLookup]

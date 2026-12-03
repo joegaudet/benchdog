@@ -18,8 +18,8 @@ export interface ObserveRules {
 /** The text that `mask` puts in place of a value or a match. */
 export const MASK = '[REDACTED]'
 
-// OBSERVE.md section 4.3, in the order that the detectors run.
-const DETECTORS = {
+/** The value detectors of OBSERVE.md section 4.3, in the order that they run. */
+export const DETECTORS = {
   email: '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}',
   jwt: '(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*',
   api_key:

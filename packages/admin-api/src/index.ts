@@ -25,6 +25,7 @@ import type {
   FlagStore,
   Gate,
   GroupRegistry,
+  ObserveStore,
 } from '@benchdog-ts/core'
 
 import { validateExpression, validateFlag } from './validators.js'
@@ -117,6 +118,11 @@ export interface AdminApiOptions {
    * config, and no route writes them. Phase 20 or 21 stores them, with audit and a dashboard form.
    */
   observeRules?: ObserveRules
+  /**
+   * The Observe data for the query routes (`GET /observe/...`): a `ClickHouseObserveStore` or a
+   * `MemoryObserveStore` from `@benchdog-ts/observe`. Without it, the query routes give 404.
+   */
+  observe?: ObserveStore
   /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
   audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
@@ -257,6 +263,23 @@ function segmentUsers(set: FlagSet, name: string): string[] {
   return [...flags, ...segments]
 }
 
+/** The longest time range of an Observe query: 400 days. */
+const MAX_RANGE_MS = 400 * 86_400_000
+
+/** The `from` and `to` query parameters of an Observe route. */
+function readRange(url: URL): { from: string; to: string } {
+  const from = url.searchParams.get('from')
+  const to = url.searchParams.get('to')
+  if (!from || !to) throw invalid('"from" and "to" are required (ISO 8601 times)')
+  const start = Date.parse(from)
+  const end = Date.parse(to)
+  if (Number.isNaN(start) || Number.isNaN(end))
+    throw invalid('"from" and "to" must be ISO 8601 times')
+  if (start >= end) throw invalid('"from" must be before "to"')
+  if (end - start > MAX_RANGE_MS) throw invalid('The time range must be 400 days or less')
+  return { from: new Date(start).toISOString(), to: new Date(end).toISOString() }
+}
+
 /** The text of `GET /flags/:key/check` for each step that can decide an evaluation. */
 const CHECK_REASONS: Record<Gate, string> = {
   disabled: 'The flag is off',
@@ -312,6 +335,16 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     const name = url.searchParams.get('environment')
     if (!name) throw invalid('"environment" is required')
     return environment(name)
+  }
+
+  /** The Observe store, and the environment of the query, for a viewer of it. */
+  const observeQuery = async (request: Request, url: URL) => {
+    const user = await signedIn(request)
+    const { observe } = options
+    if (!observe) throw new Problem(404, 'NOT_FOUND', 'Observe is not configured')
+    const env = queryEnvironment(url)
+    await need(user, env, 'viewer')
+    return { observe, env }
   }
 
   const etag = async (env: string) => `"${await store.version(env)}"`
@@ -426,6 +459,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           backend: options.backend ?? 'benchdog',
           capabilities: store.capabilities,
           audience: true,
+          observe: Boolean(options.observe),
         })
       },
     ],
@@ -855,6 +889,59 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         return json({
           enabled: result.variation !== null && result.variation !== (flag.offVariation ?? 'off'),
           reason,
+        })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/events$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readRange(url)
+        const interval = url.searchParams.get('interval') ?? 'day'
+        if (interval !== 'hour' && interval !== 'day')
+          throw invalid('"interval" must be hour or day')
+        const name = url.searchParams.get('name')
+        return json({
+          counts: await observe.eventCounts(env, {
+            ...range,
+            interval,
+            ...(name ? { name } : {}),
+          }),
+        })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/traces\/([^/]+)$/,
+      async (request, [traceId], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        if (!/^[0-9a-f]{32}$/.test(traceId!))
+          throw invalid('A trace ID is 32 lowercase hex characters')
+        const spans = await observe.trace(env, traceId!)
+        if (spans.length === 0)
+          throw new Problem(404, 'NOT_FOUND', `No trace "${traceId}" in ${env}`)
+        return json({ spans })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/logs$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readRange(url)
+        const q = url.searchParams
+        const limit = Number(q.get('limit') ?? 100)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+          throw invalid('"limit" must be a whole number from 1 to 500')
+        }
+        return json({
+          logs: await observe.logs(env, {
+            ...range,
+            limit,
+            ...(q.get('q') ? { q: q.get('q')! } : {}),
+            ...(q.get('traceId') ? { traceId: q.get('traceId')! } : {}),
+          }),
         })
       },
     ],

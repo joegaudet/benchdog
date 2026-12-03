@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { statSync } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
+
+import { collectorYaml } from '@benchdog-ts/observe'
+import type { ObserveRules } from '@benchdog-ts/core'
 
 import { findReferences, flagKeys } from './index.js'
 
@@ -15,6 +19,12 @@ const HELP = `benchdog: the Benchdog command line
 
   benchdog audit-verify --api <url> --env <name> [--token <token>]
       Checks the audit hash chain of an environment through the API.
+
+  benchdog collector-config [--rules <rules.json>] [--clickhouse <tcp://host:9000>]
+      [--database <name>] [--keep-percent <n>] [--slow-ms <n>] [--cors <origin>]...
+      Prints the OTel Collector config (YAML) with the Observe redaction rules. The rules file is
+      the rules object, or a client payload (GET /benchdog/api/client) that has a rules field.
+      ClickHouse user and password come from $CLICKHOUSE_USER and $CLICKHOUSE_PASSWORD.
 `
 
 const fail = (message: string): never => {
@@ -87,7 +97,57 @@ async function auditVerify(argv: string[]) {
   }
 }
 
+function collectorConfigCommand(argv: string[]) {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      rules: { type: 'string' },
+      clickhouse: { type: 'string', default: 'tcp://clickhouse:9000' },
+      database: { type: 'string', default: 'benchdog' },
+      'keep-percent': { type: 'string' },
+      'slow-ms': { type: 'string' },
+      cors: { type: 'string', multiple: true },
+    },
+  })
+  const number = (name: string, text: string | undefined): number | undefined => {
+    if (text === undefined) return undefined
+    const n = Number(text)
+    if (!Number.isFinite(n) || n < 0) fail(`--${name} must be a number of 0 or more`)
+    return n
+  }
+  let rules: ObserveRules | undefined
+  if (values.rules) {
+    const doc = JSON.parse(readFileSync(values.rules, 'utf8')) as ObserveRules & {
+      rules?: ObserveRules
+    }
+    rules = doc.rules ?? doc
+  }
+  const keepPercent = number('keep-percent', values['keep-percent'])
+  const slowMs = number('slow-ms', values['slow-ms'])
+  try {
+    process.stdout.write(
+      collectorYaml({
+        clickhouse: {
+          endpoint: values.clickhouse!,
+          database: values.database!,
+          username: '${env:CLICKHOUSE_USER}',
+          password: '${env:CLICKHOUSE_PASSWORD}',
+        },
+        ...(rules ? { rules } : {}),
+        sampling: {
+          ...(keepPercent === undefined ? {} : { keepPercent }),
+          ...(slowMs === undefined ? {} : { slowMs }),
+        },
+        ...(values.cors ? { otlp: { corsOrigins: values.cors } } : {}),
+      }),
+    )
+  } catch (e) {
+    fail((e as Error).message)
+  }
+}
+
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'refs') await refs(rest)
 else if (command === 'audit-verify') await auditVerify(rest)
+else if (command === 'collector-config') collectorConfigCommand(rest)
 else process.stdout.write(HELP)

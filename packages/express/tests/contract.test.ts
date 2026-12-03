@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net'
 
-import { adminApiContract } from '@benchdog-ts/api-tests'
-import { contractOptions } from '@benchdog-ts/api-tests/fixture'
+import { adminApiContract, observeApiContract } from '@benchdog-ts/api-tests'
+import { contractOptions, observeContractOptions } from '@benchdog-ts/api-tests/fixture'
 import express from 'express'
 
 import { benchdog } from '../src/index.js'
@@ -33,5 +33,11 @@ adminApiContract('Express after express.json()', async () => {
   const app = express()
   app.use(express.json())
   app.use('/benchdog/api', benchdog(fixture()))
+  return listen(app, '/benchdog/api')
+})
+
+observeApiContract('Express', async observe => {
+  const app = express()
+  app.use('/benchdog/api', benchdog(observeContractOptions(observe)))
   return listen(app, '/benchdog/api')
 })

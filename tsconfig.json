@@ -17,6 +17,9 @@
       "path": "./packages/admin-api"
     },
     {
+      "path": "./packages/observe"
+    },
+    {
       "path": "./packages/express"
     },
     {

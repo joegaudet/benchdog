@@ -43,9 +43,18 @@ export type {
   IssueFrame,
   ReplayElement,
 } from './observe.js'
-export { MASK, redact } from './redact.js'
+export { DETECTORS, MASK, redact } from './redact.js'
 export type { Detector, ObserveRules, RedactRule } from './redact.js'
 export type { ClientPayload } from './payload.js'
+export type {
+  EventCount,
+  EventCountQuery,
+  LogQuery,
+  LogRecord,
+  ObserveStore,
+  SpanRecord,
+  TimeRange,
+} from './observe-store.js'
 export {
   ALL_CAPABILITIES,
   MemoryChangeFeed,
