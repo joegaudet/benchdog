@@ -442,3 +442,66 @@
 .brand {
   margin-right: 1rem;
 }
+
+/* The bar is dark in both themes, so it is one piece with the hero. It is the bar of the
+   skillsaw site: the same colour, line, height and type on each Workbench site. */
+body .site-nav {
+  background: #0b0b14;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: none;
+  color-scheme: dark;
+}
+
+body .site-nav > .container {
+  min-height: 56px;
+  padding-block: 0;
+}
+
+body .site-nav ul,
+body .site-nav li {
+  margin-block: 0;
+  padding-block: 0;
+}
+
+body .site-nav a,
+body .site-nav a:visited {
+  color: #cbd5e1 !important;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+body .site-nav a:hover,
+body .site-nav .brand a,
+body .site-nav a.brand,
+body .site-nav .brand-link,
+body .site-nav .brand-link strong {
+  color: #f8fafc !important;
+}
+
+body .site-nav a.brand,
+body .site-nav .brand a,
+body .site-nav .brand-link {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+body .site-nav button,
+body .site-nav [role='button'] {
+  color: #f8fafc;
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+body .site-nav :focus-visible {
+  outline-color: #f8fafc;
+}
+
+@media (max-width: 575px) {
+  body .site-nav a,
+  body .site-nav a:visited {
+    font-size: 14px;
+  }
+}
