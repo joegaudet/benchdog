@@ -27,6 +27,8 @@ export default tseslint.config(
       // Ruby and Python have their own linters (RuboCop, Ruff).
       'ruby/**',
       'python/**',
+      // The shared Ember Workbench footer: copies of the kit, written by its script.
+      'scripts/workbench-footer/**',
     ],
   },
   js.configs.recommended,
