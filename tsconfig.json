@@ -17,6 +17,9 @@
       "path": "./packages/authz-cerbos"
     },
     {
+      "path": "./packages/authz-openfga"
+    },
+    {
       "path": "./packages/client"
     },
     {

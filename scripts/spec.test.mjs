@@ -188,6 +188,25 @@ describe('authz vectors (SPEC 11)', () => {
     }
   })
 
+  it('names only known engines in `unsupported` (SPEC 11.9)', () => {
+    const engines = ['casbin', 'cerbos', 'opa', 'openfga']
+    for (const name of ['decide', 'plan'])
+      for (const c of authz(name).cases)
+        for (const e of c.unsupported ?? []) assert.ok(engines.includes(e), `${c.name}: ${e}`)
+  })
+
+  it('marks each plan case that reads a resource attribute as unsupported for OpenFGA', () => {
+    const doc = authz('plan')
+    const reads = c => {
+      const rules = doc.policy.rules.filter(r =>
+        r.permissions.some(p => p === '*' || p === `${c.kind}.${c.action}` || p === `${c.kind}.*`),
+      )
+      return rules.some(r => JSON.stringify(r.when).includes('"resource.'))
+    }
+    const expected = doc.cases.filter(c => reads(c) && c.expect.plan === 'condition')
+    for (const c of expected) assert.ok(c.unsupported?.includes('openfga'), c.name)
+  })
+
   it('merge.json has valid grants and sorted roles', () => {
     const doc = authz('merge')
     uniqueNames(doc.cases)
