@@ -431,7 +431,14 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
 
-  packages/dashboard: {}
+  packages/dashboard:
+    devDependencies:
+      '@benchdog-ts/admin-api':
+        specifier: workspace:^
+        version: link:../admin-api
+      '@benchdog-ts/core':
+        specifier: workspace:^
+        version: link:../core
 
   packages/ember:
     dependencies:
