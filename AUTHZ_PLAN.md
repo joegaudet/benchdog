@@ -554,3 +554,15 @@ so all context must be in the repo.
   or `in` with a column as the list, throws `UnsupportedPlanError`.
 - A7: the filter tests run the 16 `plan` vectors (with the reference plan of the core) and 14
   null cases on SQLite in `pnpm test`, and on PostgreSQL and MySQL in `pnpm test:databases`.
+- A8: the admin API checks each route with a dashboard permission (ADR 0105). With no Authz,
+  the role of `roleFor` must have the permission (`DASHBOARD_ROLES`), with the same messages as
+  before. With `authz: authzAdmin(...)`, the check goes through Authz: the `roleFor` shim gives
+  a grant for the environment (the tenant), the optional `dashboardGrants` join it, and deny
+  wins. The 38 admin API contract tests pass with no change, with and without the dogfood.
+- A8: `/me` keeps its body (the contract checks it exactly), so the dashboard reads its
+  permissions from the new `GET /authz/me`. `GET /authz/users` gives the users of the host
+  hook (`listUsers`) or the subjects of the grants, until the directory adapters of A12.
+- A8: the Access pages (Users, Roles, Grants, Explain) show only when the host has Authz. Their
+  tests use harnesses from `@harnessed-ts/core` and `@harnessed-ts/ember` (0.10.0). The
+  harnesses use getters, not standard decorators, because the dashboard compiles legacy
+  decorators and type-checks with `experimentalDecorators`.

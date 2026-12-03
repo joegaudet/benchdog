@@ -8,6 +8,7 @@ import {
 import type {
   AuthzStore,
   Grant,
+  GrantStore,
   Policy,
   Principal,
   Resource,
@@ -15,7 +16,14 @@ import type {
   StoreAuditInput,
 } from '@benchdog-ts/authz'
 
-import type { AuthzAdminContext, AuthzAdminHandler, Role, User } from './index.js'
+import { DASHBOARD_PERMISSIONS, DASHBOARD_ROLES } from './index.js'
+import type {
+  AuthzAdminContext,
+  AuthzAdminHandler,
+  DashboardPermission,
+  Role,
+  User,
+} from './index.js'
 
 /** A change to the authz store, as an approval request keeps it. */
 export type AuthzChange =
@@ -97,25 +105,34 @@ export interface AuthzAdminOptions {
     permission: AuthzAdminPermission,
     context: AuthzAdminContext,
   ): boolean | Promise<boolean>
+  /**
+   * Grants for the dashboard itself (ADR 0105), for example `{ subject: 'val', role: 'editor',
+   * tenant: 'development' }`: the tenant is the environment. They join the grant that the
+   * `roleFor` shim makes from the role of the host. Deny wins (ADR 0104).
+   */
+  dashboardGrants?: GrantStore
+  /** The policy of the dashboard. Default: `DASHBOARD_POLICY`. */
+  dashboardPolicy?: Policy
+  /** The users for the Users page. Default: the subjects of the grants. */
+  listUsers?(): Promise<{ id: string; name?: string }[]> | { id: string; name?: string }[]
 }
 
-const MINIMUM: Record<AuthzAdminPermission, Role[]> = {
-  'authz.read': ['viewer', 'editor', 'approver', 'admin'],
-  'authz.role.write': ['admin'],
-  'authz.grant.write': ['admin'],
-  'authz.approve': ['approver', 'admin'],
+/** The dashboard permissions as a policy: the four built-in roles (ADR 0105). */
+export const DASHBOARD_POLICY: Policy = {
+  roles: Object.fromEntries(
+    (Object.entries(DASHBOARD_ROLES) as [Role, DashboardPermission[]][]).map(
+      ([role, permissions]) => [role, { permissions: [...permissions] }],
+    ),
+  ),
+  rules: [],
 }
 
-const defaultCan = async (
-  user: User,
-  permission: AuthzAdminPermission,
-  context: AuthzAdminContext,
-) => {
-  for (const e of context.environments) {
-    const role = await context.roleFor(user, e.name)
-    if (role && MINIMUM[permission].includes(role)) return true
-  }
-  return false
+/** The authz admin permission → the dashboard permission that gives it. */
+const ADMIN_PERMISSION: Record<AuthzAdminPermission, DashboardPermission> = {
+  'authz.read': 'flag.read',
+  'authz.role.write': 'authz.role.write',
+  'authz.grant.write': 'authz.grant.write',
+  'authz.approve': 'approval.approve',
 }
 
 class Problem extends Error {
@@ -209,7 +226,56 @@ const readResource = (value: unknown): Resource => {
 export function authzAdmin(options: AuthzAdminOptions): AuthzAdminHandler {
   const { store } = options
   const approvals = options.approvals ?? new MemoryAuthzApprovalStore()
-  const can = options.can ?? defaultCan
+
+  // The dogfood (ADR 0105): the roleFor shim gives a grant for the environment, and the
+  // dashboard grants join it.
+  const dashboard = createAuthz({
+    engine: memoryEngine(options.dashboardPolicy ?? DASHBOARD_POLICY),
+    grants: {
+      grantsFor: async () => [],
+      grant: async () => {},
+      revoke: async () => {},
+      list: async () => [],
+    },
+  })
+  const allows = async (
+    user: User,
+    permission: DashboardPermission,
+    environment: string,
+    context: AuthzAdminContext,
+  ): Promise<boolean> => {
+    const role = await context.roleFor(user, environment)
+    const grants: Grant[] = [
+      ...(role ? [{ subject: user.id, role, tenant: environment }] : []),
+      ...((await options.dashboardGrants?.grantsFor(user.id)) ?? []),
+    ]
+    const principal = await createAuthz({
+      engine: memoryEngine(options.dashboardPolicy ?? DASHBOARD_POLICY),
+      grants: {
+        grantsFor: async () => grants,
+        grant: async () => {},
+        revoke: async () => {},
+        list: async () => grants,
+      },
+    }).principalFor(
+      { id: user.id, kind: 'user', roles: [], attributes: {} },
+      { tenant: environment },
+    )
+    const dot = permission.lastIndexOf('.')
+    const decision = await dashboard.can(principal, permission.slice(dot + 1), {
+      kind: permission.slice(0, dot),
+      tenant: environment,
+      attributes: {},
+    })
+    return decision.allow
+  }
+  const can =
+    options.can ??
+    (async (user: User, permission: AuthzAdminPermission, context: AuthzAdminContext) => {
+      for (const e of context.environments)
+        if (await allows(user, ADMIN_PERMISSION[permission], e.name, context)) return true
+      return false
+    })
 
   const policy = async (): Promise<Policy> =>
     policyWithStoreRoles(options.policy, await store.roles())
@@ -235,6 +301,7 @@ export function authzAdmin(options: AuthzAdminOptions): AuthzAdminHandler {
   }
 
   return {
+    allows,
     async handle(request, path, url, context) {
       const user = context.user
       const need = async (permission: AuthzAdminPermission): Promise<User> => {
@@ -272,6 +339,24 @@ export function authzAdmin(options: AuthzAdminOptions): AuthzAdminHandler {
       const method = request.method
       let m: RegExpExecArray | null
       try {
+        if (method === 'GET' && path === '/me') {
+          if (!user) throw new Problem(401, 'UNAUTHENTICATED', 'Sign in first')
+          const permissions: Record<string, string[]> = {}
+          for (const e of context.environments) {
+            const list: string[] = []
+            for (const p of DASHBOARD_PERMISSIONS)
+              if (await allows(user, p, e.name, context)) list.push(p)
+            permissions[e.name] = list.sort()
+          }
+          return json({ permissions })
+        }
+        if (method === 'GET' && path === '/users') {
+          await need('authz.read')
+          const users = options.listUsers
+            ? await options.listUsers()
+            : [...new Set((await store.list()).map(g => g.subject))].sort().map(id => ({ id }))
+          return json({ users })
+        }
         if (method === 'GET' && path === '/roles') {
           await need('authz.read')
           const roles = await store.roles()
