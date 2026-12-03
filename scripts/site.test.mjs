@@ -75,12 +75,14 @@ test('the stories build from the Ember test app, as in the siblings', () => {
   assert.match(pages, /- run: pnpm stories:build\n\s+- run: pnpm site:build/)
 })
 
-test('the landing page has the sibling nav and footer', () => {
+test('the landing page has the sibling nav and the Ember Workbench footer', () => {
   const html = read('index.html')
   assert.match(html, /<nav class="site-nav"[^>]*>/)
   assert.match(html, /<li class="brand">/)
-  assert.match(html, /More open source from <a href="https:\/\/joegaudet\.com\/">Joe Gaudet<\/a>/)
-  assert.match(html, /href="https:\/\/joegaudet\.com\/benchdog\/" aria-current="page">Benchdog</)
+  assert.match(html, /<footer class="wb-footer">/)
+  assert.match(html, /Part of Ember Workbench/)
+  assert.match(html, /<link rel="stylesheet" href="workbench-footer\.css"/)
+  assert.match(html, /href="https:\/\/joegaudet\.com\/benchdog\/" aria-current="page">/)
   for (const sibling of [
     'harnessed',
     'real-enums',

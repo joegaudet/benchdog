@@ -10,3 +10,8 @@ python/
 spec/vectors/
 packages/prisma/tests/.generated/
 packages/admin-api/src/validators.js
+# The shared Ember Workbench footer: copies of the kit, written by scripts/workbench-footer/footer.mjs.
+scripts/workbench-footer/
+docs/site/workbench-footer.css
+docs-app/app/styles/workbench-footer.css
+docs-app/app/components/workbench-footer.gts
