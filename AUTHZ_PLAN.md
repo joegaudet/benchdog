@@ -284,6 +284,7 @@ Each phase is a draft PR, stacked on the one before. Each phase writes the faili
 - `authz-cerbos`, `authz-opa`, `authz-openfga`, each with the default model and a sync from the
   grant store where the engine needs one (OpenFGA tuples, OPA data).
 - All pass the same vectors against the CI containers.
+- Split into three PRs: **A3a** OPA, **A3b** Cerbos, **A3c** OpenFGA.
 
 ### A4: TS identity and M2M
 
@@ -356,9 +357,36 @@ Each phase is a draft PR, stacked on the one before. Each phase writes the faili
 - Marketing site section for Authz. Workbench site tool card update.
 - Release with the `oss-release` script (npm, gems, wheels), as the base plan says.
 
+### A14: Ember router and app adapters
+
+Joe asked for this phase (2026-12-03). It comes after A13, as the last PR of the stack. A9 has
+only the basic Ember `can` helper, `<Can>` component and route guard. A14 makes Ember a full
+adapter target. Ember checks control only the UI. The server still enforces (decision 5).
+
+- An `authz` service: the current principal and the decisions from the server, tracked, so the
+  templates update. It refreshes when the session changes (sign in, sign out, org switch).
+- Session bridges to the Ember and SPA auth libraries, not a Benchdog login: ember-simple-auth
+  (with its OIDC and OAuth2 authenticators), `@auth0/auth0-spa-js`, `oidc-client-ts`,
+  `@clerk/clerk-js`, and the Supabase and Firebase web SDKs. A bridge gives the token and the
+  sign-in state to the `authz` service.
+- Router integration: a route declares what it needs (permission, resource from the params or
+  the model, tenant). One guard on the router service (`routeWillChange`) checks each
+  transition: nested routes, transitions that change only query params, and Ember engines. On a
+  deny it goes to a route that the host sets (sign-in when there is no principal, a forbidden
+  route when the principal is denied). It keeps the target transition, and retries it after the
+  sign-in.
+- Link and menu helpers: `can-visit` is true when the guard allows a route name with its models.
+- Data layer: a WarpDrive / ember-data request handler and a plain `fetch` wrapper. They add the
+  token. A 401 starts the sign-in flow. A 403 goes to the forbidden route or sends an event.
+- Test support: `setupAuthz`, `signInAs(principal)`, a fake session bridge, and harnesses with
+  the harnessed package, so that the tests read the same in QUnit, Playwright and Jig. Jig
+  stories for the components, and a guide page for the router setup.
+- A test-app scenario in `test-apps/ember` checks the guard, the redirect and the retry,
+  `can-visit`, and the 401 and 403 handling.
+
 ## Remote execution
 
-A remote Claude Code session (cloud) does phases A0 to A13. It has no access to this machine,
+A remote Claude Code session (cloud) does phases A0 to A14. It has no access to this machine,
 so all context must be in the repo.
 
 **Before the launch (local, one time)**
@@ -388,7 +416,7 @@ so all context must be in the repo.
 **Launch brief** (paste into the remote session)
 
 > In `joegaudet/benchdog`, check out `feature/joe/authz-plan`. Read `CLAUDE.md`,
-> `CONTRIBUTING.md`, `BENCHDOG_PLAN.md` and `AUTHZ_PLAN.md`. Do phases A0 to A13 of
+> `CONTRIBUTING.md`, `BENCHDOG_PLAN.md` and `AUTHZ_PLAN.md`. Do phases A0 to A14 of
 > `AUTHZ_PLAN.md` in order, with no check-ins. Follow its "Rules for the remote session". Each
 > phase is one stacked draft PR. When all phases are done, reply with the PR list and the release
 > command.
@@ -434,3 +462,17 @@ so all context must be in the repo.
   function `bdWhen`, not in a Casbin matcher expression, because a Casbin expression cannot keep
   the "missing is null" rule of SPEC 11.3.
 - A2: a private package `@benchdog-ts/authz-tests` runs the vectors against any engine.
+- A3 (2026-12-03): A3 is three PRs: A3a (OPA), A3b (Cerbos) and A3c (OpenFGA).
+- A3a: Joe added phase A14 (Ember router and app adapters). It is the last PR of the stack,
+  after A13.
+- A3a: the OPA engine uses the OPA HTTP API, not `@open-policy-agent/opa-wasm`. The plan needs
+  partial evaluation (`/v1/compile`), and the Wasm build cannot do it. A host can still put the
+  generated module (`regoModule`) in its own bundle.
+- A3a: OPA needs no grant sync. The core gives each engine the effective roles (ADR 0104), so
+  the policy is the only data. It is in the generated module, not in `data`.
+- A3a: the OPA plan reads the decision order from the package (`rows`), and gets the condition
+  of each rule from OPA partial evaluation. The core then joins the rows (`planFromRows`), as for
+  Casbin.
+- A3a: in the cloud session, Docker needed a manual `dockerd` start. The proxy blocks the
+  `ghcr.io` image downloads, so Cerbos and `mock-oauth2-server` could not come from `ghcr.io`.
+  OPA and OpenFGA come from Docker Hub.
