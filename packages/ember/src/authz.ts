@@ -1,0 +1,26 @@
+import { getOwner } from '@ember/owner'
+import type RouterService from '@ember/routing/router-service'
+
+import type AuthzService from './services/authz.ts'
+
+export { default as AuthzService, readDecisions, DECISIONS_ELEMENT_ID } from './services/authz.ts'
+export { default as can } from './helpers/can.ts'
+export { default as Can } from './components/can.gts'
+
+/**
+ * A basic route guard: sends the user to another route when the decision of the server does
+ * not allow it. Call it in `beforeModel`. The router guard of A14 does more (one guard for all
+ * routes, sign-in and retry).
+ */
+export function requireCan(
+  context: object,
+  check: { action: string; kind: string; id?: string },
+  redirectTo: string,
+): boolean {
+  const owner = getOwner(context)
+  if (!owner) throw new Error('requireCan needs an object that has an owner, such as a route')
+  const authz = owner.lookup('service:authz') as AuthzService
+  if (authz.can(check.action, check.kind, check.id)) return true
+  ;(owner.lookup('service:router') as RouterService).transitionTo(redirectTo)
+  return false
+}

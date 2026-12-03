@@ -30,6 +30,14 @@
       "types": "./declarations/services/benchdog.d.ts",
       "default": "./dist/services/benchdog.js"
     },
+    "./authz": {
+      "types": "./declarations/authz.d.ts",
+      "default": "./dist/authz.js"
+    },
+    "./services/authz": {
+      "types": "./declarations/services/authz.d.ts",
+      "default": "./dist/services/authz.js"
+    },
     "./addon-main.js": "./addon-main.cjs",
     "./_app_/*": "./dist/_app_/*"
   },
@@ -58,7 +66,8 @@
   },
   "peerDependencies": {
     "@ember/test-helpers": ">= 4.0.0",
-    "ember-source": ">= 5.12.0"
+    "ember-source": ">= 5.12.0",
+    "@benchdog-ts/authz": "workspace:^"
   },
   "publishConfig": {
     "access": "public"
@@ -81,6 +90,7 @@
     "@babel/core": "^7.29.13",
     "@babel/plugin-transform-typescript": "^7.29.15",
     "@babel/runtime": "^7.29.15",
+    "@benchdog-ts/authz": "workspace:^",
     "@benchdog-ts/core": "workspace:^",
     "@ember/library-tsconfig": "^3.0.0",
     "@ember/test-helpers": "^5.8.1",
@@ -97,6 +107,9 @@
   },
   "peerDependenciesMeta": {
     "@ember/test-helpers": {
+      "optional": true
+    },
+    "@benchdog-ts/authz": {
       "optional": true
     }
   }
