@@ -38,6 +38,10 @@
       "types": "./declarations/authz-harnesses.d.ts",
       "default": "./dist/authz-harnesses.js"
     },
+    "./authz/test-support": {
+      "types": "./declarations/authz-test-support.d.ts",
+      "default": "./dist/authz-test-support.js"
+    },
     "./services/authz": {
       "types": "./declarations/services/authz.d.ts",
       "default": "./dist/services/authz.js"

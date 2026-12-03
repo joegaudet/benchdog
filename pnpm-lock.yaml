@@ -1105,6 +1105,9 @@ importers:
       '@harnessed-ts/ember':
         specifier: 0.10.0
         version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@jig-ts/core':
+        specifier: 0.2.0
+        version: 0.2.0
       '@rollup/plugin-babel':
         specifier: ^7.1.0
         version: 7.2.0(@babel/core@7.29.16(supports-color@7.2.0))(rollup@4.69.1)(supports-color@7.2.0)
@@ -2650,6 +2653,10 @@ packages:
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
+  '@jig-ts/core@0.2.0':
+    resolution: {integrity: sha512-p2ehqOPg73dwu2s9sQdhz3LpSCArkTaIyMrQtPhlQ2dcBHDqyy6gfAdNv+gBBM+HAS0VloalCtEYN6C9/uTc6w==}
+    engines: {node: '>=22.12.0'}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -3563,6 +3570,12 @@ packages:
 
   '@switchyard-ts/core@0.3.0':
     resolution: {integrity: sha512-TWnFjhCMKkSZu4RIfXBC/JO5rCq+/ZoaehusVemArBIV4IXP5T+L6UWD01FZh72oHUpKV2dUIiZRLR0o/8u5jA==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@real-enums/core': ^2.2.0
+
+  '@switchyard-ts/core@0.5.0':
+    resolution: {integrity: sha512-0Drxal06J0FKEyMdOWHnrUbEjEdF9Qm45Si1IyUlcE1F6Yj53s8Wqzd6wDzRbv6ALJUzOXDNXSh1q89351uoZA==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@real-enums/core': ^2.2.0
@@ -11211,6 +11224,11 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
+  '@jig-ts/core@0.2.0':
+    dependencies:
+      '@real-enums/core': 2.3.0
+      '@switchyard-ts/core': 0.5.0(@real-enums/core@2.3.0)
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -12015,6 +12033,11 @@ snapshots:
       acorn: 8.19.0
 
   '@switchyard-ts/core@0.3.0(@real-enums/core@2.3.0)':
+    dependencies:
+      '@real-enums/core': 2.3.0
+      '@sindresorhus/is': 8.1.0
+
+  '@switchyard-ts/core@0.5.0(@real-enums/core@2.3.0)':
     dependencies:
       '@real-enums/core': 2.3.0
       '@sindresorhus/is': 8.1.0

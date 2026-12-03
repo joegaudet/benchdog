@@ -120,6 +120,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'rails',
       'python',
       'front-ends',
+      'ember-router',
       'engines',
       'identity',
       'stores',

@@ -21,6 +21,9 @@ import { Can, can } from '@benchdog-ts/ember/authz'
 </template>
 ```
 
+For sign-in, the router guard, `canVisit` and the data layer, see
+[Ember router and session](ember-router.md).
+
 `<MemberList>` in `@benchdog-ts/ember/authz` lists the members of a tenant and changes their
 roles, on the Authz admin routes.
 

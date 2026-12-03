@@ -650,3 +650,16 @@ AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autoc
 - A13: the session does not release. The Workbench site tool card is in another repository; the
   owner updates it. Before the release, the owner sets the new gem and Python versions by hand
   (`benchdog-rails` and `benchdog-django` changed, and `0.1.0` is already on the registries).
+- A14: the Ember adapters are in `@benchdog-ts/ember` (`./authz`, `./authz/test-support`,
+  `./authz/harnesses`), not in a new package, because the service and the helpers need the v2
+  addon build of that package. The session bridges use only the methods that they call
+  (structural types), so the package does not depend on the auth libraries.
+- A14: a route declares its checks with `@requires(...)`, which puts them in the route info
+  metadata (`buildRouteInfoMetadata`). The guard on `routeWillChange` reads them, so they work
+  in engines. Checks that need the model run on `routeDidChange`. On a denial the guard starts a
+  new transition (it does not call `abort()` first), so `visit` in tests and the first page load
+  follow the redirect.
+- A14: Jig 0.2.0 has no stable plugin or panel API, and the test app has no Jig shell. The Jig
+  stories (`*.story.gts`) use the public `StoryDefinition` type, and a QUnit test runs each
+  story (setup, render, `play` with the harness) so that they stay correct. Engines are not in
+  the test app: the guard reads full route names and metadata, which engines use too.
