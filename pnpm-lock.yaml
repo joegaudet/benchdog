@@ -347,6 +347,13 @@ importers:
       vitest:
         specifier: '*'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+    devDependencies:
+      '@benchdog-ts/authz':
+        specifier: workspace:^
+        version: link:../authz
+      '@benchdog-ts/authz-tests':
+        specifier: workspace:*
+        version: link:../authz-tests
 
   packages/authz:
     dependencies:

@@ -595,3 +595,10 @@ so all context must be in the repo.
 - A10b: `.rubocop.yml` of `benchdog-authz` sets `Layout/LeadingCommentSpace:
 AllowRBSInlineAnnotation`. A10a lost its Steep `#:` annotations to RuboCop autocorrect; A10b
   puts them back.
+- A10c: the Rails Authz code is in `benchdog-rails` (`require "benchdog/rails/authz"`), with no
+  runtime dependency on `benchdog-authz` in the gemspec: a flag-only app loads none of it. The
+  Rails test app runs the TS authz host contract (`authzHostContract`) with the same fixture.
+- A10c: Steep in `benchdog-rails` checks only the files with no Rails DSL, as before. The Authz
+  module is Rails DSL, so its specs and the contract test it.
+- A10c: `.rubocop.yml` of the new `benchdog-sidekiq` gem sets the same
+  `AllowRBSInlineAnnotation`.

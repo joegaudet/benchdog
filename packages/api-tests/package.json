@@ -11,5 +11,9 @@
   "peerDependencies": {
     "vitest": "*",
     "@benchdog-ts/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-tests": "workspace:*"
   }
 }
