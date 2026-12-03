@@ -19,6 +19,8 @@ import type {
   ExperimentQuery,
   ExperimentUnit,
   AiModelUsage,
+  ReplayChunk,
+  ReplaySummary,
   TraceQuery,
   TraceSummary,
   IssueEventQuery,
@@ -134,6 +136,8 @@ export interface Retention {
   eventsDays?: number
   /** Rejected events. Default 30. */
   rejectsDays?: number
+  /** Session replay chunks. Default 30. */
+  replaysDays?: number
 }
 
 const TTL_COLUMNS: [keyof Retention, string, string][] = [
@@ -142,6 +146,7 @@ const TTL_COLUMNS: [keyof Retention, string, string][] = [
   ['logsDays', 'otel_logs', 'Timestamp'],
   ['eventsDays', 'bd_events', 'Timestamp'],
   ['rejectsDays', 'bd_event_rejects', 'Timestamp'],
+  ['replaysDays', 'bd_replays', 'Timestamp'],
 ]
 
 /**
@@ -418,6 +423,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
     for (const [table, map] of [
       ['bd_events', 'LogAttributes'],
       ['bd_event_rejects', 'LogAttributes'],
+      ['bd_replays', 'LogAttributes'],
       ['otel_logs', 'LogAttributes'],
       ['otel_traces', 'SpanAttributes'],
     ] as const) {
@@ -646,6 +652,51 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       costUsd: Number(r.cost),
       meanDurationNs: Number(r.mean),
     }))
+  }
+
+  async replays(environment: string, range: TimeRange): Promise<ReplaySummary[]> {
+    const rows = await this.client.query<{
+      ReplayId: string
+      start: string
+      end: string
+      chunks: string
+      session: string
+      user: string
+      anonymous: string
+    }>(
+      `SELECT ReplayId,
+              toString(min(toUnixTimestamp64Nano(Timestamp))) AS start,
+              toString(max(toUnixTimestamp64Nano(Timestamp))) AS end,
+              count() AS chunks,
+              argMin(LogAttributes['session.id'], Timestamp) AS session,
+              argMin(LogAttributes['user.id'], Timestamp) AS user,
+              argMin(LogAttributes['benchdog.anonymous_id'], Timestamp) AS anonymous
+       FROM ${this.db}.bd_replays
+       WHERE Environment = {env:String} AND ${RANGE}
+       GROUP BY ReplayId
+       ORDER BY min(Timestamp) DESC`,
+      { env: environment, ...rangeParams(range) },
+    )
+    return rows.map(r => ({
+      replayId: r.ReplayId,
+      start: nanosToIso(r.start),
+      end: nanosToIso(r.end),
+      chunks: Number(r.chunks),
+      sessionId: r.session,
+      userId: r.user,
+      anonymousId: r.anonymous,
+    }))
+  }
+
+  async replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]> {
+    const rows = await this.client.query<{ Seq: number; nanos: string; Body: string }>(
+      `SELECT Seq, toString(toUnixTimestamp64Nano(Timestamp)) AS nanos, Body
+       FROM ${this.db}.bd_replays
+       WHERE Environment = {env:String} AND ReplayId = {replay:String}
+       ORDER BY Seq`,
+      { env: environment, replay: replayId },
+    )
+    return rows.map(r => ({ seq: Number(r.Seq), timestamp: nanosToIso(r.nanos), events: r.Body }))
   }
 
   async putSourceMap(environment: string, map: SourceMap): Promise<void> {

@@ -68,6 +68,19 @@ export function contractData(run: string, base: number) {
     scopeLogs: [{ logRecords }],
   })
 
+  // A chunk of a session replay: rrweb events as JSON in the body.
+  const chunk = (ms: number, replay: string, seq: number, ids: Record<string, string>) => ({
+    timeUnixNano: ns(ms),
+    eventName: 'benchdog.replay',
+    body: { stringValue: JSON.stringify([{ type: 3, timestamp: base + ms, data: { seq } }]) },
+    attributes: [
+      { key: 'benchdog.replay.id', value: { stringValue: replay } },
+      { key: 'benchdog.replay.seq', value: { intValue: String(seq) } },
+      ...Object.entries(ids).map(([key, value]) => ({ key, value: { stringValue: value } })),
+    ],
+  })
+  const person = { 'session.id': 's1', 'user.id': 'user:7' }
+
   const logs: OtlpLogsRequest = {
     resourceLogs: [
       {
@@ -161,6 +174,21 @@ export function contractData(run: string, base: number) {
                 severityNumber: 17,
                 body: { stringValue: 'An error log with no fingerprint is not an issue' },
               },
+            ],
+          },
+        ],
+      },
+      {
+        resource: resource('replay'),
+        scopeLogs: [
+          {
+            logRecords: [
+              chunk(5_000, 'r1', 1, person),
+              chunk(0, 'r1', 0, person),
+              chunk(10_000, 'r1', 2, person),
+              chunk(60_000, 'r2', 0, { 'benchdog.anonymous_id': 'anon-9' }),
+              // Out of the range of the contract.
+              chunk(2 * 86_400_000, 'r3', 0, {}),
             ],
           },
         ],

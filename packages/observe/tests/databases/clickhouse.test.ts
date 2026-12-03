@@ -99,6 +99,7 @@ describe('migrate', () => {
         'bd_consent_log',
         'bd_event_rejects',
         'bd_events',
+        'bd_replays',
         'bd_sourcemaps',
         'otel_logs',
         'otel_traces',
@@ -129,6 +130,7 @@ describe('migrate', () => {
   it('has the default TTL of each table, and changes it', async () => {
     await schema.ttl('otel_traces').should.equal('toDateTime(Timestamp) + toIntervalDay(14)')
     await schema.ttl('bd_events').should.equal('toDateTime(Timestamp) + toIntervalDay(395)')
+    await schema.ttl('bd_replays').should.equal('toDateTime(Timestamp) + toIntervalDay(30)')
     await schema.migrate({ tracesDays: 7, eventsDays: 30 }).should.equal('ok')
     await schema.ttl('otel_traces').should.equal('toDateTime(Timestamp) + toIntervalDay(7)')
     await schema.ttl('otel_traces_trace_id_ts').should.equal('toDateTime(Start) + toIntervalDay(7)')

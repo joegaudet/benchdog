@@ -23,6 +23,7 @@ import type {
   SourceMapRelease,
   SpanRecord,
   AiModelUsage,
+  ReplaySummary,
   TraceSummary,
 } from '@benchdog-ts/core'
 import type { IssueEvent, References } from '@benchdog-ts/admin-api'
@@ -509,6 +510,27 @@ export default class ApiService extends Service {
       ...(text ? { q: text } : {}),
     })
     return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
+  }
+  /** The session replays of the last `days` days, newest first. */
+  async replays(env: string, days = 7) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+    })
+    return (await this.#call<{ replays: ReplaySummary[] }>('GET', `/observe/replays?${q}`)).data
+      .replays
+  }
+  /** The rrweb events of a replay, in order. */
+  async replay(env: string, id: string) {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<{ replayId: string; chunks: number; events: unknown[] }>(
+        'GET',
+        `/observe/replays/${encodeURIComponent(id)}?${q}`,
+      )
+    ).data
   }
   /** The releases with source maps, or `null` when the backend keeps no source maps (`404`). */
   async sourceMapReleases(env: string): Promise<SourceMapRelease[] | null> {

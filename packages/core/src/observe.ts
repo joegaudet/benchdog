@@ -192,6 +192,14 @@ const SELECTOR =
   /^([A-Za-z][A-Za-z0-9-]*)?((?:#[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+|\[[A-Za-z0-9_:.-]+(?:="[^"]*")?\])*)$/
 const PART = /#([A-Za-z0-9_-]+)|\.([A-Za-z0-9_-]+)|\[([A-Za-z0-9_:.-]+)(?:="([^"]*)")?\]/g
 
+/**
+ * Is the selector in the subset of OBSERVE.md section 5.1? A selector outside it matches no
+ * element, so the dashboard form refuses it.
+ */
+export function isUnmaskSelector(selector: string): boolean {
+  return selector !== '' && SELECTOR.test(selector)
+}
+
 /** Does an element match one compound selector of the subset (OBSERVE.md section 5.1)? */
 function matches(selector: string, element: ReplayElement): boolean {
   const m = SELECTOR.exec(selector)

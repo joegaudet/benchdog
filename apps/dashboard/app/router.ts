@@ -23,6 +23,8 @@ Router.map(function () {
   this.route('traces')
   this.route('trace', { path: '/traces/:trace_id' })
   this.route('logs')
+  this.route('replays')
+  this.route('replay', { path: '/replays/:replay_id' })
   this.route('events-schema', { path: '/events/schema' })
   this.route('privacy', { path: '/settings/privacy' })
   this.route('consent', { path: '/settings/consent' })

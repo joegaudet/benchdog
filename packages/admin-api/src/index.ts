@@ -331,6 +331,8 @@ export interface IssueEvent {
   stack: string
   /** The breadcrumbs before the error, oldest first. */
   breadcrumbs: string[]
+  /** The session replay of the error (`benchdog.replay.id`), or `''`. */
+  replayId: string
 }
 
 const ISSUE_STATES: readonly IssueState[] = ['open', 'resolved', 'ignored']
@@ -562,6 +564,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       message: a['exception.message'] ?? '',
       stack: maps.length ? applySourceMaps(stack, maps) : stack,
       breadcrumbs: readBreadcrumbs(a['benchdog.breadcrumbs']),
+      replayId: a['benchdog.replay.id'] ?? '',
     }
   }
 
@@ -1590,6 +1593,35 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             ...(minMs === undefined ? {} : { minDurationNs: Math.round(minMs * 1e6) }),
           }),
         })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/replays$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        return json({ replays: await observe.replays(env, readRange(url)) })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/replays\/([^/]+)$/,
+      async (request, [replayId], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const chunks = await observe.replayChunks(env, replayId!)
+        if (chunks.length === 0) {
+          throw new Problem(404, 'NOT_FOUND', `No replay "${replayId}" in ${env}`)
+        }
+        // A chunk that is not a JSON array adds no events.
+        const events = chunks.flatMap(c => {
+          try {
+            const list: unknown = JSON.parse(c.events)
+            return Array.isArray(list) ? (list as unknown[]) : []
+          } catch {
+            return []
+          }
+        })
+        return json({ replayId, chunks: chunks.length, events })
       },
     ],
     [

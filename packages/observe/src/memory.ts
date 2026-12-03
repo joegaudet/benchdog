@@ -1,4 +1,10 @@
-import { EXPOSURE_EVENT, FINGERPRINT_ATTRIBUTE, REJECT_ATTRIBUTE } from '@benchdog-ts/core'
+import {
+  EXPOSURE_EVENT,
+  FINGERPRINT_ATTRIBUTE,
+  REJECT_ATTRIBUTE,
+  REPLAY_EVENT,
+  REPLAY_ID_ATTRIBUTE,
+} from '@benchdog-ts/core'
 import type {
   EventCount,
   EventCountQuery,
@@ -13,6 +19,8 @@ import type {
   ExperimentQuery,
   ExperimentUnit,
   AiModelUsage,
+  ReplayChunk,
+  ReplaySummary,
   TraceQuery,
   TraceSummary,
   IssueEventQuery,
@@ -55,6 +63,7 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
   private readonly spans: Row<SpanRecord>[] = []
   private readonly logRecords: Row<LogRecord>[] = []
   private readonly rejects: Row<LogRecord>[] = []
+  private readonly replayRecords: Row<LogRecord>[] = []
   private consentLog: ConsentEntry[] = []
   private aliases: AliasEntry[] = []
   private readonly maps: (SourceMap & { environment: string })[] = []
@@ -67,9 +76,13 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
         for (const log of logRecords ?? []) {
           const nanos = BigInt(log.timeUnixNano ?? log.observedTimeUnixNano ?? 0)
           const attributes = otlpAttributes(log.attributes)
-          // The Collector sends a rejected event to its own table.
+          // The Collector sends a replay chunk and a rejected event to their own tables.
           const table =
-            log.eventName && attributes[REJECT_ATTRIBUTE] ? this.rejects : this.logRecords
+            log.eventName === REPLAY_EVENT
+              ? this.replayRecords
+              : log.eventName && attributes[REJECT_ATTRIBUTE]
+                ? this.rejects
+                : this.logRecords
           table.push({
             environment: resourceMap[ENVIRONMENT_ATTRIBUTE] ?? '',
             nanos,
@@ -229,6 +242,7 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
     this.logRecords.splice(0, this.logRecords.length, ...keep(this.logRecords))
     this.rejects.splice(0, this.rejects.length, ...keep(this.rejects))
     this.spans.splice(0, this.spans.length, ...keep(this.spans))
+    this.replayRecords.splice(0, this.replayRecords.length, ...keep(this.replayRecords))
     this.consentLog = this.consentLog.filter(
       c => c.environment !== environment || !ids.includes(c.subject),
     )
@@ -432,5 +446,47 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
     return [...models.values()]
       .sort((a, b) => b.calls - a.calls || (a.model < b.model ? -1 : 1))
       .map(({ totalNs: _, ...usage }) => usage)
+  }
+
+  async replays(environment: string, range: TimeRange): Promise<ReplaySummary[]> {
+    const found = new Map<string, ReplaySummary & { nanos: bigint }>()
+    const rows = this.replayRecords
+      .filter(row => row.environment === environment && inRange(row.nanos, range))
+      .sort((a, b) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0))
+    for (const { nanos, record } of rows) {
+      const a = record.attributes
+      const id = a[REPLAY_ID_ATTRIBUTE] ?? ''
+      const replay = found.get(id) ?? {
+        replayId: id,
+        nanos,
+        start: record.timestamp,
+        end: record.timestamp,
+        chunks: 0,
+        sessionId: a['session.id'] ?? '',
+        userId: a['user.id'] ?? '',
+        anonymousId: a['benchdog.anonymous_id'] ?? '',
+      }
+      replay.end = record.timestamp
+      replay.chunks += 1
+      found.set(id, replay)
+    }
+    return [...found.values()]
+      .sort((a, b) => (a.nanos > b.nanos ? -1 : a.nanos < b.nanos ? 1 : 0))
+      .map(({ nanos: _, ...replay }) => replay)
+  }
+
+  async replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]> {
+    return this.replayRecords
+      .filter(
+        row =>
+          row.environment === environment &&
+          row.record.attributes[REPLAY_ID_ATTRIBUTE] === replayId,
+      )
+      .map(row => ({
+        seq: Number(row.record.attributes['benchdog.replay.seq'] ?? 0),
+        timestamp: row.record.timestamp,
+        events: row.record.body,
+      }))
+      .sort((a, b) => a.seq - b.seq)
   }
 }

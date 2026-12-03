@@ -1925,3 +1925,21 @@ h3.bd-eyebrow {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* The replay player: the controls, and the stage where rrweb puts its iframe. */
+.bd-replay-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.bd-replay-stage {
+  overflow: auto;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+}
+
+.bd-replay-stage iframe {
+  border: 0;
+}

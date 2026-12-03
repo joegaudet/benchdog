@@ -539,6 +539,35 @@ Done in `feature/joe/observe-28-traces` (2026-12-03):
 - rrweb, lazy-loaded, with mask-all and the unmask allowlist.
 - The player in the dashboard, linked from issues, traces and interactions.
 
+Done in `feature/joe/observe-29-replay` (2026-12-03):
+
+- `@benchdog-ts/rum/replay` (a second entry, so not in the RUM budget): `startReplay(rum,
+options)` gives `null`, and loads nothing, with no replay consent or out of the sample
+  (default 10%). Else it imports rrweb, records, and sends a chunk every 5 seconds and when the
+  page hides. rrweb is an optional peer dependency.
+- Masks: `maskOptions(unmask)` gives rrweb `maskAllInputs` and `maskTextSelector: '*'`, so rrweb
+  sends each text node and each input value through `maskTextFn` and `maskInputFn`. These call
+  `replayMasked` of the core with the path of the element, so the spec rule (and its vectors)
+  decides. A test records a page with real rrweb in jsdom and checks the snapshot. This closes
+  the risk "rrweb and masking".
+- The RUM core has `decision(kind)`, `setReplay(id)` and `replayChunk(id, seq, events)`. While a
+  replay records, each span has `benchdog.replay: true` (the Phase 20 sampling policy keeps its
+  trace) and `benchdog.replay.id`, and each error has `benchdog.replay.id`.
+- A chunk is a log record with the event name `benchdog.replay` and the rrweb events as JSON in
+  the body. The Collector routes it to `bd_replays` (schema 005, TTL 30 days, `replaysDays` in
+  `Retention`), and the events check does not reject it. The memory store keeps the chunks apart
+  from the events too. A GDPR or CCPA delete removes the replays of the person.
+- Routes: `GET /observe/replays` and `GET /observe/replays/:id` (the events of all chunks, in
+  `seq` order).
+- Dashboard: the replays page, and the replay page with `ReplayPlayer` (rrweb `Replayer`, loaded
+  only on that page). An issue event and a trace with a replay link to it ("Watch the replay").
+  `ReplayPlayer` has a Jig story. The privacy form now refuses an unmask selector outside the
+  subset of the spec (`isUnmaskSelector` in the core), as OBSERVE.md section 5.1 says.
+- shortcut: the player has play and pause only, with no timeline or speed control. Upgrade with
+  a timeline when users ask.
+- shortcut: no compression of the chunks. Upgrade with rrweb's `pack` if the size of
+  `bd_replays` is a problem.
+
 ### Phase 30: Alerts
 
 - New and regressed issues, metric thresholds (error rate, p95, vitals), experiment guardrails.

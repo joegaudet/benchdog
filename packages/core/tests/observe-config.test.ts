@@ -4,7 +4,12 @@ import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { describe, it } from 'vitest'
 
-import { MemoryObserveConfigStore, checkPattern, issueState } from '../src/index.js'
+import {
+  MemoryObserveConfigStore,
+  checkPattern,
+  isUnmaskSelector,
+  issueState,
+} from '../src/index.js'
 import type {
   IssueGroup,
   IssueStatus,
@@ -45,6 +50,11 @@ class ObserveConfigHarness extends ComponentHarness {
 
   async checkPattern(pattern: string): Promise<string[]> {
     return checkPattern(pattern)
+  }
+
+  /** The selectors that are not in the unmask subset. */
+  async refusedSelectors(selectors: string[]): Promise<string[]> {
+    return selectors.filter(s => !isUnmaskSelector(s))
   }
 
   async issueState(group: IssueGroup, status: IssueStatus | undefined): Promise<string> {
@@ -201,4 +211,20 @@ describe('issue states', () => {
         '3 observe.sourcemap alice test null -> {"release":"1.1","file":"assets/app.js"}',
       ])
   })
+})
+
+it('knows the unmask selectors of the subset (OBSERVE.md section 5.1)', async () => {
+  await ObserveConfigHarness.create()
+    .refusedSelectors([
+      '[data-test-price]',
+      '#cart-total',
+      'nav.main',
+      'span[data-test-row="2"]',
+      'nav > a',
+      'div p',
+      ':hover',
+      "[a='b']",
+      '',
+    ])
+    .should.eql(['nav > a', 'div p', ':hover', "[a='b']", ''])
 })

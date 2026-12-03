@@ -60,6 +60,15 @@ export interface Rum {
       subscribe(listener: (m: { configuration: string[] }) => void): () => void
     },
   ): () => void
+  /** What consent lets through for one kind of record (`full`, `anonymous` or `drop`). */
+  decision(kind: string): 'full' | 'anonymous' | 'drop'
+  /**
+   * Sets the session replay of the page (`@benchdog-ts/rum/replay` calls it). The new spans and
+   * errors then carry `benchdog.replay.id`, and the Collector keeps their traces.
+   */
+  setReplay(id: string | null): void
+  /** Sends one chunk of rrweb events of a replay (with replay consent). */
+  replayChunk(id: string, seq: number, events: unknown[]): void
   /** Waits for the error reports that are not done (the fingerprint is async). For tests. */
   settled(): Promise<void>
   /** Removes the instrumentation. */
@@ -170,6 +179,9 @@ export function createRum(options: RumOptions): Rum {
   let interaction: Span | undefined
   let routeSpan: Span | undefined
   let interactionTimer: ReturnType<typeof setTimeout> | undefined
+  let replayId: string | null = null
+  const replayAttributes = (): Record<string, unknown> =>
+    replayId ? { 'benchdog.replay': true, 'benchdog.replay.id': replayId } : {}
 
   /** What consent lets through for a kind, and the ids for a `full` record. */
   const gate = (kind: string): Record<string, string> | null => {
@@ -215,7 +227,7 @@ export function createRum(options: RumOptions): Rum {
       name,
       kind,
       start: Date.now(),
-      attributes,
+      attributes: { ...attributes, ...replayAttributes() },
       children: 0,
     }
     if (parent) parent.children++
@@ -357,6 +369,7 @@ export function createRum(options: RumOptions): Rum {
           'benchdog.fingerprint': print,
           'benchdog.breadcrumbs': JSON.stringify(crumbs),
           'url.path': win.location?.pathname ?? '',
+          ...(replayId ? { 'benchdog.replay.id': replayId } : {}),
         },
         { severityText: 'ERROR', severityNumber: 17, ...trace },
       ),
@@ -521,6 +534,17 @@ export function createRum(options: RumOptions): Rum {
     },
     watchMachine(name, machine) {
       return machine.subscribe(m => breadcrumb(`state ${name}: ${m.configuration.join(' ')}`))
+    },
+    decision: kind => options.consent?.decision(kind) ?? 'full',
+    setReplay(id) {
+      replayId = id
+    },
+    replayChunk(id, seq, events) {
+      log(
+        'replay',
+        { 'benchdog.replay.id': id, 'benchdog.replay.seq': seq },
+        { eventName: 'benchdog.replay', body: { stringValue: JSON.stringify(events) } },
+      )
     },
     track: (name, properties) => tracker.track(name, properties),
     error: report,

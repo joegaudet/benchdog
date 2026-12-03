@@ -65,6 +65,16 @@ export interface RejectCount {
 /** The log attribute that the Collector sets on a rejected event. */
 export const REJECT_ATTRIBUTE = 'benchdog.reject'
 
+/**
+ * The event name of a chunk of a session replay. Its body is a JSON array of rrweb events, and
+ * its attributes have {@link REPLAY_ID_ATTRIBUTE} and `benchdog.replay.seq`. The Collector sends
+ * the chunks to their own table (`bd_replays`), not to the events.
+ */
+export const REPLAY_EVENT = 'benchdog.replay'
+
+/** The attribute with the id of the replay: on each chunk, and on the spans and errors of it. */
+export const REPLAY_ID_ATTRIBUTE = 'benchdog.replay.id'
+
 /** The query of {@link ObserveStore.eventCounts}. */
 export interface EventCountQuery extends TimeRange {
   interval: 'hour' | 'day'
@@ -161,6 +171,27 @@ export interface AiModelUsage {
   meanDurationNs: number
 }
 
+/** One session replay: its chunks in the range. */
+export interface ReplaySummary {
+  replayId: string
+  /** The time of the first and of the last chunk. */
+  start: string
+  end: string
+  chunks: number
+  /** `session.id`, `user.id` and `benchdog.anonymous_id` of the first chunk, or `''`. */
+  sessionId: string
+  userId: string
+  anonymousId: string
+}
+
+/** One chunk of a replay. */
+export interface ReplayChunk {
+  seq: number
+  timestamp: string
+  /** The JSON array of rrweb events. */
+  events: string
+}
+
 /** The data that the query routes read. */
 export interface ObserveStore {
   /** Event counts for each name and bucket, sorted by bucket and then by name. */
@@ -184,6 +215,10 @@ export interface ObserveStore {
    * `gen_ai.operation.name` or `gen_ai.request.model`.
    */
   aiUsage(environment: string, range: TimeRange): Promise<AiModelUsage[]>
+  /** The replays with a chunk in the range, the newest start first. */
+  replays(environment: string, range: TimeRange): Promise<ReplaySummary[]>
+  /** The chunks of one replay, in `seq` order. An unknown replay gives `[]`. */
+  replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]>
 }
 
 /** A source map of one file of a release. */

@@ -1,5 +1,5 @@
 import { tracked } from '@glimmer/tracking'
-import { DETECTORS, checkPattern } from '@benchdog-ts/core'
+import { DETECTORS, checkPattern, isUnmaskSelector } from '@benchdog-ts/core'
 import type {
   Detector,
   EventsFile,
@@ -110,6 +110,16 @@ export const validatePrivacy = (m: PrivacySettings): Record<string, string[]> =>
   const salt = m.salt.trim()
   if (salt && new TextEncoder().encode(salt).length < 32) {
     errors.salt = ['Use 32 characters or more, or leave it empty and the server makes one.']
+  }
+  const refused = m.unmask
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line && !isUnmaskSelector(line))
+  if (refused.length) {
+    errors.unmask = refused.map(
+      line =>
+        `Replay cannot use "${line}". Use one compound selector: a tag, #id, .class, [attr] or [attr="value"].`,
+    )
   }
   if (!m.reason.trim()) errors.reason = ['Say why you change the rules. It goes in the audit log.']
   return errors

@@ -31,6 +31,7 @@ export {
   fingerprintText,
   otlpAttributes,
   otlpValue,
+  isUnmaskSelector,
   replayMasked,
   shouldExpose,
   validateEvent,
@@ -79,6 +80,8 @@ export type {
   ExperimentQuery,
   ExperimentUnit,
   AiModelUsage,
+  ReplayChunk,
+  ReplaySummary,
   TraceQuery,
   TraceSummary,
   IssueEventQuery,
@@ -101,7 +104,12 @@ export type {
   SpanRecord,
   TimeRange,
 } from './observe-store.js'
-export { FINGERPRINT_ATTRIBUTE, REJECT_ATTRIBUTE } from './observe-store.js'
+export {
+  FINGERPRINT_ATTRIBUTE,
+  REJECT_ATTRIBUTE,
+  REPLAY_EVENT,
+  REPLAY_ID_ATTRIBUTE,
+} from './observe-store.js'
 export {
   ALL_CAPABILITIES,
   MemoryChangeFeed,

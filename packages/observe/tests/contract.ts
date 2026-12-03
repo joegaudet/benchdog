@@ -59,6 +59,24 @@ export class ObserveStoreHarness extends ComponentHarness {
     )
   }
 
+  /** Each replay as `<id> <start>-<end> <chunks> <session> <user> <anonymous id>` (`-` for none). */
+  async replays(range: TimeRange): Promise<string[]> {
+    const time = (iso: string) => iso.slice(11, 19)
+    return (await this.store.replays(this.prefix + 'replay', range)).map(
+      r =>
+        `${r.replayId} ${time(r.start)}-${time(r.end)} ${r.chunks} ${r.sessionId || '-'} ${r.userId || '-'} ${r.anonymousId || '-'}`,
+    )
+  }
+
+  /** The `seq` of each chunk of a replay, and the `seq` in its events. */
+  async replayChunks(replayId: string): Promise<string[]> {
+    const chunks = await this.store.replayChunks(this.prefix + 'replay', replayId)
+    return chunks.map(c => {
+      const [event] = JSON.parse(c.events) as { data: { seq: number } }[]
+      return `${c.seq} ${event?.data.seq}`
+    })
+  }
+
   /** Each model as `<provider> <model> <calls> <errors> <in> <out> <cost> <mean ms>`. */
   async aiUsage(range: TimeRange): Promise<string[]> {
     const usage = await this.store.aiUsage(this.prefix + 'ai', range)
@@ -416,6 +434,17 @@ export function observeStoreContract(
           'openai text-embedding-3-small 1 0 8 0 0.00001 50',
         ])
       await store.aiUsage({ from: at(11), to: at(12) }).should.eql([])
+    })
+
+    it('keeps the replay chunks apart from the events, and gives each replay in order', async () => {
+      await store.eventCounts('replay', { ...range, interval: 'day' }).should.eql([])
+      await store
+        .replays(range)
+        .should.eql(['r2 10:01:00-10:01:00 1 - - anon-9', 'r1 10:00:00-10:00:10 3 s1 user:7 -'])
+      await store.replayChunks('r1').should.eql(['0 0', '1 1', '2 2'])
+      await store.replayChunks('nope').should.eql([])
+      await store.deleteSubject('replay', 'user:7')
+      await store.replays(range).should.eql(['r2 10:01:00-10:01:00 1 - - anon-9'])
     })
 
     it('exports the events, the consent choices and the aliases of a person', async () => {
