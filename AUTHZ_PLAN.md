@@ -548,3 +548,9 @@ so all context must be in the repo.
   `api-tests`, so the Ruby and Python hosts do not fail before A10 and A11 add Authz.
 - A6b: explain uses the reference decision (`memoryEngine` with explain) on the code policy and
   the store roles. The directory actions come with A12.
+- A7: one null-safe filter builder in the core (`buildFilter`): it pushes the negations down
+  and gives each comparison the SQL form that keeps the SPEC 11.3 null rules (SQL has
+  three-valued logic). The Prisma and Drizzle filters use it. A plan that compares two columns,
+  or `in` with a column as the list, throws `UnsupportedPlanError`.
+- A7: the filter tests run the 16 `plan` vectors (with the reference plan of the core) and 14
+  null cases on SQLite in `pnpm test`, and on PostgreSQL and MySQL in `pnpm test:databases`.

@@ -4,3 +4,4 @@ export type { AuthzDatabase, AuthzRows, DrizzleAuthzStoreOptions } from './store
 export { pgAuthzStore } from './pg.js'
 export { mysqlAuthzStore } from './mysql.js'
 export { sqliteAuthzStore } from './sqlite.js'
+export { planToDrizzleWhere } from './filter.js'

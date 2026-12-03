@@ -17,3 +17,17 @@ const grants = pgAuthzStore(drizzle(pool))
 - SQLite: use an async driver (libSQL, Turso, D1). better-sqlite3 runs transactions with no
   `await`, so it does not fit.
 - `drizzle-orm` is a peer dependency.
+
+## Lists: only what the principal can see
+
+`planToDrizzleWhere(plan, columns)` turns the plan of `authz.scope()` into a Drizzle `where`.
+
+```ts
+const where = planToDrizzleWhere(await authz.scope(principal, 'read', 'invoice'), {
+  'resource.id': invoices.id,
+  'resource.attributes.ownerId': invoices.ownerId,
+})
+const rows = await db.select().from(invoices).where(where)
+```
+
+The null rules and the limits are the same as for `planToPrismaWhere`.
