@@ -2,7 +2,7 @@
   "common": "attributes: email, groups, amr, acr and aal, each only when the token has it. A scope a:b becomes the permission a.b.",
   "idps": {
     "auth0": {
-      "source": "https://auth0.com/docs/manage-users/organizations/using-tokens and https://auth0.com/docs/get-started/apis/enable-role-based-access-control-for-apis",
+      "source": "https://auth0.com/docs/manage-users/organizations/using-tokens (org_id), https://auth0.com/docs/get-started/apis/enable-role-based-access-control-for-apis (permissions), https://auth0.com/docs/secure/tokens/access-tokens/access-token-profiles (gty client-credentials, sub <client id>@clients)",
       "read": "2026-12-03",
       "rules": "id from sub. tenant from org_id. roles from the claim named by config.rolesClaim (Auth0 needs an Action to add roles; default https://benchdog.dev/roles). permissions from permissions. kind is service when gty is client-credentials; then permissions come from scope."
     },
@@ -22,14 +22,14 @@
       "rules": "id from sub. Supabase has no organizations: tenant from app_metadata.tenant and roles from app_metadata.roles (a host convention; app_metadata is not editable by the user). attributes.amr from the method of each amr item. attributes.aal from aal."
     },
     "firebase": {
-      "source": "https://firebase.google.com/docs/auth/admin/custom-claims and the DecodedIdToken type of firebase-admin (firebase.tenant, firebase.sign_in_provider)",
+      "source": "https://firebase.google.com/docs/auth/admin/custom-claims (custom claims are top-level); the DecodedIdToken type in firebase-admin 14.5.1, lib/auth/token-verifier.d.ts (firebase.sign_in_provider, firebase.tenant)",
       "read": "2026-12-03",
       "rules": "id from sub. Custom claims are top-level: roles from roles. tenant from firebase.tenant (Identity Platform multi-tenancy). attributes.amr is [firebase.sign_in_provider]."
     },
     "oidc": {
-      "source": "https://openid.net/specs/openid-connect-core-1_0.html (sub, acr, amr); Keycloak realm_access.roles; Microsoft Entra roles and tid",
+      "source": "https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference (tid, roles, groups, amr, scp only in user tokens); https://openid.net/specs/openid-connect-core-1_0.html (sub, acr, amr). Not verified in this session: Keycloak realm_access.roles (the default Keycloak role mapper); A4 checks it against a Keycloak token.",
       "read": "2026-12-03",
-      "rules": "id from sub. config.rolesClaim, config.tenantClaim and config.groupsClaim are dot paths. kind is service when gty is client-credentials or idtyp is app; then permissions come from scope (or scp)."
+      "rules": "id from sub. config.rolesClaim, config.tenantClaim and config.groupsClaim are dot paths. kind is service when gty is client-credentials or idtyp is app (idtyp is an optional Entra claim that the app must request); then permissions come from scope (or scp)."
     }
   },
   "cases": [
@@ -493,8 +493,7 @@
         "idtyp": "app",
         "roles": [
           "Reports.Export"
-        ],
-        "scp": "invoice:read"
+        ]
       },
       "expect": {
         "id": "app-object-id",
@@ -503,9 +502,7 @@
         "roles": [
           "Reports.Export"
         ],
-        "permissions": [
-          "invoice.read"
-        ],
+        "permissions": [],
         "attributes": {}
       }
     },
