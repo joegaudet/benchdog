@@ -25,6 +25,8 @@ module Benchdog
     def self?.selector_match?: (String selector, json_hash element) -> bool
     def self?.part_match?: (Hash[String, String] attrs, untyped groups) -> bool
     SAFE_INTEGER: Integer
+    def self?.initial_consent: (String mode, bool gpc) -> json_hash
+    def self?.consent_mode: (json_hash state) -> Hash[String, String]
     def self?.event_record: (json_hash event) -> json_hash
     def self?.otlp_attributes: (json_hash hash) -> Array[json_hash]
     def self?.otlp_value: (json value) -> json_hash

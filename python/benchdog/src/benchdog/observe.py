@@ -10,7 +10,7 @@ from typing import Any, Final
 
 from .audit import canonical_json
 
-OBSERVE_VERSION: Final = "0.2"
+OBSERVE_VERSION: Final = "0.3"
 """The version of spec/OBSERVE_VERSION that this package follows."""
 
 MASK: Final = "[REDACTED]"
@@ -332,6 +332,28 @@ def fingerprint_text(error: dict[str, Any]) -> str:
 def fingerprint(error: dict[str, Any]) -> str:
     """The lowercase hex SHA-256 of :func:`fingerprint_text`."""
     return hashlib.sha256(fingerprint_text(error).encode("utf-8")).hexdigest()
+
+
+# ---- Consent defaults and Google Consent Mode v2 (sections 3.3 and 3.4) ----
+
+
+def initial_consent(mode: str, gpc: bool) -> dict[str, Any]:
+    """The state before the user makes a choice."""
+    if mode == "opt-in":
+        return {"choice": None, "gpc": gpc}
+    return {"choice": {"analytics": True, "replay": False, "marketing": not gpc}, "gpc": gpc}
+
+
+def consent_mode(state: dict[str, Any]) -> dict[str, str]:
+    """A consent state as the four keys of Google Consent Mode v2."""
+    ads = "granted" if consent_decision(state, "marketing") == "full" else "denied"
+    analytics = "granted" if (state.get("choice") or {}).get("analytics") is True else "denied"
+    return {
+        "ad_personalization": ads,
+        "ad_storage": ads,
+        "ad_user_data": ads,
+        "analytics_storage": analytics,
+    }
 
 
 # ---- Event records (section 8) ----

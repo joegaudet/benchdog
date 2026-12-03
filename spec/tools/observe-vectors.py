@@ -853,3 +853,52 @@ write(
         ],
     },
 )
+
+
+# Sections 3.3 and 3.4: consent defaults and Google Consent Mode v2.
+def gcm(analytics: str, ads: str) -> dict:
+    return {
+        "ad_personalization": ads,
+        "ad_storage": ads,
+        "ad_user_data": ads,
+        "analytics_storage": analytics,
+    }
+
+
+G, D = "granted", "denied"
+write(
+    "consent-mode.json",
+    {
+        "description": "initialConsent(mode, gpc) and consentMode(state) (OBSERVE.md sections "
+        "3.3 and 3.4).",
+        "initial": [
+            {"name": "opt-in", "mode": "opt-in", "gpc": False, "expect": {"choice": None, "gpc": False}},
+            {"name": "opt-in with GPC", "mode": "opt-in", "gpc": True, "expect": {"choice": None, "gpc": True}},
+            {
+                "name": "opt-out",
+                "mode": "opt-out",
+                "gpc": False,
+                "expect": {
+                    "choice": {"analytics": True, "replay": False, "marketing": True},
+                    "gpc": False,
+                },
+            },
+            {
+                "name": "opt-out with GPC",
+                "mode": "opt-out",
+                "gpc": True,
+                "expect": {
+                    "choice": {"analytics": True, "replay": False, "marketing": False},
+                    "gpc": True,
+                },
+            },
+        ],
+        "cases": [
+            {"name": "no choice", "state": NONE, "expect": gcm(D, D)},
+            {"name": "analytics only", "state": ANALYTICS, "expect": gcm(G, D)},
+            {"name": "all granted", "state": ALL, "expect": gcm(G, G)},
+            {"name": "GPC refuses the ad keys", "state": ALL_GPC, "expect": gcm(G, D)},
+            {"name": "marketing without analytics", "state": MARKETING_ONLY, "expect": gcm(D, G)},
+        ],
+    },
+)

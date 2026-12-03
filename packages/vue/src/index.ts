@@ -1,4 +1,11 @@
-import type { BooleanKey, BrowserClient, FlagDeclarations, ValueOf } from '@benchdog-ts/client'
+import type {
+  BooleanKey,
+  BrowserClient,
+  Consent,
+  ConsentState,
+  FlagDeclarations,
+  ValueOf,
+} from '@benchdog-ts/client'
 import { inject, onScopeDispose, shallowRef } from 'vue'
 import type { App, InjectionKey, Ref } from 'vue'
 
@@ -41,4 +48,14 @@ export function useFlagValue<D extends FlagDeclarations, K extends keyof D & str
   defaultValue: ValueOf<D[K]>,
 ): Readonly<Ref<ValueOf<D[K]>>> {
   return track<D, ValueOf<D[K]>>(client => client.value(key, defaultValue))
+}
+
+/** The consent state of a consent service, as a ref that updates after each choice. */
+export function useConsent(
+  consent: Consent,
+): Readonly<Ref<{ state: ConsentState; hasChoice: boolean }>> {
+  const read = () => ({ state: consent.state(), hasChoice: consent.hasChoice() })
+  const value = shallowRef(read())
+  onScopeDispose(consent.subscribe(() => (value.value = read())))
+  return value
 }

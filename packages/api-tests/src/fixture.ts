@@ -61,7 +61,12 @@ export function observeContractOptions(observe: boolean) {
   const store = new MemoryObserveStore()
   store.ingestLogs(OBSERVE_FIXTURE.logs)
   store.ingestTraces(OBSERVE_FIXTURE.traces)
-  return { ...contractOptions(), observe: store, observeConfig: new MemoryObserveConfigStore() }
+  return {
+    ...contractOptions(),
+    observe: store,
+    privacy: store,
+    observeConfig: new MemoryObserveConfigStore(),
+  }
 }
 
 /** Serves a Node request handler on a free port, for a contract run. */

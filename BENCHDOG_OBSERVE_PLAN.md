@@ -317,6 +317,41 @@ Done in `feature/joe/observe-21-events` (2026-12-03):
 - `identify()` and aliases. Export and delete for each user (GDPR and CCPA requests).
 - Dashboard: the consent config form.
 
+Done in `feature/joe/observe-22-consent` (2026-12-03):
+
+- `spec/OBSERVE.md` 0.3: section 3.3 (opt-in and opt-out, `initialConsent`, the consent version),
+  section 3.4 (the Google Consent Mode v2 mapping, `consentMode`, closes the Phase 19 item), and
+  the `consent` field of the rules (`{ mode, version, policyUrl }`). `consent-mode.json` has the
+  vectors. The TS, Ruby and Python cores pass. The Ruby event-record code moved to
+  `observe_record.rb` (the module length limit).
+- `createConsent` in `@benchdog-ts/client`: the headless consent service. It keeps the choice
+  and its version (necessary data), keeps no id before analytics consent (the cookieless mode),
+  removes the ids when the user refuses, reads Global Privacy Control, calls
+  `gtag("consent", "default" | "update", ...)`, posts each choice to the consent log, and
+  `identify()` posts the alias. `createTracker` takes `consent` and drops an event with no
+  analytics consent (`dropped`, not counted as a reject).
+- Ember: the `benchdog-consent` service, and `<BenchdogConsentBanner>` and
+  `<BenchdogConsentPreferences>` (Joinery `Button`, `Switch` and `Dialog`) in the new entry
+  `@benchdog-ts/ember/consent`. Joinery is an optional peer dependency, so an app with no banner
+  does not need it. `ConsentBannerHarness`, `ConsentPreferencesHarness` and `setupConsent` are in
+  `test-support`. The test app has tests and a Jig story.
+- React `useConsent`, Vue `useConsent` and Svelte `consentState`.
+- Server: `PrivacyStore` (the consent log and the aliases, export and delete for each person) in
+  the memory store and the ClickHouse store (schema 003: `bd_consent_log`, `bd_aliases`). Routes:
+  `POST /observe/consent` (no sign-in, as `GET /client`), `POST /observe/identify` (the actor of
+  the request, so a browser cannot claim another actor), and `GET` and `DELETE
+/observe/subjects/{subject}` for the admin role. A delete writes an `observe.subject.delete`
+  entry to the Observe audit log. The ids of a subject are the subject and the ids that an alias
+  links (one step each way).
+- Dashboard: Consent (the mode, the version, the policy URL) and Data requests (export and
+  delete), with harnesses and acceptance tests.
+- shortcut: the consent log keeps the choice, not the text of the banner. The version names the
+  text. Upgrade if a regulator asks for the text.
+- shortcut: a delete removes the consent entries too. Some teams keep a proof of consent after
+  an erasure. Upgrade with a setting when a team asks.
+- shortcut: Rails and Django serve no consent or subject routes yet (the same shortcut as the
+  query routes).
+
 ### Phase 23: Experiments
 
 - Auto exposures, the experiment model, the metric builder, and the stats engine with vectors.

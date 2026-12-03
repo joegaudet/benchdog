@@ -85,4 +85,18 @@ RSpec.describe Benchdog::Observe do
       end
     end
   end
+
+  describe ".initial_consent and .consent_mode" do
+    doc = vectors("consent-mode.json")
+    doc.fetch("initial").each do |c|
+      it "initial_consent: #{c.fetch('name')}" do
+        expect(described_class.initial_consent(c.fetch("mode"), c.fetch("gpc"))).to eq(c.fetch("expect"))
+      end
+    end
+    doc.fetch("cases").each do |c|
+      it "consent_mode: #{c.fetch('name')}" do
+        expect(described_class.consent_mode(c.fetch("state"))).to eq(c.fetch("expect"))
+      end
+    end
+  end
 end

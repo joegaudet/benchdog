@@ -105,6 +105,19 @@ describe('createTracker', () => {
     })
   })
 
+  it('drops an event without analytics consent, and does not count it', async () => {
+    let analytics = false
+    const t = TrackerHarness.create({
+      schema: SCHEMA,
+      consent: () => ({ choice: { analytics }, gpc: false }),
+    })
+    await t.track('checkout.completed', { order_id: 'o-1' }).should.equal('dropped')
+    await t.track('checkout.started').should.equal('dropped')
+    await t.rejects().should.eql({})
+    analytics = true
+    await t.track('checkout.completed', { order_id: 'o-1' }).should.equal('sent')
+  })
+
   it('sends any event with no schema', async () => {
     const t = TrackerHarness.create()
     await t.track('anything', { a: 1 }).should.equal('sent')

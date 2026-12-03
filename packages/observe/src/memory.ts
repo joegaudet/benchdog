@@ -5,7 +5,11 @@ import type {
   LogQuery,
   LogRecord,
   ObserveStore,
+  PrivacyStore,
   RejectCount,
+  AliasEntry,
+  ConsentEntry,
+  SubjectExport,
   SpanRecord,
   TimeRange,
 } from '@benchdog-ts/core'
@@ -37,10 +41,12 @@ const DAY = 24 * HOUR
  * An {@link ObserveStore} in memory, for tests, demos and the guide. It takes OTLP JSON, as the
  * Collector does. It does not redact or sample: the SDKs and the Collector do that.
  */
-export class MemoryObserveStore implements ObserveStore {
+export class MemoryObserveStore implements ObserveStore, PrivacyStore {
   private readonly spans: Row<SpanRecord>[] = []
   private readonly logRecords: Row<LogRecord>[] = []
   private readonly rejects: Row<LogRecord>[] = []
+  private consentLog: ConsentEntry[] = []
+  private aliases: AliasEntry[] = []
 
   /** Adds the log records of an OTLP logs request. */
   ingestLogs(request: OtlpLogsRequest): void {
@@ -158,5 +164,65 @@ export class MemoryObserveStore implements ObserveStore {
       .sort((a, b) => (a.nanos > b.nanos ? -1 : a.nanos < b.nanos ? 1 : 0))
       .slice(0, query.limit)
       .map(row => row.record)
+  }
+
+  async recordConsent(entry: ConsentEntry): Promise<void> {
+    this.consentLog.push(structuredClone(entry))
+  }
+
+  async alias(entry: AliasEntry): Promise<void> {
+    this.aliases.push({ ...entry })
+  }
+
+  /** The subject, and the ids that an alias links to it (one step each way). */
+  private ids(environment: string, subject: string): string[] {
+    const ids = new Set([subject])
+    for (const a of this.aliases) {
+      if (a.environment !== environment) continue
+      if (a.actor === subject) ids.add(a.anonymousId)
+      if (a.anonymousId === subject) ids.add(a.actor)
+    }
+    return [...ids].sort()
+  }
+
+  async exportSubject(environment: string, subject: string): Promise<SubjectExport> {
+    const ids = this.ids(environment, subject)
+    const has = (id: string | null | undefined) =>
+      id !== null && id !== undefined && ids.includes(id)
+    return {
+      subject,
+      ids,
+      consent: this.consentLog.filter(c => c.environment === environment && has(c.subject)),
+      aliases: this.aliases.filter(
+        a => a.environment === environment && (has(a.actor) || has(a.anonymousId)),
+      ),
+      events: this.logRecords
+        .filter(
+          ({ environment: env, record }) =>
+            env === environment &&
+            record.eventName !== '' &&
+            (has(record.attributes['user.id']) || has(record.attributes['benchdog.anonymous_id'])),
+        )
+        .sort((a, b) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0))
+        .map(row => row.record),
+    }
+  }
+
+  async deleteSubject(environment: string, subject: string): Promise<void> {
+    const ids = this.ids(environment, subject)
+    const mine = (attributes: Record<string, string>) =>
+      ids.includes(attributes['user.id'] ?? '') ||
+      ids.includes(attributes['benchdog.anonymous_id'] ?? '')
+    const keep = <T>(rows: Row<T & { attributes: Record<string, string> }>[]) =>
+      rows.filter(row => row.environment !== environment || !mine(row.record.attributes))
+    this.logRecords.splice(0, this.logRecords.length, ...keep(this.logRecords))
+    this.rejects.splice(0, this.rejects.length, ...keep(this.rejects))
+    this.spans.splice(0, this.spans.length, ...keep(this.spans))
+    this.consentLog = this.consentLog.filter(
+      c => c.environment !== environment || !ids.includes(c.subject),
+    )
+    this.aliases = this.aliases.filter(
+      a => a.environment !== environment || !(ids.includes(a.actor) || ids.includes(a.anonymousId)),
+    )
   }
 }

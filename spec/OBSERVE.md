@@ -1,6 +1,6 @@
 # Benchdog Observe specification
 
-Version 0.2. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
+Version 0.3. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
 constant, and a test checks it against that file.
 
 This file is the source of truth for the rules of Benchdog Observe that more than one language
@@ -172,6 +172,37 @@ Before a choice, and when `analytics` is refused, the SDK is in the cookieless m
 
 When the user grants `analytics`, full data starts from that time. The SDK does not send the
 records from before the choice again.
+
+### 3.3 Opt-in and opt-out
+
+The rules (section 7) can have `consent: { "mode": "opt-in" | "opt-out", "version": <text>,
+"policyUrl": <url> }`. With no `consent` field, the mode is `opt-in`.
+
+`initialConsent(mode, gpc)` gives the state before the user makes a choice:
+
+- `opt-in` (GDPR and UK GDPR): `{ "choice": null, "gpc": gpc }`. Nothing but `necessary` until
+  the user grants a category.
+- `opt-out` (CCPA and CPRA): `{ "choice": { "analytics": true, "replay": false, "marketing":
+not gpc }, "gpc": gpc }`. Analytics goes out until the user refuses it. Replay stays off.
+  GPC refuses `marketing` ("do not sell or share").
+
+The SDK keeps the choice of the user with the `version` of the consent settings. The choice is
+`necessary` data, so the SDK can keep it before a choice. When the `version` changes, the SDK
+asks again: the state goes back to `initialConsent`.
+
+### 3.4 Google Consent Mode v2
+
+`consentMode(state)` maps a state to the four keys of Google Consent Mode v2, for
+`gtag("consent", "update", ...)`. Each value is `granted` or `denied`:
+
+| Key                  | `granted` when                                  |
+| -------------------- | ----------------------------------------------- |
+| `ad_personalization` | `consentDecision(state, "marketing")` is `full` |
+| `ad_storage`         | `consentDecision(state, "marketing")` is `full` |
+| `ad_user_data`       | `consentDecision(state, "marketing")` is `full` |
+| `analytics_storage`  | `analytics` is `true` in the choice             |
+
+The keys are in this order (code unit order).
 
 ## 4. Redaction
 
@@ -453,6 +484,7 @@ The client payload (SPEC section 9) has an optional field `rules`, the Observe r
 
 - `salt` and `redact` are the redaction rules (section 4).
 - `unmask` is the replay unmask list (section 5).
+- `consent` is the consent mode and version (section 3.3).
 
 A host gives the rules to the payload function as an option. When it gives none, the payload has
 no `rules` field, so an older client sees no change. The rules are the same for all actors.
@@ -534,6 +566,8 @@ Each core MUST pass every file in `vectors/observe/`:
 - `fingerprint.json`: errors, their fingerprint texts and their fingerprints.
 - `payload.json`: a flag set, a context, the rules, and the expected client payload.
 - `track.json`: events and the expected event records (section 8).
+- `consent-mode.json`: `initial` has modes, GPC and the result of `initialConsent`; `cases` has
+  states and the result of `consentMode` (sections 3.3 and 3.4).
 
 The hashes in `redact.json` and `fingerprint.json` come from Python's `hmac` and `hashlib`
 modules in `tools/observe-vectors.py`, not from a Benchdog core.

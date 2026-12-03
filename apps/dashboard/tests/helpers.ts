@@ -85,6 +85,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
     const withObserve = createAdminApi({
       ...options,
       observe: backend.observe,
+      privacy: backend.observe,
       observeConfig: backend.observeConfig,
     })
     const withReferences = createAdminApi({

@@ -92,3 +92,44 @@ export interface ObserveStore {
   /** Log records (not events), newest first. */
   logs(environment: string, query: LogQuery): Promise<LogRecord[]>
 }
+
+/** One consent choice, as the consent log keeps it (OBSERVE.md section 3). */
+export interface ConsentEntry {
+  environment: string
+  at: string
+  /** The actor id, else the anonymous id, else `''` (the cookieless mode). */
+  subject: string
+  actor: string | null
+  anonymousId: string | null
+  choice: { analytics?: boolean; replay?: boolean; marketing?: boolean } | null
+  gpc: boolean
+  /** The version of the consent settings that the user saw. */
+  version: string
+}
+
+/** An alias: `identify()` says that an anonymous id is an actor. */
+export interface AliasEntry {
+  environment: string
+  at: string
+  anonymousId: string
+  actor: string
+}
+
+/** All that Observe keeps about one person, for a GDPR or CCPA request. */
+export interface SubjectExport {
+  subject: string
+  /** The subject, and the ids that an alias links to it. */
+  ids: string[]
+  consent: ConsentEntry[]
+  aliases: AliasEntry[]
+  events: LogRecord[]
+}
+
+/** The consent log, the aliases, and export and delete for each person. */
+export interface PrivacyStore {
+  recordConsent(entry: ConsentEntry): Promise<void>
+  alias(entry: AliasEntry): Promise<void>
+  exportSubject(environment: string, subject: string): Promise<SubjectExport>
+  /** Deletes the events, logs, spans, aliases and consent entries of the subject and its ids. */
+  deleteSubject(environment: string, subject: string): Promise<void>
+}

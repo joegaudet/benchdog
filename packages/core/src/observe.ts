@@ -4,7 +4,7 @@ import { canonicalJson } from './audit.js'
  * The version of `spec/OBSERVE_VERSION` that this package follows. The Ruby and Python cores
  * have the same constant, and each test suite checks it against that file.
  */
-export const OBSERVE_VERSION = '0.2'
+export const OBSERVE_VERSION = '0.3'
 
 // UTF-16 code unit order, as for the keys of canonical JSON.
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
@@ -148,6 +148,34 @@ export function consentDecision(state: ConsentState, kind: string): ConsentDecis
   if (kind === 'replay') return analytics && state.choice?.replay === true ? 'full' : 'drop'
   if (kind === 'marketing') return state.choice?.marketing === true && !state.gpc ? 'full' : 'drop'
   return 'drop'
+}
+
+/** The consent mode of the rules (OBSERVE.md section 3.3). */
+export type ConsentMode = 'opt-in' | 'opt-out'
+
+/** The state before the user makes a choice (OBSERVE.md section 3.3). */
+export function initialConsent(mode: ConsentMode, gpc: boolean): ConsentState {
+  if (mode === 'opt-in') return { choice: null, gpc }
+  return { choice: { analytics: true, replay: false, marketing: !gpc }, gpc }
+}
+
+/** The four keys of Google Consent Mode v2. */
+export interface ConsentModeKeys {
+  ad_personalization: 'granted' | 'denied'
+  ad_storage: 'granted' | 'denied'
+  ad_user_data: 'granted' | 'denied'
+  analytics_storage: 'granted' | 'denied'
+}
+
+/** A consent state as Google Consent Mode v2 keys (OBSERVE.md section 3.4). */
+export function consentMode(state: ConsentState): ConsentModeKeys {
+  const ads = consentDecision(state, 'marketing') === 'full' ? 'granted' : 'denied'
+  return {
+    ad_personalization: ads,
+    ad_storage: ads,
+    ad_user_data: ads,
+    analytics_storage: state.choice?.analytics === true ? 'granted' : 'denied',
+  }
 }
 
 // ---- Replay masks (OBSERVE.md section 5) ----

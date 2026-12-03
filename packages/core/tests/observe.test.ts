@@ -7,6 +7,8 @@ import { describe, it } from 'vitest'
 import type {
   ClientPayload,
   ConsentDecision,
+  ConsentMode,
+  ConsentModeKeys,
   ConsentState,
   EventInput,
   EventRecord,
@@ -171,6 +173,23 @@ describe('spec/vectors/observe/track.json', () => {
   for (const c of doc.cases) {
     it(c.name, async () => {
       await core.eventRecord(c.event).should.eql(c.expect)
+    })
+  }
+})
+
+describe('spec/vectors/observe/consent-mode.json', () => {
+  const doc = vectors<{
+    initial: { name: string; mode: ConsentMode; gpc: boolean; expect: ConsentState }[]
+    cases: { name: string; state: ConsentState; expect: ConsentModeKeys }[]
+  }>('consent-mode.json')
+  for (const c of doc.initial) {
+    it(`initialConsent: ${c.name}`, async () => {
+      await core.initialConsent(c.mode, c.gpc).should.eql(c.expect)
+    })
+  }
+  for (const c of doc.cases) {
+    it(`consentMode: ${c.name}`, async () => {
+      await core.consentMode(c.state).should.eql(c.expect)
     })
   }
 })

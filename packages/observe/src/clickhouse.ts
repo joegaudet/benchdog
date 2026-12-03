@@ -12,6 +12,10 @@ import type {
   ObserveConfigChange,
   ObserveConfigStore,
   ObserveStore,
+  PrivacyStore,
+  AliasEntry,
+  ConsentEntry,
+  SubjectExport,
   RejectCount,
   SpanRecord,
   TimeRange,
@@ -187,8 +191,29 @@ interface LogRow {
   ResourceAttributes: Record<string, string>
 }
 
+/** An ISO time as a ClickHouse `DateTime64(3)` value in UTC. */
+const chTime = (iso: string) => iso.replace('T', ' ').replace(/Z$/, '')
+/** A ClickHouse `DateTime64(3)` text in UTC as ISO 8601. */
+const isoTime = (text: string) => `${text.replace(' ', 'T')}Z`
+/** A list of strings as a ClickHouse `Array(String)` parameter. */
+const chArray = (items: string[]) =>
+  `[${items.map(i => `'${i.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`).join(',')}]`
+
+const logRecord = (r: LogRow): LogRecord => ({
+  timestamp: nanosToIso(r.nanos),
+  traceId: r.TraceId,
+  spanId: r.SpanId,
+  severityText: r.SeverityText,
+  severityNumber: r.SeverityNumber,
+  serviceName: r.ServiceName,
+  body: r.Body,
+  eventName: r.EventName,
+  attributes: r.LogAttributes,
+  resource: r.ResourceAttributes,
+})
+
 /** The {@link ObserveStore} on the Benchdog ClickHouse schema. */
-export class ClickHouseObserveStore implements ObserveStore {
+export class ClickHouseObserveStore implements ObserveStore, PrivacyStore {
   readonly client: ClickHouseClient
 
   constructor(options: ClickHouseOptions | ClickHouseClient) {
@@ -279,18 +304,124 @@ export class ClickHouseObserveStore implements ObserveStore {
         ...(query.traceId === undefined ? {} : { trace: query.traceId }),
       },
     )
-    return rows.map(r => ({
-      timestamp: nanosToIso(r.nanos),
-      traceId: r.TraceId,
-      spanId: r.SpanId,
-      severityText: r.SeverityText,
-      severityNumber: r.SeverityNumber,
-      serviceName: r.ServiceName,
-      body: r.Body,
-      eventName: r.EventName,
-      attributes: r.LogAttributes,
-      resource: r.ResourceAttributes,
-    }))
+    return rows.map(logRecord)
+  }
+
+  async recordConsent(entry: ConsentEntry): Promise<void> {
+    await this.client.insert('bd_consent_log', [
+      {
+        Environment: entry.environment,
+        At: chTime(entry.at),
+        Subject: entry.subject,
+        Actor: entry.actor ?? '',
+        AnonymousId: entry.anonymousId ?? '',
+        Choice: JSON.stringify(entry.choice),
+        Gpc: entry.gpc,
+        Version: entry.version,
+      },
+    ])
+  }
+
+  async alias(entry: AliasEntry): Promise<void> {
+    await this.client.insert('bd_aliases', [
+      {
+        Environment: entry.environment,
+        At: chTime(entry.at),
+        AnonymousId: entry.anonymousId,
+        Actor: entry.actor,
+      },
+    ])
+  }
+
+  /** The subject, and the ids that an alias links to it (one step each way). */
+  private async ids(environment: string, subject: string): Promise<string[]> {
+    const rows = await this.client.query<{ AnonymousId: string; Actor: string }>(
+      `SELECT AnonymousId, Actor FROM ${this.db}.bd_aliases FINAL
+       WHERE Environment = {env:String} AND (AnonymousId = {id:String} OR Actor = {id:String})`,
+      { env: environment, id: subject },
+    )
+    return [...new Set([subject, ...rows.flatMap(r => [r.AnonymousId, r.Actor])])].sort()
+  }
+
+  async exportSubject(environment: string, subject: string): Promise<SubjectExport> {
+    const ids = await this.ids(environment, subject)
+    const params = { env: environment, ids: chArray(ids) }
+    const [consent, aliases, events] = await Promise.all([
+      this.client.query<{
+        At: string
+        Subject: string
+        Actor: string
+        AnonymousId: string
+        Choice: string
+        Gpc: boolean
+        Version: string
+      }>(
+        `SELECT toString(At) AS At, Subject, Actor, AnonymousId, Choice, Gpc, Version
+         FROM ${this.db}.bd_consent_log
+         WHERE Environment = {env:String} AND Subject IN {ids:Array(String)} ORDER BY At`,
+        params,
+      ),
+      this.client.query<{ At: string; AnonymousId: string; Actor: string }>(
+        `SELECT toString(At) AS At, AnonymousId, Actor FROM ${this.db}.bd_aliases FINAL
+         WHERE Environment = {env:String}
+           AND (AnonymousId IN {ids:Array(String)} OR Actor IN {ids:Array(String)}) ORDER BY At`,
+        params,
+      ),
+      this.client.query<LogRow>(
+        `SELECT toString(toUnixTimestamp64Nano(Timestamp)) AS nanos, TraceId, SpanId, SeverityText,
+                SeverityNumber, ServiceName, Body, EventName, LogAttributes, ResourceAttributes
+         FROM ${this.db}.bd_events
+         WHERE Environment = {env:String}
+           AND (ActorId IN {ids:Array(String)} OR AnonymousId IN {ids:Array(String)})
+         ORDER BY Timestamp`,
+        params,
+      ),
+    ])
+    return {
+      subject,
+      ids,
+      consent: consent.map(c => ({
+        environment,
+        at: isoTime(c.At),
+        subject: c.Subject,
+        actor: c.Actor || null,
+        anonymousId: c.AnonymousId || null,
+        choice: JSON.parse(c.Choice) as ConsentEntry['choice'],
+        gpc: c.Gpc,
+        version: c.Version,
+      })),
+      aliases: aliases.map(a => ({
+        environment,
+        at: isoTime(a.At),
+        anonymousId: a.AnonymousId,
+        actor: a.Actor,
+      })),
+      events: events.map(logRecord),
+    }
+  }
+
+  async deleteSubject(environment: string, subject: string): Promise<void> {
+    const ids = await this.ids(environment, subject)
+    const params = { env: environment, ids: chArray(ids) }
+    const where = (map: string) =>
+      `Environment = {env:String} AND (${map}['user.id'] IN {ids:Array(String)} OR ${map}['benchdog.anonymous_id'] IN {ids:Array(String)})`
+    for (const [table, map] of [
+      ['bd_events', 'LogAttributes'],
+      ['bd_event_rejects', 'LogAttributes'],
+      ['otel_logs', 'LogAttributes'],
+      ['otel_traces', 'SpanAttributes'],
+    ] as const) {
+      await this.client.exec(`DELETE FROM ${this.db}.${table} WHERE ${where(map)}`, params)
+    }
+    await this.client.exec(
+      `DELETE FROM ${this.db}.bd_consent_log WHERE Environment = {env:String} AND Subject IN {ids:Array(String)}`,
+      params,
+    )
+    await this.client.exec(
+      `DELETE FROM ${this.db}.bd_aliases WHERE Environment = {env:String}
+       AND (AnonymousId IN {ids:Array(String)} OR Actor IN {ids:Array(String)})`,
+      params,
+    )
   }
 }
 
@@ -336,14 +467,16 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
     await this.client.insert('bd_config_audit', [
       { Environment: environment, Seq: entry.seq, Entry: JSON.stringify(entry) },
     ])
-    await this.client.insert('bd_config', [
-      {
-        Environment: environment,
-        Kind: change.kind,
-        Value: JSON.stringify(change.kind === 'rules' ? next.rules : next.events),
-        Version: entry.seq,
-      },
-    ])
+    if (change.kind !== 'subjectDeleted') {
+      await this.client.insert('bd_config', [
+        {
+          Environment: environment,
+          Kind: change.kind,
+          Value: JSON.stringify(change.kind === 'rules' ? next.rules : next.events),
+          Version: entry.seq,
+        },
+      ])
+    }
     return entry
   }
 

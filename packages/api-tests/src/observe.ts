@@ -36,6 +36,16 @@ export const OBSERVE_FIXTURE = {
                 attributes: [{ key: 'benchdog.reject', value: { stringValue: 'TYPE /items' } }],
               },
               {
+                timeUnixNano: ns('2026-12-05T09:00:00Z'),
+                eventName: 'signup.completed',
+                attributes: [{ key: 'user.id', value: { stringValue: 'user:eve' } }],
+              },
+              {
+                timeUnixNano: ns('2026-12-05T08:00:00Z'),
+                eventName: 'page.opened',
+                attributes: [{ key: 'benchdog.anonymous_id', value: { stringValue: 'anon-1' } }],
+              },
+              {
                 timeUnixNano: ns('2026-12-03T10:00:01Z'),
                 severityText: 'ERROR',
                 severityNumber: 17,
@@ -106,7 +116,40 @@ export class ObserveApiHarness extends ComponentHarness {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+    const text = await response.text()
+    return {
+      status: response.status,
+      body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+    }
+  }
+
+  /** A `POST` with a JSON body: `<status>`, or `<status> <code>` for a problem. */
+  async post(path: string, body: unknown): Promise<string> {
+    const { status, body: answer } = await this.get(path, 'POST', body)
+    return status < 300 ? String(status) : `${status} ${String(answer.code)}`
+  }
+
+  /** `DELETE`: `<status>`, or `<status> <code>` for a problem. */
+  async delete(path: string): Promise<string> {
+    const { status, body } = await this.get(path, 'DELETE')
+    return status < 300 ? String(status) : `${status} ${String(body.code)}`
+  }
+
+  /** The export of a subject: the ids, the event names, and the consent and alias counts. */
+  async subject(environment: string, id: string) {
+    const { body } = await this.get(
+      `/observe/subjects/${encodeURIComponent(id)}?environment=${environment}`,
+    )
+    return {
+      ids: body.ids,
+      events: (body.events as { eventName: string }[]).map(e => e.eventName),
+      consent: (body.consent as { choice: unknown; version: string }[]).map(
+        c => `${c.version} ${JSON.stringify(c.choice)}`,
+      ),
+      aliases: (body.aliases as { anonymousId: string; actor: string }[]).map(
+        a => `${a.anonymousId} ${a.actor}`,
+      ),
+    }
   }
 
   /** A `PUT` with a JSON body: `<status>`, or `<status> <code>: <title>` for a problem. */
@@ -412,6 +455,99 @@ export function observeApiContract(
             reason: 'x',
           })
           .should.equal('403 FORBIDDEN: This needs the admin role in development')
+      }),
+    )
+
+    it(
+      'records a consent choice with no sign-in, and checks it',
+      withHost(true, async host => {
+        const choice = { analytics: true, replay: false, marketing: false }
+        await as(host, null)
+          .post('/observe/consent', {
+            environment: 'production',
+            anonymousId: 'anon-1',
+            choice,
+            gpc: false,
+            version: 'v1',
+          })
+          .should.equal('204')
+        await as(host, null)
+          .post('/observe/consent', {
+            environment: 'production',
+            choice: 'yes',
+            gpc: false,
+            version: 'v1',
+          })
+          .should.equal('422 INVALID')
+        await as(host, 'alice')
+          .subject('production', 'anon-1')
+          .should.eql({
+            ids: ['anon-1'],
+            events: ['page.opened'],
+            consent: [`v1 ${JSON.stringify(choice)}`],
+            aliases: [],
+          })
+      }),
+    )
+
+    it(
+      'links an anonymous id to the signed-in actor, and exports both',
+      withHost(true, async host => {
+        await as(host, null)
+          .post('/observe/identify', { environment: 'production', anonymousId: 'anon-1' })
+          .should.equal('401 UNAUTHENTICATED')
+        await as(host, 'eve')
+          .post('/observe/identify', { environment: 'production', anonymousId: 'anon-1' })
+          .should.equal('204')
+        await as(host, 'alice')
+          .subject('production', 'user:eve')
+          .should.eql({
+            ids: ['anon-1', 'user:eve'],
+            events: ['page.opened', 'signup.completed'],
+            consent: [],
+            aliases: ['anon-1 user:eve'],
+          })
+      }),
+    )
+
+    it(
+      'deletes all that it keeps about a person, with an audit entry',
+      withHost(true, async host => {
+        await as(host, 'eve')
+          .post('/observe/identify', { environment: 'production', anonymousId: 'anon-1' })
+          .should.equal('204')
+        await as(host, 'alice')
+          .delete('/observe/subjects/user%3Aeve?environment=production')
+          .should.equal('422 INVALID')
+        await as(host, 'alice')
+          .delete('/observe/subjects/user%3Aeve?environment=production&reason=GDPR%20request%2042')
+          .should.equal('204')
+        await as(host, 'alice')
+          .subject('production', 'user:eve')
+          .should.eql({ ids: ['user:eve'], events: [], consent: [], aliases: [] })
+        await as(host, 'alice')
+          .subject('production', 'anon-1')
+          .should.eql({
+            ids: ['anon-1'],
+            events: [],
+            consent: [],
+            aliases: [],
+          })
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql(['1 observe.subject.delete alice GDPR request 42'])
+      }),
+    )
+
+    it(
+      'needs the admin role to export or delete a person',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .status('/observe/subjects/user%3Aeve?environment=production')
+          .should.equal('403 FORBIDDEN')
+        await as(host, 'val')
+          .delete('/observe/subjects/user%3Aeve?environment=production&reason=x')
+          .should.equal('403 FORBIDDEN')
       }),
     )
 

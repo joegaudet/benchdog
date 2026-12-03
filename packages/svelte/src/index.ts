@@ -1,4 +1,11 @@
-import type { BooleanKey, BrowserClient, FlagDeclarations, ValueOf } from '@benchdog-ts/client'
+import type {
+  BooleanKey,
+  BrowserClient,
+  Consent,
+  ConsentState,
+  FlagDeclarations,
+  ValueOf,
+} from '@benchdog-ts/client'
 import { readable } from 'svelte/store'
 import type { Readable } from 'svelte/store'
 
@@ -19,4 +26,12 @@ export function flagValue<D extends FlagDeclarations, K extends keyof D & string
   return readable(client.value(key, defaultValue), set =>
     client.subscribe(() => set(client.value(key, defaultValue))),
   )
+}
+
+/** A store: the consent state of a consent service. It updates after each choice. */
+export function consentState(
+  consent: Consent,
+): Readable<{ state: ConsentState; hasChoice: boolean }> {
+  const read = () => ({ state: consent.state(), hasChoice: consent.hasChoice() })
+  return readable(read(), set => consent.subscribe(() => set(read())))
 }

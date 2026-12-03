@@ -28,6 +28,7 @@ import type {
   GroupRegistry,
   ObserveConfigStore,
   ObserveStore,
+  PrivacyStore,
   EventsFile,
 } from '@benchdog-ts/core'
 
@@ -137,6 +138,12 @@ export interface AdminApiOptions {
    * With it, `GET /client` serves the stored rules, and `observeRules` is not used.
    */
   observeConfig?: ObserveConfigStore
+  /**
+   * The consent log and the aliases, for `POST /observe/consent`, `POST /observe/identify` and
+   * the export and delete routes (GDPR and CCPA requests). The Observe stores of
+   * `@benchdog-ts/observe` are privacy stores too.
+   */
+  privacy?: PrivacyStore
   /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
   audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
@@ -327,6 +334,26 @@ function readRules(value: unknown): ObserveRules {
   return rules
 }
 
+/** A consent choice in a request body: `null`, or an object of booleans (OBSERVE.md section 3). */
+function readChoice(
+  value: unknown,
+): { analytics?: boolean; replay?: boolean; marketing?: boolean } | null {
+  if (value === null) return null
+  if (
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([k, v]) => ['analytics', 'replay', 'marketing'].includes(k) && typeof v === 'boolean',
+    )
+  ) {
+    return value as { analytics?: boolean; replay?: boolean; marketing?: boolean }
+  }
+  throw invalid(
+    '"choice" must be null, or an object with the booleans analytics, replay and marketing',
+  )
+}
+
 /** The text of `GET /flags/:key/check` for each step that can decide an evaluation. */
 const CHECK_REASONS: Record<Gate, string> = {
   disabled: 'The flag is off',
@@ -403,6 +430,25 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     await need(user, env, role)
     return { config, user }
   }
+
+  const privacyStore = (): PrivacyStore => {
+    if (!options.privacy)
+      throw new Problem(404, 'NOT_FOUND', 'The Observe privacy store is not configured')
+    return options.privacy
+  }
+
+  /** The actor of a request from the browser, as for `GET /client`. */
+  const browserActor = async (request: Request) => {
+    const user = await options.authenticate(request)
+    return options.actorFor
+      ? await options.actorFor(request, user)
+      : user
+        ? { id: user.id }
+        : undefined
+  }
+
+  const bodyEnvironment = (body: Record<string, unknown>) =>
+    environment(typeof body.environment === 'string' ? body.environment : environments[0]!.name)
 
   const etag = async (env: string) => `"${await store.version(env)}"`
 
@@ -949,6 +995,85 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           enabled: result.variation !== null && result.variation !== (flag.offVariation ?? 'off'),
           reason,
         })
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/consent$/,
+      async request => {
+        const privacy = privacyStore()
+        const body = await readBody(request)
+        const env = bodyEnvironment(body)
+        const choice = readChoice(body.choice)
+        if (typeof body.gpc !== 'boolean') throw invalid('"gpc" must be a boolean')
+        if (typeof body.version !== 'string' || !body.version)
+          throw invalid('"version" is required')
+        const anonymousId =
+          typeof body.anonymousId === 'string' && body.anonymousId ? body.anonymousId : null
+        const actor = (await browserActor(request))?.id ?? null
+        await privacy.recordConsent({
+          environment: env,
+          at: new Date().toISOString(),
+          subject: actor ?? anonymousId ?? '',
+          actor,
+          anonymousId,
+          choice,
+          gpc: body.gpc,
+          version: body.version,
+        })
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/identify$/,
+      async request => {
+        const privacy = privacyStore()
+        const body = await readBody(request)
+        const env = bodyEnvironment(body)
+        if (typeof body.anonymousId !== 'string' || !body.anonymousId) {
+          throw invalid('"anonymousId" is required')
+        }
+        const actor = await browserActor(request)
+        if (!actor) throw new Problem(401, 'UNAUTHENTICATED', 'Sign in first')
+        await privacy.alias({
+          environment: env,
+          at: new Date().toISOString(),
+          anonymousId: body.anonymousId,
+          actor: actor.id,
+        })
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/subjects\/([^/]+)$/,
+      async (request, [subject], url) => {
+        const user = await signedIn(request)
+        const privacy = privacyStore()
+        const env = queryEnvironment(url)
+        await need(user, env, 'admin')
+        return json(await privacy.exportSubject(env, subject!), 200, {
+          'content-disposition': `attachment; filename="benchdog-subject.json"`,
+        })
+      },
+    ],
+    [
+      'DELETE',
+      /^\/observe\/subjects\/([^/]+)$/,
+      async (request, [subject], url) => {
+        const user = await signedIn(request)
+        const privacy = privacyStore()
+        const env = queryEnvironment(url)
+        await need(user, env, 'admin')
+        const reason = readReason(url.searchParams.get('reason'))
+        await privacy.deleteSubject(env, subject!)
+        await options.observeConfig?.write(
+          env,
+          { kind: 'subjectDeleted', subject: subject! },
+          auditInput(request, user, reason),
+        )
+        return new Response(null, { status: 204 })
       },
     ],
     [

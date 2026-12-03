@@ -16,4 +16,6 @@ Router.map(function () {
   this.route('events')
   this.route('events-schema', { path: '/events/schema' })
   this.route('privacy', { path: '/settings/privacy' })
+  this.route('consent', { path: '/settings/consent' })
+  this.route('subjects', { path: '/settings/subjects' })
 })

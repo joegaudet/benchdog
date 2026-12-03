@@ -9,7 +9,9 @@ import {
   OBSERVE_VERSION,
   clientPayload,
   consentDecision,
+  consentMode,
   eventRecord,
+  initialConsent,
   fingerprint,
   fingerprintText,
   redact,
@@ -20,6 +22,8 @@ import {
 import type {
   ClientPayload,
   ConsentDecision,
+  ConsentMode,
+  ConsentModeKeys,
   ConsentState,
   EventInput,
   EventRecord,
@@ -104,6 +108,14 @@ export class ObserveCoreHarness extends ComponentHarness {
 
   async replayMasked(unmask: string[], path: ReplayElement[]): Promise<boolean> {
     return replayMasked(unmask, path)
+  }
+
+  async initialConsent(mode: ConsentMode, gpc: boolean): Promise<ConsentState> {
+    return initialConsent(mode, gpc)
+  }
+
+  async consentMode(state: ConsentState): Promise<ConsentModeKeys> {
+    return consentMode(state)
   }
 
   async eventRecord(event: EventInput): Promise<EventRecord> {

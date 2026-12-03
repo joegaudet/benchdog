@@ -24,7 +24,9 @@ export { CLIENT_TAG, clientPayload } from './payload.js'
 export {
   OBSERVE_VERSION,
   consentDecision,
+  consentMode,
   eventRecord,
+  initialConsent,
   fingerprint,
   fingerprintText,
   otlpAttributes,
@@ -35,6 +37,8 @@ export {
 } from './observe.js'
 export type {
   ConsentDecision,
+  ConsentMode,
+  ConsentModeKeys,
   ConsentState,
   EventErrorCode,
   EventInput,
@@ -68,6 +72,10 @@ export type { EventIdentity, OtlpHttpSenderOptions, Tracker, TrackerOptions } fr
 export type { Detector, ObserveRules, RedactRule } from './redact.js'
 export type { ClientPayload } from './payload.js'
 export type {
+  AliasEntry,
+  ConsentEntry,
+  PrivacyStore,
+  SubjectExport,
   EventCount,
   EventCountQuery,
   LogQuery,

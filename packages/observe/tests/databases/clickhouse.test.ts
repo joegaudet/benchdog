@@ -90,8 +90,10 @@ describe('migrate', () => {
     await schema
       .tables()
       .should.eql([
+        'bd_aliases',
         'bd_config',
         'bd_config_audit',
+        'bd_consent_log',
         'bd_event_rejects',
         'bd_events',
         'otel_logs',
