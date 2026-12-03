@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
 import { collectorYaml } from '@benchdog-ts/observe'
-import type { ObserveRules } from '@benchdog-ts/core'
+import type { EventsFile, ObserveRules } from '@benchdog-ts/core'
 
-import { findReferences, flagKeys } from './index.js'
+import { eventsCodegen, findReferences, flagKeys } from './index.js'
+import type { CodegenLanguage } from './index.js'
 
 const HELP = `benchdog: the Benchdog command line
 
@@ -20,10 +21,17 @@ const HELP = `benchdog: the Benchdog command line
   benchdog audit-verify --api <url> --env <name> [--token <token>]
       Checks the audit hash chain of an environment through the API.
 
-  benchdog collector-config [--rules <rules.json>] [--clickhouse <tcp://host:9000>]
+  benchdog events codegen --schema <benchdog.events.json> --lang <ts|ruby|python>
+      Prints types for the events: a TypeScript interface, Ruby classes or Python dataclasses.
+      Send a Ruby or Python event with tracker.track_event(event).
+
+  benchdog collector-config [--config <config.json>] [--rules <rules.json>]
+      [--clickhouse <tcp://host:9000>]
       [--database <name>] [--keep-percent <n>] [--slow-ms <n>] [--cors <origin>]...
       Prints the OTel Collector config (YAML) with the Observe redaction rules. The rules file is
       the rules object, or a client payload (GET /benchdog/api/client) that has a rules field.
+      --config is GET /benchdog/api/observe/config: the rules and the events file. The Collector
+      then sends the events that fail the events file to the rejects table.
       ClickHouse user and password come from $CLICKHOUSE_USER and $CLICKHOUSE_PASSWORD.
 `
 
@@ -102,6 +110,7 @@ function collectorConfigCommand(argv: string[]) {
     args: argv,
     options: {
       rules: { type: 'string' },
+      config: { type: 'string' },
       clickhouse: { type: 'string', default: 'tcp://clickhouse:9000' },
       database: { type: 'string', default: 'benchdog' },
       'keep-percent': { type: 'string' },
@@ -116,6 +125,15 @@ function collectorConfigCommand(argv: string[]) {
     return n
   }
   let rules: ObserveRules | undefined
+  let events: EventsFile | null = null
+  if (values.config) {
+    const config = JSON.parse(readFileSync(values.config, 'utf8')) as {
+      rules?: ObserveRules
+      events?: EventsFile | null
+    }
+    rules = config.rules
+    events = config.events ?? null
+  }
   if (values.rules) {
     const doc = JSON.parse(readFileSync(values.rules, 'utf8')) as ObserveRules & {
       rules?: ObserveRules
@@ -134,6 +152,7 @@ function collectorConfigCommand(argv: string[]) {
           password: '${env:CLICKHOUSE_PASSWORD}',
         },
         ...(rules ? { rules } : {}),
+        ...(events ? { events } : {}),
         sampling: {
           ...(keepPercent === undefined ? {} : { keepPercent }),
           ...(slowMs === undefined ? {} : { slowMs }),
@@ -146,8 +165,27 @@ function collectorConfigCommand(argv: string[]) {
   }
 }
 
+function events(argv: string[]) {
+  const [sub, ...args] = argv
+  if (sub !== 'codegen') fail('events needs a command: codegen')
+  const { values } = parseArgs({
+    args,
+    options: { schema: { type: 'string' }, lang: { type: 'string' } },
+  })
+  if (!values.schema) fail('events codegen needs --schema <benchdog.events.json>')
+  const lang = values.lang as CodegenLanguage
+  if (!['ts', 'ruby', 'python'].includes(lang)) fail('--lang must be ts, ruby or python')
+  try {
+    const file = JSON.parse(readFileSync(values.schema!, 'utf8')) as EventsFile
+    process.stdout.write(eventsCodegen(file, lang))
+  } catch (e) {
+    fail((e as Error).message)
+  }
+}
+
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'refs') await refs(rest)
 else if (command === 'audit-verify') await auditVerify(rest)
 else if (command === 'collector-config') collectorConfigCommand(rest)
+else if (command === 'events') events(rest)
 else process.stdout.write(HELP)

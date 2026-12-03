@@ -1,0 +1,138 @@
+import { ComponentHarness, Harness, configure, label, role, testId } from '@harnessed-ts/core'
+import type { EnvConfig, Selector } from '@harnessed-ts/core'
+
+// The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
+configure({ testIdAttribute: 'data-test-*' })
+
+type HarnessClass = abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown
+const host = (selector: Selector) => (Class: HarnessClass) =>
+  Harness({ host: selector })(Class, undefined as never)
+
+/** One redaction rule as the rows give it. */
+export interface RuleRowValues {
+  id?: string
+  kind?: 'keys' | 'detect' | 'pattern'
+  value?: string
+  action?: 'drop' | 'mask' | 'hash'
+}
+
+/** `<RedactRulesControl>`: a group named "Redaction rules", with one list item for each rule. */
+export class RedactRulesHarness extends ComponentHarness {
+  private row(n: number) {
+    return {
+      id: this.elementBy(label(`Id of rule ${n}`)),
+      kind: this.elementBy(label(`Matcher of rule ${n}`)),
+      value: this.elementBy(label(`Value of rule ${n}`)),
+      action: this.elementBy(label(`Action of rule ${n}`)),
+    }
+  }
+
+  /** Each rule as `<id> <matcher> <value> <action>`. */
+  async rules(): Promise<string[]> {
+    const count = await this.elementBy(role('listitem')).count()
+    const rules: string[] = []
+    for (let n = 1; n <= count; n++) {
+      const row = this.row(n)
+      const [id, kind, value, action] = await Promise.all([
+        row.id.inputValue(),
+        row.kind.inputValue(),
+        row.value.inputValue(),
+        row.action.inputValue(),
+      ])
+      rules.push(`${id} ${kind} ${value} ${action}`)
+    }
+    return rules
+  }
+
+  /** Adds a rule at the end. */
+  async add(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Add a rule' })).click()
+  }
+
+  /** Sets the fields of rule `n` (from 1). */
+  async set(n: number, values: RuleRowValues): Promise<void> {
+    const row = this.row(n)
+    if (values.id !== undefined) await row.id.fill(values.id)
+    if (values.kind !== undefined) await row.kind.selectOption(values.kind)
+    if (values.value !== undefined) await row.value.fill(values.value)
+    if (values.action !== undefined) await row.action.selectOption(values.action)
+  }
+
+  async remove(n: number): Promise<void> {
+    await this.elementBy(role('button', { name: `Remove rule ${n}` })).click()
+  }
+}
+host(role('group', { name: 'Redaction rules' }))(RedactRulesHarness)
+
+/** A table: the text of each row, with the cells joined by a space. */
+class TableHarness extends ComponentHarness {
+  async rowTexts(): Promise<string[]> {
+    const texts: string[] = []
+    for (const row of await this.elementBy(role('row')).all()) {
+      texts.push((await row.text()).replace(/\s+/g, ' ').trim())
+    }
+    return texts
+  }
+}
+host(role('table'))(TableHarness)
+
+/** `<EventsSummary>`: a region named "Event summary", with a table of events and of rejects. */
+export class EventsSummaryHarness extends ComponentHarness {
+  /** The body rows of the table with this name. No table (the empty state) gives `[]`. */
+  private async rows(name: string): Promise<string[]> {
+    if ((await this.elementBy(role('table', { name })).count()) === 0) return []
+    const table = this.childHarness(TableHarness)
+    table._scope = [...this._scope, role('table', { name })]
+    return (await table.rowTexts()).slice(1)
+  }
+
+  /** Each event as `<name> <count> <schema>`. */
+  async events(): Promise<string[]> {
+    return this.rows('Events')
+  }
+
+  /** Each rejected event as `<name> <reason> <count>`. */
+  async rejects(): Promise<string[]> {
+    return this.rows('Rejected events')
+  }
+}
+host(role('region', { name: 'Event summary' }))(EventsSummaryHarness)
+
+/** The page that the app shows: the `main` element. */
+export class DashboardPageHarness extends ComponentHarness {
+  async heading(): Promise<string> {
+    return this.elementBy(role('heading', { level: 1 })).text()
+  }
+
+  /** The error messages of the form fields. */
+  async fieldErrors(): Promise<string[]> {
+    return this.elementBy(testId('fw-error')).texts()
+  }
+
+  /** The text of the error alert of a failed request, or `''`. */
+  async requestError(): Promise<string> {
+    const alert = this.elementBy(testId('error'))
+    return (await alert.count()) ? (await alert.text()).trim() : ''
+  }
+
+  async fill(fieldLabel: string, value: string): Promise<void> {
+    await this.elementBy(label(fieldLabel)).fill(value)
+  }
+
+  async submit(name: string): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  async hasText(value: string): Promise<boolean> {
+    return (await this.elementBy(testId(value)).count()) > 0
+  }
+
+  rules(): RedactRulesHarness {
+    return this.childHarness(RedactRulesHarness)
+  }
+
+  events(): EventsSummaryHarness {
+    return this.childHarness(EventsSummaryHarness)
+  }
+}
+host(role('main'))(DashboardPageHarness)

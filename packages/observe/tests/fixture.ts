@@ -22,6 +22,13 @@ export function contractData(run: string, base: number) {
     ],
   })
 
+  // The Collector sets `benchdog.reject` on an event that fails the events file.
+  const reject = (ms: number, name: string, reason: string) => ({
+    timeUnixNano: ns(ms),
+    eventName: name,
+    attributes: [{ key: 'benchdog.reject', value: { stringValue: reason } }],
+  })
+
   const logs: OtlpLogsRequest = {
     resourceLogs: [
       {
@@ -33,6 +40,9 @@ export function contractData(run: string, base: number) {
               event(60_000, 'checkout.completed', 'user:2'),
               event(120_000, 'cart.viewed', 'user:1'),
               event(3_600_000 + 5_000, 'checkout.completed', 'user:3'),
+              reject(10_000, 'checkout.completed', 'REQUIRED /order_id'),
+              reject(20_000, 'checkout.completed', 'REQUIRED /order_id'),
+              reject(30_000, 'checkout.started', 'UNKNOWN_EVENT '),
               {
                 timeUnixNano: ns(1_000),
                 severityText: 'INFO',

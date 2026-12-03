@@ -8,6 +8,12 @@ import type {
   Flag,
   FlagSet,
   FlagUsage,
+  EventCount,
+  EventsFile,
+  ObserveAuditEntry,
+  ObserveConfig,
+  ObserveRules,
+  RejectCount,
 } from '@benchdog-ts/core'
 import type { References } from '@benchdog-ts/admin-api'
 
@@ -153,10 +159,12 @@ export default class ApiService extends Service {
   }
   async capabilities() {
     return (
-      await this.#call<{ backend: string; capabilities: string[]; audience?: boolean }>(
-        'GET',
-        '/capabilities',
-      )
+      await this.#call<{
+        backend: string
+        capabilities: string[]
+        audience?: boolean
+        observe?: boolean
+      }>('GET', '/capabilities')
     ).data
   }
   async audience(env: string) {
@@ -284,6 +292,49 @@ export default class ApiService extends Service {
   }
   async verify(env: string) {
     return (await this.#call<ChainResult>('GET', `/environments/${env}/audit/verify`)).data
+  }
+
+  // ---- Observe ----
+
+  async eventCounts(env: string, from: string, to: string, interval: 'hour' | 'day' = 'day') {
+    const q = new URLSearchParams({ environment: env, from, to, interval })
+    return (await this.#call<{ counts: EventCount[] }>('GET', `/observe/events?${q}`)).data.counts
+  }
+  async rejectCounts(env: string, from: string, to: string) {
+    const q = new URLSearchParams({ environment: env, from, to })
+    return (await this.#call<{ rejects: RejectCount[] }>('GET', `/observe/events/rejects?${q}`))
+      .data.rejects
+  }
+  /** The Observe config, or `null` when the host has no config store (`404`). */
+  async observeConfig(env: string): Promise<ObserveConfig | null> {
+    try {
+      return (await this.#call<ObserveConfig>('GET', `/observe/config?environment=${env}`)).data
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async observeAudit(env: string) {
+    return (
+      await this.#call<{ entries: ObserveAuditEntry[] }>(
+        'GET',
+        `/observe/config/audit?environment=${env}`,
+      )
+    ).data.entries
+  }
+  async putObserveRules(env: string, rules: ObserveRules, reason: string) {
+    return (
+      await this.#call<ObserveConfig>('PUT', '/observe/rules', { environment: env, rules, reason })
+    ).data
+  }
+  async putEventsSchema(env: string, events: EventsFile, reason: string) {
+    return (
+      await this.#call<ObserveConfig>('PUT', '/observe/events-schema', {
+        environment: env,
+        events,
+        reason,
+      })
+    ).data
   }
 }
 

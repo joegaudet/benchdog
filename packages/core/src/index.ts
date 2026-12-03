@@ -24,8 +24,11 @@ export { CLIENT_TAG, clientPayload } from './payload.js'
 export {
   OBSERVE_VERSION,
   consentDecision,
+  eventRecord,
   fingerprint,
   fingerprintText,
+  otlpAttributes,
+  otlpValue,
   replayMasked,
   shouldExpose,
   validateEvent,
@@ -34,6 +37,8 @@ export type {
   ConsentDecision,
   ConsentState,
   EventErrorCode,
+  EventInput,
+  EventRecord,
   EventSchema,
   EventType,
   EventValidation,
@@ -41,9 +46,25 @@ export type {
   Exposure,
   IssueError,
   IssueFrame,
+  OtlpAnyValue,
+  OtlpAttribute,
   ReplayElement,
 } from './observe.js'
 export { DETECTORS, MASK, redact } from './redact.js'
+export { createTracker, otlpHttpSender } from './track.js'
+export {
+  MemoryObserveConfigStore,
+  applyObserveChange,
+  checkPattern,
+  observeAuditEntry,
+} from './observe-config.js'
+export type {
+  ObserveAuditEntry,
+  ObserveConfig,
+  ObserveConfigChange,
+  ObserveConfigStore,
+} from './observe-config.js'
+export type { EventIdentity, OtlpHttpSenderOptions, Tracker, TrackerOptions } from './track.js'
 export type { Detector, ObserveRules, RedactRule } from './redact.js'
 export type { ClientPayload } from './payload.js'
 export type {
@@ -52,9 +73,11 @@ export type {
   LogQuery,
   LogRecord,
   ObserveStore,
+  RejectCount,
   SpanRecord,
   TimeRange,
 } from './observe-store.js'
+export { REJECT_ATTRIBUTE } from './observe-store.js'
 export {
   ALL_CAPABILITIES,
   MemoryChangeFeed,

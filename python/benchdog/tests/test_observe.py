@@ -84,3 +84,8 @@ def test_admin_api_serves_the_rules(rules: dict[str, Any] | None) -> None:
     response = handler(Request("GET", "/client", {}, {}, b""))
     assert isinstance(response.body, bytes)
     assert json.loads(response.body).get("rules") == rules
+
+
+@pytest.mark.parametrize("case", cases("track.json"))
+def test_event_record(case: dict[str, Any]) -> None:
+    assert observe.event_record(case["event"]) == case["expect"]

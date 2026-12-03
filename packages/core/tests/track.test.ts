@@ -1,0 +1,154 @@
+import '@harnessed-ts/should/register'
+
+import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { describe, it } from 'vitest'
+
+import { createTracker, otlpHttpSender } from '../src/index.js'
+import type {
+  EventRecord,
+  EventsFile,
+  ObserveRules,
+  Tracker,
+  TrackerOptions,
+} from '../src/index.js'
+
+const SCHEMA: EventsFile = {
+  events: {
+    'checkout.completed': {
+      properties: { order_id: { type: 'string' }, total: { type: 'number' } },
+      required: ['order_id'],
+    },
+  },
+}
+
+/** A tracker with a sender that keeps the records, as a harness. */
+class TrackerHarness extends ComponentHarness {
+  static create(options: Partial<TrackerOptions> = {}): TrackerHarness {
+    const harness = new TrackerHarness({ driver: 'none' })
+    harness.tracker = createTracker({
+      send: record => {
+        harness.sent.push(record)
+      },
+      clock: () => Date.parse('2026-12-03T10:00:00Z'),
+      ...options,
+    })
+    return harness
+  }
+
+  tracker!: Tracker
+  sent: EventRecord[] = []
+
+  async track(name: string, properties?: Record<string, unknown>): Promise<string> {
+    return this.tracker.track(name, properties)
+  }
+
+  /** Each sent record as `<name> <key>=<value JSON>...`. */
+  async sentRecords(): Promise<string[]> {
+    return this.sent.map(r =>
+      [
+        r.eventName,
+        ...r.attributes.map(a => `${a.key}=${JSON.stringify(Object.values(a.value)[0])}`),
+      ].join(' '),
+    )
+  }
+
+  async firstTime(): Promise<string> {
+    return this.sent[0]?.timeUnixNano ?? ''
+  }
+
+  /** Sends a record with {@link otlpHttpSender}, and gives each request that it posts. */
+  async postsOf(record: EventRecord): Promise<{ url: string; body: unknown }[]> {
+    const posts: { url: string; body: unknown }[] = []
+    const send = otlpHttpSender({
+      endpoint: 'https://otel.example/',
+      resource: { 'service.name': 'shop', 'deployment.environment.name': 'production' },
+      fetch: async (url, init) => {
+        posts.push({ url: String(url), body: JSON.parse(String(init?.body)) })
+        return new Response('{}')
+      },
+    })
+    await send(record)
+    return posts
+  }
+
+  async rejects(): Promise<Record<string, number>> {
+    return this.tracker.rejects()
+  }
+}
+Harness({ host: testId('benchdog-tracker') as Selector })(
+  TrackerHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
+  undefined as never,
+)
+
+describe('createTracker', () => {
+  it('sends an event record with the identity', async () => {
+    const t = TrackerHarness.create({
+      identity: () => ({ actor: 'user:1', anonymousId: null, session: 's-1' }),
+    })
+    await t.track('checkout.completed', { order_id: 'o-1', total: 9.5 }).should.equal('sent')
+    await t
+      .sentRecords()
+      .should.eql(['checkout.completed order_id="o-1" session.id="s-1" total=9.5 user.id="user:1"'])
+    await t.firstTime().should.equal('1796292000000000000')
+  })
+
+  it('checks the event against the schema, and counts the rejects by reason', async () => {
+    const t = TrackerHarness.create({ schema: SCHEMA })
+    await t.track('checkout.completed', { total: 1 }).should.equal('rejected')
+    await t.track('checkout.started').should.equal('rejected')
+    await t.track('checkout.started').should.equal('rejected')
+    await t.sentRecords().should.eql([])
+    await t.rejects().should.eql({
+      'checkout.completed REQUIRED /order_id': 1,
+      'checkout.started UNKNOWN_EVENT ': 2,
+    })
+  })
+
+  it('sends any event with no schema', async () => {
+    const t = TrackerHarness.create()
+    await t.track('anything', { a: 1 }).should.equal('sent')
+    await t.sentRecords().should.eql(['anything a="1"'])
+  })
+
+  it('redacts the properties, but not the identity', async () => {
+    const rules: ObserveRules = {
+      redact: [
+        { id: 'k', keys: ['user.id', 'email'], action: 'drop' },
+        { id: 'v', detect: ['email'], action: 'mask' },
+      ],
+    }
+    const t = TrackerHarness.create({
+      rules,
+      identity: () => ({ actor: 'user:1', anonymousId: null, session: null }),
+    })
+    await t.track('signup', { email: 'a@b.co', note: 'mail a@b.co' }).should.equal('sent')
+    await t.sentRecords().should.eql(['signup note="mail [REDACTED]" user.id="user:1"'])
+  })
+})
+
+describe('otlpHttpSender', () => {
+  it('posts an OTLP logs request with the resource', async () => {
+    const record: EventRecord = { timeUnixNano: '1', eventName: 'e', attributes: [] }
+    await TrackerHarness.create()
+      .postsOf(record)
+      .should.eql([
+        {
+          url: 'https://otel.example/v1/logs',
+          body: {
+            resourceLogs: [
+              {
+                resource: {
+                  attributes: [
+                    { key: 'deployment.environment.name', value: { stringValue: 'production' } },
+                    { key: 'service.name', value: { stringValue: 'shop' } },
+                  ],
+                },
+                scopeLogs: [{ scope: { name: 'benchdog' }, logRecords: [record] }],
+              },
+            ],
+          },
+        },
+      ])
+  })
+})

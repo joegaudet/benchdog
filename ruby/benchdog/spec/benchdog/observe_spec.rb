@@ -77,4 +77,12 @@ RSpec.describe Benchdog::Observe do
       end
     end
   end
+
+  describe ".event_record" do
+    vectors("track.json").fetch("cases").each do |c|
+      it c.fetch("name") do
+        expect(described_class.event_record(c.fetch("event"))).to eq(c.fetch("expect"))
+      end
+    end
+  end
 end

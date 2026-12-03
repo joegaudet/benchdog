@@ -1,4 +1,5 @@
-import { MemoryStore, MemoryUsageStore } from '@benchdog-ts/core'
+import { MemoryObserveConfigStore, MemoryStore, MemoryUsageStore } from '@benchdog-ts/core'
+import { MemoryObserveStore } from '@benchdog-ts/observe'
 import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
 import { createAdminApi } from '@benchdog-ts/admin-api'
 import type { AudienceOptions, References, Role } from '@benchdog-ts/admin-api'
@@ -22,6 +23,11 @@ export interface Backend {
   audience: AudienceOptions
   /** Set it before `visit` for a backend that does not have the audience API. */
   noAudience?: boolean
+  /** The Observe data. Put OTLP data in it before `visit`. */
+  observe: MemoryObserveStore
+  observeConfig: MemoryObserveConfigStore
+  /** Set it before `visit` for a backend with no Observe routes. */
+  noObserve?: boolean
   seed(env: string, flag: Flag): Promise<void>
   seedSegment(env: string, name: string, expression: Expression): Promise<void>
 }
@@ -44,6 +50,8 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       },
       groups: {},
       audience: {},
+      observe: new MemoryObserveStore(),
+      observeConfig: new MemoryObserveConfigStore(),
       seed: async (env, flag) => {
         await store.write(
           env,
@@ -74,6 +82,11 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       audience: backend.audience,
     }
     const handle = createAdminApi(options)
+    const withObserve = createAdminApi({
+      ...options,
+      observe: backend.observe,
+      observeConfig: backend.observeConfig,
+    })
     const withReferences = createAdminApi({
       ...options,
       references: async () => backend.references!,
@@ -84,7 +97,11 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       if (backend.noAudience && /\/(audience|actors|check)$/.test(path))
         return new Response(null, { status: 404 })
       const response = await (
-        backend.references && path.endsWith('/references') ? withReferences : handle
+        backend.references && path.endsWith('/references')
+          ? withReferences
+          : backend.noObserve
+            ? handle
+            : withObserve
       )(new Request(url, init))
       if (!backend.noAudience || !path.endsWith('/capabilities')) return response
       const { audience: _audience, ...rest } = (await response.json()) as Record<string, unknown>

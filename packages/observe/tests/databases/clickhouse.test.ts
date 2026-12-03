@@ -4,7 +4,12 @@ import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { afterAll, describe, it } from 'vitest'
 
-import { ClickHouseClient, ClickHouseObserveStore, migrate } from '../../src/index.js'
+import {
+  ClickHouseClient,
+  ClickHouseObserveConfigStore,
+  ClickHouseObserveStore,
+  migrate,
+} from '../../src/index.js'
 import type { Retention } from '../../src/index.js'
 import { observeStoreContract } from '../contract.js'
 
@@ -47,6 +52,22 @@ class ClickHouseSchemaHarness extends ComponentHarness {
     return /TTL (.*)\n/.exec(row?.statement ?? '')?.[1] ?? ''
   }
 
+  /** Writes the rules and then the events file, and gives the config and the audit log. */
+  async configRoundTrip() {
+    const config = new ClickHouseObserveConfigStore(this.client)
+    const audit = { actor: { id: 'alice' }, source: 'dashboard' as const, reason: 'test' }
+    await config.write('production', { kind: 'rules', rules: { unmask: ['#a'] } }, audit)
+    await config.write('production', { kind: 'rules', rules: { unmask: ['#b'] } }, audit)
+    await config.write('production', { kind: 'events', events: { events: { e: {} } } }, audit)
+    return {
+      production: await config.load('production'),
+      development: await config.load('development'),
+      audit: (await config.auditLog('production')).map(
+        e => `${e.seq} ${e.action} ${JSON.stringify(e.after)}`,
+      ),
+    }
+  }
+
   async drop(): Promise<void> {
     await this.client.exec(`DROP DATABASE IF EXISTS ${this.client.database}`)
   }
@@ -69,12 +90,27 @@ describe('migrate', () => {
     await schema
       .tables()
       .should.eql([
+        'bd_config',
+        'bd_config_audit',
+        'bd_event_rejects',
         'bd_events',
         'otel_logs',
         'otel_traces',
         'otel_traces_trace_id_ts',
         'otel_traces_trace_id_ts_mv',
       ])
+  })
+
+  it('keeps the Observe config of each environment, with an audit log', async () => {
+    await schema.configRoundTrip().should.eql({
+      production: { rules: { unmask: ['#b'] }, events: { events: { e: {} } } },
+      development: { rules: {}, events: null },
+      audit: [
+        '1 observe.rules {"unmask":["#a"]}',
+        '2 observe.rules {"unmask":["#b"]}',
+        '3 observe.events {"events":{"e":{}}}',
+      ],
+    })
   })
 
   it('has the default TTL of each table, and changes it', async () => {

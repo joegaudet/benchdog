@@ -31,6 +31,10 @@ class CollectorConfigHarness extends ComponentHarness {
     return collectorConfig(options).processors[name] ?? null
   }
 
+  async connector(options: CollectorOptions, name: string): Promise<unknown> {
+    return collectorConfig(options).connectors[name] ?? null
+  }
+
   async exporter(options: CollectorOptions, name: string): Promise<unknown> {
     return collectorConfig(options).exporters[name] ?? null
   }
@@ -79,10 +83,24 @@ describe('pipelines', () => {
       ])
   })
 
-  it('sends log records with an event name to the events table', async () => {
+  it('sends rejected events to the rejects table, and other events to the events table', async () => {
     await compiler
       .pipeline({ clickhouse }, 'logs')
       .should.eql(['otlp', '|', 'memory_limiter', 'transform/benchdog', '|', 'routing/events'])
+    await compiler
+      .pipeline({ clickhouse }, 'logs/rejects')
+      .should.eql(['routing/events', '|', '|', 'clickhouse/rejects'])
+    await compiler.connector({ clickhouse }, 'routing/events').should.eql({
+      default_pipelines: ['logs/otel'],
+      table: [
+        {
+          context: 'log',
+          condition: 'log.attributes["benchdog.reject"] != nil',
+          pipelines: ['logs/rejects'],
+        },
+        { context: 'log', condition: 'log.event_name != ""', pipelines: ['logs/events'] },
+      ],
+    })
     await compiler
       .pipeline({ clickhouse }, 'logs/events')
       .should.eql(['routing/events', '|', '|', 'clickhouse/events'])
@@ -244,6 +262,74 @@ describe('redaction rules', () => {
   it('removes lookaround from a detector, because RE2 has none', async () => {
     await compiler.re2('(?<![0-9.])[0-9]+(?![0-9]|\\.[0-9])').should.equal('[0-9]+')
     await compiler.re2('ID\\([0-9]+\\)').should.equal('ID\\([0-9]+\\)')
+  })
+})
+
+describe('the events file', () => {
+  const events = {
+    events: {
+      'checkout.completed': {
+        properties: {
+          total: { type: 'number' as const },
+          plan: { enum: ['free', 'pro', null] },
+          'a/b': { type: ['string' as const, 'boolean' as const] },
+        },
+        required: ['order_id', 'total'],
+      },
+      'page.opened': {},
+    },
+  }
+
+  it('checks the events first in the logs pipeline', async () => {
+    await compiler
+      .pipeline({ clickhouse, events }, 'logs')
+      .should.eql([
+        'otlp',
+        '|',
+        'memory_limiter',
+        'transform/benchdog_events',
+        'transform/benchdog',
+        '|',
+        'routing/events',
+      ])
+  })
+
+  it('compiles the top level of each event to statements that set the reject reason', async () => {
+    const a = (name: string) => `log.attributes["${name}"]`
+    const open = `log.attributes["benchdog.reject"] == nil`
+    const is = (name: string) => `log.event_name == "${name}" and ${open}`
+    await compiler.processor({ clickhouse, events }, 'transform/benchdog_events').should.eql({
+      error_mode: 'ignore',
+      log_statements: [
+        {
+          context: 'log',
+          statements: [
+            'set(log.attributes["benchdog.reject"], "UNKNOWN_EVENT ") where log.event_name != "" and not (log.event_name == "checkout.completed" or log.event_name == "page.opened")',
+            `set(log.attributes["benchdog.reject"], "TYPE /a~1b") where ${is('checkout.completed')} and ${a('a/b')} != nil and not (IsString(${a('a/b')}) or IsBool(${a('a/b')}))`,
+            `set(log.attributes["benchdog.reject"], "REQUIRED /order_id") where ${is('checkout.completed')} and ${a('order_id')} == nil`,
+            `set(log.attributes["benchdog.reject"], "ENUM /plan") where ${is('checkout.completed')} and ${a('plan')} != nil and not (${a('plan')} == "free" or ${a('plan')} == "pro" or ${a('plan')} == nil)`,
+            `set(log.attributes["benchdog.reject"], "REQUIRED /total") where ${is('checkout.completed')} and ${a('total')} == nil`,
+            `set(log.attributes["benchdog.reject"], "TYPE /total") where ${is('checkout.completed')} and ${a('total')} != nil and not (IsInt(${a('total')}) or IsDouble(${a('total')}))`,
+          ],
+        },
+      ],
+    })
+  })
+
+  it('rejects each event with an empty events file', async () => {
+    await compiler
+      .processor({ clickhouse, events: { events: {} } }, 'transform/benchdog_events')
+      .should.eql({
+        error_mode: 'ignore',
+        log_statements: [
+          {
+            context: 'log',
+            statements: [
+              'set(log.attributes["benchdog.reject"], "UNKNOWN_EVENT ") where log.event_name != ""',
+            ],
+          },
+        ],
+      })
   })
 })
 

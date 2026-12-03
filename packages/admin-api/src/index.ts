@@ -1,4 +1,5 @@
 import {
+  checkPattern,
   MemoryApprovalStore,
   MemoryChangeFeed,
   applyDueSchedules,
@@ -25,10 +26,17 @@ import type {
   FlagStore,
   Gate,
   GroupRegistry,
+  ObserveConfigStore,
   ObserveStore,
+  EventsFile,
 } from '@benchdog-ts/core'
 
-import { validateExpression, validateFlag } from './validators.js'
+import {
+  validateEventsFile,
+  validateExpression,
+  validateFlag,
+  validateObserveRules,
+} from './validators.js'
 
 /** A dashboard role in one environment. */
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
@@ -123,6 +131,12 @@ export interface AdminApiOptions {
    * `MemoryObserveStore` from `@benchdog-ts/observe`. Without it, the query routes give 404.
    */
   observe?: ObserveStore
+  /**
+   * Where the Observe rules and the events file are kept, with their audit log: a
+   * `MemoryObserveConfigStore`, or a `ClickHouseObserveConfigStore` from `@benchdog-ts/observe`.
+   * With it, `GET /client` serves the stored rules, and `observeRules` is not used.
+   */
+  observeConfig?: ObserveConfigStore
   /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
   audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
@@ -280,6 +294,39 @@ function readRange(url: URL): { from: string; to: string } {
   return { from: new Date(start).toISOString(), to: new Date(end).toISOString() }
 }
 
+/** The smallest salt for a hash rule: the Collector `hmac-sha256` needs a key of 32 bytes. */
+const MIN_SALT_BYTES = 32
+
+/** A new salt: 32 random bytes as 64 lowercase hex characters. */
+const newSalt = (): string =>
+  Array.from(globalThis.crypto.getRandomValues(new Uint8Array(32)), b =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+
+/** Checks the rules of `PUT /observe/rules`, and gives a salt to a hash rule that has none. */
+function readRules(value: unknown): ObserveRules {
+  if (!validateObserveRules(value)) {
+    const first = validateObserveRules.errors?.[0]
+    throw invalid(
+      `The rules are not valid: ${first?.instancePath || '/'} ${first?.message ?? ''}`.trim(),
+    )
+  }
+  const rules = value as ObserveRules
+  for (const rule of rules.redact ?? []) {
+    if (rule.pattern === undefined) continue
+    const errors = checkPattern(rule.pattern)
+    if (errors.length > 0) throw invalid(`The pattern of rule "${rule.id}": ${errors.join(' ')}`)
+  }
+  if (!(rules.redact ?? []).some(r => r.action === 'hash')) return rules
+  if (rules.salt === undefined) return { ...rules, salt: newSalt() }
+  if (new TextEncoder().encode(rules.salt).length < MIN_SALT_BYTES) {
+    throw invalid(
+      'The salt must have 32 bytes or more, because the Collector hash needs it. Leave it out, and the server makes one.',
+    )
+  }
+  return rules
+}
+
 /** The text of `GET /flags/:key/check` for each step that can decide an evaluation. */
 const CHECK_REASONS: Record<Gate, string> = {
   disabled: 'The flag is off',
@@ -345,6 +392,16 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     const env = queryEnvironment(url)
     await need(user, env, 'viewer')
     return { observe, env }
+  }
+
+  /** The Observe config store, for a user with `role` in the environment of the request. */
+  const observeConfig = async (request: Request, env: string, role: Role) => {
+    const user = await signedIn(request)
+    const config = options.observeConfig
+    if (!config) throw new Problem(404, 'NOT_FOUND', 'The Observe config is not configured')
+    environment(env)
+    await need(user, env, role)
+    return { config, user }
   }
 
   const etag = async (env: string) => `"${await store.version(env)}"`
@@ -802,10 +859,12 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             ? { id: user.id }
             : undefined
         const set = await store.load(env)
+        const stored = options.observeConfig ? (await options.observeConfig.load(env)).rules : null
+        const rules = stored && Object.keys(stored).length > 0 ? stored : options.observeRules
         return json(
           clientPayload(set, actor ? { actor } : {}, {
             groups: options.groups,
-            ...(options.observeRules ? { rules: options.observeRules } : {}),
+            ...(rules ? { rules } : {}),
           }),
         )
       },
@@ -890,6 +949,67 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           enabled: result.variation !== null && result.variation !== (flag.offVariation ?? 'off'),
           reason,
         })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/events\/rejects$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        return json({ rejects: await observe.rejectCounts(env, readRange(url)) })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/config$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        return json(await config.load(env))
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/config\/audit$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        return json({ entries: await config.auditLog(env) })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/rules$/,
+      async request => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'admin')
+        const reason = readReason(body.reason)
+        const rules = readRules(body.rules)
+        await config.write(env, { kind: 'rules', rules }, auditInput(request, user, reason))
+        await feed.publish(env)
+        return json(await config.load(env))
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/events-schema$/,
+      async request => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'admin')
+        const reason = readReason(body.reason)
+        if (!validateEventsFile(body.events)) {
+          const first = validateEventsFile.errors?.[0]
+          throw invalid(
+            `The events file is not valid: ${first?.instancePath || '/'} ${first?.message ?? ''}`.trim(),
+          )
+        }
+        const events = body.events as EventsFile
+        await config.write(env, { kind: 'events', events }, auditInput(request, user, reason))
+        return json(await config.load(env))
       },
     ],
     [

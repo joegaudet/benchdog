@@ -42,6 +42,16 @@ export default class Application extends Component {
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5Z" /><path d="m7 10 2 2 4-4" /></svg>
             Approvals
           </LinkTo>
+          {{#if this.session.observe}}
+            <LinkTo @route="events" data-test-nav-events>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15l4-5 3 3 4-6 3 4" /></svg>
+              Events
+            </LinkTo>
+            <LinkTo @route="privacy" data-test-nav-privacy>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="9" width="10" height="8" rx="1" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>
+              Privacy
+            </LinkTo>
+          {{/if}}
           <LinkTo @route="audit">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z" /><path d="M8 9h5M8 12h5M8 15h3" /></svg>
             Audit log

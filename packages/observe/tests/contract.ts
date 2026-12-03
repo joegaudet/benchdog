@@ -2,7 +2,7 @@ import '@harnessed-ts/should/register'
 
 import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
-import type { EventCountQuery, LogQuery, ObserveStore } from '@benchdog-ts/core'
+import type { EventCountQuery, LogQuery, ObserveStore, TimeRange } from '@benchdog-ts/core'
 import { beforeAll, describe, it } from 'vitest'
 
 import type { OtlpLogsRequest, OtlpTracesRequest } from '../src/index.js'
@@ -31,6 +31,12 @@ export class ObserveStoreHarness extends ComponentHarness {
   async eventCounts(environment: string, query: EventCountQuery): Promise<string[]> {
     const counts = await this.store.eventCounts(this.prefix + environment, query)
     return counts.map(c => `${c.bucket} ${c.name} ${c.count}`)
+  }
+
+  /** Each reject count as `<name> <reason> <count>`. */
+  async rejectCounts(environment: string, query: TimeRange): Promise<string[]> {
+    const counts = await this.store.rejectCounts(this.prefix + environment, query)
+    return counts.map(c => `${c.name} ${c.reason} ${c.count}`)
   }
 
   /** Each span as `<parent or -> <id> <name> <kind> <status> <duration ns>`. */
@@ -124,6 +130,16 @@ export function observeStoreContract(
         .eventCounts('development', { ...range, interval: 'day' })
         .should.eql([`${at(0)} checkout.completed 1`])
       await store.eventCounts('staging', { ...range, interval: 'day' }).should.eql([])
+    })
+
+    it('counts the rejected events by name and reason, apart from the events', async () => {
+      await store
+        .rejectCounts('production', range)
+        .should.eql([
+          'checkout.completed REQUIRED /order_id 2',
+          'checkout.started UNKNOWN_EVENT  1',
+        ])
+      await store.rejectCounts('development', range).should.eql([])
     })
 
     it('gives the spans of a trace in start order', async () => {
