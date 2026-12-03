@@ -48,7 +48,7 @@ importers:
         version: 8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       vitest:
         specifier: ^5.0.4
-        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -138,7 +138,7 @@ importers:
         version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
       '@harnessed-ts/ember':
         specifier: ^0.10.0
-        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@harnessed-ts/should':
         specifier: ^0.10.0
         version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
@@ -147,7 +147,7 @@ importers:
         version: 0.2.0(@babel/core@7.29.16(supports-color@7.2.0))(@glimmer/component@2.2.1)(@real-enums/core@2.3.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.1))(ember-source@7.3.1(@glimmer/component@2.2.1)(supports-color@7.2.0))
       '@jig-ts/harnessed':
         specifier: ^0.2.0
-        version: 0.2.0(5b8380ebace9ccc1fe6e80304ff6fabf)
+        version: 0.2.0(2696e7aed2583764904d909bbb181dab)
       '@jig-ts/test':
         specifier: ^0.2.0
         version: 0.2.0(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@jig-ts/ember@0.2.0(@babel/core@7.29.16(supports-color@7.2.0))(@glimmer/component@2.2.1)(@real-enums/core@2.3.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.1))(ember-source@7.3.1(@glimmer/component@2.2.1)(supports-color@7.2.0)))(@real-enums/core@2.3.0)(ember-qunit@9.2.1(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(qunit@2.26.0))(qunit@2.26.0)
@@ -373,7 +373,7 @@ importers:
         version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
       vitest:
         specifier: '*'
-        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/cli:
     dependencies:
@@ -628,6 +628,46 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0(@openfeature/core@1.12.0)
 
+  packages/otel:
+    dependencies:
+      '@opentelemetry/api':
+        specifier: 1.9.0
+        version: 1.9.0
+      '@opentelemetry/api-logs':
+        specifier: 0.212.0
+        version: 0.212.0
+      '@opentelemetry/context-async-hooks':
+        specifier: 2.5.1
+        version: 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/core':
+        specifier: 2.5.1
+        version: 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/exporter-logs-otlp-http':
+        specifier: 0.212.0
+        version: 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: 0.212.0
+        version: 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/resources':
+        specifier: 2.5.1
+        version: 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-logs':
+        specifier: 0.212.0
+        version: 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-trace-base':
+        specifier: 2.5.1
+        version: 2.5.1(@opentelemetry/api@1.9.0)
+    devDependencies:
+      '@benchdog-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@harnessed-ts/core':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
+      '@harnessed-ts/should':
+        specifier: ^0.10.0
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
+
   packages/prisma:
     devDependencies:
       '@benchdog-ts/core':
@@ -693,7 +733,7 @@ importers:
         version: 5.11.1(supports-color@7.2.0)
       redis:
         specifier: ^5.12.4
-        version: 5.12.4
+        version: 5.12.4(@opentelemetry/api@1.9.0)
 
   packages/remix:
     devDependencies:
@@ -748,7 +788,7 @@ importers:
         version: link:../core
       vitest:
         specifier: '*'
-        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/svelte:
     dependencies:
@@ -798,7 +838,7 @@ importers:
         version: link:../../packages/core
       vitest:
         specifier: ^5.0.4
-        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   test-apps/ember:
     devDependencies:
@@ -873,7 +913,7 @@ importers:
         version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
       '@harnessed-ts/ember':
         specifier: ^0.10.0
-        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+        version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@harnessed-ts/page':
         specifier: ^0.10.0
         version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
@@ -885,7 +925,7 @@ importers:
         version: 0.2.0(@babel/core@7.29.16(supports-color@7.2.0))(@glimmer/component@2.2.1)(@real-enums/core@2.3.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.1))(ember-source@7.3.1(@glimmer/component@2.2.1)(supports-color@7.2.0))
       '@jig-ts/harnessed':
         specifier: ^0.2.0
-        version: 0.2.0(5b8380ebace9ccc1fe6e80304ff6fabf)
+        version: 0.2.0(2696e7aed2583764904d909bbb181dab)
       '@jig-ts/test':
         specifier: ^0.2.0
         version: 0.2.0(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@jig-ts/ember@0.2.0(@babel/core@7.29.16(supports-color@7.2.0))(@glimmer/component@2.2.1)(@real-enums/core@2.3.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.1))(ember-source@7.3.1(@glimmer/component@2.2.1)(supports-color@7.2.0)))(@real-enums/core@2.3.0)(ember-qunit@9.2.1(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(qunit@2.26.0))(qunit@2.26.0)
@@ -2655,6 +2695,79 @@ packages:
     peerDependencies:
       '@openfeature/core': ^1.12.0
 
+  '@opentelemetry/api-logs@0.212.0':
+    resolution: {integrity: sha512-TEEVrLbNROUkYY51sBJGk7lO/OLjuepch8+hmpM6ffMJQ2z/KVCjdHuCFX6fJj8OkJP2zckPjrJzQtXU3IAsFg==}
+    engines: {node: '>=8.0.0'}
+
+  '@opentelemetry/api@1.9.0':
+    resolution: {integrity: sha512-3giAOQvZiH5F9bMlMiv8+GSPMeqg0dbaeo58/0SlA9sxSqZhnUtxzX9/2FzyhS9sWQf5S0GJE0AKBrFqjpeYcg==}
+    engines: {node: '>=8.0.0'}
+
+  '@opentelemetry/context-async-hooks@2.5.1':
+    resolution: {integrity: sha512-MHbu8XxCHcBn6RwvCt2Vpn1WnLMNECfNKYB14LI5XypcgH4IE0/DiVifVR9tAkwPMyLXN8dOoPJfya3IryLQVw==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.0.0 <1.10.0'
+
+  '@opentelemetry/core@2.5.1':
+    resolution: {integrity: sha512-Dwlc+3HAZqpgTYq0MUyZABjFkcrKTePwuiFVLjahGD8cx3enqihmpAmdgNFO1R4m/sIe5afjJrA25Prqy4NXlA==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.0.0 <1.10.0'
+
+  '@opentelemetry/exporter-logs-otlp-http@0.212.0':
+    resolution: {integrity: sha512-JidJasLwG/7M9RTxV/64xotDKmFAUSBc9SNlxI32QYuUMK5rVKhHNWMPDzC7E0pCAL3cu+FyiKvsTwLi2KqPYw==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': ^1.3.0
+
+  '@opentelemetry/exporter-trace-otlp-http@0.212.0':
+    resolution: {integrity: sha512-v/0wMozNoiEPRolzC4YoPo4rAT0q8r7aqdnRw3Nu7IDN0CGFzNQazkfAlBJ6N5y0FYJkban7Aw5WnN73//6YlA==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': ^1.3.0
+
+  '@opentelemetry/otlp-exporter-base@0.212.0':
+    resolution: {integrity: sha512-HoMv5pQlzbuxiMS0hN7oiUtg8RsJR5T7EhZccumIWxYfNo/f4wFc7LPDfFK6oHdG2JF/+qTocfqIHoom+7kLpw==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': ^1.3.0
+
+  '@opentelemetry/otlp-transformer@0.212.0':
+    resolution: {integrity: sha512-bj7zYFOg6Db7NUwsRZQ/WoVXpAf41WY2gsd3kShSfdpZQDRKHWJiRZIg7A8HvWsf97wb05rMFzPbmSHyjEl9tw==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': ^1.3.0
+
+  '@opentelemetry/resources@2.5.1':
+    resolution: {integrity: sha512-BViBCdE/GuXRlp9k7nS1w6wJvY5fnFX5XvuEtWsTAOQFIO89Eru7lGW3WbfbxtCuZ/GbrJfAziXG0w0dpxL7eQ==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.3.0 <1.10.0'
+
+  '@opentelemetry/sdk-logs@0.212.0':
+    resolution: {integrity: sha512-qglb5cqTf0mOC1sDdZ7nfrPjgmAqs2OxkzOPIf2+Rqx8yKBK0pS7wRtB1xH30rqahBIut9QJDbDePyvtyqvH/Q==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.4.0 <1.10.0'
+
+  '@opentelemetry/sdk-metrics@2.5.1':
+    resolution: {integrity: sha512-RKMn3QKi8nE71ULUo0g/MBvq1N4icEBo7cQSKnL3URZT16/YH3nSVgWegOjwx7FRBTrjOIkMJkCUn/ZFIEfn4A==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.9.0 <1.10.0'
+
+  '@opentelemetry/sdk-trace-base@2.5.1':
+    resolution: {integrity: sha512-iZH3Gw8cxQn0gjpOjJMmKLd9GIaNh/E3v3ST67vyzLSxHBs14HsG4dy7jMYyC5WXGdBVEcM7U/XTF5hCQxjDMw==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    deprecated: Use @opentelemetry/sdk-trace package
+    peerDependencies:
+      '@opentelemetry/api': '>=1.3.0 <1.10.0'
+
+  '@opentelemetry/semantic-conventions@1.45.0':
+    resolution: {integrity: sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw==}
+    engines: {node: '>=14'}
+
   '@oxc-parser/binding-android-arm-eabi@0.130.0':
     resolution: {integrity: sha512-h/xYU8/7ADWzVSf5I+YalLpj33LOy9CI/zgbJNIZ5eunRBG+Czqa3lZsvuPHHf3rOt6z1c5+UzoxjbAzAvhwVw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -2879,6 +2992,36 @@ packages:
       '@types/react': ^18.0.0 || ^19.0.0
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
+
+  '@protobufjs/aspromise@1.1.2':
+    resolution: {integrity: sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ==}
+
+  '@protobufjs/base64@1.1.2':
+    resolution: {integrity: sha512-AZkcAA5vnN/v4PDqKyMR5lx7hZttPDgClv83E//FMNhR2TMcLUhfRUBHCmSl0oi9zMgDDqRUJkSxO3wm85+XLg==}
+
+  '@protobufjs/codegen@2.0.5':
+    resolution: {integrity: sha512-zgXFLzW3Ap33e6d0Wlj4MGIm6Ce8O89n/apUaGNB/jx+hw+ruWEp7EwGUshdLKVRCxZW12fp9r40E1mQrf/34g==}
+
+  '@protobufjs/eventemitter@1.1.1':
+    resolution: {integrity: sha512-vW1GmwMZNnL+gMRaovlh9yZX74kc+TTU3FObkkurpMaRtBfLP3ldjS9KQWlwZgraRE0+dheEEoAxdzcJQ8eXZg==}
+
+  '@protobufjs/fetch@1.1.1':
+    resolution: {integrity: sha512-GpptLrs57adMSuHi3VNj0mAF8dwh36LMaYF6XyJ6JMWlVsc+t42tm1HSEDmOs3A8fC9yyeisgLhsTVQokOZ0zw==}
+
+  '@protobufjs/float@1.0.2':
+    resolution: {integrity: sha512-Ddb+kVXlXst9d+R9PfTIxh1EdNkgoRe5tOX6t01f1lYWOvJnSPDBlG241QLzcyPdoNTsblLUdujGSE4RzrTZGQ==}
+
+  '@protobufjs/inquire@1.1.2':
+    resolution: {integrity: sha512-pa0vFRuws4wkvaXKK1uXZMAwAX4/t8ANaJo45iw/oQHNQ9q5xUzwgFmVJGXiga2BeN+zpX7Vf9vmsiIa2J+MUw==}
+
+  '@protobufjs/path@1.1.2':
+    resolution: {integrity: sha512-6JOcJ5Tm08dOHAbdR3GrvP+yUUfkjG5ePsHYczMFLq3ZmMkAD98cDgcT2iA1lJ9NVwFd4tH/iSSoe44YWkltEA==}
+
+  '@protobufjs/pool@1.1.0':
+    resolution: {integrity: sha512-0kELaGSIDBKvcgS4zkjz1PeddatrjYcmMWOlAuAPwAeccUrPHdUqo/J6LiymHHEiJT5NrF1UVwxY14f+fy4WQw==}
+
+  '@protobufjs/utf8@1.1.2':
+    resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
   '@radix-ui/primitive@1.1.3':
     resolution: {integrity: sha512-JTF99U/6XIjCBo0wqkU5sK10glYe27MRRsfwoiq5zzOEZLHU3A3KCMa5X/azekYRCJ0HlwI0crAXS/5dEHTzDg==}
@@ -7371,6 +7514,10 @@ packages:
   property-information@7.2.0:
     resolution: {integrity: sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg==}
 
+  protobufjs@8.0.0:
+    resolution: {integrity: sha512-jx6+sE9h/UryaCZhsJWbJtTEy47yXoGNYI4z8ZaRncM0zBKeRqjO2JEcOUYwrYGb1WLhXM1FfMzW3annvFv0rw==}
+    engines: {node: '>=12.0.0'}
+
   proxy-addr@2.0.8:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
@@ -10612,15 +10759,15 @@ snapshots:
       esbuild: 0.27.7
       typescript: 6.0.3
 
-  '@harnessed-ts/dom@0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
+  '@harnessed-ts/dom@0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       '@harnessed-ts/core': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
-      '@harnessed-ts/mock': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@harnessed-ts/mock': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@harnessed-ts/resolve': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)
       '@testing-library/dom': 10.4.2
       '@testing-library/user-event': 14.6.14(@testing-library/dom@10.4.2)
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@babel/core'
       - '@babel/plugin-proposal-decorators'
@@ -10631,11 +10778,11 @@ snapshots:
       - graphql
       - typescript
 
-  '@harnessed-ts/ember@0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
+  '@harnessed-ts/ember@0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@ember/test-helpers@5.8.1(@babel/core@7.29.16(supports-color@7.2.0)))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       '@ember/test-helpers': 5.8.1(@babel/core@7.29.16(supports-color@7.2.0))
       '@harnessed-ts/core': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
-      '@harnessed-ts/mock': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@harnessed-ts/mock': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@harnessed-ts/resolve': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@testing-library/dom@10.4.2)(esbuild@0.27.7)(typescript@6.0.3)
       '@testing-library/dom': 10.4.2
     transitivePeerDependencies:
@@ -10649,11 +10796,11 @@ snapshots:
       - typescript
       - vitest
 
-  '@harnessed-ts/mock@0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
+  '@harnessed-ts/mock@0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       '@harnessed-ts/core': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@babel/core'
       - '@babel/plugin-proposal-decorators'
@@ -10898,16 +11045,16 @@ snapshots:
       - '@real-enums/core'
       - ember-resources
 
-  '@jig-ts/harnessed@0.2.0(5b8380ebace9ccc1fe6e80304ff6fabf)':
+  '@jig-ts/harnessed@0.2.0(2696e7aed2583764904d909bbb181dab)':
     dependencies:
       '@harnessed-ts/core': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
-      '@harnessed-ts/dom': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@harnessed-ts/dom': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@jig-ts/core': 0.2.0
       '@jig-ts/ember': 0.2.0(@babel/core@7.29.16(supports-color@7.2.0))(@glimmer/component@2.2.1)(@real-enums/core@2.3.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.1))(ember-source@7.3.1(@glimmer/component@2.2.1)(supports-color@7.2.0))
       '@testing-library/dom': 10.4.2
       '@testing-library/user-event': 14.6.14(@testing-library/dom@10.4.2)
     optionalDependencies:
-      '@harnessed-ts/mock': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@harnessed-ts/mock': 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
     transitivePeerDependencies:
       - '@babel/core'
       - '@babel/plugin-proposal-decorators'
@@ -11151,6 +11298,84 @@ snapshots:
     dependencies:
       '@openfeature/core': 1.12.0
 
+  '@opentelemetry/api-logs@0.212.0':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+
+  '@opentelemetry/api@1.9.0': {}
+
+  '@opentelemetry/context-async-hooks@2.5.1(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+
+  '@opentelemetry/core@2.5.1(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/exporter-logs-otlp-http@0.212.0(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/api-logs': 0.212.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/otlp-exporter-base': 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/otlp-transformer': 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-logs': 0.212.0(@opentelemetry/api@1.9.0)
+
+  '@opentelemetry/exporter-trace-otlp-http@0.212.0(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/otlp-exporter-base': 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/otlp-transformer': 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/resources': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-trace-base': 2.5.1(@opentelemetry/api@1.9.0)
+
+  '@opentelemetry/otlp-exporter-base@0.212.0(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/otlp-transformer': 0.212.0(@opentelemetry/api@1.9.0)
+
+  '@opentelemetry/otlp-transformer@0.212.0(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/api-logs': 0.212.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/resources': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-logs': 0.212.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-metrics': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-trace-base': 2.5.1(@opentelemetry/api@1.9.0)
+      protobufjs: 8.0.0
+
+  '@opentelemetry/resources@2.5.1(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/sdk-logs@0.212.0(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/api-logs': 0.212.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/resources': 2.5.1(@opentelemetry/api@1.9.0)
+
+  '@opentelemetry/sdk-metrics@2.5.1(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/resources': 2.5.1(@opentelemetry/api@1.9.0)
+
+  '@opentelemetry/sdk-trace-base@2.5.1(@opentelemetry/api@1.9.0)':
+    dependencies:
+      '@opentelemetry/api': 1.9.0
+      '@opentelemetry/core': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/resources': 2.5.1(@opentelemetry/api@1.9.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/semantic-conventions@1.45.0': {}
+
   '@oxc-parser/binding-android-arm-eabi@0.130.0':
     optional: true
 
@@ -11353,6 +11578,28 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react-dom'
 
+  '@protobufjs/aspromise@1.1.2': {}
+
+  '@protobufjs/base64@1.1.2': {}
+
+  '@protobufjs/codegen@2.0.5': {}
+
+  '@protobufjs/eventemitter@1.1.1': {}
+
+  '@protobufjs/fetch@1.1.1':
+    dependencies:
+      '@protobufjs/aspromise': 1.1.2
+
+  '@protobufjs/float@1.0.2': {}
+
+  '@protobufjs/inquire@1.1.2': {}
+
+  '@protobufjs/path@1.1.2': {}
+
+  '@protobufjs/pool@1.1.0': {}
+
+  '@protobufjs/utf8@1.1.2': {}
+
   '@radix-ui/primitive@1.1.3': {}
 
   '@radix-ui/react-compose-refs@1.1.2(@types/react@19.3.3)(react@19.3.1)':
@@ -11411,25 +11658,27 @@ snapshots:
 
   '@real-enums/core@2.3.0': {}
 
-  '@redis/bloom@5.12.4(@redis/client@5.12.4)':
+  '@redis/bloom@5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))':
     dependencies:
-      '@redis/client': 5.12.4
+      '@redis/client': 5.12.4(@opentelemetry/api@1.9.0)
 
-  '@redis/client@5.12.4':
+  '@redis/client@5.12.4(@opentelemetry/api@1.9.0)':
     dependencies:
       cluster-key-slot: 1.1.2
+    optionalDependencies:
+      '@opentelemetry/api': 1.9.0
 
-  '@redis/json@5.12.4(@redis/client@5.12.4)':
+  '@redis/json@5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))':
     dependencies:
-      '@redis/client': 5.12.4
+      '@redis/client': 5.12.4(@opentelemetry/api@1.9.0)
 
-  '@redis/search@5.12.4(@redis/client@5.12.4)':
+  '@redis/search@5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))':
     dependencies:
-      '@redis/client': 5.12.4
+      '@redis/client': 5.12.4(@opentelemetry/api@1.9.0)
 
-  '@redis/time-series@5.12.4(@redis/client@5.12.4)':
+  '@redis/time-series@5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))':
     dependencies:
-      '@redis/client': 5.12.4
+      '@redis/client': 5.12.4(@opentelemetry/api@1.9.0)
 
   '@replit/codemirror-lang-svelte@6.0.0(@codemirror/autocomplete@6.20.4)(@codemirror/lang-css@6.3.1)(@codemirror/lang-html@6.4.12)(@codemirror/lang-javascript@6.2.5)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.39.12)(@lezer/common@1.5.7)(@lezer/highlight@1.2.5)(@lezer/javascript@1.5.7)(@lezer/lr@1.4.13)':
     dependencies:
@@ -16645,6 +16894,21 @@ snapshots:
 
   property-information@7.2.0: {}
 
+  protobufjs@8.0.0:
+    dependencies:
+      '@protobufjs/aspromise': 1.1.2
+      '@protobufjs/base64': 1.1.2
+      '@protobufjs/codegen': 2.0.5
+      '@protobufjs/eventemitter': 1.1.1
+      '@protobufjs/fetch': 1.1.1
+      '@protobufjs/float': 1.0.2
+      '@protobufjs/inquire': 1.1.2
+      '@protobufjs/path': 1.1.2
+      '@protobufjs/pool': 1.1.0
+      '@protobufjs/utf8': 1.1.2
+      '@types/node': 26.6.11
+      long: 5.3.2
+
   proxy-addr@2.0.8:
     dependencies:
       forwarded: 0.2.0
@@ -16776,13 +17040,13 @@ snapshots:
     dependencies:
       redis-errors: 1.2.0
 
-  redis@5.12.4:
+  redis@5.12.4(@opentelemetry/api@1.9.0):
     dependencies:
-      '@redis/bloom': 5.12.4(@redis/client@5.12.4)
-      '@redis/client': 5.12.4
-      '@redis/json': 5.12.4(@redis/client@5.12.4)
-      '@redis/search': 5.12.4(@redis/client@5.12.4)
-      '@redis/time-series': 5.12.4(@redis/client@5.12.4)
+      '@redis/bloom': 5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))
+      '@redis/client': 5.12.4(@opentelemetry/api@1.9.0)
+      '@redis/json': 5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))
+      '@redis/search': 5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))
+      '@redis/time-series': 5.12.4(@redis/client@5.12.4(@opentelemetry/api@1.9.0))
     transitivePeerDependencies:
       - '@node-rs/xxhash'
       - '@opentelemetry/api'
@@ -18094,7 +18358,7 @@ snapshots:
       terser: 5.51.4
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -18111,6 +18375,7 @@ snapshots:
       vite: 8.4.0(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      '@opentelemetry/api': 1.9.0
       '@types/node': 26.6.11
       jsdom: 29.1.1
     transitivePeerDependencies:

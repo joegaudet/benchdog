@@ -86,7 +86,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: bundle install (the other gems and the Rails test app)
         run: |
-          for dir in ruby/benchdog-rails ruby/benchdog-flipper test-apps/rails; do
+          for dir in ruby/benchdog-rails ruby/benchdog-flipper ruby/benchdog-otel test-apps/rails; do
             (cd "$dir" && bundle install)
           done
       - run: sh scripts/ruby-check.sh

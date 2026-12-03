@@ -32,4 +32,13 @@ RSpec.describe Benchdog::Client do
     expect(client.enabled?("staff-only", { "id" => "user:1" })).to be(true)
     expect(client.snapshot["flags"].keys).to eq(["staff-only"])
   end
+
+  it "calls on_evaluation with the key and the variation" do
+    seen = []
+    put({ "key" => "a", "gates" => { "boolean" => true } })
+    client = described_class.new(store: store, environment: "production", on_evaluation: ->(k, v) { seen << [k, v] })
+    client.enabled?("a")
+    client.enabled?("missing")
+    expect(seen).to eq([%w[a on], ["missing", nil]])
+  end
 end

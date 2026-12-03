@@ -443,6 +443,32 @@ paying.card`). It uses the shape of the interpreter (`configuration`, `subscribe
 - Log bridges. The click-to-job trace contract in `test-apps/`.
 - The guide page for Go, Java and .NET.
 
+Done in `feature/joe/observe-26-backend` (2026-12-03):
+
+- `@benchdog-ts/otel` (Node): `startBenchdogOtel` sets the global tracer and logger providers
+  with the Benchdog resource, OTLP/HTTP export, the W3C trace context and the async context.
+  The span and log exporters redact with the Observe rules. `flagChecked` (for `onEvaluation`),
+  `traceFields` (a pino `mixin`), `corsAllowHeaders`, `withIncomingContext`, and `enqueueJob` /
+  `runJob` (a producer span, then a consumer span that is a child of it, with a link).
+- The `benchdog-otel` gem: `Benchdog::Otel.configure` (the contrib instrumentations go in its
+  block), the redacting exporter, `flag_checked`, `log_fields` and `log_tag` (Rails log tags),
+  `cors_allow_headers`, `with_incoming_context`, `enqueue_job` and `run_job`.
+- The `benchdog-otel` wheel: `configure`, `RedactingSpanExporter`, `flag_checked`, the
+  `TraceFilter` logging filter, `cors_allow_headers`, `incoming_context`, and
+  `enqueue_job` / `run_job` on the result. `install=False` keeps the global tracer provider,
+  because OpenTelemetry Python sets it only once in a process.
+- The Ruby and Python clients have `on_evaluation`, as the TypeScript core has `onEvaluation`.
+- Each package has the click-to-job contract: a browser `traceparent`, the server span with a
+  flag check and a redacted attribute, the log fields, the producer span and the worker span,
+  all in one trace.
+- No new UI part, so no new Jig story.
+- shortcut: the click-to-job contract uses the in-memory exporter in each package, not the real
+  hosts and brokers (Rails, Django, Express, Sidekiq, Celery, BullMQ) in `test-apps/`. Upgrade
+  when a contrib instrumentation breaks the context in a real host.
+- shortcut: the log bridges are fields and filters (pino `mixin`, Rails log tags, Python
+  `logging`), not `semantic_logger` or a `console` patch. Upgrade if users ask.
+- shortcut: the guide page for Go, Java and .NET moves to Phase 31, with the other guide pages.
+
 ### Phase 27: Errors
 
 - Issues from fingerprints, the states (open, resolved, ignored, regressed) and releases.

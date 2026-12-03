@@ -50,8 +50,9 @@ module Benchdog
     @store: _Store
     @environment: String
     @groups: Hash[String, ^(json_hash) -> untyped]
+    @on_evaluation: (^(String, String?) -> void)?
     attr_reader snapshot: json_hash
-    def initialize: (store: _Store, environment: String, ?groups: Hash[String, ^(json_hash) -> untyped]) -> void
+    def initialize: (store: _Store, environment: String, ?groups: Hash[String, ^(json_hash) -> untyped], ?on_evaluation: (^(String, String?) -> void)?) -> void
     def refresh: () -> nil
     def details: (String key, ?json_hash? actor, ?json default, ?json_hash context) -> Result
     def enabled?: (String key, ?json_hash? actor, ?json_hash context) -> bool
