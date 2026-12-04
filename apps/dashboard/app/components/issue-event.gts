@@ -1,16 +1,32 @@
 import type { TOC } from '@ember/component/template-only'
 import { LinkTo } from '@ember/routing'
 
-import type { LogRecord } from '@benchdog-ts/core'
+import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
 
 import type { IssueEventDetail } from '../services/api.ts'
+import DataGrid from './data-grid.gts'
+import { levelColumn } from './log-level.gts'
+import type { DataColumn } from './data-grid.gts'
 
-const ms = (ns: number) => `${(ns / 1e6).toFixed(1)} ms`
-const time = (iso: string) => iso.slice(11, 23)
+const ms = (ns: unknown) => `${(Number(ns) / 1e6).toFixed(1)} ms`
+const time = (iso: unknown) => String(iso).slice(11, 23)
 /** The body of a log, or the exception of an error record, which has no body. */
 const logText = (l: LogRecord) =>
   l.body ||
   [l.attributes['exception.type'], l.attributes['exception.message']].filter(Boolean).join(': ')
+
+const spanColumns: DataColumn<SpanRecord>[] = [
+  { id: 'span', header: 'Span', value: s => s.name, mono: true, flex: 3, minSize: 176 },
+  { id: 'service', header: 'Service', value: s => s.serviceName, flex: 2, minSize: 120 },
+  { id: 'duration', header: 'Duration', value: s => s.durationNs, format: ms, align: 'end', minSize: 104 },
+  { id: 'status', header: 'Status', value: s => s.statusCode },
+]
+
+const logColumns: DataColumn<LogRecord>[] = [
+  { id: 'time', header: 'Time', value: l => l.timestamp, format: time, minSize: 136 },
+  levelColumn,
+  { id: 'message', header: 'Message', value: logText, flex: 4, minSize: 240 },
+]
 
 /**
  * One error event of an issue: where and when, the stack trace (with the source maps applied),
@@ -39,36 +55,13 @@ const IssueEventView: TOC<{ Element: HTMLElement; Args: { event: IssueEventDetai
     {{/if}}
     <h3>Trace <span class="bd-mono">{{@event.traceId}}</span></h3>
     {{#if @event.spans.length}}
-      <table class="bd-table" aria-label="Trace">
-        <thead><tr><th scope="col">Span</th><th scope="col">Service</th><th scope="col">Duration</th><th scope="col">Status</th></tr></thead>
-        <tbody>
-          {{#each @event.spans as |s|}}
-            <tr>
-              <td class="bd-mono">{{s.name}}</td>
-              <td>{{s.serviceName}}</td>
-              <td>{{ms s.durationNs}}</td>
-              <td>{{s.statusCode}}</td>
-            </tr>
-          {{/each}}
-        </tbody>
-      </table>
+      <DataGrid @label="Trace" @rows={{@event.spans}} @columns={{spanColumns}} />
     {{else}}
       <p class="bd-muted" data-test-no-trace>The trace is not kept (sampling or retention).</p>
     {{/if}}
     <h3>Logs</h3>
     {{#if @event.logs.length}}
-      <table class="bd-table" aria-label="Logs">
-        <thead><tr><th scope="col">Time</th><th scope="col">Level</th><th scope="col">Message</th></tr></thead>
-        <tbody>
-          {{#each @event.logs as |l|}}
-            <tr>
-              <td>{{time l.timestamp}}</td>
-              <td>{{l.severityText}}</td>
-              <td>{{logText l}}</td>
-            </tr>
-          {{/each}}
-        </tbody>
-      </table>
+      <DataGrid @label="Logs" @rows={{@event.logs}} @columns={{logColumns}} />
     {{else}}
       <p class="bd-muted">No logs in this trace.</p>
     {{/if}}

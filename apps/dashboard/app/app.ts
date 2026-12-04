@@ -1,6 +1,8 @@
 import '@ember-joinery/ember/tokens.css'
 import '@ember-joinery/ember/joinery.css'
 import '@ember-formwright/ember/theme.css'
+// Lattice grids on the Joinery tokens. Its rules are in the `lattice` layer, after `joinery`.
+import '@ember-lattice/theme/lattice.css'
 import './styles/app.css'
 import Application from '@ember/application'
 

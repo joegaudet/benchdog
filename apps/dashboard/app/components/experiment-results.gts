@@ -1,10 +1,17 @@
+import type { TOC } from '@ember/component/template-only'
 import Component from '@glimmer/component'
 import { Alert } from '@ember-joinery/ember'
+import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 
 import type { ExperimentResults as Results, ResultComparison } from '../services/api.ts'
+import DataGrid from './data-grid.gts'
+import type { DataColumn } from './data-grid.gts'
 
-const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(n))
-const pValue = (p: number) => (p < 0.001 ? '< 0.001' : p.toFixed(3))
+/** The value of a cell with no number: it shows no text. */
+const NONE = Number.NEGATIVE_INFINITY
+const fixed = (n: unknown) => (n === NONE ? '' : Number.isFinite(n) ? (n as number).toFixed(2) : String(n))
+const pValue = (p: unknown) => (p === NONE ? '' : (p as number) < 0.001 ? '< 0.001' : (p as number).toFixed(3))
+const result = (row: GridRow) => row.original as ResultRow
 
 function verdict(role: string, c: ResultComparison): string {
   if (!c.ready) return 'Not enough data'
@@ -13,22 +20,57 @@ function verdict(role: string, c: ResultComparison): string {
   return role === 'primary' ? (c.effect > 0 ? 'Better' : 'Worse') : 'Changed'
 }
 
+interface ResultRow {
+  role: string
+  metric: string
+  variant: string
+  control: number
+  treatment: number
+  effect: number
+  /** The low end of the interval: the interval column sorts on it. */
+  low: number
+  interval: string
+  p: number
+  verdict: string
+}
+
+/** The role of the metric, and its ID in the mono font. */
+const MetricCell: TOC<LatticeCellSignature> = <template>
+  {{#let (result @row) as |r|}}<span>{{r.role}} <span class="bd-mono">{{r.metric}}</span></span>{{/let}}
+</template>
+
+/** The interval as text. The column sorts on its low end. */
+const IntervalCell: TOC<LatticeCellSignature> = <template>{{#let (result @row) as |r|}}{{r.interval}}{{/let}}</template>
+
+const columns: DataColumn<ResultRow>[] = [
+  { id: 'metric', header: 'Metric', value: r => `${r.role} ${r.metric}`, cell: MetricCell, flex: 2, minSize: 176 },
+  { id: 'variant', header: 'Variant', value: r => r.variant, mono: true },
+  { id: 'control', header: 'Control', value: r => r.control, format: fixed, align: 'end' },
+  { id: 'treatment', header: 'Treatment', value: r => r.treatment, format: fixed, align: 'end', minSize: 104 },
+  { id: 'effect', header: 'Effect', value: r => r.effect, format: fixed, align: 'end' },
+  { id: 'interval', header: 'Interval', value: r => r.low, cell: IntervalCell, flex: 2, minSize: 144 },
+  { id: 'p', header: 'p', value: r => r.p, format: pValue, align: 'end', minSize: 72 },
+  { id: 'verdict', header: 'Verdict', value: r => r.verdict, minSize: 136 },
+]
+
 /**
  * The results of an experiment: a row for each metric and treatment, with the effect, its
  * always-valid interval and p-value, and a verdict. A sample ratio mismatch shows an alert.
  */
 export default class ExperimentResults extends Component<{ Element: HTMLDivElement; Args: { results: Results } }> {
-  get rows() {
+  get rows(): ResultRow[] {
     return this.args.results.metrics.flatMap(m =>
       m.comparisons.map(c => ({
         role: m.role === 'primary' ? 'Primary' : 'Guardrail',
         metric: m.id,
         variant: c.variant,
-        control: fixed(c.control.mean),
-        treatment: fixed(c.treatment.mean),
-        effect: c.ready ? fixed(c.effect) : '',
+        control: c.control.mean,
+        treatment: c.treatment.mean,
+        // A comparison that is not ready has no effect, interval or p: NONE, the lowest value.
+        effect: c.ready ? c.effect : NONE,
+        low: c.ready ? c.interval[0] : NONE,
         interval: c.ready ? `${fixed(c.interval[0])} to ${fixed(c.interval[1])}` : '',
-        p: c.ready ? pValue(c.p) : '',
+        p: c.ready ? c.p : NONE,
         verdict: verdict(m.role, c),
       })),
     )
@@ -47,25 +89,7 @@ export default class ExperimentResults extends Component<{ Element: HTMLDivEleme
         </Alert>
       {{/if}}
       <p class="bd-muted">Units: {{this.arms}}</p>
-      <table class="bd-table" aria-label="Metrics">
-        <thead>
-          <tr><th scope="col">Metric</th><th scope="col">Variant</th><th scope="col">Control</th><th scope="col">Treatment</th><th scope="col">Effect</th><th scope="col">Interval</th><th scope="col">p</th><th scope="col">Verdict</th></tr>
-        </thead>
-        <tbody>
-          {{#each this.rows as |r|}}
-            <tr>
-              <td>{{r.role}} <span class="bd-mono">{{r.metric}}</span></td>
-              <td class="bd-mono">{{r.variant}}</td>
-              <td>{{r.control}}</td>
-              <td>{{r.treatment}}</td>
-              <td>{{r.effect}}</td>
-              <td>{{r.interval}}</td>
-              <td>{{r.p}}</td>
-              <td>{{r.verdict}}</td>
-            </tr>
-          {{/each}}
-        </tbody>
-      </table>
+      <DataGrid @label="Metrics" @rows={{this.rows}} @columns={{columns}} />
     </div>
   </template>
 }
