@@ -665,7 +665,7 @@ payload gives its other fields:
 | `state`           | `machine`, `from`, `to`, and optionally `event`: a Switchyard state change                                                                                                                                                                                |
 | `flag`            | `key`, `value`, and optionally `variation` and `experiment`                                                                                                                                                                                               |
 | `error`           | `type`, `message`, and optionally `traceId` and `spanId`                                                                                                                                                                                                  |
-| `signal`          | `signal` (`rage`, `dead` or `error`), `selector`, `count` (section 8.3)                                                                                                                                                                                   |
+| `signal`          | `signal` (`rage`, `dead` or `error`), `selector`, `count` (section 8.3), and optionally `time` (the first click, in ms since the epoch)                                                                                                                   |
 | `visibility`      | `hidden`: `true` when the tab goes hidden, `false` when it shows again                                                                                                                                                                                    |
 | `console-dropped` | `count`: the console records that the limit of section 5.3 stopped                                                                                                                                                                                        |
 | `stop`            | `reason`: `consent` when the user took back replay consent, else `stop`                                                                                                                                                                                   |
@@ -677,6 +677,9 @@ payload gives its other fields:
   `not-allowed`. Only a `recorded` request can have headers and bodies. A body that is a
   stream, a `Blob` or `FormData` is the text `[<type> <size> bytes]`.
 - The SDK does not record its own requests to the Collector.
+- When the user takes back replay consent, the SDK drops the events that it did not send. Then
+  it sends one last chunk with only the `stop` event (`reason` `consent`), with the replay id
+  and no person ids, and stops.
 - A failed request has the status `0`, or `400` or more.
 - The rrweb console plugin writes the console records as rrweb plugin events (type `6`) with
   the plugin name `rrweb/console@1`.

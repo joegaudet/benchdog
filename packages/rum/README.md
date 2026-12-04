@@ -43,8 +43,12 @@ deprecated). It is not in the 15 kB budget: it loads only when a page records.
 ```ts
 import { startReplay } from '@benchdog-ts/rum/replay'
 
-// `null` with no replay consent, or when this page load is not in the sample.
-const replay = await startReplay(rum, { unmask: payload.rules?.unmask, sampleRate: 0.1 })
+// `null` with no replay consent, or when this session is not in the sample.
+const replay = await startReplay(rum, {
+  unmask: payload.rules?.unmask,
+  capture: payload.rules?.capture,
+  sampleRate: 0.1,
+})
 ```
 
 - Replay masks all text and all input values. An element in the `unmask` list (Harnessed
@@ -54,5 +58,18 @@ const replay = await startReplay(rum, { unmask: payload.rules?.unmask, sampleRat
   them to `bd_replays` (30 days).
 - The spans and errors of the page carry `benchdog.replay.id`, so the Collector keeps their
   traces, and the dashboard links an issue or a trace to its replay.
-- When the user takes back replay consent, the replay stops and drops the events that are not
-  sent.
+- When the user takes back replay consent, the replay stops, drops the events that are not
+  sent, and sends one last chunk with only a stop event.
+
+- The sample is for each session: `bucket(session.id)` against `sampleRate` (`spec/OBSERVE.md`
+  section 5.3). Each page load of a sampled session records, with its page load number.
+  `sampleBy: 'page'` keeps the old sample for each page load.
+- The replay also records the console (`@rrweb/rrweb-plugin-console-record` 2.3, an optional peer
+  dependency), a summary of each request with its trace ids, the navigations, the Switchyard
+  state changes, the flag checks, the errors, the rage, dead and error clicks, and the
+  visibility of the tab, as Benchdog events in the chunks (`spec/OBSERVE.md` section 8.2).
+- The capture rules (`rules.capture`) limit this. The console records `log`, `info`, `warn` and
+  `error` by default (`console: []` records none). Request headers and bodies are recorded only
+  for a URL on `networkAllow`, and some headers (`authorization`, `cookie` and others) are never
+  recorded. The redaction rules run on each console argument, URL, header and body before the
+  chunk leaves the page.

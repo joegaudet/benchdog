@@ -2,6 +2,10 @@ import { createTracker, fingerprint, otlpAttributes, redact } from '@benchdog-ts
 import type { EventRecord, EventsFile, IssueFrame, ObserveRules, Tracker } from '@benchdog-ts/core'
 import type { Consent } from '@benchdog-ts/client'
 
+import { elementName } from './element.js'
+
+export { elementName } from './element.js'
+
 /** Options for {@link createRum}. */
 export interface RumOptions {
   /** The OTLP/HTTP base URL of the Collector, for example `https://otel.shop.example`. */
@@ -29,6 +33,43 @@ export interface RumOptions {
   /** Observes performance entries. Default: `PerformanceObserver` (buffered). */
   observe?: (type: string, report: (entries: Record<string, number>[]) => void) => void
 }
+
+/** A request that ended, for the replay (OBSERVE.md section 8.2). */
+export interface RumRequest {
+  kind: 'request'
+  method: string
+  url: string
+  /** 0 when the request had no answer. */
+  status: number
+  /** The start, in ms since the epoch. */
+  start: number
+  duration: number
+  requestSize: number
+  responseSize: number
+  initiator: 'fetch' | 'xhr'
+  traceId: string
+  spanId: string
+  /** The headers and the bodies: only when the `detail` test of the listener said yes. */
+  requestHeaders?: Record<string, string>
+  responseHeaders?: Record<string, string>
+  requestBody?: unknown
+  responseBody?: () => Promise<string>
+}
+
+/** What the RUM core tells a listener (the replay) while the page runs. */
+export type RumSignal =
+  | RumRequest
+  | {
+      kind: 'interaction'
+      action: 'click' | 'submit'
+      selector: string
+      traceId: string
+      spanId: string
+    }
+  | { kind: 'navigation'; url: string; route?: string }
+  | { kind: 'state'; machine: string; from: string; to: string }
+  | { kind: 'flag'; key: string; value: string | null; variation?: string }
+  | { kind: 'error'; type: string; message: string; traceId?: string; spanId?: string }
 
 /** The RUM core of a page. */
 export interface Rum {
@@ -67,8 +108,33 @@ export interface Rum {
    * errors then carry `benchdog.replay.id`, and the Collector keeps their traces.
    */
   setReplay(id: string | null): void
-  /** Sends one chunk of rrweb events of a replay (with replay consent). */
-  replayChunk(id: string, seq: number, events: unknown[]): void
+  /** Sends one chunk of rrweb events of a replay (with replay consent), with its attributes. */
+  replayChunk(
+    id: string,
+    seq: number,
+    events: unknown[],
+    attributes?: Record<string, string | number>,
+  ): void
+  /**
+   * Sends the last chunk of a replay after the user took back replay consent: only the stop
+   * event, with the replay id and no person ids.
+   */
+  replayStop(id: string, seq: number, event: unknown): void
+  /**
+   * Calls the listener for each request, interaction, navigation, state change, flag check and
+   * error. `detail(url)` says if a request needs its headers and bodies. Gives the remove function.
+   */
+  listen(listener: (signal: RumSignal) => void, detail?: (url: string) => boolean): () => void
+  /** The `session.id` of the consent service, or `''`. */
+  session(): string
+  /** The URL of the page now. */
+  pageUrl(): string
+  /** `true` for a URL of the Collector endpoint: the core does not record its own requests. */
+  isCollector(url: string): boolean
+  /** The release (`service.version`), or `undefined`. */
+  readonly release: string | undefined
+  /** The Observe rules of the core. */
+  readonly rules: ObserveRules
   /** Waits for the error reports that are not done (the fingerprint is async). For tests. */
   settled(): Promise<void>
   /** Removes the instrumentation. */
@@ -98,19 +164,6 @@ const defaultRandom = (bytes: number) =>
   Array.from(globalThis.crypto.getRandomValues(new Uint8Array(bytes)), b =>
     b.toString(16).padStart(2, '0'),
   ).join('')
-
-/** The name of an element for an interaction span: its Harnessed selector if it has one. */
-export function elementName(target: Element | null): string {
-  for (let e = target; e; e = e.parentElement) {
-    const test = [...e.attributes].find(a => a.name.startsWith('data-test-'))
-    if (test) return `[${test.name}${test.value ? `="${test.value}"` : ''}]`
-  }
-  if (!target) return 'unknown'
-  const tag = target.tagName.toLowerCase()
-  // The text can hold personal data, so only the label or the id names the element.
-  const labelled = target.getAttribute('aria-label')
-  return labelled ? `${tag} "${labelled}"` : target.id ? `${tag}#${target.id}` : tag
-}
 
 /** The frames of a V8 or Firefox stack, innermost first. */
 export function parseStack(stack: string, origin: string): IssueFrame[] {
@@ -180,6 +233,14 @@ export function createRum(options: RumOptions): Rum {
   let routeSpan: Span | undefined
   let interactionTimer: ReturnType<typeof setTimeout> | undefined
   let replayId: string | null = null
+  const listeners = new Set<{
+    listener: (signal: RumSignal) => void
+    detail?: ((url: string) => boolean) | undefined
+  }>()
+  const tell = (signal: RumSignal) => {
+    for (const l of listeners) l.listener(signal)
+  }
+  const wantsDetail = (url: string) => [...listeners].some(l => l.detail?.(url))
   const replayAttributes = (): Record<string, unknown> =>
     replayId ? { 'benchdog.replay': true, 'benchdog.replay.id': replayId } : {}
 
@@ -256,6 +317,13 @@ export function createRum(options: RumOptions): Rum {
     const name = `${event.type} ${elementName(event.target as Element | null)}`
     breadcrumb(name)
     interaction = startSpan(name, KIND_INTERNAL, {})
+    tell({
+      kind: 'interaction',
+      action: event.type as 'click' | 'submit',
+      selector: elementName(event.target as Element | null),
+      traceId: interaction.traceId,
+      spanId: interaction.spanId,
+    })
     // The interaction ends one second later, after its last child, or at the next one.
     const check = () => {
       if (interaction && interaction.children > 0) interactionTimer = setTimeout(check, 250)
@@ -288,12 +356,34 @@ export function createRum(options: RumOptions): Rum {
     }
   }
 
-  const finish = (span: Span, status: number) => {
+  const finish = (
+    span: Span,
+    status: number,
+    request?: Omit<RumRequest, 'kind' | 'status' | 'start' | 'duration' | 'traceId' | 'spanId'>,
+  ) => {
     if (status) span.attributes['http.response.status_code'] = status
     span.error = !status || status >= 500
     breadcrumb(`${span.name} ${status || 'failed'}`)
     endSpan(span)
+    if (request) {
+      tell({
+        kind: 'request',
+        ...request,
+        status,
+        start: span.start,
+        duration: span.end! - span.start,
+        traceId: span.traceId,
+        spanId: span.spanId,
+      })
+    }
   }
+
+  const size = (body: unknown): number =>
+    typeof body === 'string'
+      ? body.length
+      : ((body as { size?: number; byteLength?: number } | null)?.size ??
+        (body as { byteLength?: number } | null)?.byteLength ??
+        0)
 
   if (originalFetch) {
     const wrapped = (input: RequestInfo | URL, init?: RequestInit) => {
@@ -304,13 +394,32 @@ export function createRum(options: RumOptions): Rum {
       const { url, span } = spanFor(method, href)
       const headers = new Headers(init?.headers ?? request?.headers)
       if (allowed(url)) headers.set('traceparent', `00-${span.traceId}-${span.spanId}-01`)
+      const detail = listeners.size > 0 && wantsDetail(url.href)
+      const body = init?.body ?? undefined
+      const base = {
+        method,
+        url: url.href,
+        requestSize: size(body),
+        initiator: 'fetch' as const,
+        ...(detail ? { requestHeaders: Object.fromEntries(headers), requestBody: body } : {}),
+      }
       return originalFetch(input, { ...init, headers }).then(
         response => {
-          finish(span, response.status)
+          const copy = detail ? response.clone() : undefined
+          finish(span, response.status, {
+            ...base,
+            responseSize: Number(response.headers.get('content-length') ?? 0) || 0,
+            ...(copy
+              ? {
+                  responseHeaders: Object.fromEntries(response.headers),
+                  responseBody: () => copy.text(),
+                }
+              : {}),
+          })
           return response
         },
         (error: unknown) => {
-          finish(span, 0)
+          finish(span, 0, { ...base, responseSize: 0 })
           throw error
         },
       )
@@ -323,15 +432,18 @@ export function createRum(options: RumOptions): Rum {
 
   const XHR = win.XMLHttpRequest?.prototype
   if (XHR) {
-    const { open, send: xhrSend } = XHR
-    const calls = new WeakMap<XMLHttpRequest, { method: string; href: string }>()
+    const { open, send: xhrSend, setRequestHeader } = XHR
+    const calls = new WeakMap<
+      XMLHttpRequest,
+      { method: string; href: string; headers: Record<string, string> }
+    >()
     XHR.open = function (
       this: XMLHttpRequest,
       method: string,
       url: string | URL,
       ...rest: unknown[]
     ) {
-      calls.set(this, { method: method.toUpperCase(), href: String(url) })
+      calls.set(this, { method: method.toUpperCase(), href: String(url), headers: {} })
       return (open as (...a: unknown[]) => void).call(this, method, url, ...rest)
     } as typeof XHR.open
     XHR.send = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
@@ -340,13 +452,47 @@ export function createRum(options: RumOptions): Rum {
         const { url, span } = spanFor(call.method, call.href)
         if (allowed(url))
           this.setRequestHeader('traceparent', `00-${span.traceId}-${span.spanId}-01`)
-        this.addEventListener('loadend', () => finish(span, this.status))
+        const detail = listeners.size > 0 && wantsDetail(url.href)
+        this.addEventListener('loadend', () => {
+          const text =
+            this.responseType === '' || this.responseType === 'text' ? this.responseText : ''
+          finish(span, this.status, {
+            method: call.method,
+            url: url.href,
+            requestSize: size(body),
+            responseSize: text.length,
+            initiator: 'xhr',
+            ...(detail
+              ? {
+                  requestHeaders: call.headers,
+                  requestBody: body ?? undefined,
+                  responseHeaders: Object.fromEntries(
+                    this.getAllResponseHeaders()
+                      .trim()
+                      .split(/[\r\n]+/)
+                      .filter(Boolean)
+                      .map(line => {
+                        const at = line.indexOf(':')
+                        return [line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim()]
+                      }),
+                  ),
+                  responseBody: async () => text,
+                }
+              : {}),
+          })
+        })
       }
       return xhrSend.call(this, body)
+    }
+    XHR.setRequestHeader = function (this: XMLHttpRequest, name: string, value: string) {
+      const call = calls.get(this)
+      if (call) call.headers[name.toLowerCase()] = value
+      return setRequestHeader.call(this, name, value)
     }
     cleanups.push(() => {
       XHR.open = open
       XHR.send = xhrSend
+      XHR.setRequestHeader = setRequestHeader
     })
   }
 
@@ -356,6 +502,7 @@ export function createRum(options: RumOptions): Rum {
     const frames = parseStack(e.stack ?? '', origin)
     const current = active()
     const trace = current ? { traceId: current.traceId, spanId: current.spanId } : {}
+    tell({ kind: 'error', type: e.name, message: e.message, ...trace })
     const done: Promise<void> = Promise.all([
       redact({ message: e.message, stack: e.stack ?? '' }, options.rules ?? {}),
       fingerprint({ type: e.name, message: e.message, frames }),
@@ -430,6 +577,7 @@ export function createRum(options: RumOptions): Rum {
   pageView()
   const onPopState = () => {
     breadcrumb(`navigate ${win.location.pathname}`)
+    tell({ kind: 'navigation', url: win.location.href })
     pageView()
   }
   win.addEventListener?.('popstate', onPopState)
@@ -521,6 +669,7 @@ export function createRum(options: RumOptions): Rum {
       )
       routeSpan = span
       breadcrumb(`navigate ${to}`)
+      tell({ kind: 'navigation', url: win.location?.href ?? '', route: to })
       pageView()
       return () => {
         if (routeSpan !== span) return
@@ -531,21 +680,51 @@ export function createRum(options: RumOptions): Rum {
     flagChecked(key, variation) {
       const span = active()
       if (span) span.attributes[`feature_flag.${key}`] = variation
+      tell({ kind: 'flag', key, value: variation, ...(variation ? { variation } : {}) })
     },
     watchMachine(name, machine) {
-      return machine.subscribe(m => breadcrumb(`state ${name}: ${m.configuration.join(' ')}`))
+      let from = machine.configuration.join(' ')
+      return machine.subscribe(m => {
+        const to = m.configuration.join(' ')
+        breadcrumb(`state ${name}: ${to}`)
+        tell({ kind: 'state', machine: name, from, to })
+        from = to
+      })
     },
     decision: kind => options.consent?.decision(kind) ?? 'full',
     setReplay(id) {
       replayId = id
     },
-    replayChunk(id, seq, events) {
+    replayChunk(id, seq, events, attributes = {}) {
       log(
         'replay',
-        { 'benchdog.replay.id': id, 'benchdog.replay.seq': seq },
+        { ...attributes, 'benchdog.replay.id': id, 'benchdog.replay.seq': seq },
         { eventName: 'benchdog.replay', body: { stringValue: JSON.stringify(events) } },
       )
     },
+    replayStop(id, seq, event) {
+      // No consent check: the record has no person ids and no page data, only the reason.
+      logs.push({
+        timeUnixNano: ns(Date.now()),
+        eventName: 'benchdog.replay',
+        body: { stringValue: JSON.stringify([event]) },
+        attributes: otlpAttributes({
+          'benchdog.kind': 'replay',
+          'benchdog.replay.id': id,
+          'benchdog.replay.seq': seq,
+        }),
+      })
+    },
+    listen(listener, detail) {
+      const entry = { listener, detail }
+      listeners.add(entry)
+      return () => void listeners.delete(entry)
+    },
+    session: () => options.consent?.identity().session ?? '',
+    pageUrl: () => win.location?.href ?? '',
+    isCollector: url => url.startsWith(endpoint),
+    release: options.release,
+    rules: options.rules ?? {},
     track: (name, properties) => tracker.track(name, properties),
     error: report,
     breadcrumb,

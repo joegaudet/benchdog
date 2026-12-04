@@ -746,6 +746,26 @@ Done in `feature/joe/observe-31c-wi4-replay-store` (WI-4, 2026-12-04):
   `GET /observe/replays/:id/errors` (source-mapped frames and 5 lines of `sourcesContent`).
 - A bad query value gives 422 `INVALID`, as for the other query routes (the PRD said 400).
 
+Done in `feature/joe/observe-31c-wi3-sdk-capture` (WI-3, 2026-12-04):
+
+- The RUM core has `listen(listener, detail)`: it tells the replay each request (with the
+  headers and a body clone only when `detail(url)` says yes), interaction, navigation, state
+  change, flag check and error. It also has `session`, `pageUrl`, `isCollector`, `replayStop`
+  and attributes for `replayChunk`. The core is 7.7 kB gzip (budget 15 kB).
+- `startReplay` writes the Benchdog events into the same list of events as rrweb, in order. A
+  console record or a request waits for the async redaction, and a flush sends the events before
+  the first one that waits. The PRD said `addCustomEvent`: the effect is the same, and the order
+  stays right.
+- The console plugin gets the levels and the limits of NFR-2. The replay counts the records
+  itself, so it can send `console-dropped` with the count after 1,000.
+- `SignalDetector` applies `frustrationSignals` of the core to the clicks, the DOM mutations, the
+  scrolls, the navigations and the errors of the last 10 s. A signal event has `time`, the first
+  click, so the player puts it at the right time.
+- After the user takes back replay consent, the replay sends one last chunk with only the stop
+  event and no person ids (`Rum.replayStop`), because the consent gate drops all other records.
+- The replay entry grows by 5.7 kB gzip (budget 6 kB), measured on top of the RUM core with
+  rrweb and the console plugin.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

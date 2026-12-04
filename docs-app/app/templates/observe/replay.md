@@ -7,9 +7,28 @@ page records.
 ```ts
 import { startReplay } from '@benchdog-ts/rum/replay'
 
-// `null` with no replay consent, or when this page load is not in the sample.
-const replay = await startReplay(rum, { unmask: payload.rules?.unmask, sampleRate: 0.1 })
+// `null` with no replay consent, or when this session is not in the sample.
+const replay = await startReplay(rum, {
+  unmask: payload.rules?.unmask,
+  capture: payload.rules?.capture,
+  sampleRate: 0.1,
+})
 ```
+
+## What a replay records
+
+- The sample is for each session: `bucket(session.id)` against `sampleRate` (`spec/OBSERVE.md`
+  section 5.3). Each page load of a sampled session records, with its page load number.
+  `sampleBy: 'page'` keeps the old sample for each page load.
+- The replay also records the console (`@rrweb/rrweb-plugin-console-record` 2.3, an optional peer
+  dependency), a summary of each request with its trace ids, the navigations, the Switchyard
+  state changes, the flag checks, the errors, the rage, dead and error clicks, and the
+  visibility of the tab, as Benchdog events in the chunks (`spec/OBSERVE.md` section 8.2).
+- The capture rules (`rules.capture`) limit this. The console records `log`, `info`, `warn` and
+  `error` by default (`console: []` records none). Request headers and bodies are recorded only
+  for a URL on `networkAllow`, and some headers (`authorization`, `cookie` and others) are never
+  recorded. The redaction rules run on each console argument, URL, header and body before the
+  chunk leaves the page.
 
 ## Masks
 
