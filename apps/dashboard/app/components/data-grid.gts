@@ -206,59 +206,49 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
   activate = ({ row }: { row: { id: string } }) => this.args.onRowActivate?.(row.id)
 
   /**
-   * Scrolls to `followIndex`, and tells the owner when the user scrolls. A grid that fills a panel
-   * (FR-17) changes its height: the row stays in the middle, and the scroll that the new height
-   * makes is not the user's.
+   * Scrolls to `followIndex`, and tells the owner when the user scrolls. A scroll is the user's
+   * only just after a wheel, a touch, a pointer or a key in the grid: a scroll of the code (this
+   * one, Lattice, a resize of a grid that fills a panel) does not turn the follow off. A new height
+   * keeps the followed row in the middle (FR-17).
    */
   follow = modifier((element: HTMLElement, [index]: [number | null | undefined]) => {
     const scroller = element.querySelector<HTMLElement>('.lt-scroller')
     if (!scroller) return
+    // The position of the last scroll that the grid made itself.
     let mine = -1
-    let height = scroller.clientHeight
-    const following = index !== null && index !== undefined && index >= 0
     const place = () => {
-      if (!following) return
+      if (index === null || index === undefined || index < 0) return
       const top = Math.max(0, (index + 1) * ROW_PX - scroller.clientHeight / 2)
       if (Math.abs(scroller.scrollTop - top) > 1) {
-        mine = top
         scroller.scrollTop = top
+        mine = scroller.scrollTop
       }
     }
     place()
-    // A scroll in the two frames after a resize comes from the resize, not from the user.
-    let resizing = 0
-    const settle = () => {
-      cancelAnimationFrame(resizing)
-      resizing = requestAnimationFrame(() => (resizing = requestAnimationFrame(() => (resizing = 0))))
-    }
+    let height = scroller.clientHeight
     const resized = new ResizeObserver(() => {
       if (scroller.clientHeight === height) return
       height = scroller.clientHeight
-      settle()
       place()
     })
     resized.observe(scroller)
+    let input = -Infinity
+    const mark = () => (input = performance.now())
+    const INPUT = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+    for (const type of INPUT) scroller.addEventListener(type, mark, { passive: true })
     let lastTop = scroller.scrollTop
     const onScroll = () => {
       // A scroll across (a narrow panel) does not move the rows.
       if (scroller.scrollTop === lastTop) return
       lastTop = scroller.scrollTop
-      if (resizing || scroller.clientHeight !== height) {
-        height = scroller.clientHeight
-        settle()
-        place()
-        return
-      }
       if (mine >= 0 && Math.abs(scroller.scrollTop - mine) <= 2) return
-      mine = -1
+      if (performance.now() - input > 1000) return
       this.args.onUserScroll?.()
     }
-    // The scroll event of the first place() comes after this, so the listener waits a frame.
-    const frame = requestAnimationFrame(() => scroller.addEventListener('scroll', onScroll))
+    scroller.addEventListener('scroll', onScroll)
     return () => {
-      cancelAnimationFrame(frame)
-      cancelAnimationFrame(resizing)
       resized.disconnect()
+      for (const type of INPUT) scroller.removeEventListener(type, mark)
       scroller.removeEventListener('scroll', onScroll)
     }
   })
