@@ -1,4 +1,5 @@
 import { canonicalJson } from './audit.js'
+import type { CaptureRules } from './capture.js'
 import type { Json } from './types.js'
 
 /** A redaction rule (OBSERVE.md section 4.1). It has one of `keys`, `detect` and `pattern`. */
@@ -15,6 +16,8 @@ export interface ObserveRules {
   unmask?: string[]
   /** The consent mode and version (OBSERVE.md section 3.3). */
   consent?: { mode: 'opt-in' | 'opt-out'; version: string; policyUrl?: string }
+  /** What a session replay records besides the DOM (OBSERVE.md section 5.3). */
+  capture?: CaptureRules
 }
 
 /** The text that `mask` puts in place of a value or a match. */

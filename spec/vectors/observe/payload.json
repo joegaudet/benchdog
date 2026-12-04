@@ -90,6 +90,66 @@
           }
         }
       }
+    },
+    {
+      "name": "with capture rules",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "rules": {
+        "unmask": [
+          "[data-test-place-order]"
+        ],
+        "capture": {
+          "console": [
+            "log",
+            "info",
+            "warn",
+            "error"
+          ],
+          "networkAllow": [
+            "https://shop.example/orders"
+          ],
+          "headers": [
+            "content-type",
+            "x-request-id"
+          ],
+          "bodies": true
+        }
+      },
+      "expect": {
+        "environment": "production",
+        "generatedAt": "2026-12-01T12:00:00Z",
+        "flags": {
+          "new-checkout": {
+            "value": true,
+            "variation": "on"
+          }
+        },
+        "rules": {
+          "unmask": [
+            "[data-test-place-order]"
+          ],
+          "capture": {
+            "console": [
+              "log",
+              "info",
+              "warn",
+              "error"
+            ],
+            "networkAllow": [
+              "https://shop.example/orders"
+            ],
+            "headers": [
+              "content-type",
+              "x-request-id"
+            ],
+            "bodies": true
+          }
+        }
+      }
     }
   ]
 }
