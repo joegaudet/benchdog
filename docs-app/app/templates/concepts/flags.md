@@ -39,8 +39,8 @@ const flagsClient = createBenchdog({ store, environment: 'production', flags, gr
 ```
 
 If the predicates are slow, compute the groups of the actor once for each request with
-`groupsFor(actor)`, and give them to each evaluation as `memberOf`. With `memberOf`, the evaluator
-does not call the predicates.
+`groupsFor(actor)`. Give them to each evaluation as `memberOf`. With `memberOf`, the evaluator does
+not call the predicates.
 
 ```ts
 const memberOf = flagsClient.groupsFor(actor)

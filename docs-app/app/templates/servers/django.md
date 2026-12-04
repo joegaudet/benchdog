@@ -38,8 +38,8 @@ BENCHDOG = {
 
 The keys are the options of the [Express](/servers/express.md) host, in snake case. A text value
 is a dotted import path, or you can give the object. `environments` and `authenticate` are
-necessary. `environment` is the environment of the flag client on each request; the default is
-the first one. A protected environment needs an approval for a change.
+necessary. `environment` is the environment of the flag client on each request. The default is the
+first one. A protected environment needs an approval for a change.
 
 ```python
 # myapp/flags.py
@@ -65,8 +65,8 @@ urlpatterns = [path("benchdog/", include("benchdog_django.urls"))]
 ```
 
 The dashboard is at `benchdog/`, and the admin API is at `benchdog/api/`. The API does not use
-the Django CSRF check. A write without an `Authorization` or an `X-Benchdog-Source` header is
-not signed in, and a form on another site cannot send these headers.
+the Django CSRF check. A write without an `Authorization` or an `X-Benchdog-Source` header is not
+signed in. A form on another site cannot send these headers.
 
 ## Flags in a view
 
@@ -112,4 +112,4 @@ for other Python frameworks. `MemoryStore` keeps the flags in memory, for tests.
 
 - The dashboard stream holds one worker while a dashboard tab is open. Use a threaded or an
   async server for the dashboard, not a few sync workers.
-- The usage counts on the flag page are not recorded yet.
+- Nothing records the usage counts on the flag page yet.

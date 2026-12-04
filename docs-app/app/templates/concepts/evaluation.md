@@ -21,16 +21,16 @@ Evaluation does no I/O: the client keeps a snapshot of the environment in memory
 
 ## Try it
 
-This is the real `evaluate` function of `@benchdog-ts/core`, in this page. Change the actor id,
-the actor list or the percentage, and read the reason and the gate. Clear the actor id to see
-the percentage gate stop: with no actor, there is no bucket.
+The evaluator below runs the real `evaluate` function of `@benchdog-ts/core`, in this page. Change
+the actor id, the actor list or the percentage. Then read the reason and the gate. Clear the actor
+id to see the percentage gate stop. With no actor, there is no bucket.
 
 <LiveEvaluator />
 
 ## The bucket
 
-The percentage-of-actors gate uses Flipper's bucket function: `crc32(key + id) % 100000`. The
-bucket does not change for an actor, so a ramp from 10% to 25% keeps the first 10% of actors.
+The percentage-of-actors gate uses Flipper's bucket function: `crc32(key + id) % 100000`. The bucket
+of an actor does not change. Thus a ramp from 10% to 25% keeps the first 10% of actors.
 
 ## Without a client
 

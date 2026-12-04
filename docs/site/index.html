@@ -68,7 +68,7 @@
           <h1>Turn a feature on for <span class="gradient-text">some users, then all</span>.</h1>
           <p class="hero-sub">
             Turn a feature on for one actor, a group or a percentage of users. Each change goes into
-            an audit log with a hash chain, and one dashboard controls the flags for each language.
+            an audit log with a hash chain. One dashboard controls the flags for each language.
           </p>
           <div class="hero-actions">
             <a href="guide/" role="button">Read the guide</a>
@@ -131,9 +131,9 @@
       <section class="container bd-demo" aria-labelledby="demo-title">
         <h2 id="demo-title">Try the dashboard</h2>
         <p>
-          This is the real dashboard and the real admin API, with a store in memory in your browser.
-          Ramp a flag, kill one, promote one to production, then read the audit log. Nothing leaves
-          the page.
+          The demo below is the real dashboard and the real admin API. Its store is in memory, in
+          your browser. You can ramp a flag, kill a flag or promote a flag to production. Then read
+          the audit log. Nothing leaves the page.
         </p>
         <iframe src="demo/" title="Benchdog dashboard demo" loading="lazy"></iframe>
       </section>
@@ -142,16 +142,16 @@
         <article>
           <h3>Flipper-style gates</h3>
           <p>
-            Boolean, actors, groups, percentage of actors, percentage of time and expressions. The
-            same buckets as Flipper, so a rollout moves without a change. The dashboard knows your
-            groups and finds actors by name.
+            The gates are boolean, actors, groups, percentage of actors, percentage of time and
+            expressions. Benchdog uses the same buckets as Flipper, so a rollout that moves from
+            Flipper keeps the same actors. The dashboard knows your groups and finds actors by name.
           </p>
         </article>
         <article>
           <h3>The same answer in each language</h3>
           <p>
-            One spec and shared test vectors. The real Flipper gem checks the vectors, and each core
-            must pass all of them.
+            Benchdog has one spec and shared test vectors. The real Flipper gem checks the vectors.
+            Each core must pass all of them.
           </p>
         </article>
         <article>
