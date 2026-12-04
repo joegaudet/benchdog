@@ -1515,6 +1515,13 @@ export function observeApiContract(
           '422 INVALID: https://*.shop.example/orders is not a URL pattern. Use an http or https URL with no query, and * only as a whole path segment.',
         )
         await put({ console: ['trace'] }).should.match(/^422 INVALID: The rules are not valid/)
+        await as(host, 'val')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules: { capture: { networkAllow: ['https://shop.example/orders'] } },
+            reason: 'x',
+          })
+          .should.equal('403 FORBIDDEN: This needs the admin role in production')
         await as(host, 'val').configAudit('production').should.eql([])
       }),
     )
