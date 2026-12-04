@@ -5,6 +5,7 @@ import type { EnvConfig, Selector } from '@harnessed-ts/core'
 
 import { demoFetch } from 'benchdog-dashboard/demo'
 import { HERO_TRACE_ID } from 'benchdog-dashboard/demo-observe'
+import { ReplayIndex } from 'benchdog-dashboard/replay-index'
 
 const BASE = 'http://benchdog.demo/api'
 const DAY = 86_400_000
@@ -30,6 +31,37 @@ class DemoObserveHarness extends ComponentHarness {
   private week() {
     const to = Date.now() + 1
     return { from: new Date(to - 7 * DAY).toISOString(), to: new Date(to).toISOString() }
+  }
+
+  /**
+   * The "Open trace" of each row of a replay that has a trace (FR-16): `on` when the trace is
+   * kept and has the span of the row, `off` when the trace is not kept, and `no span` when the
+   * trace is kept but does not have the span (the trace page would select nothing).
+   */
+  async traceLinks(
+    replayId: string,
+  ): Promise<{ someOn: boolean; off: string[]; noSpan: string[] }> {
+    const replay = await this.get<{ events: unknown[] }>(`/observe/replays/${replayId}`)
+    const { traces } = await this.get<{ traces: string[] }>(`/observe/replays/${replayId}/traces`)
+    const index = new ReplayIndex(replay.events)
+    const rows = [...index.activity, ...index.network].filter(r => r.traceId)
+    const seen = new Set<string>()
+    const result = { on: 0, off: [] as string[], noSpan: [] as string[] }
+    for (const row of rows) {
+      const key = `${row.traceId}/${row.spanId}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (!traces.includes(row.traceId!)) {
+        result.off.push(row.text)
+        continue
+      }
+      const { spans } = await this.get<{ spans: { spanId: string }[] }>(
+        `/observe/traces/${row.traceId}`,
+      )
+      if (spans.some(span => span.spanId === row.spanId)) result.on++
+      else result.noSpan.push(row.text)
+    }
+    return { someOn: result.on > 0, off: result.off, noSpan: result.noSpan }
   }
 
   /** The event names with a count in the last 7 days. */
@@ -227,7 +259,10 @@ module('Unit | demo Observe data', function () {
     await demo.issueStates().should.eql({ open: 5, regressed: 1 })
     await demo.issueReleases().should.eql(['1.1', '1.2'])
 
-    await demo.traceCounts().should.eql({ some: true, errors: true, newest: HERO_TRACE_ID })
+    // Page load 3 (the orders page) comes after the checkout story, so its API trace is the newest.
+    await demo
+      .traceCounts()
+      .should.eql({ some: true, errors: true, newest: '2af7651916cd43dd8448eb211c80319d' })
     await demo
       .trace(HERO_TRACE_ID)
       .should.eql([
@@ -252,5 +287,18 @@ module('Unit | demo Observe data', function () {
     await demo.alerts().should.eql({ rules: 3, channels: 2 })
     await demo.privacy().should.eql({ redact: true, unmask: true, consent: 'opt-in' })
     await demo.sourceMapReleases().should.equal(1)
+  })
+
+  // WI-15 (FR-16): each demo replay has kept traces, and each link that is on selects its span.
+  // The hero replay keeps one link off, to show the off state.
+  test('each demo replay has kept traces that have the span of each row', async function () {
+    const demo = await DemoObserveHarness.start()
+    await demo.traceLinks('replay-product').should.eql({ someOn: true, off: [], noSpan: [] })
+    await demo.traceLinks('replay-checkout').should.eql({
+      someOn: true,
+      off: ['Click [data-test-edit-card]'],
+      noSpan: [],
+    })
+    await demo.traceLinks('replay-orders').should.eql({ someOn: true, off: [], noSpan: [] })
   })
 })

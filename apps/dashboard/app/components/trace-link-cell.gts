@@ -42,7 +42,7 @@ export default class TraceLinkCell extends Component<LatticeCellSignature> {
       {{#if this.kept}}
         <button type="button" class="bd-trace-link" aria-label="Open trace: {{this.row.text}}" data-test-open-trace {{on "click" this.open}}>Open trace</button>
       {{else}}
-        <button type="button" class="bd-trace-link" aria-disabled="true" title={{NOT_KEPT}} aria-label="Open trace: {{NOT_KEPT}}" data-test-open-trace-off>Open trace</button>
+        <button type="button" class="bd-trace-link" aria-disabled="true" title={{NOT_KEPT}} aria-label="Open trace: {{NOT_KEPT}}" data-test-open-trace-off><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></svg>Open trace</button>
       {{/if}}
     {{/if}}
   </template>

@@ -136,6 +136,14 @@ export async function addActor(id: string, input = '[data-test-fw-field="actors"
 }
 
 /**
+ * Shows the app in the dark or the light theme. The `.dark` class on `<html>` sets the theme
+ * (`app/app.ts`), as `auditA11y` does. Each test that calls it must set `light` again at its end.
+ */
+export function setColorScheme(scheme: 'light' | 'dark') {
+  document.documentElement.classList.toggle('dark', scheme === 'dark')
+}
+
+/**
  * Runs axe on the rendered app, in the light scheme and in the dark scheme. Each violation fails
  * the test, with the scheme, the rule and the element. No rule is off. Add an exclusion for one
  * rule and one selector here, with its reason.

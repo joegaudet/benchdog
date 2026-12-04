@@ -117,7 +117,8 @@ hide the panel. It is off at first, and the browser keeps your choice.
 On the trace page, "Watch the replay" opens the replay 5 s before the selected span, and each
 browser span of a replay has "Watch at this span". An issue event
 with a replay opens it 5 s before the error. When the trace is gone (sampling or the retention of
-14 days), "Open trace" is off and says why. The rows of the replay stay for its 30 days.
+14 days), "Open trace" is off: it is grey, it has a crossed circle, and its tooltip says why. A link
+that is on has the accent color and an underline. The rows of the replay stay for its 30 days.
 
 ## Test it
 
