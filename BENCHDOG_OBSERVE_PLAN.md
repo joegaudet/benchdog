@@ -826,6 +826,18 @@ Done in `feature/joe/observe-31c-wi9-capture-form` (WI-9, 2026-12-04):
 - `PrivacySettings.toRules` keeps the parts of the rules that the page does not edit (the consent
   settings). Before, a save of the Privacy page dropped them.
 
+Done in `feature/joe/observe-31c-wi11-trace-links` (WI-11, 2026-12-04):
+
+- `ObserveStore.replayTraces` and `GET /observe/replays/:id/traces` give the traces of a replay
+  that the sampler and the retention kept, so "Open trace" is off for the others, with the reason.
+  The memory and the ClickHouse stores pass the same contract.
+- The inspector rows link to `#/traces/<id>?span=<span id>`. The trace page has a `span` query
+  param: `TraceWaterfall` selects, outlines and scrolls to that span, and a click on a span name
+  selects it. A span that is not in the trace selects nothing.
+- "Watch the replay" gives `at` (the start of the selected span, else the root span) and `row`
+  (its span id). The replay page opens the tab of that row. Each browser span with
+  `benchdog.replay.id` has "Watch at this span".
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

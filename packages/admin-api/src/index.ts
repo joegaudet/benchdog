@@ -1971,6 +1971,28 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     ],
     [
       'GET',
+      /^\/observe\/replays\/([^/]+)\/traces$/,
+      async (request, [replayId], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const [replay] = (
+          await observe.replays(env, {
+            from: new Date(0).toISOString(),
+            to: FAR_FUTURE,
+            q: replayId!,
+          })
+        ).replays.filter(r => r.replayId === replayId)
+        if (!replay) throw new Problem(404, 'NOT_FOUND', `No replay "${replayId}" in ${env}`)
+        // The traces of the replay that the sampler and the retention kept (FR-16).
+        const traces = await observe.replayTraces(env, {
+          replayId: replayId!,
+          from: new Date(Date.parse(replay.start) - 60_000).toISOString(),
+          to: new Date(Date.parse(replay.end) + 60_000).toISOString(),
+        })
+        return json({ traces })
+      },
+    ],
+    [
+      'GET',
       /^\/observe\/replays\/([^/]+)\/errors$/,
       async (request, [replayId], url) => {
         const { observe, env } = await observeQuery(request, url)

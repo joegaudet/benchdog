@@ -520,6 +520,18 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
       .map(row => row.record)
   }
 
+  async replayTraces(environment: string, query: ReplayErrorQuery): Promise<string[]> {
+    const ids = this.spans
+      .filter(
+        ({ environment: env, nanos, record }) =>
+          env === environment &&
+          inRange(nanos, query) &&
+          record.attributes[REPLAY_ID_ATTRIBUTE] === query.replayId,
+      )
+      .map(row => row.record.traceId)
+    return [...new Set(ids)].sort()
+  }
+
   /** The summary of each replay with a chunk that `keep` keeps, the newest start first. */
   private replaySummaries(
     environment: string,

@@ -2,6 +2,8 @@ import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
 import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
+import { service } from '@ember/service'
+import type Owner from '@ember/owner'
 import { Switch } from '@ember-joinery/ember'
 
 import ReplayActivity from './replay-activity.gts'
@@ -11,6 +13,7 @@ import ReplayElements from './replay-elements.gts'
 import ReplayErrors from './replay-errors.gts'
 import ReplayInfo from './replay-info.gts'
 import type { ReplayClock } from '../replay-clock.ts'
+import type ReplayTracesService from '../services/replay-traces.ts'
 import { clockText } from '../replay-index.ts'
 import type { ReplayRow } from '../replay-index.ts'
 export { currentIndex, rowTone } from '../replay-panels.ts'
@@ -49,6 +52,12 @@ export default class ReplayInspector extends Component<{
   }
 }> {
   @tracked follow = true
+  @service('replay-traces') declare traces: ReplayTracesService
+
+  constructor(owner: Owner, args: ReplayInspector['args']) {
+    super(owner, args)
+    this.traces.load(args.replayId)
+  }
 
   get index() {
     return this.args.clock.index
