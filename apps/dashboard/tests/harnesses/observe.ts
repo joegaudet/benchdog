@@ -537,6 +537,11 @@ export class ReplayPlayerHarness extends ComponentHarness {
     return (await this.elementBy(testId('replay-scale')).text()).trim()
   }
 
+  /** The scale of the stage in percent. */
+  async scalePercent(): Promise<number> {
+    return Number(/(\d+)%$/.exec(await this.scale())?.[1] ?? 0)
+  }
+
   /** The message on the stage, or `''`. */
   async stageMessage(): Promise<string> {
     const message = this.elementBy(testId('stage-message'))
@@ -839,6 +844,12 @@ export class ReplayInspectorHarness extends GridHostHarness {
   ): Promise<HTMLElement | undefined> {
     const g = this.grid(grid)
     await g.scrollToRow((await g.column(column)).indexOf(value))
+    // A narrow panel scrolls the columns across, and Lattice puts only the columns in view in
+    // the DOM: scroll to the end, where the actions are.
+    const scroller = document.querySelector<HTMLElement>(
+      `[role=grid][aria-label="${grid}"] .lt-scroller`,
+    )
+    if (scroller) scroller.scrollLeft = scroller.scrollWidth
     await settled()
     return [
       ...document.querySelectorAll<HTMLElement>(
@@ -865,6 +876,24 @@ export class ReplayInspectorHarness extends GridHostHarness {
     if (row?.querySelector('[data-test-open-trace]')) return 'link'
     const off = row?.querySelector('[data-test-open-trace-off]')
     return off ? `off: ${off.getAttribute('title')}` : 'none'
+  }
+
+  /**
+   * `true` when the grid of the open tab fills its panel down to the bottom (FR-17), and the panel
+   * itself does not scroll: only the grid scrolls.
+   */
+  async gridFillsPanel(grid: string): Promise<boolean> {
+    await settled()
+    const panel = document.querySelector<HTMLElement>('.bd-inspector-panel')
+    const element = document
+      .querySelector(`[role=grid][aria-label="${grid}"]`)
+      ?.closest<HTMLElement>('.bd-grid')
+    if (!panel || !element) return false
+    const bottom = panel.getBoundingClientRect().bottom
+    return (
+      Math.abs(bottom - element.getBoundingClientRect().bottom) <= 2 &&
+      panel.scrollHeight <= panel.clientHeight + 1
+    )
   }
 
   /** The lines of the code of an error: `<line> <text>`, with `>` at the line of the frame. */

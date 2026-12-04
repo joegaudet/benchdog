@@ -17,8 +17,8 @@ const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contentedita
 
 /**
  * Plays a session replay with the `Replayer` of `@rrweb/replay` (DEC-7), in its own sandboxed
- * iframe. rrweb loads only when a replay page opens. The stage scales the frame to its width,
- * at the aspect of the recorded viewport and never above 100% (FR-1). A URL bar shows the URL at
+ * iframe. rrweb loads only when a replay page opens. The stage scales the frame to fit its width
+ * and its height, at the aspect of the recorded viewport and never above 100% (FR-1, FR-17). A URL bar shows the URL at
  * the playhead. The text and the inputs are masked: the page masked them before the chunks left.
  *
  * The page gives `@clock` to share the playhead with the inspector. With no clock, the player
@@ -32,6 +32,8 @@ export default class ReplayPlayer extends Component<{
     clock?: ReplayClock
     /** The replay is longer than the player can load (NFR-1). */
     truncated?: boolean
+    /** Fit the frame to the height of the stage too, in a panel of fixed height (FR-17). */
+    fitHeight?: boolean
     /** Called with the row and the tab of the next signal, or of a marker. */
     onSelect?: (target: { rowId: string; tab?: string }) => void
   }
@@ -40,6 +42,7 @@ export default class ReplayPlayer extends Component<{
   @tracked failed = false
   @tracked scale = 1
   @tracked stageWidth = 0
+  @tracked stageHeight = 0
   @tracked size: { width: number; height: number } | null = null
   replayer: Replayer | undefined
   private ownClock: ReplayClock | undefined
@@ -86,11 +89,17 @@ export default class ReplayPlayer extends Component<{
     return this.ready && this.clock.time >= this.clock.duration
   }
 
-  /** Fits the frame in the stage: the width of the stage over the width of the viewport. */
+  /**
+   * Fits the frame in the stage (FR-1, FR-17): the smaller of the width and the height of the
+   * stage over those of the viewport, and never above 100%. With no `@fitHeight`, or a stage
+   * with no height yet, it fits the width only.
+   */
   fit = () => {
     const v = this.viewport
     if (!v || !this.stageWidth) return
-    this.scale = Math.min(1, this.stageWidth / v.width)
+    const byHeight =
+      this.args.fitHeight && this.stageHeight > 0 ? this.stageHeight / v.height : 1
+    this.scale = Math.min(1, this.stageWidth / v.width, byHeight)
   }
 
   stage = modifier((element: HTMLElement) => {
@@ -99,13 +108,16 @@ export default class ReplayPlayer extends Component<{
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        if (element.clientWidth === this.stageWidth) return
+        if (element.clientWidth === this.stageWidth && element.clientHeight === this.stageHeight)
+          return
         this.stageWidth = element.clientWidth
+        this.stageHeight = element.clientHeight
         this.fit()
       })
     })
     observer.observe(element)
     this.stageWidth = element.clientWidth
+    this.stageHeight = element.clientHeight
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
