@@ -4,6 +4,7 @@ import { cached } from '@glimmer/tracking'
 import { htmlSafe } from '@ember/template'
 import type { ComponentLike } from '@glint/template'
 import {
+  columnResizingFeature,
   columnSizingFeature,
   constructTable,
   createSortedRowModel,
@@ -61,6 +62,7 @@ const ROW_PX = 32
 const features = tableFeatures({
   coreReactivityFeature: emberReactivityBindings(),
   columnSizingFeature,
+  columnResizingFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   sortFns: { basic: sortFn_basic },
@@ -76,7 +78,7 @@ const MonoCell: TOC<LatticeCellSignature> = <template>
 
 /**
  * A data grid of the dashboard: a Lattice grid with the Joinery tokens. Each column sorts on a
- * click on its header. The grid is as high as its rows, up to `@maxRows`; it shows more rows
+ * click on its header, and resizes with a drag or the arrow keys on the edge of its header. The grid is as high as its rows, up to `@maxRows`; it shows more rows
  * with a scroll, and puts only the rows in view in the DOM.
  */
 export default class DataGrid<T extends object> extends Component<Signature<T>> {
