@@ -23,7 +23,7 @@ export interface ReplayOptions {
   sampleRate?: number
   /** Send a chunk this often. Default 5000. */
   chunkMs?: number
-  /** rrweb's `record`. Default: rrweb, which loads only now (it is not in the RUM budget). */
+  /** rrweb's `record`. Default: `@rrweb/record`, which loads only now (it is not in the RUM budget). */
   record?: RecordFn
   /** A number from 0 to 1, for the sample. Default `Math.random`. */
   random?: () => number
@@ -81,7 +81,8 @@ const randomId = () =>
 export async function startReplay(rum: Rum, options: ReplayOptions = {}): Promise<Replay | null> {
   if (rum.decision('replay') !== 'full') return null
   if ((options.random ?? Math.random)() >= (options.sampleRate ?? 0.1)) return null
-  const record: RecordFn = options.record ?? ((await import('rrweb')).record as unknown as RecordFn)
+  const record: RecordFn =
+    options.record ?? ((await import('@rrweb/record')).record as unknown as RecordFn)
   const id = options.id ?? randomId()
   const events: unknown[] = []
   let seq = 0

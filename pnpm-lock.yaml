@@ -169,6 +169,9 @@ importers:
       '@rollup/plugin-babel':
         specifier: ^7.1.0
         version: 7.2.0(@babel/core@7.29.16(supports-color@7.2.0))(rollup@4.69.1)(supports-color@7.2.0)
+      '@rrweb/replay':
+        specifier: 2.3.1
+        version: 2.3.1
       '@types/qunit':
         specifier: ^2.19.14
         version: 2.19.14
@@ -211,9 +214,6 @@ importers:
       qunit-dom:
         specifier: ^3.6.0
         version: 3.6.0
-      rrweb:
-        specifier: 2.2.2
-        version: 2.2.2
       testem:
         specifier: ^3.21.5
         version: 3.21.5(@babel/core@7.29.16(supports-color@7.2.0))(ejs@3.1.10)(handlebars@4.7.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)(underscore@1.13.8)
@@ -793,15 +793,15 @@ importers:
       '@harnessed-ts/should':
         specifier: ^0.10.0
         version: 0.10.0(@babel/core@7.29.16(supports-color@7.2.0))(@babel/plugin-proposal-decorators@7.29.7(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-class-static-block@7.29.14(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(@babel/plugin-transform-typescript@7.29.16(@babel/core@7.29.16(supports-color@7.2.0))(supports-color@7.2.0))(esbuild@0.27.7)(typescript@6.0.3)
+      '@rrweb/record':
+        specifier: 2.3.1
+        version: 2.3.1
       esbuild:
         specifier: ^0.27.7
         version: 0.27.7
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
-      rrweb:
-        specifier: 2.2.2
-        version: 2.2.2
 
   packages/stats:
     devDependencies:
@@ -3496,6 +3496,12 @@ packages:
     resolution: {integrity: sha512-cD0egoYNA3Lx+HH+Eo76kr9aBvgd46fCKRU77BHIJCR2dMs01YD6HPpjUDiLc5ssdXhYQGEHt5PGn6oltVTL9Q==}
     cpu: [x64]
     os: [win32]
+
+  '@rrweb/record@2.3.1':
+    resolution: {integrity: sha512-8FVTv6AE9XyrlKa1t5PlMQl01/eII0cQ1+a+marapTABzGbf0jXtCyaYr6jnhabt9ZjGdUfgINIie6rv3tOr4w==}
+
+  '@rrweb/replay@2.3.1':
+    resolution: {integrity: sha512-4EnJxaoE0Fl6IdhYlPATpCSQ4AgfaNUPv/Nm5g+lSLAuySwKJgZBNLuHPg5jkULd1Na7ZPEpkQXDyeSfXllQBw==}
 
   '@rrweb/types@2.3.1':
     resolution: {integrity: sha512-vgDUX6CTYxIqoohTC7HPNz+PonGxoajlinqt0NrltvZRtZ2lmRPPDDe8mj6V6KqpwnNuMIXCRFsG1kTwxKLwMQ==}
@@ -7934,8 +7940,8 @@ packages:
   rrweb-snapshot@2.3.1:
     resolution: {integrity: sha512-2QY3s44erRBvX0gxJ3KnMHJ2IKwH0OJb+QEfL/lCvcoPz05EPgqbrfAzPPBMo0leNQxyzP2sB6VvSHUkfR1uNg==}
 
-  rrweb@2.2.2:
-    resolution: {integrity: sha512-LUvR1mbcTTaNkn5OiR0r2neuH86quaQsmucT07N4Yd7YFdxPtr9qMQ2e//1FkbWKa1L3JGmPIQtgv83VPJe3mQ==}
+  rrweb@2.3.1:
+    resolution: {integrity: sha512-Z17eHhVeotKyqKNe6TC5QU7yGanF0G1zd1mfCgbmb1j2o2iNru0/Hy87XIsFFce9PQ1TxpWsDwEgohQ3aeFmJw==}
 
   rsvp@3.2.1:
     resolution: {integrity: sha512-Rf4YVNYpKjZ6ASAmibcwTNciQ5Co5Ztq6iZPEykHpkoflnD/K5ryE/rHehFsTm4NJj8nKDhbi3eKBWGogmNnkg==}
@@ -12056,6 +12062,17 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.69.1':
     optional: true
+
+  '@rrweb/record@2.3.1':
+    dependencies:
+      '@rrweb/types': 2.3.1
+      '@rrweb/utils': 2.3.1
+      rrweb: 2.3.1
+
+  '@rrweb/replay@2.3.1':
+    dependencies:
+      '@rrweb/types': 2.3.1
+      rrweb: 2.3.1
 
   '@rrweb/types@2.3.1': {}
 
@@ -17649,7 +17666,7 @@ snapshots:
     dependencies:
       postcss: 8.5.34
 
-  rrweb@2.2.2:
+  rrweb@2.3.1:
     dependencies:
       '@rrweb/types': 2.3.1
       '@rrweb/utils': 2.3.1
