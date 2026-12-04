@@ -242,6 +242,10 @@ export class DashboardPageHarness extends GridHostHarness {
     return times[Math.ceil(0.95 * times.length) - 1]!
   }
 
+  inspector(): ReplayInspectorHarness {
+    return this.childHarness(ReplayInspectorHarness)
+  }
+
   player(): ReplayPlayerHarness {
     return this.childHarness(ReplayPlayerHarness)
   }
@@ -563,6 +567,162 @@ export class ReplayPlayerHarness extends ComponentHarness {
   }
 }
 host(role('region', { name: 'Replay player' }))(ReplayPlayerHarness)
+
+/** `<ReplayInspector>`: a region named "Inspector", with tabs and a panel (FR-6 to FR-11). */
+export class ReplayInspectorHarness extends GridHostHarness {
+  /** Each tab as `<name>` or `<name> <count>`. */
+  async tabs(): Promise<string[]> {
+    return this.elementBy(role('tab')).map(async t => squash(await t.text()))
+  }
+
+  /** The name of the open tab, with no count. */
+  async openTab(): Promise<string> {
+    const names = await this.elementBy(role('tab')).map(async t => ({
+      text: squash(await t.text()).replace(/ \d+$/, ''),
+      selected: (await t.attribute('aria-selected')) === 'true',
+    }))
+    return names.find(n => n.selected)?.text ?? ''
+  }
+
+  async open(name: string): Promise<void> {
+    await this.elementBy(role('tab', { name: new RegExp(`^${name}`) })).click()
+  }
+
+  /** Presses a key on the open tab (the APG tabs keys). */
+  async pressOnTab(key: string): Promise<void> {
+    const tab = this.elementBy(role('tab', { name: new RegExp(`^${await this.openTab()}`) }))
+    await tab.focus()
+    await tab.press(key)
+  }
+
+  /** The name of the tab with the focus, or `''`. */
+  async focusedTab(): Promise<string> {
+    await settled()
+    const active = document.activeElement
+    return active?.getAttribute('role') === 'tab'
+      ? squash(active.textContent ?? '').replace(/ \d+$/, '')
+      : ''
+  }
+
+  /** The text of each row of a grid of the open panel. */
+  async rows(grid: string): Promise<string[]> {
+    return this.gridRows(grid)
+  }
+
+  /** The text of the row at the playhead (`data-tone="current"`) of a grid, or `''`. */
+  async currentRow(grid: string): Promise<string> {
+    await settled()
+    const row = [
+      ...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`),
+    ].find(r => r.querySelector('.bd-cell[data-tone~="current"]'))
+    return row ? squash(row.textContent ?? '') : ''
+  }
+
+  /** The text of the rows of a grid that are grey (after the playhead) and in the DOM. */
+  async futureRows(grid: string): Promise<string[]> {
+    await settled()
+    return [
+      ...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`),
+    ]
+      .filter(r => r.querySelector('.bd-cell[data-tone~="future"]'))
+      .map(r => squash(r.textContent ?? ''))
+  }
+
+  /** Clicks the row of a grid whose cell in `column` has the text. */
+  async clickRow(grid: string, column: string, value: string): Promise<void> {
+    const g = this.grid(grid)
+    const texts = await g.column(column)
+    const at = texts.indexOf(value)
+    if (at < 0)
+      throw new Error(`No row with "${value}" in ${column} of ${grid}: ${texts.join(', ')}`)
+    await g.scrollToRow(at)
+    await g.cell(at, column).click()
+  }
+
+  /** Presses a key in the cell of a row of a grid (the keys of the grid). */
+  async pressInRow(grid: string, column: string, value: string, key: string): Promise<void> {
+    const g = this.grid(grid)
+    const at = (await g.column(column)).indexOf(value)
+    await g.scrollToRow(at)
+    await g.cell(at, column).press(key)
+  }
+
+  /** Scrolls a grid to its last row, as a user does. */
+  async scrollGrid(grid: string): Promise<void> {
+    const g = this.grid(grid)
+    await g.scrollToRow((await g.rowCount()) - 1)
+    await settled()
+  }
+
+  async follow(): Promise<boolean> {
+    return this.elementBy(role('switch')).isChecked()
+  }
+
+  async setFollow(): Promise<void> {
+    await this.elementBy(role('switch')).click()
+  }
+
+  async search(fieldLabel: string, value: string): Promise<void> {
+    await this.elementBy(label(fieldLabel)).fill(value)
+  }
+
+  /** Presses a filter chip (a button of a group of the tools). */
+  async chip(name: string | RegExp): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  /** Opens a tab of the detail of a request. */
+  async detailTab(name: string): Promise<void> {
+    await this.elementBy(testId('detail-tab'))
+      .nth(['Headers', 'Payload', 'Response', 'Timing', 'Trace'].indexOf(name))
+      .click()
+  }
+
+  /** The text of the open detail tab of a request. */
+  async detail(): Promise<string> {
+    await settled()
+    return squash(await this.elementBy(testId('detail')).text())
+  }
+
+  /** The names of the spans of the trace of a request, in waterfall order. */
+  async traceSpans(): Promise<string[]> {
+    await settled()
+    return [
+      ...document.querySelectorAll(
+        '[aria-label="Trace of the request"] .bd-waterfall-name .bd-mono',
+      ),
+    ].map(n => squash(n.textContent ?? ''))
+  }
+
+  /** The text of a part of the panel with a test id, or `''`. */
+  async textOf(id: string): Promise<string> {
+    const part = this.elementBy(testId(id))
+    return (await part.count()) ? squash(await part.text()) : ''
+  }
+
+  /** The pairs of a description list with a test id, as `<term>: <value>`. */
+  async pairs(id: string): Promise<string[]> {
+    await settled()
+    const list = document.querySelector(`[data-test-${id}]`)
+    const out: string[] = []
+    for (const dt of list?.querySelectorAll('dt') ?? []) {
+      out.push(
+        `${squash(dt.textContent ?? '')}: ${squash(dt.nextElementSibling?.textContent ?? '')}`,
+      )
+    }
+    return out
+  }
+
+  /** The lines of the code of an error: `<line> <text>`, with `>` at the line of the frame. */
+  async code(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll('[data-test-code] > div')].map(
+      d =>
+        `${d.hasAttribute('data-hit') ? '>' : ' '}${squash(d.children[0]?.textContent ?? '')} ${(d.children[1]?.textContent ?? '').trim()}`,
+    )
+  }
+}
+host(role('region', { name: 'Inspector' }))(ReplayInspectorHarness)
 
 /**
  * The page in the iframe of the replay player. rrweb hides the iframe from the accessibility

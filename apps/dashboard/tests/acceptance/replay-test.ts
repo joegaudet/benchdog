@@ -214,6 +214,9 @@ module('Acceptance | replay player', function (hooks) {
     await page().firstFrameP95('/replays/long', 20).should.be.below(2001)
     await player().time().should.equal('00:00.0 / 10:00.0')
     await player().seekMs(0.9).should.be.below(301)
-    await player().time().should.equal('09:00.0 / 10:00.0')
+    // A click lands on a whole pixel: 09:00 to the nearest 0.2 s.
+    await player()
+      .time()
+      .should.match(/^(08:59\.[89]|09:00\.[01]) \/ 10:00\.0$/)
   })
 })
