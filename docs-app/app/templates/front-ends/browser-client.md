@@ -20,12 +20,12 @@ admin API.
 ## Live values
 
 With `live: true`, the client listens on `GET /stream`, and fetches the payload again after each
-change. `subscribe(listener)` tells your code.
+change. `subscribe(listener)` tells your code about each change.
 
 ## Overrides
 
-`client.override(key, value)` sets a local value that wins over the server, for development and
-tests. With `persistOverrides: true`, the overrides stay after a reload.
+`client.override(key, value)` sets a local value that has priority over the server, for development
+and tests. With `persistOverrides: true`, the overrides stay after a reload.
 
 The [Ember](/front-ends/ember.md), [React](/front-ends/react.md), [Vue](/front-ends/vue.md) and
 [Svelte](/front-ends/svelte.md) packages use this client.
