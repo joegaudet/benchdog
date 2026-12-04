@@ -13,5 +13,13 @@
   },
   "prd": {
     "regimes": ["GDPR", "UK GDPR", "CCPA/CPRA"]
+  },
+  "walkthrough": {
+    "viewportWidth": 1440,
+    "viewportHeight": 900,
+    "signIn": "none",
+    "baseUrl": "http://localhost:8791/demo/",
+    "settle": 800,
+    "deviceScale": 1
   }
 }

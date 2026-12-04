@@ -224,7 +224,7 @@ module('Unit | demo Observe data', function () {
         'new-checkout-revenue mismatch false primary significant true harmful false, guardrail significant false harmful false',
       ])
 
-    await demo.issueStates().should.eql({ open: 4, regressed: 1 })
+    await demo.issueStates().should.eql({ open: 5, regressed: 1 })
     await demo.issueReleases().should.eql(['1.1', '1.2'])
 
     await demo.traceCounts().should.eql({ some: true, errors: true, newest: HERO_TRACE_ID })
