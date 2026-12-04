@@ -24,7 +24,7 @@ export const PLAYER_KEYS: readonly { key: string; does: string }[] = [
 
 /**
  * The controls of the player (FR-2): back 5 s, play or pause, forward 5 s, next signal, the
- * time, the speed, skip inactivity, the keys and full screen.
+ * time, the speed, skip inactivity, the mouse trail, the keys and full screen.
  */
 export default class ReplayControls extends Component<{
   Element: HTMLDivElement
@@ -41,6 +41,7 @@ export default class ReplayControls extends Component<{
 
   setSpeed = (value: string) => this.args.clock.setSpeed(Number(value) as Speed)
   setSkip = (on: boolean) => this.args.clock.setSkip(on)
+  setTrail = (on: boolean) => this.args.clock.setTrail(on)
   toggle = () => this.args.clock.toggle()
   back = () => this.args.clock.step(-5000)
   forward = () => this.args.clock.step(5000)
@@ -72,6 +73,10 @@ export default class ReplayControls extends Component<{
       <label class="bd-replay-switch">
         <Switch @checked={{@clock.skip}} @onCheckedChange={{this.setSkip}} data-test-skip />
         Skip inactivity
+      </label>
+      <label class="bd-replay-switch">
+        <Switch @checked={{@clock.trail}} @onCheckedChange={{this.setTrail}} data-test-mouse-trail />
+        Mouse trail
       </label>
       <button type="button" class="bd-icon-button" aria-label="Keyboard keys" aria-haspopup="dialog" data-test-keys {{on "click" this.openKeys}}>?</button>
       <button type="button" class="bd-icon-button" aria-label="Full screen" {{on "click" @onFullScreen}}>

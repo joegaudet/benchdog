@@ -65,17 +65,33 @@
       "help": "Select Trace. It shows what the backend did for this request: the spans, the logs and the flag checks."
     },
     {
-      "id": "open-trace",
-      "title": "Open the trace at the span",
-      "actions": [],
-      "highlight": { "role": "link", "name": "Open the trace" },
-      "after": [
-        { "click": { "role": "link", "name": "Open the trace" } },
-        { "waitFor": { "role": "region", "name": "Trace waterfall" } }
+      "id": "trace-beside",
+      "title": "See the trace beside the replay",
+      "actions": [
+        { "click": { "role": "tab", "name": "Activity 23" } },
+        { "waitFor": { "role": "grid", "name": "Activity" } }
       ],
-      "expected": "The Trace tab has the link \"Open the trace\".",
+      "highlight": { "role": "button", "name": "Open trace: POST /orders 402" },
+      "after": [
+        { "click": { "role": "button", "name": "Open trace: POST /orders 402" } },
+        { "waitFor": { "role": "region", "name": "Trace beside the replay" } }
+      ],
+      "expected": "Each row with a kept trace has \"Open trace\", with the accent color and an underline.",
+      "expectedAfter": "The trace of POST /orders opens in a third panel, with the span selected. The replay stays, and the span at the playhead has a highlight.",
+      "help": "Select \"Open trace\" on a row. The trace opens beside the replay, so you can see the two together."
+    },
+    {
+      "id": "open-trace",
+      "title": "Open the trace page at the span",
+      "actions": [],
+      "highlight": { "role": "link", "name": "Open full page" },
+      "after": [
+        { "click": { "role": "link", "name": "Open full page" } },
+        { "waitFor": { "role": "link", "name": "Watch the replay" } }
+      ],
+      "expected": "The trace panel has the link \"Open full page\".",
       "expectedAfter": "The trace page opens, and the span POST /orders is selected and in view.",
-      "help": "Select \"Open the trace\" to see the full trace in the trace viewer, at this request."
+      "help": "Select \"Open full page\" to see the trace and its logs on the trace page, at this span."
     },
     {
       "id": "trace-page",

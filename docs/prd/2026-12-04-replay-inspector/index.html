@@ -720,7 +720,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
   <article class="req" id="FR-4">
     <h3><span class="req-id">FR-4</span>Keyboard keys in the player</h3>
-    <p>The keys work only when focus is in the player region or the timeline, never in a text field. Space or K: play or pause. Left and Right: 5 s. J and L: 10 s. Home and End: the start and the end. Shift+. and Shift+,: next and previous speed. N: next signal. F: full screen. ?: the help dialog with the list. In the inspector, Up and Down move the row selection, and Enter seeks to the row. The stage shows the mouse of the user: a cursor, a ripple at each click, and an optional trail ("Mouse trail", off by default, beside "Skip inactivity"). The player loads the cursor and click styles of <code>@rrweb/replay</code>. The demo records the mouse at about 20 Hz between the clicks and the inputs, not only at each click.</p>
+    <p>The keys work only when focus is in the player region or the timeline, never in a text field. Space or K: play or pause. Left and Right: 5 s. J and L: 10 s. Home and End: the start and the end. Shift+. and Shift+,: next and previous speed. N: next signal. F: full screen. ?: the help dialog with the list. In the inspector, Up and Down move the row selection, and Enter seeks to the row. The stage shows the mouse of the user: a cursor, a ripple at each click, and an optional trail ("Mouse trail", off by default, beside "Skip inactivity"). The player loads the cursor and click styles of <code>@rrweb/replay</code>. The demo records the mouse at about 20 Hz in the second before each click and input, not only at each click.</p>
     <ul class="ac">
       <li><b>Given</b> focus on the timeline at 00:30<br><b>When</b> the user presses Right<br><b>Then</b> the player goes to 00:35 and the slider reads "35 seconds of 1 minute 42 seconds"<br></li>
       <li><b>Given</b> focus in the Network filter field<br><b>When</b> the user types "k"<br><b>Then</b> the field gets the letter and the play state does not change<br></li>
@@ -728,7 +728,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
       <li><b>Given</b> the hero replay paused at 00:20<br><b>When</b> the user looks at the stage<br><b>Then</b> the stage shows the mouse cursor at the recorded position<br></li>
       <li><b>Given</b> the hero replay at a click<br><b>When</b> the player passes the time of the click<br><b>Then</b> the stage shows a click ripple at the cursor<br></li>
       <li><b>Given</b> the player with "Mouse trail" off (the default)<br><b>When</b> the user turns on "Mouse trail"<br><b>Then</b> the stage draws the path of the mouse<br><b>And</b> the choice stays after a reload<br></li>
-      <li><b>Given</b> the demo hero replay<br><b>When</b> the player plays from one click to the next<br><b>Then</b> the cursor moves on a smooth path, with a mouse position at least every 100 ms<br></li>
+      <li><b>Given</b> the demo hero replay<br><b>When</b> the player plays the second before a click or an input<br><b>Then</b> the cursor moves on a smooth path to it, with a mouse position at least every 100 ms<br><b>And</b> out of that second the mouse does not move, so the inactive time stays inactive<br></li>
     </ul>
   </article>
 

@@ -555,6 +555,55 @@ export class ReplayPlayerHarness extends ComponentHarness {
     return Number(/(\d+)%$/.exec(await this.scale())?.[1] ?? 0)
   }
 
+  /**
+   * The cursor of the user on the stage (FR-4): `styled` when rrweb drew it and the cursor style
+   * of `@rrweb/replay` applies, `unstyled` when it has no style, and `none` when there is none.
+   */
+  async cursor(): Promise<string> {
+    const mouse = document.querySelector<HTMLElement>('[data-test-replay-stage] .replayer-mouse')
+    if (!mouse) return 'none'
+    const style = getComputedStyle(mouse)
+    return style.position === 'absolute' && style.backgroundImage.includes('svg')
+      ? 'styled'
+      : 'unstyled'
+  }
+
+  /** Where the cursor is, in pixels of the recorded page. */
+  async cursorAt(): Promise<{ x: number; y: number }> {
+    await settled()
+    const mouse = document.querySelector<HTMLElement>('[data-test-replay-stage] .replayer-mouse')
+    return { x: parseFloat(mouse?.style.left ?? ''), y: parseFloat(mouse?.style.top ?? '') }
+  }
+
+  /** The animation of the click ripple: the one that the cursor gets at a click (`active`). */
+  async rippleAnimation(): Promise<string> {
+    const mouse = document.querySelector<HTMLElement>('[data-test-replay-stage] .replayer-mouse')
+    if (!mouse) return ''
+    const had = mouse.classList.contains('active')
+    mouse.classList.add('active')
+    const name = getComputedStyle(mouse, '::after').animationName
+    if (!had) mouse.classList.remove('active')
+    return name
+  }
+
+  /** `true` when "Mouse trail" is on. */
+  async mouseTrail(): Promise<boolean> {
+    return this.elementBy(role('switch', { name: 'Mouse trail' })).isChecked()
+  }
+
+  async toggleMouseTrail(): Promise<void> {
+    await this.elementBy(role('switch', { name: 'Mouse trail' })).click()
+  }
+
+  /** `true` when the stage draws the trail of the mouse (the canvas of rrweb). */
+  async trailShown(): Promise<boolean> {
+    await settled()
+    const tail = document.querySelector<HTMLElement>(
+      '[data-test-replay-stage] .replayer-mouse-tail',
+    )
+    return tail !== null && getComputedStyle(tail).display !== 'none'
+  }
+
   /** The message on the stage, or `''`. */
   async stageMessage(): Promise<string> {
     const message = this.elementBy(testId('stage-message'))
@@ -640,7 +689,7 @@ export class ReplayPlayerHarness extends ComponentHarness {
   }
 
   async skipInactivity(): Promise<boolean> {
-    return this.elementBy(role('switch')).isChecked()
+    return this.elementBy(role('switch', { name: 'Skip inactivity' })).isChecked()
   }
 
   async nextSignal(): Promise<void> {
@@ -902,6 +951,8 @@ export class ReplayInspectorHarness extends GridHostHarness {
       '[data-test-open-trace]',
     )
     if (!target) throw new Error(`No "Open trace" link in the row "${value}" of ${grid}`)
+    // A click of a user starts with a pointer down in the grid.
+    target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     target.click()
     await settled()
   }

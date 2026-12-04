@@ -40,7 +40,11 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
   hooks.beforeEach(function (this: TestContext) {
     // The replay page keeps its layout in the browser (FR-17, FR-18): each test starts with none.
     for (const key of Object.keys(localStorage))
-      if (key.startsWith('benchdog.replay.split') || key === 'benchdog.replay.trace')
+      if (
+        key.startsWith('benchdog.replay.split') ||
+        key === 'benchdog.replay.trace' ||
+        key === 'benchdog.replay.trail'
+      )
         localStorage.removeItem(key)
     const store = new MemoryStore()
     const usage = new MemoryUsageStore()
