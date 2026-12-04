@@ -853,6 +853,16 @@ that look the same on and off in dark mode and leave the replay, a player and an
 heights, and no Joinery shell. The PRD adds FR-17 to FR-19 and the work items WI-12 to WI-16. Each
 is one draft PR, stacked on PR #90 in this order: WI-12, WI-13, WI-14, WI-15, WI-16.
 
+Done in `feature/joe/observe-31c-wi12-joinery-shell` (WI-12, 2026-12-04):
+
+- `@ember-joinery/*` is 1.1.0. `DashboardShell` (`components/dashboard-shell.gts`) is the Joinery
+  `AppShell` with `fullscreen` and the `alt` layout: the sidebar is `shell.Sidebar` (a `nav`
+  named "Main"), the outlet is in `shell.Main`, and the live banner is `shell.Header`.
+- `DashboardShellHarness` (`tests/harnesses/shell.ts`) drives the shell with Joinery's
+  `AppShellHarness`. The published `AppShellHarness` 1.1.0 is not a Harnessed harness (it has no
+  `should` and no `read`), so the dashboard harness holds it and gives each reading as a method.
+  The existing tests that read the frame did not change.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

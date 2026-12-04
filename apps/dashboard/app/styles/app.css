@@ -142,20 +142,19 @@ a.jn-button-variant-outline {
   color: var(--muted-foreground);
 }
 
-/* The shell: a sidebar and the page. */
+/*
+ * The shell (FR-19): the Joinery AppShell, fullscreen, with the sidebar the full height (`alt`).
+ * Only Main scrolls. The live banner is the shell header.
+ */
 .bd-shell {
-  display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  min-height: 100vh;
+  --app-shell-header-height: 1.75rem;
 }
 
 .bd-sidebar {
-  position: sticky;
-  top: 0;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  height: 100vh;
+  width: 15rem;
   box-sizing: border-box;
   padding: 1.25rem 0.75rem;
   border-right: 1px solid var(--border);
@@ -345,12 +344,11 @@ a.jn-button-variant-outline {
 }
 
 .bd-live-banner {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0.25rem 1rem;
+  justify-content: center;
+  padding-inline: 1rem;
   border-bottom: 2px solid var(--bd-live);
-  background: var(--bd-live-soft);
+  /* Opaque: the content scrolls under the banner. */
+  background: linear-gradient(var(--bd-live-soft), var(--bd-live-soft)), var(--background);
   color: var(--bd-live);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -1774,19 +1772,29 @@ h3.bd-eyebrow {
   white-space: nowrap;
 }
 
-/* Narrow screens: the sidebar becomes a top bar. */
+/* Narrow screens: the sidebar becomes a top bar, the banner is under it, and Main fills the rest. */
 @media (max-width: 48rem) {
   .bd-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'sidebar'
+      'header'
+      'main';
+  }
+
+  .bd-shell > .bd-content {
+    grid-row: main;
+    grid-column: main;
+    padding-block: 0;
   }
 
   .bd-sidebar {
-    position: static;
     flex-flow: row wrap;
     gap: 0.5rem;
     align-items: center;
-    height: auto;
+    width: auto;
+    max-height: 40dvh;
     padding: 0.625rem 1rem 0.5rem;
     border-right: 0;
     border-bottom: 1px solid var(--border);
