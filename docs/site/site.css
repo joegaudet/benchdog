@@ -776,3 +776,137 @@ body .site-nav :focus-visible {
   color: #64748b;
   font-size: 0.78rem;
 }
+
+/* Code blocks: the editor-style surface of the sibling sites, in both schemes. Prism pads the
+   <pre> and Pico pads the <code>; only the <pre> pads here, so the indents do not double. */
+pre,
+pre[class*='language-'] {
+  margin: 0 0 var(--pico-typography-spacing-vertical);
+  padding: 1.25rem 1.5rem;
+  overflow-x: auto;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 12px;
+  background: #0d1117;
+  color: #e2e8f0;
+  font-size: clamp(0.75rem, 0.65rem + 0.35vw, 0.875rem);
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+pre > code,
+pre > code[class*='language-'] {
+  display: block;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--pico-font-family-monospace);
+  font-size: inherit;
+  line-height: inherit;
+  text-shadow: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:root:not([data-theme='dark']) pre {
+  border-color: transparent;
+}
+
+/* Comparison matrices: marks, not words, and the Benchdog column picked out. */
+.matrix {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.95rem;
+}
+
+.matrix th,
+.matrix td {
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+  background: none;
+  vertical-align: middle;
+}
+
+.matrix thead th {
+  border-bottom-width: 2px;
+  color: var(--pico-muted-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.matrix tbody th {
+  min-width: 13rem;
+  font-weight: 500;
+}
+
+.matrix td {
+  text-align: center;
+  color: var(--pico-muted-color);
+  white-space: nowrap;
+}
+
+.matrix tbody tr:hover > * {
+  background: rgb(127 127 127 / 0.06);
+}
+
+/* The Benchdog column: a tinted band from the header to the last row. */
+.matrix .us,
+.matrix td:nth-child(2) {
+  background: rgb(22 163 74 / 0.08);
+}
+
+.matrix thead .us {
+  border-radius: 0.6rem 0.6rem 0 0;
+  color: var(--brand-green);
+}
+
+.matrix tbody tr:last-child td:nth-child(2) {
+  border-radius: 0 0 0.6rem 0.6rem;
+}
+
+/* The word stays for screen readers; the eye gets a mark. */
+.matrix :is(.yes, .no, .partly) span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.matrix :is(.yes, .no, .partly)::before {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.matrix .yes::before {
+  content: '✓';
+  background: rgb(22 163 74 / 0.15);
+  color: var(--brand-green);
+}
+
+.matrix .no::before {
+  content: '–';
+  color: var(--pico-muted-border-color);
+}
+
+.matrix .partly::before {
+  content: '◐';
+  background: rgb(217 119 6 / 0.15);
+  color: #d97706;
+}
+
+.matrix + p,
+.overflow-auto + p {
+  color: var(--pico-muted-color);
+  font-size: 0.85rem;
+}

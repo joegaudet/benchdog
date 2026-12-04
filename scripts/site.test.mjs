@@ -238,6 +238,27 @@ test('the landing page shows Observe as a key feature, above the demo', () => {
     assert.match(html, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
 })
 
+test('the code blocks are highlighted with Prism, as on the sibling sites', () => {
+  const html = read('index.html')
+  assert.match(html, /prism\/1\.29\.0\/themes\/prism-tomorrow\.min\.css/)
+  assert.match(html, /prism\/1\.29\.0\/prism\.min\.js/)
+  const blocks = html.match(/<pre><code[^>]*>/g) ?? []
+  assert.ok(blocks.length >= 4)
+  for (const block of blocks) assert.match(block, /class="language-(typescript|tsx|ruby|bash)"/)
+})
+
+test('the comparison tables are matrices with marks, and Benchdog is the first column', () => {
+  const html = read('index.html')
+  const tables = html.match(/<table class="matrix">[\s\S]*?<\/table>/g) ?? []
+  assert.equal(tables.length, 2)
+  for (const table of tables) {
+    assert.match(table, /<th scope="col" class="us">Benchdog<\/th>/)
+    // Each yes, no and partly cell is a mark that a screen reader reads as a word.
+    assert.doesNotMatch(table, /<td>(Yes|No|Partly)<\/td>/)
+    assert.match(table, /<td class="yes"><span>Yes<\/span><\/td>/)
+  }
+})
+
 test('the landing page copy avoids the slogan patterns', () => {
   const text = read('index.html').replace(/<[^>]+>/g, ' ')
   assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
