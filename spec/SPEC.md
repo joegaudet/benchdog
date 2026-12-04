@@ -379,3 +379,194 @@ The Observe vectors are in `vectors/observe/`. `OBSERVE.md` section 8 lists them
 
 `tools/flipper-oracle.rb` computes the Flipper-compatible expected results with the real Flipper
 gem. Thus the vectors test Benchdog against Flipper, not against itself.
+
+## 11. Authz
+
+This section defines host-app authorization (Authz). It has its own version in `AUTHZ_VERSION`.
+Each authz core has an `AUTHZ_SPEC_VERSION` constant, and a test checks it against that file. A
+change to this section that changes a result needs a new authz version, new vectors in
+`vectors/authz/`, and a change to all authz cores and engine adapters in the same PR. The flag
+version in `VERSION` does not change for Authz.
+
+### 11.1 Terms
+
+- **Principal**: who asks. It has `id` (a string), `kind` (`user` or `service`), an optional
+  `tenant`, `roles` (strings), optional `permissions` (strings) and `attributes` (a JSON
+  object). An identity adapter makes it from the claims of the host's signed-in user or from a
+  bearer token.
+- **Resource**: what the principal acts on. It has `kind`, an optional `id`, an optional
+  `tenant` and `attributes` (a JSON object).
+- **Context**: a JSON object with facts about the request, for example `{ "freeze": true }` or
+  `{ "hour": 14 }`. The host makes it.
+- **Permission**: `<kind>.<action>`, for example `invoice.read`. The permission of a check is
+  the resource kind, a dot, and the action.
+- **Permission pattern**: a permission, `<kind>.*` (all actions on a kind), or `*` (all). A
+  pattern matches a permission when it is equal to it, when it is `*`, or when it ends in `.*`
+  and the permission starts with the pattern without its last `*`.
+- **Role**: a name and a list of permission patterns.
+- **Grant**: a role for a subject in a scope (section 11.4).
+- **Policy**: the roles and the rules (section 11.2). The host declares the base policy in
+  code. The dashboard can add roles.
+
+### 11.2 Policy document
+
+A policy is a JSON object (`schema/authz/policy.schema.json`):
+
+- `roles`: an object. Each key is a role name. Each value has `permissions`, a list of
+  permission patterns.
+- `rules`: a list. Each rule has a unique `name`, an `effect` (`allow` or `deny`),
+  `permissions` (a list of permission patterns) and `when` (a condition, section 11.3).
+
+### 11.3 Conditions
+
+A condition is a JSON value:
+
+- `true` or `false`.
+- `{ "and": [c, ...] }`, `{ "or": [c, ...] }`: one or more conditions.
+- `{ "not": c }`.
+- `{ "eq": [a, b] }`, `{ "ne": [a, b] }`: equality of two operands (section 11.3.1).
+- `{ "in": [a, b] }`: true when `b` is a list and one item of `b` is equal to `a`.
+- `{ "lt": [a, b] }`, `{ "lte": [a, b] }`, `{ "gt": [a, b] }`, `{ "gte": [a, b] }`: true when
+  both operands are numbers and the comparison is true. Otherwise false.
+
+An operand is a literal (a string, a number, a boolean, `null`, or a list of these), or a
+reference `{ "ref": "<path>" }`. A path is one of:
+
+- `principal.id`, `principal.tenant`, `principal.attributes.<key>`
+- `resource.id`, `resource.tenant`, `resource.attributes.<key>`
+- `context.<key>`
+
+A key has no dots. A reference to a value that is not there is `null`.
+
+#### 11.3.1 Equality
+
+Two operands are equal when they have the same JSON type and the same value. Numbers are equal
+when their values are equal (`1` and `1.0`). Lists are equal when they have the same length and
+equal items in the same order. `null` is equal only to `null`. `ne` is the negation of `eq`.
+
+### 11.4 Grants and the merge
+
+A grant has `subject`, `role`, `effect` (`allow` or `deny`, default `allow`), an optional
+`tenant` and an optional `resource` (`kind` and `id`). The scope of a grant is:
+
+- **global**: no `tenant` and no `resource`.
+- **tenant**: a `tenant` and no `resource`.
+- **resource**: a `resource`. A `tenant` with it MUST also match.
+
+The roles from the IdP claims become grants with the effect `allow`, the tenant of the
+principal, and no resource.
+
+For a target (a tenant, and optionally a resource), a grant is **in scope** when:
+
+1. Its scope is global, or
+2. its `tenant` is equal to the target tenant, and it has no resource, or
+3. its `resource` has the kind and the id of the target resource, and it has no tenant or the
+   target tenant.
+
+The **effective roles** for a target are the roles of the grants in scope with the effect
+`allow`, minus the roles of the grants in scope with the effect `deny`. Deny wins. The order of
+the grants and of the sources does not change the result. The result is a set. Vectors list it
+in sorted order.
+
+For a check, the target tenant is the `tenant` of the resource. When the resource has no
+`tenant`, it is the `tenant` of the principal. The core gives the engine the principal with the
+effective roles for the target.
+
+### 11.5 Decision
+
+The input is a policy, a principal (with its effective roles), an action, a resource and a
+context. The permission `P` is `<resource.kind>.<action>`. The steps are in order:
+
+1. If one or more rules with the effect `deny` have a pattern that matches `P` and a `when`
+   that is true: the result is `DENY`. `policy` is `rule:<name>`, with the first name in sorted
+   order.
+2. If one or more roles of the principal are in the policy and have a pattern that matches `P`:
+   the result is `ALLOW`. `policy` is `role:<name>`, with the first name in sorted order.
+3. If one or more patterns in the principal's `permissions` match `P`: the result is `ALLOW`.
+   `policy` is `permission:<pattern>`, with the first pattern in sorted order.
+4. If one or more rules with the effect `allow` have a pattern that matches `P` and a `when`
+   that is true: the result is `ALLOW`. `policy` is `rule:<name>`, with the first name in
+   sorted order.
+5. Otherwise the result is `NO_MATCH`, with no `policy`.
+
+The decision is `{ "allow": <true for ALLOW>, "reason": "...", "policy": "..." }`. Sorted order
+is by Unicode code points.
+
+When the engine fails, the result is `{ "allow": false, "reason": "ERROR" }`. A failure never
+gives `allow: true`.
+
+An engine that cannot report the deciding rule MAY leave out `policy`. Its adapter declares it.
+
+### 11.6 Explain
+
+When explain is on, the decision has `trace`, a list of steps. Each step has `step` (`deny`,
+`role`, `permission` or `allow`, after the steps of section 11.5), `name`, and `matched` (a
+boolean). The trace is for people. Vectors do not test it.
+
+### 11.7 Query plans
+
+`plan(principal, action, kind, context)` answers: which resources of this kind does a check
+allow? The result is a query plan:
+
+- `"always"`: all resources.
+- `"never"`: no resource.
+- `{ "condition": c }`: the resources for which `c` is true. `c` uses the grammar of section
+  11.3, with references to `resource.*` only.
+
+A plan MUST agree with section 11.5: for each resource of the kind, the plan is true exactly
+when the decision for that resource (with the same principal, action and context) is `ALLOW`.
+An adapter MAY write the condition in any form. The vectors test the plan on sample resources.
+
+When an engine cannot express the plan in this grammar, the adapter MUST throw an
+"unsupported plan" error. It MUST NOT return a plan that is wrong.
+
+### 11.8 Claims
+
+An identity adapter maps the claims of a token to a principal. The rules for each IdP are in
+`vectors/authz/claims.json`, with the docs URL and date of the vendor token shape. A mapper:
+
+- takes `id` from `sub`.
+- sets `kind` to `service` for a client-credentials token, and to `user` otherwise.
+- for a `service` principal, maps the token scopes to `permissions` (a scope `invoice:read` is
+  the permission `invoice.read`).
+- takes `tenant`, `roles`, `permissions` and `attributes` from the claims that the vector file
+  names for that IdP.
+
+### 11.9 Authz vectors
+
+- `vectors/authz/decide.json`: a policy and cases. Each case has a principal, an action, a
+  resource, a context and the expected decision. A case can have `unsupported`, a list of
+  engines that MUST throw an "unsupported" error for it.
+- `vectors/authz/plan.json`: a policy and cases. Each case has a principal, an action, a kind,
+  a context, sample resources, the expected plan kind (`always`, `never` or `condition`), and
+  the ids of the sample resources that the plan matches. A case can have `unsupported`, as in
+  `decide.json`. For example, OpenFGA `ListObjects` gives only object ids, so an OpenFGA plan
+  cannot hold a condition on resource attributes.
+- `vectors/authz/merge.json`: claim roles, grants and a target, and the effective roles.
+- `vectors/authz/claims.json`: raw token claims for each IdP, and the principal.
+- `vectors/authz/audit.json`: authz audit entries with their canonical JSON and hashes, and
+  chains to verify (section 11.10).
+
+`tools/authz-oracle.rego` is an independent statement of sections 11.4, 11.5 and 11.7 in Rego.
+`tools/authz-oracle.sh` runs it with OPA and checks the expected results of `decide`, `plan`
+and `merge`. Thus the vectors do not come from a Benchdog core.
+
+### 11.10 Roles, grants and their audit
+
+A host declares its base roles in code (section 11.2). An authz store also keeps the roles that
+the dashboard adds, and the grants (section 11.4). A role from the store with the name of a code
+role takes its place.
+
+Each change to a store role or a grant writes one audit entry. The entries use the format, the
+canonical JSON and the hash chain of section 8, in one chain for all the authz data
+(`schema/authz/audit-entry.schema.json`). The differences:
+
+- `environment` is `authz`. There is no `flag` and no `segment`.
+- `action` is one of `authz.role.create`, `authz.role.update`, `authz.role.delete`,
+  `authz.grant.create`, `authz.grant.delete`.
+- `before` and `after` are the role (`{ "name": ..., "permissions": [...] }`) or the grant
+  (section 11.4, with `effect`), or `null`.
+
+A grant that the store has already gives no new entry. A revoke of a grant that the store does
+not have gives no entry. `vectors/authz/audit.json` (from `tools/audit-vectors.py`) has a chain
+of authz entries.

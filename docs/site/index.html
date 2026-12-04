@@ -470,6 +470,25 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
         </p>
       </section>
 
+      <section class="container bd-code" aria-labelledby="authz-title">
+        <h2 id="authz-title">Authz: who can do what</h2>
+        <p>
+          Benchdog Authz gives RBAC and ABAC checks to your own resources: "can this user approve
+          this invoice?". The login stays in your auth library (Auth0, Clerk, WorkOS, Supabase,
+          Firebase or any OIDC). The decision comes from an engine behind one port: the built-in
+          engine, Casbin, OPA, Cerbos or OpenFGA. The same vectors check each engine and each
+          language. List routes get a query plan that becomes a Prisma, Drizzle, Arel or Django
+          filter. Grant changes go to an audit hash chain, with an optional second approval.
+        </p>
+        <pre><code>import { createAuthz, memoryEngine, MemoryGrantStore } from '@benchdog-ts/authz'
+import { authz, can } from '@benchdog-ts/express/authz'
+
+const checks = createAuthz({ engine: memoryEngine(policy), grants: new MemoryGrantStore() })
+app.use(authz({ authz: checks, principal: req =&gt; identity.principalFrom(req) }))
+app.post('/invoices/:id/approve', can('approve', req =&gt; invoice(req.params.id)), approve)</code></pre>
+        <p><a href="guide/authz/concepts.md">Read the Authz guide</a></p>
+      </section>
+
       <section class="container" aria-labelledby="stacks-title">
         <h2 id="stacks-title">What is released</h2>
         <div class="overflow-auto">
@@ -515,6 +534,13 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
                   config
                 </td>
                 <td>In review</td>
+              </tr>
+              <tr>
+                <td>
+                  Authz: TypeScript, Ruby and Python cores; Casbin, OPA, Cerbos, OpenFGA; IdP
+                  identity and directory adapters; host, ORM and front-end adapters
+                </td>
+                <td>Built, first release next</td>
               </tr>
             </tbody>
           </table>

@@ -30,6 +30,22 @@
       "types": "./declarations/services/benchdog.d.ts",
       "default": "./dist/services/benchdog.js"
     },
+    "./authz": {
+      "types": "./declarations/authz.d.ts",
+      "default": "./dist/authz.js"
+    },
+    "./authz/harnesses": {
+      "types": "./declarations/authz-harnesses.d.ts",
+      "default": "./dist/authz-harnesses.js"
+    },
+    "./authz/test-support": {
+      "types": "./declarations/authz-test-support.d.ts",
+      "default": "./dist/authz-test-support.js"
+    },
+    "./services/authz": {
+      "types": "./declarations/services/authz.d.ts",
+      "default": "./dist/services/authz.js"
+    },
     "./addon-main.js": "./addon-main.cjs",
     "./_app_/*": "./dist/_app_/*",
     "./consent": {
@@ -61,13 +77,17 @@
   },
   "dependencies": {
     "@benchdog-ts/client": "workspace:^",
+    "@ember/test-waiters": "^4.1.2",
     "@embroider/addon-shim": "^1.10.3",
     "@harnessed-ts/core": "^0.10.0",
     "decorator-transforms": "^2.4.0",
     "@benchdog-ts/core": "workspace:^"
   },
   "peerDependencies": {
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-elements": "workspace:^",
     "@ember/test-helpers": ">= 4.0.0",
+    "@harnessed-ts/core": ">= 0.10.0",
     "ember-source": ">= 5.12.0",
     "@ember-joinery/ember": ">= 1.0.0"
   },
@@ -93,9 +113,12 @@
     "@babel/core": "^7.29.13",
     "@babel/plugin-transform-typescript": "^7.29.15",
     "@babel/runtime": "^7.29.15",
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-elements": "workspace:^",
     "@benchdog-ts/core": "workspace:^",
     "@ember-joinery/ember": "^1.0.1",
     "@ember/library-tsconfig": "^3.0.0",
+    "@harnessed-ts/core": "0.10.0",
     "@ember/test-helpers": "^5.8.1",
     "@embroider/addon-dev": "^8.5.0",
     "@glimmer/component": "^2.2.1",
@@ -110,6 +133,15 @@
   },
   "peerDependenciesMeta": {
     "@ember/test-helpers": {
+      "optional": true
+    },
+    "@benchdog-ts/authz": {
+      "optional": true
+    },
+    "@benchdog-ts/authz-elements": {
+      "optional": true
+    },
+    "@harnessed-ts/core": {
       "optional": true
     },
     "@ember-joinery/ember": {

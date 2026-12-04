@@ -75,6 +75,14 @@ test('the stories build from the Ember test app, as in the siblings', () => {
   assert.match(pages, /- run: pnpm stories:build\n\s+- run: pnpm site:build/)
 })
 
+test('the landing page has an Authz section that links the Authz guide', () => {
+  const html = readFileSync(new URL('index.html', site), 'utf8')
+  assert.match(html, /<h2 id="authz-title">Authz/)
+  assert.match(html, /href="guide\/authz\/concepts\.md"/)
+  for (const engine of ['Casbin', 'OPA', 'Cerbos', 'OpenFGA'])
+    assert.match(html, new RegExp(engine))
+})
+
 test('the landing page has the sibling nav and the Ember Workbench footer', () => {
   const html = read('index.html')
   assert.match(html, /<nav class="site-nav"[^>]*>/)
@@ -105,6 +113,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     'concepts',
     'servers',
     'front-ends',
+    'authz',
     'operations',
     'observe',
     'more',
@@ -125,6 +134,20 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'redis',
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
+    authz: [
+      'concepts',
+      'node',
+      'rails',
+      'python',
+      'front-ends',
+      'ember-router',
+      'engines',
+      'identity',
+      'stores',
+      'admin',
+      'testing',
+      'vectors',
+    ],
     operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
     observe: [
       'overview',

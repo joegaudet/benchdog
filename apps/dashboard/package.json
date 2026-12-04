@@ -22,6 +22,7 @@
     "@babel/plugin-transform-typescript": "^7.29.15",
     "@babel/runtime": "^7.29.15",
     "@benchdog-ts/admin-api": "workspace:^",
+    "@benchdog-ts/authz": "workspace:^",
     "@benchdog-ts/core": "workspace:^",
     "@benchdog-ts/dashboard": "workspace:^",
     "@benchdog-ts/express": "workspace:^",
