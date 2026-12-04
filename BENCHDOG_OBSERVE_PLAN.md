@@ -904,6 +904,20 @@ Done in `feature/joe/observe-31c-wi15-open-trace-fixes` (WI-15, 2026-12-04):
   the grid. A harness that reads a virtual grid scrolls it, and that turned "Follow playback" off
   at random. `scrollGrid` of the inspector harness sends a wheel first, as a user does.
 
+Done in `feature/joe/observe-31c-wi16-replay-mouse` (WI-16, 2026-12-04):
+
+- The player imports `@rrweb/replay/dist/style.css`: the cursor of the user, its click ripple and
+  the trail canvas get their style. "Mouse trail" (beside "Skip inactivity") sets `mouseTail` of
+  the Replayer through `ReplayClock.setTrail`; it is off at first, and the key
+  `benchdog.replay.trail` keeps the choice.
+- `withMousePaths` gives the demo hero replay a mouse position each 50 ms in the second before
+  each click and input, through the positions that the replay has. Out of that second the mouse
+  does not move, so the 30 s of inactivity stays inactive (the PRD said "between all clicks").
+- Opening the trace panel moved the rows of the grid, and that turned "Follow playback" off:
+  `DataGrid` ignores the scrolls that it makes itself.
+- The walkthrough has 10 screenshots again, with the new layout, and the new step "See the trace
+  beside the replay". `walkthrough check` and `prd check` pass.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

@@ -19,6 +19,9 @@ export const story = {
     await player.time().should.equal('00:00.0 / 01:42.0')
     await player.page().textOf('place-order').should.equal('Place order')
     await player.markers('error').should.eql(['00:56.4 · CardError: Your card was declined.'])
+    // FR-4: the cursor of the user, and "Mouse trail" off at first.
+    await player.cursor().should.equal('styled')
+    await player.mouseTrail().should.be.false()
     await player.toggle()
     await player.button().should.equal('Pause')
     await player.toggle()

@@ -337,61 +337,76 @@ img{max-width:100%;height:auto}
 <input type="text" class="filter" name="n-request-trace" placeholder="Note" aria-label="Note for step 5">
 </div>
 </article>
+<article class="wt-step" id="test-trace-beside" data-step="trace-beside">
+<h3><span class="id">6</span><span class="wt-title">See the trace beside the replay</span></h3>
+<h4>Do this</h4>
+<ol><li>Click the &quot;Activity 23&quot; tab.</li><li>Make sure that the &quot;Activity&quot; grid shows.</li></ol>
+<h4>You see</h4>
+<div class="wt-expected"><p>Each row with a kept trace has &quot;Open trace&quot;, with the accent color and an underline.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 6: See the trace beside the replay larger"><picture><img src="shots/06-trace-beside.png" alt="Screenshot of step 6: See the trace beside the replay" loading="lazy"></picture></button></figure>
+<h4>Then</h4>
+<ol><li>Click the &quot;Open trace: POST /orders 402&quot; button.</li><li>Make sure that the &quot;Trace beside the replay&quot; region shows.</li></ol>
+<div class="wt-expected-after"><p>The trace of POST /orders opens in a third panel, with the span selected. The replay stays, and the span at the playhead has a highlight.</p></div>
+<div class="wt-result" role="group" aria-label="Result of step 6">
+<label><input type="radio" name="r-trace-beside" value="pass"> Pass</label><label><input type="radio" name="r-trace-beside" value="fail"> Fail</label><label><input type="radio" name="r-trace-beside" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-trace-beside" placeholder="Note" aria-label="Note for step 6">
+</div>
+</article>
 <article class="wt-step" id="test-open-trace" data-step="open-trace">
-<h3><span class="id">6</span><span class="wt-title">Open the trace at the span</span></h3>
+<h3><span class="id">7</span><span class="wt-title">Open the trace page at the span</span></h3>
 <h4>Do this</h4>
 <p>No action. Look at the page.</p>
 <h4>You see</h4>
-<div class="wt-expected"><p>The Trace tab has the link &quot;Open the trace&quot;.</p></div>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 6: Open the trace at the span larger"><picture><img src="shots/06-open-trace.png" alt="Screenshot of step 6: Open the trace at the span" loading="lazy"></picture></button></figure>
+<div class="wt-expected"><p>The trace panel has the link &quot;Open full page&quot;.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 7: Open the trace page at the span larger"><picture><img src="shots/07-open-trace.png" alt="Screenshot of step 7: Open the trace page at the span" loading="lazy"></picture></button></figure>
 <h4>Then</h4>
-<ol><li>Click the &quot;Open the trace&quot; link.</li><li>Make sure that the &quot;Trace waterfall&quot; region shows.</li></ol>
+<ol><li>Click the &quot;Open full page&quot; link.</li><li>Make sure that the &quot;Watch the replay&quot; link shows.</li></ol>
 <div class="wt-expected-after"><p>The trace page opens, and the span POST /orders is selected and in view.</p></div>
-<div class="wt-result" role="group" aria-label="Result of step 6">
+<div class="wt-result" role="group" aria-label="Result of step 7">
 <label><input type="radio" name="r-open-trace" value="pass"> Pass</label><label><input type="radio" name="r-open-trace" value="fail"> Fail</label><label><input type="radio" name="r-open-trace" value="blocked"> Blocked</label>
-<input type="text" class="filter" name="n-open-trace" placeholder="Note" aria-label="Note for step 6">
+<input type="text" class="filter" name="n-open-trace" placeholder="Note" aria-label="Note for step 7">
 </div>
 </article>
 <article class="wt-step" id="test-trace-page" data-step="trace-page">
-<h3><span class="id">7</span><span class="wt-title">Go back to the replay at the span</span></h3>
+<h3><span class="id">8</span><span class="wt-title">Go back to the replay at the span</span></h3>
 <h4>Do this</h4>
 <p>No action. Look at the page.</p>
 <h4>You see</h4>
 <div class="wt-expected"><p>The trace page outlines the span POST /orders. The link &quot;Watch the replay&quot; is above the waterfall.</p></div>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 7: Go back to the replay at the span larger"><picture><img src="shots/07-trace-page.png" alt="Screenshot of step 7: Go back to the replay at the span" loading="lazy"></picture></button></figure>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 8: Go back to the replay at the span larger"><picture><img src="shots/08-trace-page.png" alt="Screenshot of step 8: Go back to the replay at the span" loading="lazy"></picture></button></figure>
 <h4>Then</h4>
 <ol><li>Click the &quot;Watch the replay&quot; link.</li><li>Make sure that the text &quot;00:50.1 / 01:42.0&quot; shows.</li></ol>
 <div class="wt-expected-after"><p>The replay opens at 00:50.1, with the Network tab and POST /orders selected.</p></div>
-<div class="wt-result" role="group" aria-label="Result of step 7">
+<div class="wt-result" role="group" aria-label="Result of step 8">
 <label><input type="radio" name="r-trace-page" value="pass"> Pass</label><label><input type="radio" name="r-trace-page" value="fail"> Fail</label><label><input type="radio" name="r-trace-page" value="blocked"> Blocked</label>
-<input type="text" class="filter" name="n-trace-page" placeholder="Note" aria-label="Note for step 7">
+<input type="text" class="filter" name="n-trace-page" placeholder="Note" aria-label="Note for step 8">
 </div>
 </article>
 <article class="wt-step" id="test-error-code" data-step="error-code">
-<h3><span class="id">8</span><span class="wt-title">See the error and its code</span></h3>
+<h3><span class="id">9</span><span class="wt-title">See the error and its code</span></h3>
 <h4>Do this</h4>
 <ol><li>Click the &quot;Errors 1&quot; tab.</li><li>Click the text &quot;CardError: Your card was declined.&quot;.</li><li>Make sure that the element <code>[data-test-code]</code> shows.</li></ol>
 <h4>You see</h4>
 <div class="wt-expected"><p>The Errors tab shows the stack with the source maps of release 1.2, and lines 85 to 89 of app/checkout/checkout.ts, with line 88 marked.</p></div>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 8: See the error and its code larger"><picture><img src="shots/08-error-code.png" alt="Screenshot of step 8: See the error and its code" loading="lazy"></picture></button></figure>
-<div class="wt-result" role="group" aria-label="Result of step 8">
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: See the error and its code larger"><picture><img src="shots/09-error-code.png" alt="Screenshot of step 9: See the error and its code" loading="lazy"></picture></button></figure>
+<div class="wt-result" role="group" aria-label="Result of step 9">
 <label><input type="radio" name="r-error-code" value="pass"> Pass</label><label><input type="radio" name="r-error-code" value="fail"> Fail</label><label><input type="radio" name="r-error-code" value="blocked"> Blocked</label>
-<input type="text" class="filter" name="n-error-code" placeholder="Note" aria-label="Note for step 8">
+<input type="text" class="filter" name="n-error-code" placeholder="Note" aria-label="Note for step 9">
 </div>
 </article>
 <article class="wt-step" id="test-copy-link" data-step="copy-link">
-<h3><span class="id">9</span><span class="wt-title">Copy a link at this time</span></h3>
+<h3><span class="id">10</span><span class="wt-title">Copy a link at this time</span></h3>
 <h4>Do this</h4>
 <p>No action. Look at the page.</p>
 <h4>You see</h4>
 <div class="wt-expected"><p>The button says &quot;Copy link at 00:56&quot;.</p></div>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: Copy a link at this time larger"><picture><img src="shots/09-copy-link.png" alt="Screenshot of step 9: Copy a link at this time" loading="lazy"></picture></button></figure>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 10: Copy a link at this time larger"><picture><img src="shots/10-copy-link.png" alt="Screenshot of step 10: Copy a link at this time" loading="lazy"></picture></button></figure>
 <h4>Then</h4>
 <ol><li>Click the element <code>[data-test-copy-link]</code>.</li></ol>
 <div class="wt-expected-after"><p>The page copies a link to the replay at this time, with the open tab.</p></div>
-<div class="wt-result" role="group" aria-label="Result of step 9">
+<div class="wt-result" role="group" aria-label="Result of step 10">
 <label><input type="radio" name="r-copy-link" value="pass"> Pass</label><label><input type="radio" name="r-copy-link" value="fail"> Fail</label><label><input type="radio" name="r-copy-link" value="blocked"> Blocked</label>
-<input type="text" class="filter" name="n-copy-link" placeholder="Note" aria-label="Note for step 9">
+<input type="text" class="filter" name="n-copy-link" placeholder="Note" aria-label="Note for step 10">
 </div>
 </article>
 </div>
@@ -421,25 +436,30 @@ img{max-width:100%;height:auto}
 <p>Select Trace. It shows what the backend did for this request: the spans, the logs and the flag checks.</p>
 <figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 5: Read the backend trace of the request larger"><picture><img src="shots/05-request-trace.png" alt="Screenshot of step 5: Read the backend trace of the request" loading="lazy"></picture></button></figure>
 </article>
+<article class="wt-step" id="help-trace-beside" data-step="trace-beside">
+<h3><span class="id">6</span><span class="wt-title">See the trace beside the replay</span></h3>
+<p>Select &quot;Open trace&quot; on a row. The trace opens beside the replay, so you can see the two together.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 6: See the trace beside the replay larger"><picture><img src="shots/06-trace-beside.png" alt="Screenshot of step 6: See the trace beside the replay" loading="lazy"></picture></button></figure>
+</article>
 <article class="wt-step" id="help-open-trace" data-step="open-trace">
-<h3><span class="id">6</span><span class="wt-title">Open the trace at the span</span></h3>
-<p>Select &quot;Open the trace&quot; to see the full trace in the trace viewer, at this request.</p>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 6: Open the trace at the span larger"><picture><img src="shots/06-open-trace.png" alt="Screenshot of step 6: Open the trace at the span" loading="lazy"></picture></button></figure>
+<h3><span class="id">7</span><span class="wt-title">Open the trace page at the span</span></h3>
+<p>Select &quot;Open full page&quot; to see the trace and its logs on the trace page, at this span.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 7: Open the trace page at the span larger"><picture><img src="shots/07-open-trace.png" alt="Screenshot of step 7: Open the trace page at the span" loading="lazy"></picture></button></figure>
 </article>
 <article class="wt-step" id="help-trace-page" data-step="trace-page">
-<h3><span class="id">7</span><span class="wt-title">Go back to the replay at the span</span></h3>
+<h3><span class="id">8</span><span class="wt-title">Go back to the replay at the span</span></h3>
 <p>On the trace page, select &quot;Watch the replay&quot;. The replay opens 5 seconds before the selected span.</p>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 7: Go back to the replay at the span larger"><picture><img src="shots/07-trace-page.png" alt="Screenshot of step 7: Go back to the replay at the span" loading="lazy"></picture></button></figure>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 8: Go back to the replay at the span larger"><picture><img src="shots/08-trace-page.png" alt="Screenshot of step 8: Go back to the replay at the span" loading="lazy"></picture></button></figure>
 </article>
 <article class="wt-step" id="help-error-code" data-step="error-code">
-<h3><span class="id">8</span><span class="wt-title">See the error and its code</span></h3>
+<h3><span class="id">9</span><span class="wt-title">See the error and its code</span></h3>
 <p>Open the Errors tab and select the error. It shows the stack and the line of code that threw.</p>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 8: See the error and its code larger"><picture><img src="shots/08-error-code.png" alt="Screenshot of step 8: See the error and its code" loading="lazy"></picture></button></figure>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: See the error and its code larger"><picture><img src="shots/09-error-code.png" alt="Screenshot of step 9: See the error and its code" loading="lazy"></picture></button></figure>
 </article>
 <article class="wt-step" id="help-copy-link" data-step="copy-link">
-<h3><span class="id">9</span><span class="wt-title">Copy a link at this time</span></h3>
+<h3><span class="id">10</span><span class="wt-title">Copy a link at this time</span></h3>
 <p>Select &quot;Copy link at&quot; to share the replay at this time with your team. The link opens the same tab.</p>
-<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: Copy a link at this time larger"><picture><img src="shots/09-copy-link.png" alt="Screenshot of step 9: Copy a link at this time" loading="lazy"></picture></button></figure>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 10: Copy a link at this time larger"><picture><img src="shots/10-copy-link.png" alt="Screenshot of step 10: Copy a link at this time" loading="lazy"></picture></button></figure>
 </article>
 </div>
 </div>
@@ -464,6 +484,7 @@ img{max-width:100%;height:auto}
 <div class="table-wrap"><table>
 <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
 <tbody>
+<tr><td>2026-12-04</td><td>Joe Gaudet (agent)</td><td>Captured the screenshots again with the new layout: the Joinery shell, the split view and the mouse. Added the step "See the trace beside the replay". "Open the trace page at the span" uses "Open full page" in the trace panel.</td></tr>
 <tr><td>2026-12-04</td><td>Joe Gaudet</td><td>Made the first draft.</td></tr>
 </tbody>
 </table></div>

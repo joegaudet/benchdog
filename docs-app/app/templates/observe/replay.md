@@ -84,7 +84,9 @@ The player shows the page at the aspect of the recorded viewport, with the URL a
 The timeline marks the navigations, the clicks, the failed requests, the errors and the rage and
 dead clicks, and shades the time with no activity. Use the controls or the keys (with the focus
 in the player): Space or K to play or pause, Left and Right for 5 s, J and L for 10 s, N for the
-next signal, and ? for the list. Skip inactivity is on by default.
+next signal, and ? for the list. Skip inactivity is on by default. The stage shows the mouse of
+the user, with a ripple at each click. "Mouse trail" draws the path of the mouse. It is off at
+first, and the browser keeps your choice.
 
 The player and the inspector are one split view, with the same height. To change their sizes,
 drag the handle between them, or focus it and use the arrow keys. The browser keeps the sizes. On
