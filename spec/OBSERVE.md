@@ -1,6 +1,6 @@
 # Benchdog Observe specification
 
-Version 0.4. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
+Version 0.5. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
 constant, and a test checks it against that file.
 
 This file is the source of truth for the rules of Benchdog Observe that more than one language
@@ -415,6 +415,81 @@ masked. `path` is the list of elements from the root to the element. Each elemen
 Thus the nearest marked element wins, and `data-benchdog-mask` masks a part of an unmasked
 element again.
 
+### 5.3 Capture rules
+
+A replay can also record the console, the network requests and the frustration signals of the
+page (section 8.2). The Observe rules object has a `capture` part that limits this capture.
+Only the browser SDK captures, so only the TypeScript core runs the vectors of this section.
+
+```json
+{
+  "capture": {
+    "console": ["log", "info", "warn", "error"],
+    "networkAllow": ["https://shop.example/orders", "https://api.example/v1/*/items"],
+    "headers": ["content-type", "x-request-id"],
+    "bodies": true
+  }
+}
+```
+
+- `console` is the list of console levels to record: `debug`, `log`, `info`, `warn` and
+  `error`. Default: `log`, `info`, `warn` and `error`. An empty list records no console.
+- `networkAllow` is the network allow list: URL patterns. Default: empty.
+- `headers` is the list of header names to record for a URL on the allow list. Default: empty.
+- `bodies` is `true` to record the request and response bodies of a URL on the allow list.
+  Default: `false`.
+
+The SDK records a summary of each request (the method, the URL, the status, the times, the
+sizes and the trace ids) for all URLs. It records headers and bodies only for a URL on the
+allow list. All capture runs only with replay consent and a sample hit.
+
+`captureRules(capture)` gives the rules with each default filled in. It puts the levels in the
+order of the list above. It makes each header name ASCII lowercase, keeps each name one time,
+and removes each denied header.
+
+**Denied headers.** The SDK never records these headers, even when a payload of an old server
+lists them: `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`,
+`x-csrf-token`, `x-xsrf-token`, `forwarded`, `x-forwarded-for` and `x-real-ip`. The server
+refuses rules that list one of them. `captureHeaders(capture, headers)` gives the headers to
+record: the names in the list, in ASCII lowercase, sorted in UTF-16 code unit order.
+
+**URL patterns.** A pattern is an absolute URL with the scheme `http` or `https`, a host of
+`[A-Za-z0-9.-]+` with an optional `:port`, and an optional path. It has no query, no fragment
+and no white space. A path segment is a `*`, or a non-empty text with no `*`. The server and
+the dashboard form refuse another pattern (`urlPatternValid`).
+
+`networkAllowed(patterns, url)` is `true` when one valid pattern matches the URL:
+
+1. Remove the query and the fragment of the URL.
+2. The scheme and the host (with the port) compare in ASCII lowercase, and must be equal.
+3. Split each path on `/`, and remove the empty segment after a final `/`. The pattern
+   segments must match the first segments of the URL. A `*` matches one segment. Another
+   segment must be equal, with case.
+
+Thus `https://shop.example/orders` allows `/orders` and `/orders/42`, but not `/orders-old`.
+A pattern with no path allows each path of its origin.
+
+**Limits.** The SDK applies these limits before the chunk leaves the page:
+
+| Limit                                 | Value   |
+| ------------------------------------- | ------- |
+| Code points of one console argument   | 5,000   |
+| Depth of an object in a console value | 4       |
+| Keys of one object in a console value | 50      |
+| Console records of one page load      | 1,000   |
+| Code points of one body               | 150,000 |
+
+`cutText(text, max)` keeps a text of `max` code points or fewer. It cuts a longer text after
+`max` code points, and adds `… (cut)`. After 1,000 console records, the SDK sends no more
+console records, and sends one `console-dropped` event with the count at the end.
+
+The SDK redacts each console argument, each URL query, each header value and each body with
+the redaction rules (section 4) before the chunk leaves the page. The Collector redacts again.
+
+**Sample.** `replaySampled(sessionId, rate)` is `true` when `bucket(sessionId)` (SPEC section
+7.1) is less than `round(rate × 100000)`. Thus each page load and each tab of one session gets
+the same decision, with no storage.
+
 ## 6. Issue fingerprints
 
 The server groups error events into issues (Phase 27). Two events with the same fingerprint are
@@ -492,6 +567,7 @@ The client payload (SPEC section 9) has an optional field `rules`, the Observe r
 - `salt` and `redact` are the redaction rules (section 4).
 - `unmask` is the replay unmask list (section 5).
 - `consent` is the consent mode and version (section 3.3).
+- `capture` is what a session replay records besides the DOM (section 5.3).
 
 A host gives the rules to the payload function as an option. When it gives none, the payload has
 no `rules` field, so an older client sees no change. The rules are the same for all actors.
@@ -560,6 +636,92 @@ shortcut: the Collector checks only the top level: the event name, and `required
 because OTTL cannot walk a map. A `null` value passes the `type` check. The SDKs check all of
 section 1. Upgrade when OTTL can walk a map.
 
+### 8.2 Benchdog replay events
+
+A replay chunk is a log record with the event name `benchdog.replay`. Its body is a JSON array
+of rrweb events. The SDK writes its own events into that stream as rrweb custom events (type
+`5`) with the tag `benchdog`:
+
+```json
+{
+  "type": 5,
+  "timestamp": 1764861627400,
+  "data": {
+    "tag": "benchdog",
+    "payload": { "kind": "error", "type": "CardError", "message": "Your card was declined." }
+  }
+}
+```
+
+`timestamp` is in ms since the Unix epoch, from the clock of the page. The `kind` of the
+payload gives its other fields:
+
+| `kind`            | Fields                                                                                                                                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `meta`            | `sessionId`, `pageLoad` (1 for the first page load of the session), `userAgent`, and optionally `release` and `viewport` (`width`, `height`)                                                                                                              |
+| `request`         | `method`, `url`, `status` (0 with no answer), `start` (ms since the epoch), `duration` (ms), `requestSize`, `responseSize`, `initiator`, `detail`, and optionally `traceId`, `spanId`, `requestHeaders`, `responseHeaders`, `requestBody`, `responseBody` |
+| `navigation`      | `url`, and optionally `route` (the name of an Ember route)                                                                                                                                                                                                |
+| `interaction`     | `action` (`click` or `submit`), `selector`, `traceId`, `spanId`: the root span of the trace that the action started                                                                                                                                       |
+| `state`           | `machine`, `from`, `to`, and optionally `event`: a Switchyard state change                                                                                                                                                                                |
+| `flag`            | `key`, `value`, and optionally `variation` and `experiment`                                                                                                                                                                                               |
+| `error`           | `type`, `message`, and optionally `traceId` and `spanId`                                                                                                                                                                                                  |
+| `signal`          | `signal` (`rage`, `dead` or `error`), `selector`, `count` (section 8.3)                                                                                                                                                                                   |
+| `visibility`      | `hidden`: `true` when the tab goes hidden, `false` when it shows again                                                                                                                                                                                    |
+| `console-dropped` | `count`: the console records that the limit of section 5.3 stopped                                                                                                                                                                                        |
+| `stop`            | `reason`: `consent` when the user took back replay consent, else `stop`                                                                                                                                                                                   |
+
+- The `initiator` of a request is `fetch`, `xhr`, `document`, `script`, `css`, `img` or
+  `other`. Only `fetch` and `xhr` requests have `traceId` and `spanId`. The others come from
+  Resource Timing.
+- `detail` is `recorded` when the URL is on the network allow list (section 5.3), else
+  `not-allowed`. Only a `recorded` request can have headers and bodies. A body that is a
+  stream, a `Blob` or `FormData` is the text `[<type> <size> bytes]`.
+- The SDK does not record its own requests to the Collector.
+- A failed request has the status `0`, or `400` or more.
+- The rrweb console plugin writes the console records as rrweb plugin events (type `6`) with
+  the plugin name `rrweb/console@1`.
+
+**Chunk summary.** `replayChunkSummary(events)` counts the events of one chunk:
+
+- `errors`: the `error` events.
+- `failedRequests`: the `request` events of a failed request.
+- `rageClicks` and `deadClicks`: the `signal` events with `rage` and `dead`.
+- `consoleErrors`: the console records with the level `error`.
+- `activeMs`: the sum of the gaps between user input events (rrweb type `3` with the source
+  `1`, `2`, `3`, `5`, `6` or `12`) in time order, where a gap is 10,000 ms or less.
+
+The SDK puts the counts on the chunk record as the attributes `benchdog.replay.errors`,
+`benchdog.replay.failed_requests`, `benchdog.replay.rage_clicks`,
+`benchdog.replay.dead_clicks`, `benchdog.replay.console_errors` and
+`benchdog.replay.active_ms`. Each chunk also has `session.id`, `benchdog.replay.page` (the page
+load number), `benchdog.replay.bytes` (the UTF-8 bytes of the body) and
+`benchdog.replay.console_dropped`. The first chunk has `benchdog.replay.url` (the URL of the
+page) and `user_agent.original`. The store adds the counts of the chunks of a replay, so the
+replay list filters with no read of the chunk bodies.
+
+### 8.3 Frustration signals
+
+The SDK detects three signals while it records. The input of
+`frustrationSignals(inputs, end)` is a list in time order of clicks (`time`, `selector`,
+`control`, `ignored`), changes (a DOM mutation, a scroll or a navigation) and errors. `end` is
+the time of the end of the record. All times are in ms.
+
+- `control` is `true` for `a`, `button`, `input[type=submit]`, `input[type=button]` and
+  `[role=button]`.
+- `ignored` is `true` when the element or a parent has `data-benchdog-ignore-clicks`. An
+  ignored click gives no signal and does not break a run.
+
+1. **Rage click.** Take the clicks in order. A run starts at a click, and has each next click
+   on the same selector with a time of 2,000 ms or less after the first click of the run. A run
+   of 5 clicks or more is one rage click with `count` of the run and the time of its first
+   click. The next run starts after it. A run of fewer clicks moves the start one click on.
+2. **Dead click.** A click on a control that is not in a rage click, with `end` 7,000 ms or
+   more after it, and no change from its time to 7,000 ms after it.
+3. **Error click.** A click with an error from its time to 1,000 ms after it.
+
+The result is sorted by time, then by signal name in UTF-16 code unit order. A dead click and
+an error click have the `count` 1.
+
 ## 9. Vectors
 
 Each core MUST pass every file in `vectors/observe/`:
@@ -575,6 +737,9 @@ Each core MUST pass every file in `vectors/observe/`:
 - `track.json`: events and the expected event records (section 8).
 - `consent-mode.json`: `initial` has modes, GPC and the result of `initialConsent`; `cases` has
   states and the result of `consentMode` (sections 3.3 and 3.4).
+- `capture.json`: calls of the capture functions of sections 5.3, 8.2 and 8.3. Each case gives
+  the function name `fn`, the arguments `args` (a JSON `null` is no value) and `expect`. Only
+  the TypeScript core runs this file, because only the browser SDK captures.
 
 The files in `vectors/stats/` are for section 10. Only the TypeScript server runs them.
 

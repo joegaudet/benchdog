@@ -1224,6 +1224,52 @@ export function observeApiContract(
     )
 
     it(
+      'stores capture rules with an audit entry, and serves them in the client payload',
+      withHost(true, async host => {
+        const rules = {
+          unmask: ['[data-test-place-order]'],
+          capture: {
+            console: ['log', 'info', 'warn', 'error'],
+            networkAllow: ['https://shop.example/orders'],
+            headers: ['content-type', 'x-request-id'],
+            bodies: true,
+          },
+        }
+        await as(host, 'alice')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules,
+            reason: 'Debug checkout payments',
+          })
+          .should.equal('200')
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql(['1 observe.rules alice Debug checkout payments'])
+        await as(host, 'val').clientRules('production').should.eql(rules)
+      }),
+    )
+
+    it(
+      'refuses a denied header, a URL pattern outside the subset and an unknown console level',
+      withHost(true, async host => {
+        const put = (capture: unknown) =>
+          as(host, 'alice').put('/observe/rules', {
+            environment: 'production',
+            rules: { capture },
+            reason: 'x',
+          })
+        await put({ headers: ['content-type', 'Authorization'] }).should.equal(
+          '422 INVALID: Authorization is never recorded',
+        )
+        await put({ networkAllow: ['https://*.shop.example/orders'] }).should.equal(
+          '422 INVALID: https://*.shop.example/orders is not a URL pattern. Use an http or https URL with no query, and * only as a whole path segment.',
+        )
+        await put({ console: ['trace'] }).should.match(/^422 INVALID: The rules are not valid/)
+        await as(host, 'val').configAudit('production').should.eql([])
+      }),
+    )
+
+    it(
       'stores the events file, and refuses one that is not valid',
       withHost(true, async host => {
         const events = { events: { 'page.opened': { properties: { path: { type: 'string' } } } } }

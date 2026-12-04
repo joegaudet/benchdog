@@ -21,7 +21,7 @@ import type {
   ObserveRules,
   ReplayElement,
 } from '../src/index.js'
-import { ObserveCoreHarness } from './observe.harness.js'
+import { CaptureCoreHarness, ObserveCoreHarness } from './observe.harness.js'
 
 const spec = new URL('../../../spec/', import.meta.url)
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, spec), 'utf8')) as T
@@ -161,6 +161,24 @@ describe('spec/schema and the observe vectors', () => {
     await core.schemaErrors('observe-rules', rules).should.not.equal('')
   })
 
+  it('the rules schema takes capture rules', async () => {
+    const rules = {
+      capture: {
+        console: ['log', 'error'],
+        networkAllow: ['https://shop.example/orders'],
+        headers: ['content-type'],
+        bodies: true,
+      },
+    }
+    await core.schemaErrors('observe-rules', rules).should.equal('')
+  })
+
+  it('the rules schema refuses an unknown console level', async () => {
+    await core
+      .schemaErrors('observe-rules', { capture: { console: ['trace'] } })
+      .should.not.equal('')
+  })
+
   it('each vector file has unique case names', async () => {
     await core.duplicateCaseNames().should.eql([])
   })
@@ -190,6 +208,18 @@ describe('spec/vectors/observe/consent-mode.json', () => {
   for (const c of doc.cases) {
     it(`consentMode: ${c.name}`, async () => {
       await core.consentMode(c.state).should.eql(c.expect)
+    })
+  }
+})
+
+describe('spec/vectors/observe/capture.json', () => {
+  const capture = CaptureCoreHarness.create()
+  const doc = vectors<{ cases: { name: string; fn: string; args: unknown[]; expect: unknown }[] }>(
+    'capture.json',
+  )
+  for (const c of doc.cases) {
+    it(c.name, async () => {
+      await capture.call(c.fn, c.args).should.eql(c.expect)
     })
   }
 })

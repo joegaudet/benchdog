@@ -713,6 +713,17 @@ its acceptance criteria (the first tests), its decisions (DEC-1 to DEC-8) and it
   its link in `a.walkthrough`.
 - Each PR passes the full gate of CONTRIBUTING.md and gives the pass and fail counts.
 
+Done in `feature/joe/observe-31c-wi1-capture-spec` (WI-1, 2026-12-04):
+
+- `spec/OBSERVE.md` 0.5 has section 5.3 (capture rules, URL patterns, denied headers, limits
+  and the session sample), section 8.2 (the Benchdog replay events and the chunk summary) and
+  section 8.3 (the frustration signals). `spec/vectors/observe/capture.json` has 70 cases.
+- `@benchdog-ts/core` has `capture.ts`, and `ObserveRules.capture`. Only the TS core runs
+  `capture.json`. The Ruby and Python cores change only `OBSERVE_VERSION`, and pass the new
+  payload vector with capture rules.
+- `PUT /observe/rules` refuses a denied header, a URL pattern outside the subset and an unknown
+  console level, with a 422 as for the other rule errors (the PRD said 400).
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
