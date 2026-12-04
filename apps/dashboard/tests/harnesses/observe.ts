@@ -751,9 +751,20 @@ export class ReplayInspectorHarness extends GridHostHarness {
   }
 
   /** Scrolls a grid to its last row, as a user does. */
+  /**
+   * Scrolls the rows of a grid as a user does: a wheel in the grid, then a scroll to its end, or
+   * to its start when it is at its end already.
+   */
   async scrollGrid(grid: string): Promise<void> {
-    const g = this.grid(grid)
-    await g.scrollToRow((await g.rowCount()) - 1)
+    const scroller = document.querySelector<HTMLElement>(
+      `[role=grid][aria-label="${grid}"] .lt-scroller`,
+    )
+    if (!scroller) throw new Error(`No grid ${grid}`)
+    const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
+    scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: atEnd ? -400 : 400, bubbles: true }))
+    scroller.scrollTop = atEnd ? 0 : scroller.scrollHeight
+    // The scroll event comes on the next frame.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     await settled()
   }
 
@@ -893,6 +904,44 @@ export class ReplayInspectorHarness extends GridHostHarness {
     if (!target) throw new Error(`No "Open trace" link in the row "${value}" of ${grid}`)
     target.click()
     await settled()
+  }
+
+  /**
+   * How "Open trace" of a row looks (FR-16): its color (`accent` for the token `--bd-link`, `muted`
+   * for `--muted-foreground`, else the color), whether it has an underline and an icon, and its
+   * tooltip.
+   */
+  async traceLinkLook(
+    grid: string,
+    column: string,
+    value: string,
+  ): Promise<{ color: string; underline: boolean; icon: boolean; tooltip: string }> {
+    const row = await this.rowWith(grid, column, value)
+    const link = row?.querySelector<HTMLElement>(
+      '[data-test-open-trace], [data-test-open-trace-off]',
+    )
+    if (!link) throw new Error(`No "Open trace" in the row "${value}" of ${grid}`)
+    const resolve = (token: string) => {
+      const probe = document.createElement('span')
+      probe.style.color = `var(${token})`
+      link.parentElement!.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }
+    const style = getComputedStyle(link)
+    const color =
+      style.color === resolve('--bd-link')
+        ? 'accent'
+        : style.color === resolve('--muted-foreground')
+          ? 'muted'
+          : style.color
+    return {
+      color,
+      underline: style.textDecorationLine.includes('underline'),
+      icon: link.querySelector('svg') !== null,
+      tooltip: link.getAttribute('title') ?? '',
+    }
   }
 
   /** "Open trace" of a row: `link`, `off: <tooltip>`, or `none` for a row with no trace. */

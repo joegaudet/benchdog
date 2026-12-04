@@ -6,7 +6,15 @@ import type { AuditInput, EventsFile, Experiment, ObserveConfigChange } from '@b
 import { MemoryObserveStore } from '@benchdog-ts/observe'
 import type { OtlpLogRecord, OtlpSpan } from '@benchdog-ts/observe'
 
-import { HERO_SESSION, heroReplayEvents, pageLoadEvents, replayRecords } from './demo-replay.ts'
+import {
+  HERO_SESSION,
+  HERO_SIDE_TRACES,
+  RAGE_CLICKS,
+  heroReplayEvents,
+  pageLoadEvents,
+  rageClickTrace,
+  replayRecords,
+} from './demo-replay.ts'
 
 /** The trace id of the checkout story. */
 export const HERO_TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -743,9 +751,9 @@ export async function seedObserve(now = Date.now()) {
   const at = (seconds: number) => replayStart + Math.round(seconds * 1000)
   const failed = FAILED_TRACE_ID
   const replay = { 'benchdog.replay': true, 'benchdog.replay.id': HERO_REPLAY }
-  const fixedSpan = (spanId: string, s: SpanInput) => {
+  const fixedSpan = (spanId: string, s: SpanInput, traceId: string = failed) => {
     out.span(s.service, {
-      traceId: failed,
+      traceId,
       spanId,
       ...(s.parent ? { parentSpanId: s.parent } : {}),
       name: s.name,
@@ -805,6 +813,86 @@ export async function seedObserve(now = Date.now()) {
     error: 'card_declined',
     attributes: { 'server.address': 'api.stripe.com', 'http.response.status_code': 402 },
   })
+  // The Stripe token request of the order trace, and the other traces of the hero replay that
+  // the sampler kept: each "Open trace" of the replay is on, but "Edit card" (FR-16).
+  fixedSpan(HERO_SIDE_TRACES.stripeSpan, {
+    service: 'shop-web',
+    name: 'POST api.stripe.com/v1/tokens',
+    kind: 'client',
+    start: at(55.0),
+    ms: 320,
+    parent: failedClick,
+    attributes: { 'http.request.method': 'POST', 'http.response.status_code': 200, ...replay },
+  })
+  const sideRequest = (
+    trace: { traceId: string; spanId: string },
+    name: string,
+    route: string,
+    start: number,
+    ms: number,
+  ) => {
+    fixedSpan(
+      trace.spanId,
+      {
+        service: 'shop-web',
+        name,
+        kind: 'client',
+        start,
+        ms,
+        attributes: { 'http.response.status_code': 200, ...replay },
+      },
+      trace.traceId,
+    )
+    fixedSpan(
+      `${trace.spanId.slice(0, 15)}2`,
+      {
+        service: 'shop-api',
+        name: route,
+        kind: 'server',
+        start: start + 6,
+        ms: ms - 12,
+        parent: trace.spanId,
+        attributes: { 'http.response.status_code': 200 },
+      },
+      trace.traceId,
+    )
+  }
+  sideRequest(HERO_SIDE_TRACES.cart, 'GET /cart', 'CartsController#show', at(0.4), 88)
+  sideRequest(
+    HERO_SIDE_TRACES.quote,
+    'POST /checkout/quote',
+    'QuotesController#create',
+    at(21.2),
+    143,
+  )
+  fixedSpan(
+    HERO_SIDE_TRACES.address.spanId,
+    {
+      service: 'shop-web',
+      name: 'click [data-test-address]',
+      kind: 'internal',
+      start: at(9.1),
+      ms: 120,
+      attributes: replay,
+    },
+    HERO_SIDE_TRACES.address.traceId,
+  )
+  for (const t of RAGE_CLICKS) {
+    const trace = rageClickTrace(t)
+    fixedSpan(
+      trace.spanId,
+      {
+        service: 'shop-web',
+        name: 'click [data-test-place-order]',
+        kind: 'internal',
+        start: at(t),
+        ms: 30,
+        attributes: replay,
+      },
+      trace.traceId,
+    )
+  }
+
   addLog(
     'shop-api',
     at(56.31),
@@ -839,6 +927,55 @@ export async function seedObserve(now = Date.now()) {
 
   // ---- The session replays: the 3 page loads of session s-81c2 ----
   const session = { session: HERO_SESSION, user: 'user:1042', anonymousId: 'anon-7f3a' }
+  // Page loads 1 and 3 each ask the API once, and the sampler kept those traces (FR-16).
+  const pageApi = (replayId: string, start: number, url: string, route: string, n: number) => {
+    const api = {
+      url,
+      traceId: `${n}af7651916cd43dd8448eb211c80319d`,
+      spanId: `${n}000000000000001`,
+    }
+    const onReplay = { 'benchdog.replay': true, 'benchdog.replay.id': replayId }
+    fixedSpan(
+      api.spanId,
+      {
+        service: 'shop-web',
+        name: `GET ${new URL(url).pathname}`,
+        kind: 'client',
+        start,
+        ms: 120,
+        attributes: { 'http.response.status_code': 200, ...onReplay },
+      },
+      api.traceId,
+    )
+    fixedSpan(
+      `${n}000000000000002`,
+      {
+        service: 'shop-api',
+        name: route,
+        kind: 'server',
+        start: start + 8,
+        ms: 100,
+        parent: api.spanId,
+        attributes: { 'http.response.status_code': 200 },
+      },
+      api.traceId,
+    )
+    return api
+  }
+  const productApi = pageApi(
+    'replay-product',
+    replayStart - 120_000 + 400,
+    'https://shop.example/api/products/oak-desk',
+    'ProductsController#show',
+    1,
+  )
+  const ordersApi = pageApi(
+    'replay-orders',
+    replayStart + 103_000 + 400,
+    'https://shop.example/api/orders',
+    'OrdersController#index',
+    2,
+  )
   const loads: [string, unknown[], number][] = [
     [
       'replay-product',
@@ -847,6 +984,7 @@ export async function seedObserve(now = Date.now()) {
         'https://shop.example/products/oak-desk',
         1,
         'Oak desk',
+        productApi,
       ),
       1,
     ],
@@ -867,6 +1005,7 @@ export async function seedObserve(now = Date.now()) {
         'https://shop.example/account/orders',
         3,
         'Your orders',
+        ordersApi,
       ),
       3,
     ],

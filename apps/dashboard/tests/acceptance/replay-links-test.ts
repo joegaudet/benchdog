@@ -4,7 +4,7 @@ import { visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 
 import { HERO_CLICK_SPAN, HERO_ORDER_SPAN, HERO_TRACE } from 'benchdog-dashboard/demo-replay'
-import { auditA11y, setupBackend } from '../helpers.ts'
+import { auditA11y, setColorScheme, setupBackend } from '../helpers.ts'
 import { DashboardPageHarness, TracePanelHarness } from '../harnesses/observe.ts'
 import { ingestHeroSession, ingestOrderTrace } from '../replay-fixture.ts'
 
@@ -66,6 +66,29 @@ module('Acceptance | replay and trace links', function (hooks) {
       .should.equal('off: The trace is not kept (sampling or retention)')
     await inspector().traceAction('Network', 'name', '/checkout').should.equal('none')
   })
+
+  // WI-15: an "Open trace" that is on and one that is off look different in both themes.
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`in the ${scheme} theme, an on link has the accent and an underline; an off link has the muted color, an icon and a tooltip`, async function () {
+      const start = ingestHeroSession(backend().observe)
+      ingestOrderTrace(backend().observe, start)
+      setColorScheme(scheme)
+      try {
+        await visit('/replays/replay-checkout?tab=network')
+        await inspector()
+          .traceLinkLook('Network', 'name', '/orders')
+          .should.eql({ color: 'accent', underline: true, icon: false, tooltip: '' })
+        await inspector().traceLinkLook('Network', 'name', '/cart').should.eql({
+          color: 'muted',
+          underline: false,
+          icon: true,
+          tooltip: 'The trace is not kept (sampling or retention)',
+        })
+      } finally {
+        setColorScheme('light')
+      }
+    })
+  }
 
   test('a span that is not in the trace selects nothing, with no error', async function () {
     const start = ingestHeroSession(backend().observe)
