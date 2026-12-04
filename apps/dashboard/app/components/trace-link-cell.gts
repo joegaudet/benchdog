@@ -33,7 +33,7 @@ export default class TraceLinkCell extends Component<LatticeCellSignature> {
   <template>
     {{#if this.row.traceId}}
       {{#if this.kept}}
-        <LinkTo @route="trace" @model={{this.row.traceId}} @query={{hash span=this.row.spanId}} class="bd-trace-link" aria-label="Open the trace of {{this.row.text}}" data-test-open-trace>Open trace</LinkTo>
+        <LinkTo @route="trace" @model={{this.row.traceId}} @query={{hash span=this.row.spanId}} class="bd-trace-link" aria-label="Open trace: {{this.row.text}}" data-test-open-trace>Open trace</LinkTo>
       {{else}}
         <button type="button" class="bd-trace-link" aria-disabled="true" title={{NOT_KEPT}} aria-label="Open trace: {{NOT_KEPT}}" data-test-open-trace-off>Open trace</button>
       {{/if}}
