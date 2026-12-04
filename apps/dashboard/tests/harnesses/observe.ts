@@ -737,10 +737,20 @@ export class ReplayInspectorHarness extends GridHostHarness {
     await g.cell(at, column).press(key)
   }
 
-  /** Scrolls a grid to its last row, as a user does. */
+  /**
+   * Scrolls the rows of a grid as a user does: a wheel in the grid, then a scroll to its end, or
+   * to its start when it is at its end already.
+   */
   async scrollGrid(grid: string): Promise<void> {
-    const g = this.grid(grid)
-    await g.scrollToRow((await g.rowCount()) - 1)
+    const scroller = document.querySelector<HTMLElement>(
+      `[role=grid][aria-label="${grid}"] .lt-scroller`,
+    )
+    if (!scroller) throw new Error(`No grid ${grid}`)
+    const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
+    scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: atEnd ? -400 : 400, bubbles: true }))
+    scroller.scrollTop = atEnd ? 0 : scroller.scrollHeight
+    // The scroll event comes on the next frame.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     await settled()
   }
 
@@ -850,6 +860,8 @@ export class ReplayInspectorHarness extends GridHostHarness {
       `[role=grid][aria-label="${grid}"] .lt-scroller`,
     )
     if (scroller) scroller.scrollLeft = scroller.scrollWidth
+    // Lattice renders the columns in view on the next frame.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     await settled()
     return [
       ...document.querySelectorAll<HTMLElement>(
