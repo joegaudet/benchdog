@@ -7,6 +7,10 @@ The plan and each design decision are in [BENCHDOG_PLAN.md](BENCHDOG_PLAN.md). E
 PR, with TDD. Do not reopen a decision that the plan records without a question to Joe. If a
 prototype shows that a decision is wrong, say so, and record the change in the plan.
 
+Host-app RBAC, ABAC and user management (Authz) have their own plan in
+[AUTHZ_PLAN.md](AUTHZ_PLAN.md). A remote Claude Code session builds its phases. The rules for that
+session are in its "Remote execution" section.
+
 `spec/SPEC.md` is the source of truth for evaluation. The TypeScript, Ruby and Python cores must
 pass the same vectors in `spec/vectors/`. A change to the spec needs a change to the vectors and
 to each core in the same PR.

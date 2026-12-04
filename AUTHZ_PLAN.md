@@ -1,0 +1,392 @@
+# Benchdog Authz: plan
+
+Benchdog Authz gives RBAC, ABAC and user management to the **host application**. "Host
+application" is the app that uses Benchdog (an Express, Rails, Django or Next.js app, an Ember
+front end, and others). Authz answers "can this user do this action on this resource" for the
+resources of the host app, for example an invoice or a project.
+
+Benchdog Authz does not make its own login, its own tokens or its own policy engine. Identity
+comes from the auth library that the host already uses (Auth0, OIDC, Clerk, WorkOS, Supabase,
+Firebase). Decisions come from an existing policy engine (Casbin, Cerbos, OPA, OpenFGA). Benchdog
+gives one contract, adapters for each target, a grant store, the dashboard, the audit log and the
+conformance vectors.
+
+- Repo: `joegaudet/benchdog`, in the same monorepo as the flags. Authz packages are siblings of
+  the flag packages. They are not flags (decision 6).
+- Base plan: [BENCHDOG_PLAN.md](BENCHDOG_PLAN.md). The baselines, repo template, release tools and
+  site rules in that plan apply here too.
+- Execution: a remote Claude Code session (cloud) builds the phases. See "Remote execution".
+
+## Decisions (from the 20-question intake, 2026-12-03)
+
+The first four questions assumed that the users were the Benchdog dashboard operators. Joe then
+said: "RBAC and ABAC for hosted application not for bench dog, it should have adapters for all of
+the target applications." The answers below are in that frame.
+
+**Scope and model**
+
+1. Users: the users of the host app. The flag-evaluation actor model does not change.
+2. Source of truth for users: the identity provider (IdP) or the host app. Benchdog keeps no
+   user table. It keeps only grants, keyed by the subject id.
+3. Roles: named permissions (`invoice.read`, `invoice.approve`), and roles that are sets of
+   permissions. The host declares built-in roles in code. Admins can add custom roles.
+4. ABAC attributes: resource tags and owner team, environment properties, user claims (IdP
+   groups, org, department, MFA level from `acr`/`amr`), and context and time (change windows,
+   freeze periods, IP range).
+
+**Targets and engines**
+
+5. Adapters for all targets in the first release line:
+   - TS servers: Express, Fastify, Hono, NestJS, Next.js, Remix.
+   - Rails and Django (then FastAPI and Flask).
+   - Front ends: Ember, React, Vue, Svelte. They show or hide UI from decisions that the server
+     sends. They never enforce.
+   - Workers: Sidekiq, ActiveJob and Celery. The job carries the principal.
+6. Authz packages are siblings of the flag packages. They share the host adapters, the store
+   connections, the audit log and the dashboard. An authz decision is not a flag.
+7. Policy engines behind one engine port: Casbin, Cerbos, OPA (Rego) and OpenFGA (ReBAC). Casbin
+   is the default because it runs in process with no server.
+8. Identity providers: Auth0, generic OIDC (Okta, Entra ID, Keycloak, Google, Cognito), Clerk,
+   WorkOS, Supabase and Firebase.
+
+**Identity and grants**
+
+9. Each target uses the auth library that is native to its stack. Benchdog reads the signed-in
+   user and the claims. It does not do the login flow.
+   - Node: Auth.js, Passport, `express-openid-connect`, `@auth0/nextjs-auth0`, `@clerk/*`,
+     `@workos-inc/authkit-*`, or a bearer token checked with `jose`.
+   - Ruby: OmniAuth (`omniauth-auth0`, `omniauth_openid_connect`), Devise, Rodauth, or a bearer
+     token checked with the `jwt` gem.
+   - Python: `django-allauth`, `mozilla-django-oidc`, Authlib, or a bearer token checked with
+     PyJWT.
+10. Grants come from two sources, merged: IdP claims (Auth0 roles and `permissions`, Clerk and
+    WorkOS org roles, OIDC `groups`) through a claim mapper, and grants that the dashboard writes
+    to the Benchdog store.
+11. Grant scope: global, one tenant (Auth0 Organizations, Clerk and WorkOS orgs, or a host tenant
+    id), or one resource instance.
+12. User management, all in the first release line:
+    - Dashboard pages: users, their effective permissions, and grant or revoke of roles.
+    - Invite, block and delete through the IdP management APIs.
+    - SCIM and directory sync through the IdP or WorkOS Directory Sync. Benchdog does not run a
+      SCIM server.
+    - Embeddable components (Ember and React) that a host puts in its own admin area: a member
+      list and a role picker.
+
+**Policies, data and audit**
+
+13. Permissions and base policies are in code, in the host repo. Role definitions and grants can
+    also change in the dashboard, with the existing approvals and audit log.
+14. "List only what I can see": each ORM adapter turns a query plan into a filter. The engines
+    make the plan by partial evaluation (Cerbos `PlanResources`, OPA partial evaluation, OpenFGA
+    `ListObjects`, Casbin filtered policy).
+15. Dogfood: the Benchdog dashboard and admin API use Authz for their own checks. The current
+    `roleFor` hook stays as a shim, so current hosts do not break.
+16. Audit: policy, role and grant changes go to the hash-chained audit log. Denials are recorded
+    (sampled and rate-limited). All decisions can go to a log sink (OpenTelemetry). An explain
+    trace ("why allowed, why denied") shows in the dashboard and the Jig panel.
+
+**Delivery**
+
+17. Parity: a new SPEC section and shared JSON vectors. Every core and every engine adapter must
+    pass them.
+18. Machine clients: OAuth client credentials from the IdP (Auth0 M2M, Clerk and WorkOS API
+    keys). Token scopes map to permissions. Benchdog does not make tokens.
+19. Tests: CI uses local stand-ins (Keycloak or `mock-oauth2-server`, and Cerbos, OPA and OpenFGA
+    containers). Live tests against real Auth0, Clerk and WorkOS tenants are opt-in and need
+    secrets.
+20. Delivery: this plan, then all phases with draft PRs and no check-ins, in a remote session.
+    Site, guide, harnesses and Jig stories are part of the work.
+
+## Design
+
+### The contract
+
+All three languages have the same types. The names below are the TS names. Ruby and Python use
+their own case style.
+
+```ts
+/** Who asks. Made by an identity adapter from the host's signed-in user or a bearer token. */
+interface Principal {
+  id: string // IdP subject, or host user id
+  kind: 'user' | 'service' // 'service' for M2M tokens (decision 18)
+  tenant?: string // org id, if there is one
+  roles: string[] // after the merge of claims and store grants
+  attributes: Record<string, unknown> // claims and host attributes, for ABAC
+}
+
+interface Resource {
+  kind: string
+  id?: string
+  tenant?: string
+  attributes: Record<string, unknown>
+}
+
+interface Decision {
+  allow: boolean
+  reason: 'ALLOW' | 'DENY' | 'NO_MATCH' | 'ERROR'
+  policy?: string // the policy or rule that decided
+  trace?: ExplainStep[] // only when explain is on
+}
+
+interface IdentityAdapter<HostUser> {
+  principalFrom(input: HostUser | { token: string }): Promise<Principal | null>
+}
+
+interface PolicyEngine {
+  check(p: Principal, action: string, r: Resource, ctx?: Context): Promise<Decision>
+  checkMany(p: Principal, checks: Check[], ctx?: Context): Promise<Decision[]>
+  plan(p: Principal, action: string, kind: string, ctx?: Context): Promise<QueryPlan>
+}
+
+interface GrantStore {
+  grantsFor(subject: string, tenant?: string): Promise<Grant[]> /* write */
+}
+interface DirectoryAdapter {
+  list
+  get;
+  invite
+  block
+  unblock
+  remove
+  setIdpRoles
+}
+```
+
+`QueryPlan` is a small neutral tree: `always`, `never`, or a condition (`eq`, `in`, `and`, `or`,
+`not` on resource fields). It is not a policy language. It is the output format that each engine
+adapter makes from its own partial evaluation, and that each ORM adapter reads. The vectors fix
+its shape.
+
+### The flow of a check
+
+1. The host's auth library signs the user in (decision 9).
+2. The identity adapter makes a `Principal`. The claim mapper reads roles, org and attributes from
+   the claims. The grant store adds the grants from the dashboard (decision 10).
+3. The host calls `can(principal, action, resource)` directly, or through the adapter for its
+   framework (middleware, guard, decorator, concern, view helper).
+4. The engine adapter asks the engine. The decision goes to the audit and log sinks (decision 16).
+5. For a list, the host calls `scope(principal, action, kind)`. The ORM adapter turns the plan
+   into a `where`.
+
+### Built-in model
+
+Each engine adapter ships a default model, so a host can start with no policy files:
+
+- Casbin: an RBAC model with domains (tenant) and an ABAC matcher on `r.sub.attributes` and
+  `r.obj.attributes`. The policy rows come from the grant store through a Casbin adapter.
+- Cerbos: a derived-roles and resource-policy template. Grants go in as principal attributes.
+- OPA: a Rego package `benchdog.authz` with the same rules. Data comes from the grant store.
+- OpenFGA: a model with `tenant`, `role` and resource types. Grants become tuples, and a
+  sync writes them.
+
+The host can replace each default with its own model or policies. The vectors test the default
+models.
+
+### Dogfood
+
+The dashboard permissions are: `flag.read`, `flag.write`, `flag.kill`, `flag.promote`,
+`approval.approve`, `audit.read`, `segment.write`, `authz.role.write`, `authz.grant.write`,
+`authz.user.manage`. The four current roles become built-in roles with these permissions. The
+`roleFor(user, env)` hook stays. When a host gives `roleFor`, a shim turns its answer into a
+grant scoped to the environment. The 23 admin API contract tests must pass with no change.
+
+### Package layout
+
+```
+spec/                     SPEC.md section "Authz", schema/authz/*.json, vectors/authz/{decide,plan,claims,merge}
+packages/
+  authz                   core: Principal, merge, can/scope, engine and identity ports, explain, memory grant store
+  authz-casbin            authz-cerbos  authz-opa  authz-openfga
+  identity-oidc           JWT/JWKS (jose) + claim mapper; base for the others
+  identity-auth0          identity-clerk  identity-workos  identity-supabase  identity-firebase
+  directory-auth0         directory-clerk  directory-workos  directory-supabase  directory-firebase
+  authz-prisma            authz-drizzle   (QueryPlan → where; grant store tables)
+  express, fastify, hono, nestjs, next, remix   new subpath export "./authz"
+  ember, react, vue, svelte                     new subpath export "./authz"
+  dashboard               Users, Roles, Grants, Explain pages
+  authz-elements          embeddable member list and role picker (Ember + React builds)
+ruby/
+  benchdog-authz          core, engine ports, identity mappers, directory adapters
+  benchdog-rails          Authz concern, view helpers, ActiveRecord scope, OmniAuth/Devise/Rodauth readers
+  benchdog-sidekiq        principal in the job payload; ActiveJob in benchdog-rails
+python/
+  benchdog-authz          core; extras [casbin] [cerbos] [opa] [openfga] [auth0] [clerk] [workos] ...
+  benchdog-django         auth backend, decorators, DRF permission class, Q filter, allauth/mozilla-oidc readers
+  benchdog-fastapi        benchdog-flask  benchdog-celery
+```
+
+Each engine and IdP is a separate package (npm, gem) or an extra (PyPI). A host installs only
+what it uses.
+
+### Known limits of the libraries
+
+| Engine  | TS                                      | Ruby                         | Python        | Plan source                  |
+| ------- | --------------------------------------- | ---------------------------- | ------------- | ---------------------------- |
+| Casbin  | `casbin` (node-casbin)                  | `casbin-ruby` (less active)  | `pycasbin`    | filtered policy + matcher    |
+| Cerbos  | `@cerbos/grpc`, `@cerbos/http`          | `cerbos`                     | `cerbos`      | `PlanResources`              |
+| OPA     | HTTP API, `@open-policy-agent/opa-wasm` | HTTP API                     | HTTP API      | partial evaluation (Compile) |
+| OpenFGA | `@openfga/sdk`                          | no official SDK: HTTP client | `openfga-sdk` | `ListObjects`                |
+
+Phase A0 checks each row against the current releases before code uses it.
+
+## Phases (one PR each; main stays green; test first)
+
+Each phase is a draft PR, stacked on the one before. Each phase writes the failing tests first
+(vectors, contract tests, harness tests), then the code.
+
+### A0: Decisions, ADRs and names
+
+- ADRs in `docs/adr/`: 0101 host authz is a sibling of flags; 0102 engine port and `QueryPlan`;
+  0103 identity through native auth libraries; 0104 grant merge order; 0105 dogfood with the
+  `roleFor` shim; 0106 remote execution and test infra.
+- Check the npm, RubyGems and PyPI names in the layout. Record them here.
+- Check the library table above. Record versions and any gap.
+- Add Keycloak (or `mock-oauth2-server`), Cerbos, OPA and OpenFGA as CI services.
+
+### A1: Spec and vectors
+
+- SPEC section "Authz": the types, the merge order (claims, then store; deny wins), scope rules
+  (global, tenant, resource), the ABAC context, the `QueryPlan` grammar, explain steps.
+- Vectors: `decide` (principal, action, resource, context → allow and reason), `plan` (→ plan
+  tree), `claims` (raw token claims for each IdP → principal), `merge` (claims + grants → roles).
+
+### A2: TS core and Casbin
+
+- `@benchdog-ts/authz`: types, `can`, `canMany`, `scope`, merge, explain, memory grant store.
+- `@benchdog-ts/authz-casbin`: default model, grant store adapter, plan from filtered policy.
+- Must pass all `decide`, `plan` and `merge` vectors.
+
+### A3: TS engines
+
+- `authz-cerbos`, `authz-opa`, `authz-openfga`, each with the default model and a sync from the
+  grant store where the engine needs one (OpenFGA tuples, OPA data).
+- All pass the same vectors against the CI containers.
+
+### A4: TS identity and M2M
+
+- `identity-oidc` (JWKS cache, `iss`/`aud`/`exp` checks with `jose`, claim mapper config).
+- `identity-auth0`, `identity-clerk`, `identity-workos`, `identity-supabase`, `identity-firebase`:
+  claim mappers and readers for the native host libraries.
+- M2M: `client_credentials` tokens become `kind: 'service'` principals with scopes as permissions.
+- Must pass the `claims` vectors. Live tests run when `BENCHDOG_LIVE_<IDP>_*` secrets exist.
+
+### A5: TS hosts
+
+- `./authz` in Express, Fastify, Hono, NestJS (a guard and a `@Can()` decorator), Next.js (route
+  handler and server action helpers) and Remix (loader and action helpers).
+- One shared host contract suite (like `api-tests`): 401 with no principal, 403 with a deny, the
+  principal on the request, `scope` on a list route.
+
+### A6: Grant store, admin API and audit
+
+- Grant tables in `authz-prisma` and `authz-drizzle`, and the same tables in the other stores.
+- Admin API routes: roles, grants, effective permissions, explain, directory actions.
+- Role and grant changes use approvals on protected scopes, and write to the audit log.
+- Denials and decisions go to the sinks. OpenTelemetry spans for each check.
+- Extend `api-tests` with the authz routes.
+
+### A7: Query filters
+
+- `authz-prisma` and `authz-drizzle` turn a `QueryPlan` into a `where`. Test them against
+  Postgres, MySQL and SQLite with the `plan` vectors.
+
+### A8: Dashboard and dogfood
+
+- Pages: Users (from the directory adapter or a host `listUsers` hook), Roles, Grants, Explain.
+- The dashboard and the admin API use Authz for their own checks. The `roleFor` shim stays.
+- The 23 admin API contract tests pass with no change. Harness tests for each new page.
+
+### A9: Front ends and embeddable components
+
+- Ember: `can` helper, `<Can>` component, route guard. React, Vue and Svelte: the same ideas in
+  their own style. Decisions come from the server with the page (as the flag values do).
+- `authz-elements`: member list and role picker, built for Ember and React.
+- Jig panel: switch the principal and see the explain trace for a story.
+
+### A10: Ruby and Rails
+
+- `benchdog-authz` gem: core, four engines, identity mappers, directory adapters. Must pass all
+  vectors.
+- `benchdog-rails`: controller concern (`authorize!`, `can?`), view helpers, ActiveRecord scope
+  from a plan, readers for OmniAuth, Devise and Rodauth, ActiveJob principal.
+- `benchdog-sidekiq`: principal in the job payload, check in a server middleware.
+
+### A11: Python, Django, FastAPI, Flask and Celery
+
+- `benchdog-authz` package with extras. Must pass all vectors.
+- `benchdog-django`: auth backend (`has_perm`), decorators, a DRF permission class, a `Q` filter
+  from a plan, readers for `django-allauth` and `mozilla-django-oidc`.
+- `benchdog-fastapi` (dependency), `benchdog-flask` (decorator), `benchdog-celery` (principal in
+  task headers).
+
+### A12: Directory and SCIM
+
+- `directory-*` adapters in all three languages: list, invite, block, remove, set IdP roles.
+- WorkOS Directory Sync and IdP SCIM events update the grant store through a webhook route. The
+  webhook checks the signature with the vendor library.
+- Generic OIDC has no directory API. Its user list comes from the host hook.
+
+### A13: Site, guide and release
+
+- Guide pages: concepts, a quick start for each target, each engine, each IdP, the vectors,
+  the dogfood shim. Every example uses the harnesses.
+- Marketing site section for Authz. Workbench site tool card update.
+- Release with the `oss-release` script (npm, gems, wheels), as the base plan says.
+
+## Remote execution
+
+A remote Claude Code session (cloud) does phases A0 to A13. It has no access to this machine,
+so all context must be in the repo.
+
+**Before the launch (local, one time)**
+
+1. Push this plan on `feature/joe/authz-plan` and open it as a draft PR.
+2. In the cloud environment for `joegaudet/benchdog`, give push access to the repo, and add the
+   optional live-test secrets: `BENCHDOG_LIVE_AUTH0_DOMAIN`, `_CLIENT_ID`, `_CLIENT_SECRET`, and
+   the same for Clerk and WorkOS. With no secrets, the live tests skip and CI still passes.
+3. Make sure that the cloud image has Node 22.12+, pnpm 11, Ruby 3.3+, Python 3.11+ and Docker
+   (for the engine and IdP containers). If Docker is not there, the session runs the container
+   tests only in GitHub Actions and says so in each PR.
+
+**Rules for the remote session**
+
+- Read `CLAUDE.md`, `CONTRIBUTING.md`, `BENCHDOG_PLAN.md` and this file first.
+- The token push command in `CLAUDE.md` is for Joe's machine only. In the cloud, push with the
+  GitHub access of the session.
+- One phase is one draft PR, stacked on the PR before it. Branch names:
+  `feature/joe/authz-a<N>-<slug>`.
+- Test first. Run the full gate from `CONTRIBUTING.md` before each push. Put the pass and fail
+  counts in the PR body.
+- Do not merge, tag or publish. Do not change a decision in this file without a note in the PR
+  and in "Changes to the plan" below.
+- Write all text in ASD-STE100 Simplified Technical English.
+- At the end, report the PR list and the one release command from the `oss-release` skill.
+
+**Launch brief** (paste into the remote session)
+
+> In `joegaudet/benchdog`, check out `feature/joe/authz-plan`. Read `CLAUDE.md`,
+> `CONTRIBUTING.md`, `BENCHDOG_PLAN.md` and `AUTHZ_PLAN.md`. Do phases A0 to A13 of
+> `AUTHZ_PLAN.md` in order, with no check-ins. Follow its "Rules for the remote session". Each
+> phase is one stacked draft PR. When all phases are done, reply with the PR list and the release
+> command.
+
+## Risks and open items
+
+- **Size.** 4 engines × 6 IdPs × about 20 targets × 3 languages. The vectors and the host
+  contract suite keep it correct. If a phase gets too large, split it (A3a, A3b) and record it.
+- **casbin-ruby** is less active than the TS and Python ports. If it fails the vectors, the Ruby
+  Casbin adapter can call the Casbin model through a thin port of the matcher, or Ruby can default
+  to Cerbos. Record the choice in A0.
+- **OpenFGA in Ruby** has no official SDK. Use its HTTP API through a small client made from the
+  OpenAPI file.
+- **Plans differ by engine.** Not every policy can become a query filter. When an engine returns
+  a condition that the plan grammar cannot hold, `scope` throws, and the host must check each
+  record. The vectors mark these cases.
+- **Claim shapes change.** Each IdP mapper pins the claim names it reads. The `claims` vectors use
+  real token shapes from each vendor's docs, with the docs URL and date.
+- **Remote limits.** The cloud session can lack Docker or the secrets. Those tests then run only
+  in GitHub Actions. The PR body must say which tests did not run in the session.
+
+## Changes to the plan
+
+(None yet.)
