@@ -38,7 +38,7 @@ const eq = (a: unknown, b: unknown) => a === b
  * The inspector of the replay page (FR-6 to FR-11): tabs with counts, and a panel for each one.
  * Each panel seeks the player on a row click, marks the current row, makes the rows after the
  * playhead grey, and follows the playhead while "Follow playback" is on. A scroll by the user
- * turns the follow off.
+ * turns the follow off. "Show trace" adds the trace beside the replay (FR-18).
  */
 export default class ReplayInspector extends Component<{
   Element: HTMLElement
@@ -108,6 +108,9 @@ export default class ReplayInspector extends Component<{
   userScroll = () => (this.follow = false)
   setFollow = (on: boolean) => (this.follow = on)
 
+  /** "Show trace": the trace panel beside the replay (FR-18). */
+  setShowTrace = (on: boolean) => this.traces.setShown(on)
+
   get time() {
     return clockText(this.args.clock.time)
   }
@@ -150,10 +153,16 @@ export default class ReplayInspector extends Component<{
       </div>
       <div class="bd-inspector-follow">
         <span>Rows after {{this.time}} are grey.</span>
-        <label class="bd-replay-switch">
-          <Switch @checked={{this.follow}} @onCheckedChange={{this.setFollow}} data-test-follow />
-          Follow playback
-        </label>
+        <span class="bd-inspector-switches">
+          <label class="bd-replay-switch">
+            <Switch @checked={{this.traces.shown}} @onCheckedChange={{this.setShowTrace}} data-test-show-trace />
+            Show trace
+          </label>
+          <label class="bd-replay-switch">
+            <Switch @checked={{this.follow}} @onCheckedChange={{this.setFollow}} data-test-follow />
+            Follow playback
+          </label>
+        </span>
       </div>
     </section>
   </template>

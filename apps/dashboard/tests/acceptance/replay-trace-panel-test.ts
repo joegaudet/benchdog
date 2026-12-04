@@ -1,0 +1,80 @@
+import { module, test } from 'qunit'
+import { setupApplicationTest } from 'ember-qunit'
+import { visit } from '@ember/test-helpers'
+import { ember } from '@harnessed-ts/ember'
+
+import { HERO_ORDER_SPAN, HERO_TRACE } from 'benchdog-dashboard/demo-replay'
+import { auditA11y, setupBackend } from '../helpers.ts'
+import { DashboardPageHarness, TracePanelHarness } from '../harnesses/observe.ts'
+import { ReplaySplitHarness } from '../harnesses/split.ts'
+import { ingestHeroSession, ingestOrderTrace } from '../replay-fixture.ts'
+
+const page = () => new DashboardPageHarness(ember())
+const inspector = () => page().inspector()
+const player = () => page().player()
+const split = () => new ReplaySplitHarness()
+const panel = () => new TracePanelHarness(ember())
+
+// Phase 31c, WI-14: the trace beside the replay (FR-18).
+module('Acceptance | trace beside the replay', function (hooks) {
+  setupApplicationTest(hooks)
+  const backend = setupBackend(hooks)
+
+  test('the trace panel is closed by default', async function () {
+    ingestHeroSession(backend().observe)
+    await visit('/replays/replay-checkout')
+    await inspector().traceShown().should.be.false()
+    await split().panelIds().should.eql(['player', 'inspector'])
+  })
+
+  test('"Open trace" on a row opens the trace beside the replay, at its span', async function (assert) {
+    const start = ingestHeroSession(backend().observe)
+    ingestOrderTrace(backend().observe, start)
+    await visit('/replays/replay-checkout?tab=network')
+    await inspector().openTrace('Network', 'name', '/orders')
+    await split().panelIds().should.eql(['player', 'inspector', 'trace'])
+    await split().handleLabels().should.eql(['Resize the inspector', 'Resize the trace'])
+    await inspector().traceShown().should.be.true()
+    await panel().traceId().should.equal(HERO_TRACE)
+    await panel().waterfall().selected().should.equal('POST /orders')
+    await page()
+      .url()
+      .should.match(/^\/replays\/replay-checkout/)
+    await auditA11y(assert)
+  })
+
+  test('the span at the playhead has a highlight, and a click on a span seeks the replay', async function () {
+    const start = ingestHeroSession(backend().observe)
+    ingestOrderTrace(backend().observe, start)
+    await visit('/replays/replay-checkout?tab=network&t=55.5')
+    await inspector().openTrace('Network', 'name', '/orders')
+    await panel().waterfall().atPlayhead().should.equal('Stripe charge')
+    await panel().waterfall().pick('POST /orders')
+    await player().time().should.equal('00:55.1 / 01:42.0')
+    await panel().waterfall().atPlayhead().should.equal('POST /orders')
+  })
+
+  test('"Open full page" opens the trace page at the selected span', async function () {
+    const start = ingestHeroSession(backend().observe)
+    ingestOrderTrace(backend().observe, start)
+    await visit('/replays/replay-checkout?tab=network')
+    await inspector().openTrace('Network', 'name', '/orders')
+    await panel().openFullPage()
+    await page().url().should.equal(`/traces/${HERO_TRACE}?span=${HERO_ORDER_SPAN}`)
+    await page().waterfall().selected().should.equal('POST /orders')
+  })
+
+  test('"Show trace" opens the panel, and the panel stays open after a reload', async function () {
+    ingestHeroSession(backend().observe)
+    await visit('/replays/replay-checkout')
+    await inspector().toggleTrace()
+    await split().panelIds().should.eql(['player', 'inspector', 'trace'])
+    await panel().message().should.equal('Choose "Open trace" on a row to see its trace here.')
+    await visit('/replays')
+    await visit('/replays/replay-checkout')
+    await inspector().traceShown().should.be.true()
+    await split().panelIds().should.eql(['player', 'inspector', 'trace'])
+    await inspector().toggleTrace()
+    await split().panelIds().should.eql(['player', 'inspector'])
+  })
+})

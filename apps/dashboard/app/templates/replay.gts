@@ -11,6 +11,8 @@ import { Button } from '@ember-joinery/ember'
 import ReplayInspector from '../components/replay-inspector.gts'
 import ReplayPlayer from '../components/replay-player.gts'
 import ReplaySplit from '../components/replay-split.gts'
+import ReplayTracePanel from '../components/replay-trace-panel.gts'
+import type ReplayTracesService from '../services/replay-traces.ts'
 import { clockText } from '../replay-index.ts'
 import type ReplayController from '../controllers/replay.ts'
 import { playNextOnOpen } from '../routes/replay.ts'
@@ -26,6 +28,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
  */
 class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayController } }> {
   @service declare router: RouterService
+  @service('replay-traces') declare traces: ReplayTracesService
   @tracked copied = ''
 
   get clock() {
@@ -150,7 +153,7 @@ class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayCo
           <span class="bd-muted" role="status" data-test-copied>{{this.copied}}</span>
         </div>
       </div>
-      <ReplaySplit class="bd-replay-body">
+      <ReplaySplit @trace={{this.traces.shown}} class="bd-replay-body">
         <:player>
           <ReplayPlayer
             @events={{@model.events}}
@@ -176,6 +179,9 @@ class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayCo
             @onSelect={{@controller.select}}
           />
         </:inspector>
+        <:trace>
+          <ReplayTracePanel @clock={{this.clock}} />
+        </:trace>
       </ReplaySplit>
     </div>
   </template>

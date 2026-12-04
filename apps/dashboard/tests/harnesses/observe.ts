@@ -436,6 +436,19 @@ export class TraceWaterfallHarness extends ComponentHarness {
     return box.bottom > 0 && box.top < window.innerHeight
   }
 
+  /** The name of the span at the playhead of the replay (FR-18), or `''`. */
+  async atPlayhead(): Promise<string> {
+    const row = document.querySelector(
+      '.bd-waterfall-row[data-current] .bd-waterfall-name > .bd-mono',
+    )
+    return squash(row?.textContent ?? '')
+  }
+
+  /** Clicks the name of a span. */
+  async pick(name: string): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
   /** Clicks "Watch at this span" of a span. */
   async watchAtSpan(name: string): Promise<void> {
     await this.elementBy(role('link', { name: `Watch at this span: ${name}` })).click()
@@ -755,11 +768,21 @@ export class ReplayInspectorHarness extends GridHostHarness {
   }
 
   async follow(): Promise<boolean> {
-    return this.elementBy(role('switch')).isChecked()
+    return this.elementBy(role('switch', { name: 'Follow playback' })).isChecked()
   }
 
   async setFollow(): Promise<void> {
-    await this.elementBy(role('switch')).click()
+    await this.elementBy(role('switch', { name: 'Follow playback' })).click()
+  }
+
+  /** `true` when "Show trace" is on: the trace panel is beside the replay (FR-18). */
+  async traceShown(): Promise<boolean> {
+    return this.elementBy(role('switch', { name: 'Show trace' })).isChecked()
+  }
+
+  /** Turns "Show trace" on or off. */
+  async toggleTrace(): Promise<void> {
+    await this.elementBy(role('switch', { name: 'Show trace' })).click()
   }
 
   async search(fieldLabel: string, value: string): Promise<void> {
@@ -918,6 +941,31 @@ export class ReplayInspectorHarness extends GridHostHarness {
   }
 }
 host(role('region', { name: 'Inspector' }))(ReplayInspectorHarness)
+
+/** `<ReplayTracePanel>`: a region named "Trace beside the replay" (FR-18). */
+export class TracePanelHarness extends ComponentHarness {
+  /** The id of the trace in the panel, or `''`. */
+  async traceId(): Promise<string> {
+    const id = this.elementBy(testId('trace-panel-id'))
+    return (await id.count()) ? (await id.text()).trim() : ''
+  }
+
+  /** The note of the panel when it has no trace, or `''`. */
+  async message(): Promise<string> {
+    const note = this.elementBy(testId('trace-panel-message'))
+    return (await note.count()) ? squash(await note.text()) : ''
+  }
+
+  waterfall(): TraceWaterfallHarness {
+    return this.childHarness(TraceWaterfallHarness)
+  }
+
+  /** Follows "Open full page". */
+  async openFullPage(): Promise<void> {
+    await this.elementBy(role('link', { name: /^Open full page/ })).click()
+  }
+}
+host(role('region', { name: 'Trace beside the replay' }))(TracePanelHarness)
 
 /**
  * The page in the iframe of the replay player. rrweb hides the iframe from the accessibility
