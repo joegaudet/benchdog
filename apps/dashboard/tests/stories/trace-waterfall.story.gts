@@ -62,7 +62,9 @@ export const story = {
         '..SELECT products shop-api 40.0 ms',
         '..chat claude-sonnet-5-5 shop-api claude-sonnet-5-5 · 1840 in / 312 out · $0.010200 1150.0 ms',
       ])
+    // FR-18: beside a replay, the span at the playhead has a highlight.
+    await view.atPlayhead().should.equal('chat claude-sonnet-5-5')
   },
 }
 
-export const template = <template><TraceWaterfall @spans={{spans}} /></template>
+export const template = <template><TraceWaterfall @spans={{spans}} @current="a4" /></template>

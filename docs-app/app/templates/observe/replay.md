@@ -86,7 +86,11 @@ dead clicks, and shades the time with no activity. Use the controls or the keys 
 in the player): Space or K to play or pause, Left and Right for 5 s, J and L for 10 s, N for the
 next signal, and ? for the list. Skip inactivity is on by default.
 
-The inspector at the side of the player follows the playhead:
+The player and the inspector are one split view, with the same height. To change their sizes,
+drag the handle between them, or focus it and use the arrow keys. The browser keeps the sizes. On
+a phone, the inspector is under the player.
+
+The inspector follows the playhead:
 
 - **Activity**: navigations, clicks and inputs (by Harnessed selector), Switchyard state
   changes, flag checks, requests, errors and frustration signals.
@@ -104,9 +108,14 @@ A click on a row goes to its time. "Copy link at mm:ss" copies a link with the t
 
 ## Replays and traces
 
-Each row with a trace (a request, a click or an error) has "Open trace". It opens the trace page
-at its span (`?span=<span id>`). On the trace page, "Watch the replay" opens the replay 5 s before
-the selected span, and each browser span of a replay has "Watch at this span". An issue event
+Each row with a trace (a request, a click or an error) has "Open trace". It opens the trace in a
+third panel beside the replay, at the span of the row, and the replay stays. In that panel, the
+span at the playhead has a highlight, and a click on a span goes to its start. "Open full page"
+opens the trace page at the span (`?span=<span id>`). Use "Show trace" in the inspector to show or
+hide the panel. It is off at first, and the browser keeps your choice.
+
+On the trace page, "Watch the replay" opens the replay 5 s before the selected span, and each
+browser span of a replay has "Watch at this span". An issue event
 with a replay opens it 5 s before the error. When the trace is gone (sampling or the retention of
 14 days), "Open trace" is off and says why. The rows of the replay stay for its 30 days.
 

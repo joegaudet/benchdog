@@ -5,12 +5,13 @@ import { ember } from '@harnessed-ts/ember'
 
 import { HERO_CLICK_SPAN, HERO_ORDER_SPAN, HERO_TRACE } from 'benchdog-dashboard/demo-replay'
 import { auditA11y, setupBackend } from '../helpers.ts'
-import { DashboardPageHarness } from '../harnesses/observe.ts'
+import { DashboardPageHarness, TracePanelHarness } from '../harnesses/observe.ts'
 import { ingestHeroSession, ingestOrderTrace } from '../replay-fixture.ts'
 
 const page = () => new DashboardPageHarness(ember())
 const inspector = () => page().inspector()
 const player = () => page().player()
+const panel = () => new TracePanelHarness(ember())
 
 // Phase 31c, WI-11: the two-way links between the replay and the trace viewer (FR-16).
 module('Acceptance | replay and trace links', function (hooks) {
@@ -21,7 +22,9 @@ module('Acceptance | replay and trace links', function (hooks) {
     const start = ingestHeroSession(backend().observe)
     ingestOrderTrace(backend().observe, start)
     await visit(`/replays/replay-checkout?tab=network&row=${HERO_ORDER_SPAN}`)
+    // FR-18: "Open trace" opens the trace beside the replay; "Open full page" opens the page.
     await inspector().openTrace('Network', 'name', '/orders')
+    await panel().openFullPage()
     await page().url().should.equal(`/traces/${HERO_TRACE}?span=${HERO_ORDER_SPAN}`)
     await page().waterfall().selected().should.equal('POST /orders')
     await page().waterfall().selectedInView().should.be.true()
@@ -48,6 +51,7 @@ module('Acceptance | replay and trace links', function (hooks) {
     ingestOrderTrace(backend().observe, start)
     await visit('/replays/replay-checkout')
     await inspector().openTrace('Activity', 'event', 'Click [data-test-place-order] → 2 requests')
+    await panel().openFullPage()
     await page().url().should.equal(`/traces/${HERO_TRACE}?span=${HERO_CLICK_SPAN}`)
     await page().waterfall().selected().should.equal('click [data-test-place-order]')
   })

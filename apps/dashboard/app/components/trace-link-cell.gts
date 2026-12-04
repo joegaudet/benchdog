@@ -1,6 +1,5 @@
 import Component from '@glimmer/component'
-import { hash } from '@ember/helper'
-import { LinkTo } from '@ember/routing'
+import { on } from '@ember/modifier'
 import { service } from '@ember/service'
 import type { LatticeCellSignature } from '@ember-lattice/ember'
 
@@ -11,8 +10,10 @@ import type ReplayTracesService from '../services/replay-traces.ts'
 export const NOT_KEPT = 'The trace is not kept (sampling or retention)'
 
 /**
- * "Open trace" of an inspector row with a trace id (FR-16): a link to the trace page at the span
- * of the row. When the backend did not keep the trace, the action is off, and its tooltip says why.
+ * "Open trace" of an inspector row with a trace id (FR-16, FR-18): it opens the trace in the
+ * panel beside the replay, at the span of the row, and the replay stays. The panel has the link
+ * to the trace page. When the backend did not keep the trace, the action is off, and its tooltip
+ * says why.
  */
 export default class TraceLinkCell extends Component<LatticeCellSignature> {
   @service('replay-traces') declare traces: ReplayTracesService
@@ -26,6 +27,12 @@ export default class TraceLinkCell extends Component<LatticeCellSignature> {
     return payload?.start ?? Date.now()
   }
 
+  open = (event: Event) => {
+    // The row activates on a click too: "Open trace" does not also seek the player.
+    event.stopPropagation()
+    if (this.row.traceId) this.traces.open(this.row.traceId, this.row.spanId ?? '')
+  }
+
   get kept() {
     return this.row.traceId ? this.traces.isKept(this.row.traceId, this.start) : false
   }
@@ -33,7 +40,7 @@ export default class TraceLinkCell extends Component<LatticeCellSignature> {
   <template>
     {{#if this.row.traceId}}
       {{#if this.kept}}
-        <LinkTo @route="trace" @model={{this.row.traceId}} @query={{hash span=this.row.spanId}} class="bd-trace-link" aria-label="Open trace: {{this.row.text}}" data-test-open-trace>Open trace</LinkTo>
+        <button type="button" class="bd-trace-link" aria-label="Open trace: {{this.row.text}}" data-test-open-trace {{on "click" this.open}}>Open trace</button>
       {{else}}
         <button type="button" class="bd-trace-link" aria-disabled="true" title={{NOT_KEPT}} aria-label="Open trace: {{NOT_KEPT}}" data-test-open-trace-off>Open trace</button>
       {{/if}}

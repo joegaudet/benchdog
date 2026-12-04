@@ -877,6 +877,19 @@ Done in `feature/joe/observe-31c-wi13-split-view` (WI-13, 2026-12-04):
 - `ReplaySplitHarness` (`tests/harnesses/split.ts`) holds Joinery's `ResizableHarness`, as the
   shell harness does.
 
+Done in `feature/joe/observe-31c-wi14-trace-panel` (WI-14, 2026-12-04):
+
+- `ReplayTracePanel` (`components/replay-trace-panel.gts`) shows the `TraceWaterfall` of the trace
+  page in a third panel of `ReplaySplit` (`@trace`), with a handle named "Resize the trace". The
+  three sizes have their own storage key. `TraceWaterfall` takes `@current`, the span at the
+  playhead (of the spans that cover the time, the one that starts last).
+- `ReplayTracesService` has the panel state: `shown` (the key `benchdog.replay.trace`, off at
+  first) and `opened` (the trace and the span). "Open trace" is now a button that opens the trace
+  in the panel; it does not seek the player. "Open full page" is the link to the trace page. The
+  two WI-11 tests that followed "Open trace" to the trace page now follow "Open full page".
+- `DataGrid` ignores a scroll across, and any scroll in the two frames after a resize, for
+  "Follow playback".
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

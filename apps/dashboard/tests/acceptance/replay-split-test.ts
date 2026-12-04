@@ -16,11 +16,6 @@ const split = () => new ReplaySplitHarness()
 module('Acceptance | replay split view', function (hooks) {
   setupApplicationTest(hooks)
   const backend = setupBackend(hooks)
-  hooks.beforeEach(() => {
-    // The sizes stay in the browser: each test starts with the default sizes.
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith('benchdog.replay.split')) localStorage.removeItem(key)
-  })
 
   test('the player and the inspector are side by side, with the same height', async function (assert) {
     ingestHeroSession(backend().observe)

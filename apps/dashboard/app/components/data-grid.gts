@@ -215,8 +215,9 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
     if (!scroller) return
     let mine = -1
     let height = scroller.clientHeight
+    const following = index !== null && index !== undefined && index >= 0
     const place = () => {
-      if (index === null || index === undefined || index < 0) return
+      if (!following) return
       const top = Math.max(0, (index + 1) * ROW_PX - scroller.clientHeight / 2)
       if (Math.abs(scroller.scrollTop - top) > 1) {
         mine = top
@@ -224,16 +225,28 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
       }
     }
     place()
+    // A scroll in the two frames after a resize comes from the resize, not from the user.
+    let resizing = 0
+    const settle = () => {
+      cancelAnimationFrame(resizing)
+      resizing = requestAnimationFrame(() => (resizing = requestAnimationFrame(() => (resizing = 0))))
+    }
     const resized = new ResizeObserver(() => {
       if (scroller.clientHeight === height) return
       height = scroller.clientHeight
-      if (mine >= 0) place()
+      settle()
+      place()
     })
     resized.observe(scroller)
+    let lastTop = scroller.scrollTop
     const onScroll = () => {
-      if (scroller.clientHeight !== height) {
+      // A scroll across (a narrow panel) does not move the rows.
+      if (scroller.scrollTop === lastTop) return
+      lastTop = scroller.scrollTop
+      if (resizing || scroller.clientHeight !== height) {
         height = scroller.clientHeight
-        if (mine >= 0) place()
+        settle()
+        place()
         return
       }
       if (mine >= 0 && Math.abs(scroller.scrollTop - mine) <= 2) return
@@ -244,6 +257,7 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
     const frame = requestAnimationFrame(() => scroller.addEventListener('scroll', onScroll))
     return () => {
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(resizing)
       resized.disconnect()
       scroller.removeEventListener('scroll', onScroll)
     }
