@@ -795,6 +795,16 @@ Done in `feature/joe/observe-31c-wi6-inspector` (WI-6, 2026-12-04):
   Network grid on a phone scrolls across in place of hiding the Type and Waterfall columns
   (Lattice has no column visibility for a width).
 
+Done in `feature/joe/observe-31c-wi7-elements` (WI-7, 2026-12-04):
+
+- `ReplayElements` reads the body of the Replayer iframe (`sandbox="allow-same-origin"`, no
+  scripts). `ReplayClock.frameVersion` changes at a pause or a seek, not while it plays, so the
+  tree reads the DOM only then.
+- The tree is a list of buttons, not `role="tree"`: a tree item with buttons in it is nested
+  interactive content, and axe refuses it.
+- The mask reason uses `replayMasked` of the core with the unmask list of the environment.
+- rrweb adds the class `:hover` to an element: the tree does not show it.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

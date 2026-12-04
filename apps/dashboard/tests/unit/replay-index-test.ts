@@ -102,6 +102,14 @@ class ReplayModelHarness extends ComponentHarness {
     this.clock.tick()
   }
 
+  async frameVersion(): Promise<number> {
+    return this.clock.frameVersion
+  }
+
+  async pause(): Promise<void> {
+    this.clock.pause()
+  }
+
   async playing(): Promise<boolean> {
     return this.clock.playing
   }
@@ -168,5 +176,18 @@ module('Unit | replay index and clock', function () {
       { from: HERO_START + 30_000, to: HERO_START + 35_000 },
     ])
     await h.gaps().should.eql(['00:30.0-00:35.0'])
+  })
+
+  test('the frame version changes at a pause or a seek, not while it plays (FR-10)', async function () {
+    const h = ReplayModelHarness.create()
+    const start = await h.frameVersion()
+    await h.play()
+    await h.playTo(5)
+    await h.playTo(6)
+    await h.frameVersion().should.equal(start)
+    await h.pause()
+    await h.frameVersion().should.equal(start + 1)
+    await h.seek(30)
+    await h.frameVersion().should.equal(start + 2)
   })
 })
