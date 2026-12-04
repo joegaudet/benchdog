@@ -1948,6 +1948,32 @@ h3.bd-eyebrow {
   font-variant-numeric: tabular-nums;
 }
 
+/* The Replays page (FR-14): the filters over the grid of sessions. */
+.bd-replay-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem;
+}
+
+.bd-replay-filters input[type='search'] {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.bd-select {
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
 /* The replay page (Phase 31c): the facts, the player with its stage, timeline and controls. */
 .bd-main:has(.bd-replay-page) {
   max-width: none;

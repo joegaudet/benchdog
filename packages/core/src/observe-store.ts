@@ -214,10 +214,12 @@ export interface ReplayQuery extends TimeRange {
   minDurationMs?: number
 }
 
-/** The replays that match a query, and the number of replays in the range. */
+/** The replays that match a query, and the number of replays and sessions in the range. */
 export interface ReplayList {
   replays: ReplaySummary[]
   total: number
+  /** The sessions in the range, before the filters. A replay with no session id is one. */
+  sessions: number
 }
 
 /** One page load of a session, for the previous and next buttons of the replay page. */

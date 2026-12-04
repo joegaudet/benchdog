@@ -153,6 +153,16 @@ export interface ReplayError {
   code: { file: string; start: number; hit: number; lines: string[] } | null
 }
 
+/** `GET /observe/replays`: the replays that match, and the counts of the range. */
+export interface ReplayListData {
+  replays: ReplaySummary[]
+  /** The replays in the range, before the filters. */
+  total: number
+  matched: number
+  /** The sessions in the range, before the filters. */
+  sessions: number
+}
+
 /** `GET /observe/replays/:id`: the events of a replay and its metadata. */
 export interface ReplayData {
   replayId: string
@@ -596,6 +606,17 @@ export default class ApiService extends Service {
     })
     return (await this.#call<{ replays: ReplaySummary[] }>('GET', `/observe/replays?${q}`)).data
       .replays
+  }
+  /** The replays of the last `days` days that match the filters, and the counts (FR-14). */
+  async replayList(
+    env: string,
+    filters: { q: string; signal: string; days: number; minDurationMs?: number | undefined },
+  ): Promise<ReplayListData> {
+    const q = new URLSearchParams({ environment: env, days: String(filters.days) })
+    if (filters.q.trim()) q.set('q', filters.q.trim())
+    if (filters.signal) q.append('signal', filters.signal)
+    if (filters.minDurationMs) q.set('minDurationMs', String(filters.minDurationMs))
+    return (await this.#call<ReplayListData>('GET', `/observe/replays?${q}`)).data
   }
   /** The rrweb events of a replay, in order, with its metadata and the gaps in its data. */
   async replay(env: string, id: string): Promise<ReplayData> {
