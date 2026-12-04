@@ -214,10 +214,15 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
   follow = modifier((element: HTMLElement, [index]: [number | null | undefined]) => {
     const scroller = element.querySelector<HTMLElement>('.lt-scroller')
     if (!scroller) return
+    // The position of the last scroll that the grid made itself.
+    let mine = -1
     const place = () => {
       if (index === null || index === undefined || index < 0) return
       const top = Math.max(0, (index + 1) * ROW_PX - scroller.clientHeight / 2)
-      if (Math.abs(scroller.scrollTop - top) > 1) scroller.scrollTop = top
+      if (Math.abs(scroller.scrollTop - top) > 1) {
+        scroller.scrollTop = top
+        mine = scroller.scrollTop
+      }
     }
     place()
     let height = scroller.clientHeight
@@ -236,6 +241,7 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
       // A scroll across (a narrow panel) does not move the rows.
       if (scroller.scrollTop === lastTop) return
       lastTop = scroller.scrollTop
+      if (mine >= 0 && Math.abs(scroller.scrollTop - mine) <= 2) return
       if (performance.now() - input > 1000) return
       this.args.onUserScroll?.()
     }
