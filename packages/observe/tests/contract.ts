@@ -96,6 +96,11 @@ export class ObserveStoreHarness extends ComponentHarness {
     return (await this.store.replays(this.prefix + 'replay', query)).total
   }
 
+  /** The number of sessions in the range, before the filters (a replay with no session is one). */
+  async replaySessions(query: ReplayQuery): Promise<number> {
+    return (await this.store.replays(this.prefix + 'replay', query)).sessions
+  }
+
   /** The metadata of a replay as one line, or `none`. */
   async replayMeta(replayId: string): Promise<string> {
     const meta = await this.store.replayMeta(this.prefix + 'replay', replayId)
@@ -518,6 +523,7 @@ export function observeStoreContract(
       await ids({ minDurationMs: 10_000 }).should.eql(['r4', 'r1'])
       await ids({ minDurationMs: 10_001 }).should.eql([])
       await store.replayTotal({ ...range, signals: ['error'] }).should.equal(3)
+      await store.replaySessions({ ...range, signals: ['error'] }).should.equal(2)
     })
 
     it('gives the metadata of a replay with the page loads of its session', async () => {

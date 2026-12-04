@@ -1914,7 +1914,12 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const { observe, env } = await observeQuery(request, url)
         const query = readReplayQuery(url)
         const list = await observe.replays(env, query)
-        return json({ replays: list.replays, total: list.total, matched: list.replays.length })
+        return json({
+          replays: list.replays,
+          total: list.total,
+          matched: list.replays.length,
+          sessions: list.sessions,
+        })
       },
     ],
     [

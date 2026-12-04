@@ -129,6 +129,11 @@ abstract class GridHostHarness extends ComponentHarness {
     return DataGridHarness.named(this._env, name, this._scope)
   }
 
+  /** The grid with rows under rows (`role="treegrid"`) with this accessible name. */
+  tree(name: string): DataGridHarness {
+    return DataGridHarness.named(this._env, name, this._scope, 'treegrid')
+  }
+
   /** The text of each row of a grid, or `[]` when the part has no grid with the name. */
   protected async gridRows(name: string): Promise<string[]> {
     if ((await this.elementBy(role('grid', { name })).count()) === 0) return []
@@ -265,7 +270,9 @@ export class DashboardPageHarness extends GridHostHarness {
 
   /** Each row of a grid with an accessible name, with ISO times as `<time>`. */
   async tableRows(name: string): Promise<string[]> {
-    return (await this.grid(name).rowTexts()).map(row =>
+    const tree = (await this.elementBy(role('treegrid', { name })).count()) > 0
+    const grid = tree ? this.tree(name) : this.grid(name)
+    return (await grid.rowTexts()).map(row =>
       row.replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'),
     )
   }
