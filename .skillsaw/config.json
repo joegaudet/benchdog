@@ -1,0 +1,17 @@
+{
+  "livery": {
+    "name": "Benchdog",
+    "logo": "docs/site/logo.svg",
+    "accent": "#15803d"
+  },
+  "design": {
+    "system": "Benchdog dashboard (Joinery + app.css)",
+    "components": "https://joegaudet.com/ember-joinery/",
+    "chrome": "docs/prd/_design/chrome.html",
+    "tokens": ["docs/prd/_design/dashboard-used.css"],
+    "rules": ["BENCHDOG_OBSERVE_PLAN.md", "CONTRIBUTING.md"]
+  },
+  "prd": {
+    "regimes": ["GDPR", "UK GDPR", "CCPA/CPRA"]
+  }
+}
