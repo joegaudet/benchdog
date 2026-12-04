@@ -1,4 +1,5 @@
 import {
+  FINGERPRINT_ATTRIBUTE,
   captureErrors,
   checkPattern,
   MemoryApprovalStore,
@@ -43,12 +44,14 @@ import type {
   LogRecord,
   ObserveConfig,
   Metric,
+  ReplayQuery,
+  ReplaySignal,
   SourceMapStore,
 } from '@benchdog-ts/core'
 
 import { channelProblem, deliver, ruleProblem } from './alerts.js'
 import type { AlertEmail, AlertLine } from './alerts.js'
-import { applySourceMaps, checkSourceMap } from './sourcemaps.js'
+import { applySourceMaps, checkSourceMap, codeContext, stackFrames } from './sourcemaps.js'
 import {
   validateEventsFile,
   validateExpression,
@@ -325,6 +328,50 @@ function readRange(url: URL): { from: string; to: string } {
   if (start >= end) throw invalid('"from" must be before "to"')
   if (end - start > MAX_RANGE_MS) throw invalid('The time range must be 400 days or less')
   return { from: new Date(start).toISOString(), to: new Date(end).toISOString() }
+}
+
+/** The most bytes of events that `GET /observe/replays/:id` gives (NFR-1 of the replay PRD). */
+const MAX_REPLAY_BYTES = 20 * 1024 * 1024
+
+/** A time after each record: the end of a range with no end. */
+const FAR_FUTURE = '9999-12-31T00:00:00.000Z'
+
+const REPLAY_SIGNALS: readonly ReplaySignal[] = ['error', 'failed', 'rage', 'dead']
+
+/**
+ * The query of `GET /observe/replays`: `from` and `to`, or `days` (1, 7 or 30; default 7), and
+ * the filters `q`, `signal` (more than one is AND) and `minDurationMs`.
+ */
+function readReplayQuery(url: URL): ReplayQuery {
+  const p = url.searchParams
+  let range: { from: string; to: string }
+  if (p.has('from') || p.has('to')) {
+    range = readRange(url)
+  } else {
+    const days = Number(p.get('days') ?? 7)
+    if (![1, 7, 30].includes(days)) throw invalid('"days" must be 1, 7 or 30')
+    const to = Date.now()
+    range = {
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+    }
+  }
+  const signals = p.getAll('signal')
+  if (signals.some(s => !REPLAY_SIGNALS.includes(s as ReplaySignal))) {
+    throw invalid('"signal" must be error, failed, rage or dead')
+  }
+  const query: ReplayQuery = { ...range }
+  if (signals.length) query.signals = signals as ReplaySignal[]
+  const q = p.get('q')?.trim()
+  if (q) query.q = q
+  if (p.has('minDurationMs')) {
+    const min = Number(p.get('minDurationMs'))
+    if (!Number.isInteger(min) || min < 0) {
+      throw invalid('"minDurationMs" must be a whole number of 0 or more')
+    }
+    query.minDurationMs = min
+  }
+  return query
 }
 
 /** One error record of an issue, as `GET /observe/issues/:fingerprint` gives it. */
@@ -1865,7 +1912,9 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       /^\/observe\/replays$/,
       async (request, _params, url) => {
         const { observe, env } = await observeQuery(request, url)
-        return json({ replays: await observe.replays(env, readRange(url)) })
+        const query = readReplayQuery(url)
+        const list = await observe.replays(env, query)
+        return json({ replays: list.replays, total: list.total, matched: list.replays.length })
       },
     ],
     [
@@ -1877,16 +1926,80 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         if (chunks.length === 0) {
           throw new Problem(404, 'NOT_FOUND', `No replay "${replayId}" in ${env}`)
         }
-        // A chunk that is not a JSON array adds no events.
-        const events = chunks.flatMap(c => {
-          try {
-            const list: unknown = JSON.parse(c.events)
-            return Array.isArray(list) ? (list as unknown[]) : []
-          } catch {
-            return []
+        const meta = await observe.replayMeta(env, replayId!)
+        // The seq numbers from 0 to the last chunk that have no chunk: a gap in the data.
+        const seqs = new Set(chunks.map(c => c.seq))
+        const last = Math.max(...seqs)
+        const missing = Array.from({ length: last + 1 }, (_, i) => i).filter(i => !seqs.has(i))
+        // A chunk that is not a JSON array adds no events. The page loads at most 20 MB.
+        let bytes = 0
+        let truncated = false
+        const events: unknown[] = []
+        for (const chunk of chunks) {
+          bytes += chunk.events.length
+          if (bytes > MAX_REPLAY_BYTES) {
+            truncated = true
+            break
           }
-        })
-        return json({ replayId, chunks: chunks.length, events })
+          try {
+            const list: unknown = JSON.parse(chunk.events)
+            if (Array.isArray(list)) events.push(...(list as unknown[]))
+          } catch {
+            // Not JSON: no events.
+          }
+        }
+        return json({ replayId, chunks: chunks.length, meta, missing, truncated, events })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/replays\/([^/]+)\/errors$/,
+      async (request, [replayId], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const [replay] = (
+          await observe.replays(env, {
+            from: new Date(0).toISOString(),
+            to: FAR_FUTURE,
+            q: replayId!,
+          })
+        ).replays.filter(r => r.replayId === replayId)
+        if (!replay) throw new Problem(404, 'NOT_FOUND', `No replay "${replayId}" in ${env}`)
+        // The time of the replay, 1 minute on each side (NFR-5 of the replay PRD).
+        const from = new Date(Date.parse(replay.start) - 60_000).toISOString()
+        const to = new Date(Date.parse(replay.end) + 60_000).toISOString()
+        const records = await observe.replayErrors(env, { replayId: replayId!, from, to })
+        const issues = records.length
+          ? await observe.issues(env, {
+              from: new Date(Date.parse(replay.start) - ISSUE_DAYS * 86_400_000).toISOString(),
+              to: new Date(Math.max(Date.now(), Date.parse(to))).toISOString(),
+            })
+          : []
+        const errors = await Promise.all(
+          records.map(async record => {
+            const a = record.attributes
+            const release = record.resource['service.version'] ?? ''
+            const stack = a['exception.stacktrace'] ?? ''
+            const maps =
+              release && options.sourceMaps ? await options.sourceMaps.sourceMaps(env, release) : []
+            const fingerprint = a[FINGERPRINT_ATTRIBUTE] ?? ''
+            return {
+              // The store gives nanoseconds. The replay page uses ms.
+              time: new Date(
+                Date.parse(record.timestamp.replace(/(\.\d{3})\d*Z$/, '$1Z')),
+              ).toISOString(),
+              fingerprint,
+              traceId: record.traceId,
+              spanId: record.spanId,
+              type: a['exception.type'] ?? '',
+              message: a['exception.message'] ?? '',
+              release,
+              issueEvents: issues.find(i => i.fingerprint === fingerprint)?.count ?? 0,
+              frames: stackFrames(maps.length ? applySourceMaps(stack, maps) : stack),
+              code: maps.length ? codeContext(stack, maps) : null,
+            }
+          }),
+        )
+        return json({ errors })
       },
     ],
     [

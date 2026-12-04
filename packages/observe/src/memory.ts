@@ -4,6 +4,7 @@ import {
   REJECT_ATTRIBUTE,
   REPLAY_EVENT,
   REPLAY_ID_ATTRIBUTE,
+  deviceName,
 } from '@benchdog-ts/core'
 import type {
   EventCount,
@@ -21,6 +22,10 @@ import type {
   AiModelUsage,
   AlertMetric,
   ReplayChunk,
+  ReplayErrorQuery,
+  ReplayList,
+  ReplayMeta,
+  ReplayQuery,
   ReplaySummary,
   TraceQuery,
   TraceSummary,
@@ -48,6 +53,20 @@ interface Row<T> {
   environment: string
   nanos: bigint
   record: T
+}
+
+/** `true` when a replay summary passes each filter of the query (not the range). */
+const replayMatches = (r: ReplaySummary, query: ReplayQuery): boolean => {
+  const q = query.q?.toLowerCase()
+  if (
+    q &&
+    ![r.replayId, r.userId, r.anonymousId, r.entryUrl].some(v => v.toLowerCase().includes(q))
+  )
+    return false
+  const has = { error: r.errors, failed: r.failedRequests, rage: r.rageClicks, dead: r.deadClicks }
+  if ((query.signals ?? []).some(signal => has[signal] === 0)) return false
+  const duration = Date.parse(r.end) - Date.parse(r.start)
+  return query.minDurationMs === undefined || duration >= query.minDurationMs
 }
 
 const inRange = (nanos: bigint, query: { from: string; to: string }) =>
@@ -456,11 +475,61 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
       .map(({ totalNs: _, ...usage }) => usage)
   }
 
-  async replays(environment: string, range: TimeRange): Promise<ReplaySummary[]> {
+  async replays(environment: string, query: ReplayQuery): Promise<ReplayList> {
+    const all = this.replaySummaries(environment, row => inRange(row.nanos, query))
+    return { replays: all.filter(r => replayMatches(r, query)), total: all.length }
+  }
+
+  async replayMeta(environment: string, replayId: string): Promise<ReplayMeta | null> {
+    const [replay] = this.replaySummaries(
+      environment,
+      row => row.record.attributes[REPLAY_ID_ATTRIBUTE] === replayId,
+    )
+    if (!replay) return null
+    const pageLoads = replay.sessionId
+      ? this.replaySummaries(
+          environment,
+          row => row.record.attributes['session.id'] === replay.sessionId,
+        )
+          .map(r => ({ replayId: r.replayId, pageLoad: r.pageLoad, entryUrl: r.entryUrl }))
+          .sort((a, b) => a.pageLoad - b.pageLoad || (a.replayId < b.replayId ? -1 : 1))
+      : []
+    return {
+      sessionId: replay.sessionId,
+      pageLoad: replay.pageLoad,
+      pageLoads,
+      userId: replay.userId,
+      anonymousId: replay.anonymousId,
+      device: replay.device,
+      userAgent: replay.userAgent,
+      release: replay.release,
+    }
+  }
+
+  async replayErrors(environment: string, query: ReplayErrorQuery): Promise<LogRecord[]> {
+    return this.logRecords
+      .filter(
+        ({ environment: env, nanos, record }) =>
+          env === environment &&
+          inRange(nanos, query) &&
+          record.attributes[REPLAY_ID_ATTRIBUTE] === query.replayId &&
+          Boolean(record.attributes[FINGERPRINT_ATTRIBUTE]),
+      )
+      .sort((a, b) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0))
+      .map(row => row.record)
+  }
+
+  /** The summary of each replay with a chunk that `keep` keeps, the newest start first. */
+  private replaySummaries(
+    environment: string,
+    keep: (row: Row<LogRecord>) => boolean,
+  ): ReplaySummary[] {
     const found = new Map<string, ReplaySummary & { nanos: bigint }>()
     const rows = this.replayRecords
-      .filter(row => row.environment === environment && inRange(row.nanos, range))
+      .filter(row => row.environment === environment && keep(row))
       .sort((a, b) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0))
+    const count = (a: Record<string, string>, key: string) =>
+      Number(a[`benchdog.replay.${key}`] ?? 0) || 0
     for (const { nanos, record } of rows) {
       const a = record.attributes
       const id = a[REPLAY_ID_ATTRIBUTE] ?? ''
@@ -473,9 +542,32 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
         sessionId: a['session.id'] ?? '',
         userId: a['user.id'] ?? '',
         anonymousId: a['benchdog.anonymous_id'] ?? '',
+        pageLoad: 0,
+        entryUrl: '',
+        device: '',
+        userAgent: '',
+        release: record.resource['service.version'] ?? '',
+        activeMs: 0,
+        errors: 0,
+        failedRequests: 0,
+        rageClicks: 0,
+        deadClicks: 0,
+        consoleErrors: 0,
       }
       replay.end = record.timestamp
       replay.chunks += 1
+      replay.pageLoad = Math.max(replay.pageLoad, count(a, 'page'))
+      if (!replay.entryUrl) replay.entryUrl = a['benchdog.replay.url'] ?? ''
+      if (!replay.userAgent && a['user_agent.original']) {
+        replay.userAgent = a['user_agent.original']
+        replay.device = deviceName(replay.userAgent)
+      }
+      replay.activeMs += count(a, 'active_ms')
+      replay.errors += count(a, 'errors')
+      replay.failedRequests += count(a, 'failed_requests')
+      replay.rageClicks += count(a, 'rage_clicks')
+      replay.deadClicks += count(a, 'dead_clicks')
+      replay.consoleErrors += count(a, 'console_errors')
       found.set(id, replay)
     }
     return [...found.values()]

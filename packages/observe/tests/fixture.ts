@@ -89,6 +89,17 @@ export function contractData(run: string, base: number) {
     ],
   })
   const person = { 'session.id': 's1', 'user.id': 'user:7' }
+  const MAC_CHROME =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  // The summary attributes of a chunk of a new SDK (OBSERVE.md section 8.2).
+  const summary = (page: number, counts: Record<string, number>, first?: string) => ({
+    ...person,
+    'benchdog.replay.page': String(page),
+    ...(first ? { 'benchdog.replay.url': first, 'user_agent.original': MAC_CHROME } : {}),
+    ...Object.fromEntries(
+      Object.entries(counts).map(([key, value]) => [`benchdog.replay.${key}`, String(value)]),
+    ),
+  })
 
   const logs: OtlpLogsRequest = {
     resourceLogs: [
@@ -200,14 +211,49 @@ export function contractData(run: string, base: number) {
         ],
       },
       {
-        resource: resource('replay'),
+        resource: resource('replay', '2026.12.4'),
         scopeLogs: [
           {
             logRecords: [
-              chunk(5_000, 'r1', 1, person),
-              chunk(0, 'r1', 0, person),
-              chunk(10_000, 'r1', 2, person),
+              chunk(5_000, 'r1', 1, summary(1, { active_ms: 1000 })),
+              chunk(
+                0,
+                'r1',
+                0,
+                summary(1, { active_ms: 3000 }, 'https://shop.example/products/oak-desk'),
+              ),
+              chunk(10_000, 'r1', 2, summary(1, { rage_clicks: 1, active_ms: 2000 })),
               chunk(60_000, 'r2', 0, { 'benchdog.anonymous_id': 'anon-9' }),
+              // Page load 2 of session s1. Chunk 1 is missing.
+              chunk(
+                20_000,
+                'r4',
+                0,
+                summary(
+                  2,
+                  { errors: 1, failed_requests: 1, console_errors: 2, active_ms: 4000 },
+                  'https://shop.example/checkout',
+                ),
+              ),
+              chunk(30_000, 'r4', 2, summary(2, { dead_clicks: 1, active_ms: 500 })),
+              // The errors of r4: one in its time, and one 2 minutes after its end.
+              {
+                ...error(25_000, 'c'.repeat(64), 'CardError', 'Your card was declined.'),
+                attributes: [
+                  ...error(25_000, 'c'.repeat(64), 'CardError', 'x').attributes.filter(
+                    a => a.key !== 'exception.message',
+                  ),
+                  { key: 'exception.message', value: { stringValue: 'Your card was declined.' } },
+                  { key: 'benchdog.replay.id', value: { stringValue: 'r4' } },
+                ],
+              },
+              {
+                ...error(150_000, 'd'.repeat(64), 'TypeError', 'Later'),
+                attributes: [
+                  ...error(150_000, 'd'.repeat(64), 'TypeError', 'Later').attributes,
+                  { key: 'benchdog.replay.id', value: { stringValue: 'r4' } },
+                ],
+              },
               // Out of the range of the contract.
               chunk(2 * 86_400_000, 'r3', 0, {}),
             ],
