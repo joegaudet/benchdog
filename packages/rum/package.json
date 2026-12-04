@@ -51,17 +51,17 @@
     "@harnessed-ts/should": "^0.10.0",
     "esbuild": "^0.27.7",
     "jsdom": "^29.1.1",
-    "rrweb": "2.2.2"
+    "@rrweb/record": "2.3.1"
   },
   "dependencies": {
     "@benchdog-ts/client": "workspace:^",
     "@benchdog-ts/core": "workspace:^"
   },
   "peerDependencies": {
-    "rrweb": "^2.2.2"
+    "@rrweb/record": "^2.3.1"
   },
   "peerDependenciesMeta": {
-    "rrweb": {
+    "@rrweb/record": {
       "optional": true
     }
   }
