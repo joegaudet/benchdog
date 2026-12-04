@@ -35,6 +35,8 @@ export const story = {
         'open RangeError Invalid page number 3 <time> 1.4.2',
         'ignored AbortError The user aborted a request 118 <time>',
       ])
+    await view.grid('Issues').sortBy('Events')
+    await view.grid('Issues').column('events').should.eql(['3', '42', '118'])
   },
 }
 

@@ -528,6 +528,28 @@ h2 {
   border-radius: var(--radius);
 }
 
+/*
+ * Lattice grids (<DataGrid>) sit in a card as the tables do: the header on the canvas colour,
+ * and cells with the card padding. The Lattice rules are in a layer, so these win.
+ */
+.bd-grid {
+  inline-size: 100%;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.bd-grid .lt-grid {
+  --lt-header-bg: var(--bd-canvas);
+  --lt-bg: var(--card);
+  --lt-row-hover-bg: color-mix(in srgb, var(--bd-canvas) 70%, var(--card));
+  --lt-cell-padding-inline: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-grid .lt-header-cell {
+  font-weight: 600;
+}
+
 .bd-flag-key {
   color: var(--foreground);
   font-family: var(--bd-mono);

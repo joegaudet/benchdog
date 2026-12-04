@@ -652,6 +652,34 @@ session does this phase. Branch `feature/joe/observe-31b-lattice`, stacked on
 - If Lattice has a bug or a missing feature that blocks a grid, do not patch around it in
   Benchdog. Note it in the PR and in this section, keep that one grid as it is, and go on.
 
+Done in `feature/joe/observe-31b-lattice` (2026-12-04):
+
+- `<DataGrid>` (`apps/dashboard/app/components/data-grid.gts`) wraps `LatticeGrid` from
+  `@ember-lattice/ember` 1.0.0 (from npm). Each column gives a value, and optionally a format, a
+  cell component, the mono font, an alignment and a minimum width. Each column sorts on a header
+  click (`rowSortingFeature`, `sortFn_basic`), on the value: a number column sorts as a number.
+  The flex columns fill the card, and on a phone the grid scrolls across.
+- The grid is as high as its rows, up to 12 rows (15 for logs, traces, replays, issues and
+  events). A longer list scrolls in the grid, and Lattice puts only the rows in view in the DOM.
+  Lattice has no auto-height mode, so `<DataGrid>` sets the height from the row count.
+- The 15 tables in the 12 files of the phase are Lattice grids. The Level column of a log shows
+  `severityText` and sorts on `severityNumber`.
+- `@ember-lattice/theme/lattice.css` loads after the Joinery CSS. `app.css` sets the Lattice
+  tokens (header, background, hover, padding) to the card colours, in light and dark.
+- Tests: `DataGridHarness` extends `GridHarness` of `@ember-lattice/test-support`. The old
+  `TableHarness` is gone, and the acceptance tests keep their expectations. New tests: the logs
+  grid virtualizes 100 rows and sorts, the traces grid sorts by duration as a number, and the
+  experiments grid links to each experiment, each with an axe audit. The Jig story "Data grid"
+  shows 500 rows, and the issue list and AI model stories sort a column.
+- The trace waterfall stays a waterfall. It is a list of spans with an indent and a bar for the
+  time of each span. A grid row has no place for the bar across the trace time.
+- Not moved: the flag list, the audit log, the Audience page and the Segments page. They use the
+  Joinery `<Table>` component, not a plain `<table>`, so the grep of this phase does not find
+  them. Their cells wrap long text, and about 50 checks in their acceptance tests use
+  `assert.dom` on row attributes (`data-test-flag`, `data-test-entry`), which a virtual grid
+  does not have. Move them in a later phase, with harness calls in place of those checks.
+- No Lattice bug blocked a grid.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
