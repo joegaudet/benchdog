@@ -357,7 +357,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
 <section id="summary">
   <h2>Summary</h2>
-  <p>Today the replay page plays rrweb events in a frame that does not fit its card, with one Play button and no timeline, and the Replays list shows only an id, a person, a chunk count and a start time. A developer who opens a replay from an issue cannot see what the user did, what the page logged, or which request failed. This PRD makes the replay page into a LogRocket-style inspector: a fitted stage with the page URL, a timeline with markers for errors, failed requests and frustration signals, speed and skip-inactivity controls, and an inspector with six tabs (Activity, Console, Network, Errors, Elements, Info) that follow the playhead. The browser SDK adds console capture, a network record for each request (headers and bodies only on an allow list), frustration signals and session sampling. The inspector data goes into the replay chunks, so it lives the full 30 days of a replay. The replay and the trace viewer link to each other in both directions, at the span. The PRD has 16 functional and 6 non-functional requirements in 11 work items. The most risk is in the capture of console text and request bodies, because they add a new class of personal data.</p>
+  <p>Today the replay page plays rrweb events in a frame that does not fit its card, with one Play button and no timeline, and the Replays list shows only an id, a person, a chunk count and a start time. A developer who opens a replay from an issue cannot see what the user did, what the page logged, or which request failed. This PRD makes the replay page into a LogRocket-style inspector: a fitted stage with the page URL, a timeline with markers for errors, failed requests and frustration signals, speed and skip-inactivity controls, and an inspector with six tabs (Activity, Console, Network, Errors, Elements, Info) that follow the playhead. The browser SDK adds console capture, a network record for each request (headers and bodies only on an allow list), frustration signals and session sampling. The inspector data goes into the replay chunks, so it lives the full 30 days of a replay. The replay and the trace viewer link to each other in both directions, at the span. The PRD has 19 functional and 6 non-functional requirements in 16 work items. After the first demo, FR-17 to FR-19 and WI-12 to WI-16 add a split view, the trace beside the replay, the Joinery shell and the mouse in the replay. The most risk is in the capture of console text and request bodies, because they add a new class of personal data.</p>
 </section>
 
 <section id="glossary">
@@ -720,11 +720,15 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
   <article class="req" id="FR-4">
     <h3><span class="req-id">FR-4</span>Keyboard keys in the player</h3>
-    <p>The keys work only when focus is in the player region or the timeline, never in a text field. Space or K: play or pause. Left and Right: 5 s. J and L: 10 s. Home and End: the start and the end. Shift+. and Shift+,: next and previous speed. N: next signal. F: full screen. ?: the help dialog with the list. In the inspector, Up and Down move the row selection, and Enter seeks to the row.</p>
+    <p>The keys work only when focus is in the player region or the timeline, never in a text field. Space or K: play or pause. Left and Right: 5 s. J and L: 10 s. Home and End: the start and the end. Shift+. and Shift+,: next and previous speed. N: next signal. F: full screen. ?: the help dialog with the list. In the inspector, Up and Down move the row selection, and Enter seeks to the row. The stage shows the mouse of the user: a cursor, a ripple at each click, and an optional trail ("Mouse trail", off by default, beside "Skip inactivity"). The player loads the cursor and click styles of <code>@rrweb/replay</code>. The demo records the mouse at about 20 Hz between the clicks and the inputs, not only at each click.</p>
     <ul class="ac">
       <li><b>Given</b> focus on the timeline at 00:30<br><b>When</b> the user presses Right<br><b>Then</b> the player goes to 00:35 and the slider reads "35 seconds of 1 minute 42 seconds"<br></li>
       <li><b>Given</b> focus in the Network filter field<br><b>When</b> the user types "k"<br><b>Then</b> the field gets the letter and the play state does not change<br></li>
       <li><b>Given</b> focus on an Activity row<br><b>When</b> the user presses Enter<br><b>Then</b> the player goes to the time of the row<br></li>
+      <li><b>Given</b> the hero replay paused at 00:20<br><b>When</b> the user looks at the stage<br><b>Then</b> the stage shows the mouse cursor at the recorded position<br></li>
+      <li><b>Given</b> the hero replay at a click<br><b>When</b> the player passes the time of the click<br><b>Then</b> the stage shows a click ripple at the cursor<br></li>
+      <li><b>Given</b> the player with "Mouse trail" off (the default)<br><b>When</b> the user turns on "Mouse trail"<br><b>Then</b> the stage draws the path of the mouse<br><b>And</b> the choice stays after a reload<br></li>
+      <li><b>Given</b> the demo hero replay<br><b>When</b> the player plays from one click to the next<br><b>Then</b> the cursor moves on a smooth path, with a mouse position at least every 100 ms<br></li>
     </ul>
   </article>
 
@@ -838,13 +842,53 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
   <article class="req" id="FR-16">
     <h3><span class="req-id">FR-16</span>Two-way links between the replay and the trace viewer</h3>
-    <p>Each inspector row with a trace id (a request in Network and Activity, a click or submit interaction in Activity, an error in Errors) has an "Open trace" action. It opens the trace page with the query parameter <code>span</code>, and the trace page selects, scrolls to and outlines that span in the waterfall. The Trace tab of a request has the same link. On the trace page, "Watch the replay" opens the replay at 5 s before the start of the selected span (else the root span), with the matching row selected. Each span row of a browser span with <code>benchdog.replay.id</code> has "Watch at this span". When the trace is not kept (sampling or the 14-day retention), "Open trace" is off and its tooltip gives the reason.</p>
+    <p>Each inspector row with a trace id (a request in Network and Activity, a click or submit interaction in Activity, an error in Errors) has an "Open trace" action. It opens the trace page with the query parameter <code>span</code>, and the trace page selects, scrolls to and outlines that span in the waterfall. The Trace tab of a request has the same link. On the trace page, "Watch the replay" opens the replay at 5 s before the start of the selected span (else the root span), with the matching row selected. Each span row of a browser span with <code>benchdog.replay.id</code> has "Watch at this span". When the trace is not kept (sampling or the 14-day retention), "Open trace" is off and its tooltip gives the reason. A link that is on has the accent color and an underline, in the light and the dark theme. A link that is off has the muted color, a "not kept" icon and its tooltip, so the two states look different in both themes. Each demo replay has kept traces; the hero replay keeps one off link to show the off state. "Open trace" opens the trace beside the replay (FR-18); "Open full page" in that panel opens the trace page.</p>
     <ul class="ac">
       <li><b>Given</b> the hero replay with the <code>POST /orders</code> row selected<br><b>When</b> the user clicks Open trace<br><b>Then</b> the trace page <code>#/traces/4bf92f35…?span=&lt;span id&gt;</code> opens<br><b>And</b> the span <code>POST /orders</code> is selected and in view<br></li>
       <li><b>Given</b> the trace page with the span <code>POST /orders</code> selected<br><b>When</b> the user clicks Watch the replay<br><b>Then</b> the replay opens paused at 00:50.1 with the Network tab open and <code>POST /orders</code> selected<br></li>
       <li><b>Given</b> the Activity row "Click <code>[data-test-place-order]</code>"<br><b>When</b> the user clicks Open trace<br><b>Then</b> the trace page opens with the root span <code>click [data-test-place-order]</code> selected<br></li>
       <li><b>Given</b> a request row whose trace the sampler did not keep, or that is older than 14 days<br><b>When</b> the user looks at Open trace<br><b>Then</b> the action is off, and its tooltip says "The trace is not kept (sampling or retention)"<br></li>
       <li><b>Given</b> a link with a <code>span</code> that is not in the trace<br><b>When</b> the trace page opens<br><b>Then</b> it shows the trace with no selection and no error<br></li>
+      <li><b>Given</b> the dark theme and a row with a kept trace<br><b>When</b> the user looks at Open trace<br><b>Then</b> the link has the accent color and an underline<br><b>And</b> its color is not the color of an off link<br></li>
+      <li><b>Given</b> the dark theme and a row whose trace is not kept<br><b>When</b> the user looks at Open trace<br><b>Then</b> the action has the muted color, the "not kept" icon and the tooltip<br></li>
+      <li><b>Given</b> the demo<br><b>When</b> the user opens the trace page from a link with <code>?span=</code><br><b>Then</b> that span is selected and in the view of its scroll container<br></li>
+      <li><b>Given</b> each demo replay<br><b>When</b> the user opens it<br><b>Then</b> at least one row has an Open trace link that is on<br></li>
+    </ul>
+  </article>
+
+  <article class="req" id="FR-17">
+    <h3><span class="req-id">FR-17</span>The player and the inspector are one split view</h3>
+    <p>The replay page fills the main area of the shell with one horizontal split view: the player, a resizable divider, and the inspector. The two panels have the same height, the full height of the main area under the page header. The player scales the stage to fit its panel. The inspector grid scrolls in its panel, and the page does not scroll. The divider moves with a pointer and with the keyboard (the WAI-ARIA window splitter: Left, Right, Home and End). The sizes stay in the browser after a reload. On a phone, the panels stack: the player on top, the inspector under it.</p>
+    <ul class="ac">
+      <li><b>Given</b> the hero replay on a desktop window<br><b>When</b> the page opens<br><b>Then</b> the player and the inspector are side by side with the same height<br><b>And</b> a divider named "Resize the inspector" is between them<br></li>
+      <li><b>Given</b> focus on the divider<br><b>When</b> the user presses Left<br><b>Then</b> the player panel gets smaller and the inspector gets larger<br><b>And</b> the stage scale changes to fit the new width<br></li>
+      <li><b>Given</b> a divider that the user moved<br><b>When</b> the page opens again<br><b>Then</b> the panels have the sizes of before<br></li>
+      <li><b>Given</b> the Network tab with more rows than the panel can show<br><b>When</b> the user scrolls the grid<br><b>Then</b> only the grid scrolls, and the player stays in view<br></li>
+      <li><b>Given</b> a phone width<br><b>When</b> the replay page opens<br><b>Then</b> the player is above the inspector, and each has the full width<br></li>
+    </ul>
+  </article>
+
+  <article class="req" id="FR-18">
+    <h3><span class="req-id">FR-18</span>The trace beside the replay</h3>
+    <p>A "Show trace" switch in the inspector adds a third resizable panel with the trace waterfall. The panel uses the component of the trace page. "Open trace" on a row opens that trace in the panel at its span, and the replay stays on the page. The span at the playhead has a highlight, and the highlight follows the playhead. A click on a span seeks the replay to the start of the span. "Open full page" opens <code>#/traces/&lt;id&gt;?span=&lt;span id&gt;</code>. The panel is closed by default, and the browser keeps its last state.</p>
+    <ul class="ac">
+      <li><b>Given</b> the hero replay with the trace panel closed<br><b>When</b> the user clicks Open trace on <code>POST /orders</code><br><b>Then</b> the trace panel opens with the trace of <code>POST /orders</code><br><b>And</b> the span <code>POST /orders</code> is selected<br><b>And</b> the URL is still the replay page<br></li>
+      <li><b>Given</b> the trace panel open<br><b>When</b> the playhead is in the time of a span<br><b>Then</b> that span has the "at the playhead" highlight<br></li>
+      <li><b>Given</b> the trace panel open<br><b>When</b> the user clicks the span <code>POST /orders</code><br><b>Then</b> the replay goes to the start of the span, paused<br></li>
+      <li><b>Given</b> the trace panel with a span selected<br><b>When</b> the user clicks Open full page<br><b>Then</b> the trace page <code>#/traces/&lt;id&gt;?span=&lt;span id&gt;</code> opens<br></li>
+      <li><b>Given</b> a first visit<br><b>When</b> the replay page opens<br><b>Then</b> the trace panel is closed<br></li>
+      <li><b>Given</b> the user turned on Show trace<br><b>When</b> the page opens again<br><b>Then</b> the trace panel is open<br></li>
+    </ul>
+  </article>
+
+  <article class="req" id="FR-19">
+    <h3><span class="req-id">FR-19</span>Each dashboard page is in the Joinery AppShell</h3>
+    <p>The dashboard uses <code>AppShell</code> of <code>@ember-joinery/ember</code> 1.1.0 with <code>fullscreen</code>, not its own <code>bd-shell</code>. The navigation, the environment and the user are in <code>shell.Sidebar</code>. The outlet is in <code>shell.Main</code>, and only Main scrolls. The skip link goes to Main. The tests read the frame with a harness built on <code>AppShellHarness</code> of <code>@ember-joinery/test-support</code>.</p>
+    <ul class="ac">
+      <li><b>Given</b> any dashboard page<br><b>When</b> it opens<br><b>Then</b> the frame is a fullscreen Joinery AppShell with a sidebar named "Main" and a main region<br></li>
+      <li><b>Given</b> a long page, such as the Audit log<br><b>When</b> the user scrolls<br><b>Then</b> only Main scrolls, and the sidebar stays in place<br></li>
+      <li><b>Given</b> focus at the start of the page<br><b>When</b> the user follows "Skip to main content"<br><b>Then</b> focus is on Main<br></li>
+      <li><b>Given</b> a protected or production environment<br><b>When</b> a page opens<br><b>Then</b> the live banner shows the environment name above the content<br></li>
     </ul>
   </article>
 
@@ -1362,6 +1406,26 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <h3><span class="work-id">WI-10</span>Demo data, guide page and walkthrough</h3>
     <p>The hero replay of <code>demo-observe.ts</code> gets console lines, the failed request, a rage click and three page loads. The Replay guide page covers the inspector and the capture rules. The walkthrough of this PRD.</p>
   </article>
+  <article class="work" id="WI-12" data-depends="WI-10" data-reqs="FR-19" data-estimate="2" data-team="Benchdog" data-issue="">
+    <h3><span class="work-id">WI-12</span>Joinery shell</h3>
+    <p>Upgrade <code>@ember-joinery/*</code> to 1.1.0. Replace <code>bd-shell</code> with <code>AppShell</code> with <code>fullscreen</code>: the sidebar in <code>shell.Sidebar</code>, the outlet in <code>shell.Main</code>, and only Main scrolls. The dashboard harness of the frame extends <code>AppShellHarness</code>. Where a test reads the frame, the harness changes, not the test.</p>
+  </article>
+  <article class="work" id="WI-13" data-depends="WI-12" data-reqs="FR-17" data-estimate="3" data-team="Benchdog" data-issue="">
+    <h3><span class="work-id">WI-13</span>Split view</h3>
+    <p>The replay page fills Main with a horizontal <code>ResizablePanelGroup</code>: player, handle, inspector. Both panels have the full height. The inspector grid scrolls in its panel, and the player scales to fit. The sizes stay after a reload. The panels stack on a phone. The handle works from the keyboard.</p>
+  </article>
+  <article class="work" id="WI-14" data-depends="WI-13" data-reqs="FR-18 FR-16" data-estimate="3" data-team="Benchdog" data-issue="">
+    <h3><span class="work-id">WI-14</span>Trace beside the replay</h3>
+    <p>A "Show trace" switch in the inspector adds a third resizable panel with the trace waterfall of the trace page. "Open trace" on a row opens that trace in the panel at its span, and the replay stays. The span at the playhead has a highlight; a click on a span seeks the replay. "Open full page" goes to <code>#/traces/&lt;id&gt;?span=</code>. Closed by default; the browser keeps its last state.</p>
+  </article>
+  <article class="work" id="WI-15" data-depends="WI-14" data-reqs="FR-16" data-estimate="2" data-team="Benchdog" data-issue="">
+    <h3><span class="work-id">WI-15</span>Open-trace fixes</h3>
+    <p>A link that is on has the accent color and an underline in both themes; a link that is off has the off color, an icon and its tooltip. The trace page selects and scrolls to the <code>?span=</code> span. Each demo replay has kept traces, and the hero replay keeps one off link. Dark-mode tests for both link states.</p>
+  </article>
+  <article class="work" id="WI-16" data-depends="WI-15" data-reqs="FR-4" data-estimate="2" data-team="Benchdog" data-issue="">
+    <h3><span class="work-id">WI-16</span>Mouse in the replay</h3>
+    <p>Load the cursor and click-ripple CSS of <code>@rrweb/replay</code>. Smooth demo mouse paths (about 20 Hz) between all clicks and inputs. A "Mouse trail" switch beside "Skip inactivity", off by default. The walkthrough screenshots again, from the demo with the new layout.</p>
+  </article>
 </section>
 
 <section id="future-work">
@@ -1553,7 +1617,8 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-10 in review: PR #90.</td></tr>
+    <tbody><tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Added FR-17 (split view), FR-18 (the trace beside the replay), FR-19 (the Joinery AppShell), the FR-16 fixes (link colors in both themes, the trace page selects the span, kept traces in each demo replay) and the mouse of FR-4, with the work items WI-12 to WI-16. Joe found these problems in the demo.</td></tr>
+    <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-10 in review: PR #90.</td></tr>
     <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-11 in review: PR #89. The kept traces of a replay come from a new route, GET /observe/replays/:id/traces, so Open trace is off for a trace that the sampler did not keep.</td></tr>
     <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-9 in review: PR #88.</td></tr>
     <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-8 in review: PR #87. Open question 3 has its answer: Lattice 1.0 has tree rows, so the session rows open in the same grid.</td></tr>
