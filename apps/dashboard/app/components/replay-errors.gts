@@ -75,7 +75,7 @@ export default class ReplayErrors extends Component<{
 
   get columns(): DataColumn<ReplayRow>[] {
     return [
-      { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 80, sort: false },
+      { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 84, sort: false },
       { id: 'error', header: 'Error', value: r => r.text, flex: 3, minSize: 200, sort: false },
       {
         id: 'issue',

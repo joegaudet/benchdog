@@ -43,11 +43,104 @@ Replay masks all text and all input values. You show the text of an element in o
 stay masked. The rule is in `spec/OBSERVE.md` section 5, and rrweb calls the same function of
 the core for each text node and input value.
 
-## Watch a replay
+## The capture rules
 
-The Replays page lists the replays of the last 7 days. An issue event and a trace with a replay
-link to it ("Watch the replay"). The spans of a page that records have `benchdog.replay`, so the
-Collector keeps their traces.
+An admin sets the capture rules on Settings → Privacy, with a reason. The audit log keeps each
+change (`observe.rules`). The page has these fields:
 
-When the user takes back replay consent, the replay stops and drops the events that are not
-sent. A data request delete removes the replays of the person.
+| Field              | Default                        | What it does                                                   |
+| ------------------ | ------------------------------ | -------------------------------------------------------------- |
+| Console levels     | `log`, `info`, `warn`, `error` | The console calls that the replay records. None: no console.   |
+| Network allow list | empty                          | URL prefixes (with `*` for one path segment) that get details. |
+| Headers to record  | empty                          | The header names to record for an allowed URL.                 |
+| Record bodies      | off                            | The request and response bodies of an allowed URL.             |
+
+The page and the API refuse a header that is never recorded (`authorization`, `cookie`,
+`set-cookie`, `x-api-key` and others) and a URL pattern outside the subset of
+`spec/OBSERVE.md` section 5.3. Each request always has a summary (the method, the URL, the
+status, the times, the sizes and the trace ids), with no headers and no body.
+
+The SDK gets the rules in the client payload (`rules.capture`). Give them to `startReplay`:
+
+```ts
+const replay = await startReplay(rum, {
+  unmask: payload.rules?.unmask,
+  capture: payload.rules?.capture,
+  sampleRate: 0.1,
+})
+```
+
+## The Replays page
+
+The Replays page has one row for each session, with the person, the first URL, the start, the
+duration, the page loads, the signals and the device. A session with more than one page load
+opens to show each page load. Filter by text (a person, a URL or a replay id), by signal (with
+errors, failed requests, rage clicks or dead clicks), by time range and by minimum duration. The
+filters are in the URL, so you can share a link to a filtered list.
+
+## The replay page
+
+The player shows the page at the aspect of the recorded viewport, with the URL at the playhead.
+The timeline marks the navigations, the clicks, the failed requests, the errors and the rage and
+dead clicks, and shades the time with no activity. Use the controls or the keys (with the focus
+in the player): Space or K to play or pause, Left and Right for 5 s, J and L for 10 s, N for the
+next signal, and ? for the list. Skip inactivity is on by default.
+
+The inspector at the side of the player follows the playhead:
+
+- **Activity**: navigations, clicks and inputs (by Harnessed selector), Switchyard state
+  changes, flag checks, requests, errors and frustration signals.
+- **Console**: the console of the page, with level filters and objects as trees.
+- **Network**: each request, with the filters `status:`, `method:` and `domain:`, and the details
+  Headers, Payload, Response, Timing and Trace. Trace shows the backend spans of the request.
+- **Errors**: each error with its stack, its source maps and the code of the top frame.
+- **Elements**: the DOM of the page at the playhead. "Pick an element" shows its Harnessed
+  selector and why its text is shown or masked.
+- **Info**: the person, the session, the browser, the release and the flags with their
+  experiments.
+
+A click on a row goes to its time. "Copy link at mm:ss" copies a link with the time and the tab
+(`?t=58.2&tab=network`).
+
+## Replays and traces
+
+Each row with a trace (a request, a click or an error) has "Open trace". It opens the trace page
+at its span (`?span=<span id>`). On the trace page, "Watch the replay" opens the replay 5 s before
+the selected span, and each browser span of a replay has "Watch at this span". An issue event
+with a replay opens it 5 s before the error. When the trace is gone (sampling or the retention of
+14 days), "Open trace" is off and says why. The rows of the replay stay for its 30 days.
+
+## Test it
+
+Test the capture rules of your app with the pure functions of the core and a harness:
+
+```ts
+import '@harnessed-ts/should/register'
+import { ComponentHarness } from '@harnessed-ts/core'
+import { captureErrors, networkAllowed } from '@benchdog-ts/core'
+
+class CaptureHarness extends ComponentHarness {
+  rules = { networkAllow: ['https://shop.example/orders'], headers: ['content-type'] }
+
+  async allowed(url: string): Promise<boolean> {
+    return networkAllowed(this.rules.networkAllow, url)
+  }
+
+  async errors(): Promise<string[]> {
+    return captureErrors(this.rules)
+  }
+}
+
+it('records the details of the orders API only', async () => {
+  const h = new CaptureHarness({ driver: 'none' })
+  await h.allowed('https://shop.example/orders/42').should.be.true()
+  await h.allowed('https://shop.example/account').should.be.false()
+  await h.errors().should.eql([])
+})
+```
+
+## Consent and deletes
+
+When the user takes back replay consent, the replay stops, drops the events that are not sent,
+and sends one last chunk with only a stop event. The timeline ends with "Recording stopped:
+consent withdrawn". A data request delete removes the replays of the person.

@@ -2482,7 +2482,7 @@ h3.bd-eyebrow {
 /* The inspector of the replay page: tabs, panels on Lattice grids, details (DEC-1). */
 .bd-replay-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(24rem, 34rem);
+  grid-template-columns: minmax(0, 1fr) minmax(28rem, 42rem);
   gap: 0.75rem;
   align-items: start;
 }
@@ -2667,8 +2667,9 @@ h3.bd-eyebrow {
   position: relative;
   display: block;
   width: 100%;
+  min-width: 3rem;
   height: 6px;
-  margin-top: 0.75rem;
+  margin-top: 0.6rem;
   border-radius: 3px;
   background: var(--border);
 }

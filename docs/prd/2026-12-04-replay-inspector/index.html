@@ -351,7 +351,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-04</time></dd></div>
     <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-04</time></dd></div>
     <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
-    <div><dt>Related</dt><dd data-meta="related"><a href="../../../BENCHDOG_OBSERVE_PLAN.md">BENCHDOG_OBSERVE_PLAN.md</a> (Phase 29, Phase 31b), <a href="https://github.com/joegaudet/benchdog/pull/80">PR #80</a> (WI-1), <a href="https://github.com/joegaudet/benchdog/pull/81">PR #81</a> (WI-2), <a href="https://github.com/joegaudet/benchdog/pull/82">PR #82</a> (WI-4), <a href="https://github.com/joegaudet/benchdog/pull/83">PR #83</a> (WI-3), <a href="https://github.com/joegaudet/benchdog/pull/84">PR #84</a> (WI-5), <a href="https://github.com/joegaudet/benchdog/pull/85">PR #85</a> (WI-6), <a href="https://github.com/joegaudet/benchdog/pull/86">PR #86</a> (WI-7), <a href="https://github.com/joegaudet/benchdog/pull/87">PR #87</a> (WI-8), <a href="https://github.com/joegaudet/benchdog/pull/88">PR #88</a> (WI-9), <a href="https://github.com/joegaudet/benchdog/pull/89">PR #89</a> (WI-11)</dd></div>
+    <div><dt>Related</dt><dd data-meta="related"><a href="../../../BENCHDOG_OBSERVE_PLAN.md">BENCHDOG_OBSERVE_PLAN.md</a> (Phase 29, Phase 31b), <a href="https://github.com/joegaudet/benchdog/pull/80">PR #80</a> (WI-1), <a href="https://github.com/joegaudet/benchdog/pull/81">PR #81</a> (WI-2), <a href="https://github.com/joegaudet/benchdog/pull/82">PR #82</a> (WI-4), <a href="https://github.com/joegaudet/benchdog/pull/83">PR #83</a> (WI-3), <a href="https://github.com/joegaudet/benchdog/pull/84">PR #84</a> (WI-5), <a href="https://github.com/joegaudet/benchdog/pull/85">PR #85</a> (WI-6), <a href="https://github.com/joegaudet/benchdog/pull/86">PR #86</a> (WI-7), <a href="https://github.com/joegaudet/benchdog/pull/87">PR #87</a> (WI-8), <a href="https://github.com/joegaudet/benchdog/pull/88">PR #88</a> (WI-9), <a href="https://github.com/joegaudet/benchdog/pull/89">PR #89</a> (WI-11), <a href="https://github.com/joegaudet/benchdog/pull/90">PR #90</a> (WI-10)</dd></div>
   </dl>
 </header>
 
@@ -567,7 +567,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 <section id="ui">
   <h2>User interface and prior art</h2>
   <p>Two screens change: the replay page and the Replays list. The before states are screenshots of the live demo on 2026-12-04. The after states are mock-ups with the dashboard shell and CSS. The mock-up of the replay page has working tabs. Open it alone for a larger view.</p>
-  <a class="walkthrough" href="">Walkthrough <span>Issue → Watch the replay → Network row → Trace → Errors tab → copy a link.</span></a>
+  <a class="walkthrough" href="../../walkthroughs/2026-12-04-replay-inspector/index.html">Walkthrough <span>Issue → Watch the replay → Network row → Trace → Errors tab → copy a link.</span></a>
   <figure class="screen" id="ui-replay" data-title="Replay page" data-reqs="FR-1 FR-2 FR-3 FR-5 FR-6 FR-8 FR-11 FR-12 FR-13 FR-16" data-where="Dashboard › Replays › a replay, or Watch the replay on an issue event or a trace. Each user who can read Observe data in the environment.">
     <span class="screen-title">Replay page at 00:58, Network tab, the failed POST /orders selected</span>
     <div class="screen-states">
@@ -1553,7 +1553,8 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-11 in review: PR #89. The kept traces of a replay come from a new route, GET /observe/replays/:id/traces, so Open trace is off for a trace that the sampler did not keep.</td></tr>
+    <tbody><tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-10 in review: PR #90.</td></tr>
+    <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-11 in review: PR #89. The kept traces of a replay come from a new route, GET /observe/replays/:id/traces, so Open trace is off for a trace that the sampler did not keep.</td></tr>
     <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-9 in review: PR #88.</td></tr>
     <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-8 in review: PR #87. Open question 3 has its answer: Lattice 1.0 has tree rows, so the session rows open in the same grid.</td></tr>
     <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>WI-7 in review: PR #86. The Elements tree is a list of buttons, not role tree, because axe refuses buttons in a tree item.</td></tr>

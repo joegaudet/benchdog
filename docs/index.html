@@ -184,20 +184,20 @@ img{max-width:100%;height:auto}
 <header>
   <div class="overline">Knowledge base</div>
   <h1>Knowledge base</h1>
-  <p class="lead">1 page in 1 group.</p>
+  <p class="lead">2 pages in 1 group.</p>
   <dl class="meta">
   <div><dt>Status</dt><dd data-meta="status" data-status="current"><span class="tag">Current</span></dd></div>
   <div><dt>Owner</dt><dd data-meta="owner">skillsaw</dd></div>
   <div><dt>Last change</dt><dd data-meta="date">2026-12-04</dd></div>
   </dl>
 </header>
-<nav class="kb-kinds" aria-label="Indexes of each kind"><ul><li><a href="prd/index.html">Product requirements</a></li></ul></nav>
+<nav class="kb-kinds" aria-label="Indexes of each kind"><ul><li><a href="prd/index.html">Product requirements</a></li><li><a href="walkthroughs/index.html">Walkthroughs</a></li></ul></nav>
 <section id="tree" class="wide">
   <h2>The tree</h2>
   <div class="kb-controls" hidden>
     <label>Search <input type="search" name="q" autocomplete="off"></label>
-    <label>Status <select name="status"><option value="">All</option><option value="building">building</option></select></label>
-    <label>Kind <select name="kind"><option value="">All</option><option value="prd">PRD</option></select></label>
+    <label>Status <select name="status"><option value="">All</option><option value="building">building</option><option value="draft">draft</option></select></label>
+    <label>Kind <select name="kind"><option value="">All</option><option value="prd">PRD</option><option value="walkthrough">Walkthrough</option></select></label>
     <button type="button" data-open="1">Expand all</button>
     <button type="button" data-open="">Collapse all</button>
   </div>
@@ -208,6 +208,11 @@ img{max-width:100%;height:auto}
 <div class="kb-body"><p class="kb-lead">The replay page becomes a full session inspector: a player with a timeline and speed controls, and a devtools panel with the activity, the console, the network requests with their backend traces…</p>
 </div>
 </details>
+<details class="kb-node" open data-kind="walkthrough" data-status="draft" data-text="replay inspector this walkthrough starts at a checkout error.">
+<summary><span class="kb-kind">Walkthrough</span> <a href="walkthroughs/2026-12-04-replay-inspector/index.html">Replay Inspector</a> <span class="tag">Draft</span> <span class="kb-sub">Joe Gaudet · changed 2026-12-04</span></summary>
+<div class="kb-body"><p class="kb-lead">This walkthrough starts at a checkout error.</p>
+</div>
+</details>
 </section>
 </section>
 <section id="whats-new">
@@ -216,6 +221,7 @@ img{max-width:100%;height:auto}
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Page</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
+<tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-10 in review: PR #90.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-11 in review: PR #89. The kept traces of a replay come from a new route, GET /observe/replays/:id/traces, so Open trace is off for a trace that the sampler did not keep.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-9 in review: PR #88.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-8 in review: PR #87. Open question 3 has its answer: Lattice 1.0 has tree rows, so the session rows open in the same grid.</td></tr>
@@ -228,6 +234,7 @@ img{max-width:100%;height:auto}
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-1 in review: PR #80. The API answers 422 (not 400) for bad capture rules, as for the other rule errors. The frustration signals have their own spec section, 8.3.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>Added FR-16 and WI-11: two-way links between the replay and the trace viewer, at the span. Moved onto Phase 31b. Joe approved the plan, with the assumptions of the interview record.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>First draft, with research on LogRocket, Sentry, PostHog, Highlight, OpenReplay, Datadog, Clarity, FullStory, rrweb, Chrome DevTools and WAI-ARIA.</td></tr>
+<tr><td>2026-12-04</td><td><a href="walkthroughs/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet</td><td>Made the first draft.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -236,7 +243,7 @@ img{max-width:100%;height:auto}
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
-<tr><td>2026-12-04</td><td>skillsaw</td><td>Built from 1 page.</td></tr>
+<tr><td>2026-12-04</td><td>skillsaw</td><td>Built from 2 pages.</td></tr>
     </tbody>
   </table></div>
 </section>

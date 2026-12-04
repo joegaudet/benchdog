@@ -6,10 +6,17 @@ import type { AuditInput, EventsFile, Experiment, ObserveConfigChange } from '@b
 import { MemoryObserveStore } from '@benchdog-ts/observe'
 import type { OtlpLogRecord, OtlpSpan } from '@benchdog-ts/observe'
 
+import { HERO_SESSION, heroReplayEvents, pageLoadEvents, replayRecords } from './demo-replay.ts'
+
 /** The trace id of the checkout story. */
 export const HERO_TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
 /** The replay of the checkout story. */
 const HERO_REPLAY = 'replay-checkout'
+/** The trace of the failed order of the checkout story (the replay at 00:53.0). */
+export const FAILED_TRACE_ID = '7bf92f3577b34da6a3ce929d0e0e4736'
+/** The issue of the card error of the page, with the replay. */
+export const CARD_ERROR_FINGERPRINT =
+  'f1c9a7e5d3b1f9e7c5a3b1d9f7e5c3a1b9d7f5e3c1a9b7d5f3e1c9a7b5d3f1e9'
 
 const ENV = 'staging'
 const MIN = 60_000
@@ -180,11 +187,31 @@ const REGRESSED = ISSUES[4]
 const RESOLVED_AGO = 2 * DAY
 
 /** The source map of the release 1.2 app bundle: column 101 of line 1 is `renderCart`. */
+/** The code of the checkout page: line 88 throws the card error (the Errors tab shows it). */
+const CHECKOUT_SOURCE = Array.from({ length: 100 }, (_, i) => {
+  const line = i + 1
+  if (line === 84) return 'export async function placeOrder(body: string) {'
+  if (line === 85) return "  const res = await fetch('/orders', { method: 'POST', body })"
+  if (line === 86) return '  if (!res.ok) {'
+  if (line === 87) return '    const { code, message } = await res.json()'
+  if (line === 88) return '    throw new CardError(message, { code })'
+  if (line === 89) return '  }'
+  return `// checkout.ts line ${line}`
+}).join('\n')
+
+/**
+ * The source map of `assets/app-3f9a2c1d.js`: column 101 of line 1 is `renderCart` at
+ * `src/cart.ts:10:3`, and column 205 is `placeOrder` at `app/checkout/checkout.ts:88:11`.
+ */
 const CART_MAP = JSON.stringify({
   version: 3,
-  sources: ['src/cart.ts'],
-  names: ['renderCart'],
-  mappings: 'oGASEA',
+  sources: ['src/cart.ts', 'app/checkout/checkout.ts'],
+  sourcesContent: [
+    Array.from({ length: 20 }, (_, i) => `// cart.ts line ${i + 1}`).join('\n'),
+    CHECKOUT_SOURCE,
+  ],
+  names: ['renderCart', 'placeOrder'],
+  mappings: 'oGASEA,wGC8EQC',
 })
 
 const ROUTES = [
@@ -214,79 +241,6 @@ const ROUTES = [
     action: 'OrdersController#index',
   },
 ] as const
-
-/** The rrweb events of a short session: a meta event, a page with masked text, moves and clicks. */
-function replayEvents(start: number, path: string, heading: string, steps: number) {
-  const el = (id: number, tagName: string, childNodes: unknown[], attributes = {}) => ({
-    type: 2,
-    tagName,
-    attributes,
-    childNodes,
-    id,
-  })
-  const text = (id: number, textContent: string) => ({ type: 3, textContent, id })
-  const events: unknown[] = [
-    {
-      type: 4,
-      timestamp: start,
-      data: { href: `https://shop.example${path}`, width: 960, height: 540 },
-    },
-    {
-      type: 2,
-      timestamp: start,
-      data: {
-        initialOffset: { top: 0, left: 0 },
-        node: {
-          type: 0,
-          id: 1,
-          childNodes: [
-            { type: 1, name: 'html', publicId: '', systemId: '', id: 2 },
-            el(3, 'html', [
-              el(4, 'head', [
-                el(20, 'style', [
-                  text(
-                    21,
-                    'body{font:16px system-ui;margin:0;background:#f7f7f5;color:#222}header{background:#1f3a2e;color:#fff;padding:14px 24px;font-weight:600}main{padding:24px;max-width:640px}.card{background:#fff;border-radius:8px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0002}button{background:#1f3a2e;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px}',
-                  ),
-                ]),
-              ]),
-              el(5, 'body', [
-                el(6, 'header', [text(7, 'Alder Shop')]),
-                el(8, 'main', [
-                  el(9, 'h1', [text(10, heading)]),
-                  // The RUM masks the text of the page: only the shape of the words is sent.
-                  el(11, 'div', [text(12, '**** ******* · *** ****** **')], { class: 'card' }),
-                  el(13, 'div', [text(14, '****** ***** · $128.40')], { class: 'card' }),
-                  el(
-                    15,
-                    'button',
-                    [text(16, heading === 'Checkout' ? 'Place order' : 'Add to cart')],
-                    {
-                      'data-test-place-order': '',
-                    },
-                  ),
-                ]),
-              ]),
-            ]),
-          ],
-        },
-      },
-    },
-  ]
-  for (let i = 1; i <= steps; i++) {
-    events.push({
-      type: 3,
-      timestamp: start + i * 700,
-      data: { source: 1, positions: [{ x: 80 + i * 30, y: 120 + i * 18, id: 8, timeOffset: 0 }] },
-    })
-  }
-  events.push({
-    type: 3,
-    timestamp: start + steps * 700 + 400,
-    data: { source: 2, type: 2, id: 15, x: 120, y: 300 },
-  })
-  return events
-}
 
 /** Builds the Observe store and the Observe config store of the demo. */
 export async function seedObserve(now = Date.now()) {
@@ -781,58 +735,150 @@ export async function seedObserve(now = Date.now()) {
       )
     }
   }
-  // The card error of the checkout story, in the hero trace, with its replay.
+  // ---- The failed order of the checkout story, and its session replay (Phase 31c) ----
+  // The user clicks "Place order" at 00:53.0 of the replay: POST /orders fails with 402, because
+  // Stripe declines the card. At 01:28.0 the user tries again, and the hero trace above works.
+  // The spans have fixed ids, so the seeded random data of the demo does not change.
+  const replayStart = t0 - 88_000
+  const at = (seconds: number) => replayStart + Math.round(seconds * 1000)
+  const failed = FAILED_TRACE_ID
+  const replay = { 'benchdog.replay': true, 'benchdog.replay.id': HERO_REPLAY }
+  const fixedSpan = (spanId: string, s: SpanInput) => {
+    out.span(s.service, {
+      traceId: failed,
+      spanId,
+      ...(s.parent ? { parentSpanId: s.parent } : {}),
+      name: s.name,
+      kind: KIND[s.kind],
+      startTimeUnixNano: ns(s.start),
+      endTimeUnixNano: ns(s.start + s.ms),
+      attributes: otlpAttributes(s.attributes ?? {}),
+      ...(s.error ? { status: { code: 2, message: s.error } } : {}),
+    })
+    return spanId
+  }
+  const failedClick = fixedSpan('7a00000000000001', {
+    service: 'shop-web',
+    name: 'click [data-test-place-order]',
+    kind: 'internal',
+    start: at(53.0),
+    ms: 3500,
+    attributes: { 'feature_flag.new-checkout': 'two-step', ...replay },
+  })
+  const failedOrder = fixedSpan('7a00000000000002', {
+    service: 'shop-web',
+    name: 'POST /orders',
+    kind: 'client',
+    start: at(55.1),
+    ms: 1290,
+    parent: failedClick,
+    error: 'HTTP 402',
+    attributes: {
+      'http.request.method': 'POST',
+      'url.full': 'https://shop.example/orders',
+      'http.response.status_code': 402,
+      ...replay,
+    },
+  })
+  const failedCreate = fixedSpan('7a00000000000003', {
+    service: 'shop-api',
+    name: 'OrdersController#create',
+    kind: 'server',
+    start: at(55.12),
+    ms: 1250,
+    parent: failedOrder,
+    error: 'Stripe::CardError',
+    attributes: {
+      'http.request.method': 'POST',
+      'http.route': '/orders',
+      'http.response.status_code': 402,
+      'feature_flag.new-checkout': 'two-step',
+    },
+  })
+  const charge = fixedSpan('7a00000000000004', {
+    service: 'shop-api',
+    name: 'Stripe charge',
+    kind: 'client',
+    start: at(55.2),
+    ms: 1100,
+    parent: failedCreate,
+    error: 'card_declined',
+    attributes: { 'server.address': 'api.stripe.com', 'http.response.status_code': 402 },
+  })
   addLog(
     'shop-api',
-    t0 + 30_000,
+    at(56.31),
     'ERROR',
     `${ISSUES[1].type}: ${ISSUES[1].message}`,
-    { traceId: hero, spanId: request },
+    { traceId: failed, spanId: charge },
     {
       'exception.type': ISSUES[1].type,
       'exception.message': ISSUES[1].message,
       'exception.stacktrace': ISSUES[1].stack(ISSUES[1].message),
       'benchdog.fingerprint': ISSUES[1].fingerprint,
-      'benchdog.replay.id': HERO_REPLAY,
       'url.path': '/orders',
     },
   )
+  // The error of the page, with the replay id: "Watch the replay" of its issue opens at 00:51.4.
+  addLog(
+    'shop-web',
+    at(56.4),
+    'ERROR',
+    'CardError: Your card was declined.',
+    { traceId: failed, spanId: failedOrder },
+    {
+      'exception.type': 'CardError',
+      'exception.message': 'Your card was declined.',
+      'exception.stacktrace':
+        'CardError: Your card was declined.\n    at b (https://shop.example/assets/app-3f9a2c1d.js:1:205)',
+      'benchdog.fingerprint': CARD_ERROR_FINGERPRINT,
+      'benchdog.replay.id': HERO_REPLAY,
+      'url.path': '/checkout',
+    },
+  )
 
-  // ---- Session replays ----
-  const replays = [
-    { id: HERO_REPLAY, at: t0 - 4000, path: '/checkout', heading: 'Checkout', actor: 'user:1042' },
-    {
-      id: 'replay-product',
-      at: now - 3 * HOUR,
-      path: '/products/42',
-      heading: 'Walnut desk lamp',
-      actor: '',
-    },
-    {
-      id: 'replay-cart',
-      at: now - 26 * HOUR,
-      path: '/cart',
-      heading: 'Your cart',
-      actor: 'user:1187',
-    },
-  ]
-  for (const r of replays) {
-    const events = replayEvents(r.at, r.path, r.heading, 6)
-    const half = Math.ceil(events.length / 2)
-    ;[events.slice(0, half), events.slice(half)].forEach((chunk, seq) =>
-      out.log('shop-web', r.at + seq * 2000, {
-        eventName: 'benchdog.replay',
-        body: { stringValue: JSON.stringify(chunk) },
-        attributes: [
-          ...otlpAttributes({
-            'benchdog.replay.id': r.id,
-            'session.id': `session-${r.id}`,
-            ...(r.actor ? { 'user.id': r.actor } : { 'benchdog.anonymous_id': 'anon-7f3a' }),
-          }),
-          { key: 'benchdog.replay.seq', value: { intValue: String(seq) } },
-        ],
+  // ---- The session replays: the 3 page loads of session s-81c2 ----
+  const session = { session: HERO_SESSION, user: 'user:1042', anonymousId: 'anon-7f3a' }
+  const loads: [string, unknown[], number][] = [
+    [
+      'replay-product',
+      pageLoadEvents(
+        replayStart - 120_000,
+        'https://shop.example/products/oak-desk',
+        1,
+        'Oak desk',
+      ),
+      1,
+    ],
+    [
+      HERO_REPLAY,
+      heroReplayEvents(replayStart, {
+        trace: failed,
+        clickSpan: failedClick,
+        orderSpan: failedOrder,
+        success: { trace: hero, clickSpan: click, orderSpan: fetchSpan },
       }),
-    )
+      2,
+    ],
+    [
+      'replay-orders',
+      pageLoadEvents(
+        replayStart + 103_000,
+        'https://shop.example/account/orders',
+        3,
+        'Your orders',
+      ),
+      3,
+    ],
+  ]
+  for (const [id, events, page] of loads) {
+    for (const record of replayRecords(id, events, { ...session, page })) {
+      out.log('shop-web', Number(BigInt(record.timeUnixNano) / 1_000_000n), {
+        eventName: record.eventName,
+        body: record.body,
+        attributes: record.attributes,
+      })
+    }
   }
 
   out.into(store)
