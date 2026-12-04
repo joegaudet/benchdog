@@ -31,7 +31,7 @@ The guide is `docs-app` (Ember and Kolay). Its scripts run on Node 24 (`devEngin
 ```bash
 pnpm build
 pnpm guide:build     # docs-app into docs/site/guide and docs/site/404.html
-pnpm site:build      # docs/site and the dashboard demo into _site/
+pnpm site:build      # docs/site, the dashboard demo and the knowledge base into _site/
 ```
 
 `pnpm guide:start` serves the guide with live reload.
@@ -59,6 +59,7 @@ The tests create their tables with `prisma db push`. Use a database for tests on
 
 ## The spec and the vectors
 
+The specification is the PRD page `docs/prd/2026-12-01-benchdog-spec/index.html`.
 `spec/VERSION` holds the spec version. Each core has a `SPEC_VERSION` constant, and its tests
 check the constant against that file. When you change the spec, change the version, the vectors and
 all three cores in the same PR.
@@ -84,7 +85,9 @@ The expected results in `spec/vectors/` do not come from Benchdog's own code:
 ## The website
 
 `docs/site` is the landing page. `pages.yml` publishes it to `joegaudet.com/benchdog/` after a
-push to `main`. To see it on your computer:
+push to `main`, with the skillsaw knowledge base (`docs/prd/` and `docs/index.html`, see
+CLAUDE.md, "Plans and decisions") at `joegaudet.com/benchdog/docs/index.html`. To see it on your
+computer:
 
 ```bash
 python3 -m http.server 8791 --directory docs/site   # http://localhost:8791/
