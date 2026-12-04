@@ -5,6 +5,8 @@ import { MemoryStore } from '@benchdog-ts/core'
 import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
 import type { ActorMatch, AudienceOptions, References } from '@benchdog-ts/admin-api'
 
+import { seedObserve } from './demo-observe.ts'
+
 // Segments in staging. Rules and expression gates below use the first two.
 const SEGMENTS: [string, Expression][] = [
   ['beta-testers', { Equal: [{ Property: 'beta' }, true] }],
@@ -242,8 +244,14 @@ export async function demoFetch(
       { actor: { id: 'demo', name: 'Demo' }, source: 'code', reason },
     )
   }
+  // The Observe data of the shop: traces, logs, RUM, events, an experiment, issues, replays.
+  const { store: observe, config: observeConfig } = await seedObserve()
   const handle = createAdminApi({
     store,
+    observe,
+    privacy: observe,
+    sourceMaps: observe,
+    observeConfig,
     environments: [{ name: 'staging', promotesTo: 'production' }, { name: 'production' }],
     authenticate: () => ({ id: 'you', name: 'You' }),
     roleFor: () => 'admin',
