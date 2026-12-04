@@ -298,6 +298,11 @@ export interface ObserveStore {
    * The error records (with a fingerprint) that have the replay id, in the range, oldest first.
    */
   replayErrors(environment: string, query: ReplayErrorQuery): Promise<LogRecord[]>
+  /**
+   * The ids of the traces with a span that has the replay id, in the range, sorted. A trace that
+   * the sampler or the retention did not keep is not there.
+   */
+  replayTraces(environment: string, query: ReplayErrorQuery): Promise<string[]>
   /** The chunks of one replay, in `seq` order. An unknown replay gives `[]`. */
   replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]>
   /**

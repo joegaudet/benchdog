@@ -823,6 +823,17 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
     return rows.map(logRecord)
   }
 
+  async replayTraces(environment: string, query: ReplayErrorQuery): Promise<string[]> {
+    const rows = await this.client.query<{ TraceId: string }>(
+      `SELECT DISTINCT TraceId FROM ${this.db}.otel_traces
+       WHERE Environment = {env:String} AND ${RANGE}
+         AND SpanAttributes['${REPLAY_ID_ATTRIBUTE}'] = {replay:String}
+       ORDER BY TraceId`,
+      { env: environment, ...rangeParams(query), replay: query.replayId },
+    )
+    return rows.map(r => r.TraceId)
+  }
+
   async replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]> {
     const rows = await this.client.query<{ Seq: number; nanos: string; Body: string }>(
       `SELECT Seq, toString(toUnixTimestamp64Nano(Timestamp)) AS nanos, Body
