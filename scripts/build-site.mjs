@@ -1,16 +1,13 @@
 // Puts the website together in _site/: docs/site (the landing page, and the guide that
 // `pnpm guide:build` writes into docs/site/guide), the built dashboard in demo mode at
-// _site/demo/, the Jig stories at _site/stories/, and the skillsaw knowledge base (the plan and
-// the spec) at _site/docs/. In demo mode the dashboard runs the real
+// _site/demo/ and the Jig stories at _site/stories/. In demo mode the dashboard runs the real
 // admin API on a store in memory in the browser. Run `pnpm build`, `pnpm guide:build` and
-// `pnpm stories:build` first.
+// `pnpm stories:build` first. pages.yml then writes the skillsaw knowledge base (the plan and the
+// spec) to _site/docs/ as one bundle, with `skillsaw publish tree`.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const META = /<meta name="benchdog-api" content="[^"]*"\s*\/?>/
-
-/** The skillsaw knowledge base: the pages and their index. The site has them at the same paths. */
-export const KNOWLEDGE_BASE = ['docs/prd', 'docs/index.html']
 
 /** The dashboard's index.html, with the API set to the in-browser demo. */
 export function demoIndex(html) {
@@ -40,11 +37,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   cpSync(`${root}docs/site`, `${root}_site`, { recursive: true })
   cpSync(`${root}packages/dashboard/dist`, `${root}_site/demo`, { recursive: true })
   cpSync(`${root}test-apps/ember/dist-jig`, `${root}_site/stories`, { recursive: true })
-  for (const part of KNOWLEDGE_BASE)
-    cpSync(`${root}${part}`, `${root}_site/${part}`, { recursive: true })
   writeFileSync(
     `${root}_site/demo/index.html`,
     demoIndex(readFileSync(`${root}_site/demo/index.html`, 'utf8')),
   )
-  console.log('Built _site/ (the site, the guide, the demo, the stories and the knowledge base)')
+  console.log('Built _site/ (the site, the guide, the demo and the stories)')
 }
