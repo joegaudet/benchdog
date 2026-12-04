@@ -50,6 +50,20 @@ Each dashboard form follows `apps/dashboard/app/templates/new-flag.gts`:
 New forms: experiment, metric, event schema upload, consent config, redaction rule, replay unmask
 allowlist, sampling and retention, alert rule, alert channel, source-map release.
 
+### Grids
+
+Each grid in the dashboard is a Lattice grid (`@ember-lattice/ember` 1.0, from
+[joegaudet/ember-lattice](https://github.com/joegaudet/ember-lattice); guide at
+<https://joegaudet.com/ember-lattice/guide/>). A plain `<table>` is not used for data.
+
+- Use the Lattice theme with the Joinery tokens, so the grids match the dashboard.
+- Columns sort where the data has an order. Long lists (logs, traces, events, issues) use the
+  virtual row model, so a page does not put every row in the DOM.
+- Each grid has a harness from `@ember-lattice/test-support`, and each test uses `should`.
+- Each grid component has a Jig story.
+
+Decided 2026-12-04 (Joe).
+
 ## Design
 
 ### Data path
@@ -615,6 +629,28 @@ Done in `feature/joe/observe-31-guide` (2026-12-03):
   GrowthBook), and an Observe row in "What is released".
 - The comparison is our reading of each project on 2026-12-03, and the site says so. Joe checks
   it before the release.
+
+### Phase 31b: Lattice grids
+
+Joe decided on 2026-12-04 that each dashboard grid is a Lattice grid (see "Grids"). A remote
+session does this phase. Branch `feature/joe/observe-31b-lattice`, stacked on
+`feature/joe/observe-31-guide` (PR #65).
+
+- Move the 12 plain tables to Lattice: the Logs, Traces, Trace, Replays, Releases, Alerts and
+  Experiments pages, and the components `issue-list`, `issue-event`, `experiment-results`,
+  `events-summary` and `ai-usage`. Also move any other `<table>` with data in
+  `apps/dashboard/app` (`grep -rn '<table' apps/dashboard/app`).
+- The trace waterfall stays a waterfall if Lattice has no fit for it. Record the reason here.
+- The existing acceptance tests keep their meaning. Change their harness calls to the Lattice
+  harness, not their expectations, unless a column order changes on purpose.
+- Read the Lattice guide and the source in `joegaudet/ember-lattice` (the `ember`, `ui`,
+  `virtual`, `theme` and `test-support` packages) before you write code. Do not guess the API.
+- Add the Lattice packages to `apps/dashboard/package.json` and `packages/dashboard` if it
+  builds the app. Report the bundle change in the PR.
+- Check the demo (`pnpm build && pnpm site:build`, then `_site/demo/`, hash URLs) with screenshots
+  of each changed page at desktop and phone width, in light and dark themes.
+- If Lattice has a bug or a missing feature that blocks a grid, do not patch around it in
+  Benchdog. Note it in the PR and in this section, keep that one grid as it is, and go on.
 
 ### Phase 32: IAB TCF v2.2
 
