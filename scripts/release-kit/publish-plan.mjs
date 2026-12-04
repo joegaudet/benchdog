@@ -1,4 +1,4 @@
-// The decisions behind scripts/publish.mjs, kept free of the registry, pnpm and
+// The decisions behind publish.mjs (the release kit), kept free of the registry, pnpm and
 // npm so they can be tested: what to publish, in what order, and what must not
 // be published because something it depends on did not make it.
 //
