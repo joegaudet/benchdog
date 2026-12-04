@@ -1935,20 +1935,33 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         let bytes = 0
         let truncated = false
         const events: unknown[] = []
+        // The time span of each run of missing chunks: from the last event before it to the first
+        // event after it (ms since the epoch), so the timeline can shade it.
+        const gaps: { from: number; to: number }[] = []
+        let previous: { seq: number; time: number } | null = null
         for (const chunk of chunks) {
           bytes += chunk.events.length
           if (bytes > MAX_REPLAY_BYTES) {
             truncated = true
             break
           }
+          let list: unknown[] = []
           try {
-            const list: unknown = JSON.parse(chunk.events)
-            if (Array.isArray(list)) events.push(...(list as unknown[]))
+            const parsed: unknown = JSON.parse(chunk.events)
+            if (Array.isArray(parsed)) list = parsed as unknown[]
           } catch {
             // Not JSON: no events.
           }
+          events.push(...list)
+          const times = list
+            .map(e => (e as { timestamp?: unknown }).timestamp)
+            .filter((t): t is number => typeof t === 'number')
+          const first = times.length ? Math.min(...times) : Date.parse(chunk.timestamp)
+          if (previous && chunk.seq > previous.seq + 1)
+            gaps.push({ from: previous.time, to: first })
+          previous = { seq: chunk.seq, time: times.length ? Math.max(...times) : first }
         }
-        return json({ replayId, chunks: chunks.length, meta, missing, truncated, events })
+        return json({ replayId, chunks: chunks.length, meta, missing, gaps, truncated, events })
       },
     ],
     [
