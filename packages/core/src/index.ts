@@ -56,6 +56,8 @@ export type {
   ReplayElement,
 } from './observe.js'
 export { DETECTORS, MASK, redact } from './redact.js'
+export { deviceName, userAgentInfo } from './user-agent.js'
+export type { UserAgentInfo } from './user-agent.js'
 export {
   BENCHDOG_EVENT_TAG,
   CAPTURE_LIMITS,
@@ -124,6 +126,12 @@ export type {
   AiModelUsage,
   AlertMetric,
   ReplayChunk,
+  ReplayErrorQuery,
+  ReplayList,
+  ReplayMeta,
+  ReplayPageLoad,
+  ReplayQuery,
+  ReplaySignal,
   ReplaySummary,
   TraceQuery,
   TraceSummary,

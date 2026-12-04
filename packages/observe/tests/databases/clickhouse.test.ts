@@ -190,3 +190,103 @@ observeStoreContract('ClickHouseObserveStore, through the Collector', async () =
     },
   }
 })
+
+/**
+ * The replay list at scale (NFR-5 of the Replay Inspector PRD): 10,000 replays with 50 chunks
+ * each in 7 days, with a body of 2 kB in each chunk. The list reads only the summary columns.
+ */
+class ReplayScaleHarness extends ComponentHarness {
+  static create(database: string): ReplayScaleHarness {
+    const harness = new ReplayScaleHarness({ driver: 'none' })
+    harness.client = new ClickHouseClient({ url: url!, database })
+    harness.store = new ClickHouseObserveStore({ url: url!, database })
+    return harness
+  }
+
+  client!: ClickHouseClient
+  store!: ClickHouseObserveStore
+
+  /** Writes the replays with SQL, not through the Collector: 500,000 chunks. */
+  async seed(): Promise<number> {
+    await migrate(this.client)
+    await this.client.exec(
+      `INSERT INTO ${this.client.database}.bd_replays (Timestamp, Body, ResourceAttributes, LogAttributes, EventName)
+       SELECT now64(9) - toIntervalSecond(intDiv(number, 50) * 50 + (number % 50) * 5),
+              repeat('x', 2048),
+              map('deployment.environment.name', 'scale', 'service.version', '2026.12.4'),
+              map('benchdog.replay.id', concat('r', toString(intDiv(number, 50))),
+                  'benchdog.replay.seq', toString(number % 50),
+                  'session.id', concat('s', toString(intDiv(number, 150))),
+                  'user.id', concat('user:', toString(intDiv(number, 500))),
+                  'benchdog.replay.errors', if(intDiv(number, 50) % 100 = 0 AND number % 50 = 7, '1', '0'),
+                  'benchdog.replay.active_ms', '1000'),
+              'benchdog.replay'
+       FROM numbers(500000)`,
+    )
+    const [row] = await this.client.query<{ n: string }>(
+      `SELECT count() AS n FROM ${this.client.database}.bd_replays`,
+    )
+    return Number(row?.n ?? 0)
+  }
+
+  /** The slowest of 5 runs of the "With errors" list, in ms, after one warm-up run. */
+  async slowestWithErrorsMs(): Promise<number> {
+    const query = {
+      from: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      to: new Date(Date.now() + 1000).toISOString(),
+      signals: ['error' as const],
+    }
+    await this.store.replays('scale', query)
+    let slowest = 0
+    for (let i = 0; i < 5; i++) {
+      const start = performance.now()
+      await this.store.replays('scale', query)
+      slowest = Math.max(slowest, performance.now() - start)
+    }
+    return slowest
+  }
+
+  /** The number of replays that "With errors" finds, and the total. */
+  async withErrors(): Promise<string> {
+    const list = await this.store.replays('scale', {
+      from: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      to: new Date(Date.now() + 1000).toISOString(),
+      signals: ['error'],
+    })
+    return `${list.replays.length} of ${list.total}`
+  }
+
+  /** The columns of bd_replays that the queries of the list read, from the query log. */
+  async columnsRead(): Promise<string[]> {
+    await this.client.exec('SYSTEM FLUSH LOGS')
+    const rows = await this.client.query<{ c: string }>(
+      `SELECT DISTINCT arrayJoin(columns) AS c FROM system.query_log
+       WHERE type = 'QueryFinish' AND has(databases, {db:String})
+         AND query LIKE '%bd_replays%' AND query LIKE '%GROUP BY ReplayId%'
+       ORDER BY c`,
+      { db: this.client.database },
+    )
+    return rows.map(r => r.c.replace(`${this.client.database}.bd_replays.`, ''))
+  }
+
+  async drop(): Promise<void> {
+    await this.client.exec(`DROP DATABASE IF EXISTS ${this.client.database}`)
+  }
+}
+Harness({ host: testId('benchdog-replay-scale') as Selector })(
+  ReplayScaleHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
+  undefined as never,
+)
+
+describe('the replay list at scale (NFR-5)', () => {
+  const scale = ReplayScaleHarness.create(`bd_replay_scale_${Date.now().toString(36)}`)
+  afterAll(() => scale.drop())
+
+  it('finds the replays with errors in 500 ms or less, and reads no Body', async () => {
+    await scale.seed().should.equal(500_000)
+    await scale.withErrors().should.equal('100 of 10000')
+    await scale.slowestWithErrorsMs().should.be.below(501)
+    await scale.columnsRead().should.not.include('Body')
+    await scale.columnsRead().should.not.include('LogAttributes')
+  }, 120_000)
+})

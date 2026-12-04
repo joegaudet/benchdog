@@ -4,7 +4,7 @@ import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { describe, it } from 'vitest'
 
-import { applySourceMaps, checkSourceMap } from '../src/sourcemaps.js'
+import { applySourceMaps, checkSourceMap, codeContext, stackFrames } from '../src/sourcemaps.js'
 import type { StackMap } from '../src/sourcemaps.js'
 
 /**
@@ -30,6 +30,17 @@ class SourceMapHarness extends ComponentHarness {
 
   async check(map: string): Promise<string | null> {
     return checkSourceMap(map)
+  }
+
+  /** Each frame as `<function> <file>:<line>:<column>`. */
+  async frames(stack: string): Promise<string[]> {
+    return stackFrames(stack).map(f => `${f.function || '?'} ${f.file}:${f.line}:${f.column}`)
+  }
+
+  /** The code around the first mapped frame as `<file> <start> <hit>` and its lines, or `none`. */
+  async code(stack: string, maps: StackMap[]): Promise<string[]> {
+    const code = codeContext(stack, maps)
+    return code ? [`${code.file} ${code.start} ${code.hit}`, ...code.lines] : ['none']
   }
 }
 Harness({ host: testId('benchdog-sourcemaps') as Selector })(
@@ -87,5 +98,43 @@ describe('checkSourceMap', () => {
     await h
       .check('{"version":2,"mappings":""}')
       .should.equal('The map must be a version 3 source map with "mappings"')
+  })
+})
+
+describe('stackFrames and codeContext', () => {
+  const h = SourceMapHarness.create()
+  const stack = [
+    'CardError: Your card was declined.',
+    '    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)',
+    '    at https://shop.example/assets/vendor.js?v=2:3:5',
+    'b@https://shop.example/assets/other.js:7:9',
+  ].join('\n')
+  const source = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join('\n')
+  const withContent = [
+    {
+      file: 'assets/app-3f9a2c1d.js',
+      map: JSON.stringify({ ...JSON.parse(CART_MAP), sourcesContent: [source] }),
+    },
+  ]
+
+  it('reads the frames of V8 and Firefox stacks, with no host and no query', async () => {
+    await h
+      .frames(stack)
+      .should.eql([
+        'a assets/app-3f9a2c1d.js:1:101',
+        '? assets/vendor.js:3:5',
+        'b assets/other.js:7:9',
+      ])
+  })
+
+  it('gives 3 lines before the frame line and 1 line after it, from sourcesContent', async () => {
+    await h
+      .code(stack, withContent)
+      .should.eql(['src/cart.ts 7 10', 'line 7', 'line 8', 'line 9', 'line 10', 'line 11'])
+  })
+
+  it('gives nothing when the map has no sourcesContent, or no map matches', async () => {
+    await h.code(stack, maps).should.eql(['none'])
+    await h.code(stack, []).should.eql(['none'])
   })
 })

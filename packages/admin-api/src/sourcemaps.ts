@@ -74,3 +74,68 @@ export function checkSourceMap(map: string): string | null {
   }
   return null
 }
+
+/** One frame of a stack, as the replay errors give it. */
+export interface StackFrame {
+  function: string
+  file: string
+  line: number
+  column: number
+}
+
+/** The frames of a JavaScript stack (V8, Firefox and Safari formats), the frame that threw first. */
+export function stackFrames(stack: string): StackFrame[] {
+  const frames: StackFrame[] = []
+  for (const text of stack.split('\n')) {
+    const v8 = V8.exec(text)
+    const gecko = v8 ? null : GECKO.exec(text)
+    if (v8) {
+      const [, , name, url, line, column] = v8
+      frames.push({
+        function: name ?? '',
+        file: pathOf(url!).replace(/^\//, ''),
+        line: Number(line),
+        column: Number(column),
+      })
+    } else if (gecko) {
+      const [, name, url, line, column] = gecko
+      frames.push({
+        function: name ?? '',
+        file: pathOf(url!).replace(/^\//, ''),
+        line: Number(line),
+        column: Number(column),
+      })
+    }
+  }
+  return frames
+}
+
+/** The lines of code around a frame: `lines[0]` is line `start`, and `hit` is the frame line. */
+export interface CodeContext {
+  file: string
+  start: number
+  hit: number
+  lines: string[]
+}
+
+/**
+ * The 5 lines of original code around the first frame of a minified stack that has a source
+ * map with `sourcesContent`: 3 lines before the line of the frame, the line, and 1 line after.
+ * `null` when no frame has such a map.
+ */
+export function codeContext(stack: string, maps: StackMap[]): CodeContext | null {
+  for (const frame of stackFrames(stack)) {
+    const found = maps.find(m => frame.file === m.file || frame.file.endsWith(`/${m.file}`))
+    if (!found) continue
+    const trace = new TraceMap(found.map)
+    const at = originalPositionFor(trace, { line: frame.line, column: frame.column - 1 })
+    if (at.source === null || at.line === null) continue
+    const content = trace.sourcesContent?.[trace.resolvedSources.indexOf(at.source)]
+    if (typeof content !== 'string') continue
+    const all = content.split('\n')
+    const start = Math.max(1, at.line - 3)
+    const end = Math.min(all.length, at.line + 1)
+    return { file: at.source, start, hit: at.line, lines: all.slice(start - 1, end) }
+  }
+  return null
+}
