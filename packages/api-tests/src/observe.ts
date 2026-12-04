@@ -647,7 +647,11 @@ export class ObserveApiHarness extends ComponentHarness {
       release: string
     }
     const loads = meta.pageLoads.map(p => `${p.pageLoad}:${p.replayId}`).join(' ')
-    return `${meta.sessionId || '-'} p${meta.pageLoad} [${loads}] ${meta.userId || '-'} ${meta.device || '-'} ${meta.release || '-'} missing=[${String(body.missing)}] truncated=${String(body.truncated)}`
+    const gaps = (body.gaps as { from: number; to: number }[]).map(
+      g =>
+        `${new Date(g.from).toISOString().slice(11, 19)}-${new Date(g.to).toISOString().slice(11, 19)}`,
+    )
+    return `${meta.sessionId || '-'} p${meta.pageLoad} [${loads}] ${meta.userId || '-'} ${meta.device || '-'} ${meta.release || '-'} missing=[${String(body.missing)}] gaps=[${gaps.join(' ')}] truncated=${String(body.truncated)}`
   }
 
   /** The errors of a replay: each as its fields, the first frame and the code, as lines. */
@@ -986,11 +990,11 @@ export function observeApiContract(
         await api
           .replayMeta('replay-checkout', 'development')
           .should.equal(
-            's-81c2 p2 [1:replay-product 2:replay-checkout] user:1042 Chrome 131 · macOS 2026.12.4 missing=[1] truncated=false',
+            's-81c2 p2 [1:replay-product 2:replay-checkout] user:1042 Chrome 131 · macOS 2026.12.4 missing=[1] gaps=[10:01:00-10:01:10] truncated=false',
           )
         await api
           .replayMeta('replay-1', 'production')
-          .should.equal('session-1 p0 [0:replay-1] - - - missing=[] truncated=false')
+          .should.equal('session-1 p0 [0:replay-1] - - - missing=[] gaps=[] truncated=false')
       }),
     )
 

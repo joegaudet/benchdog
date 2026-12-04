@@ -1,4 +1,5 @@
 import type { TOC } from '@ember/component/template-only'
+import { hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 
 import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
@@ -41,7 +42,8 @@ const IssueEventView: TOC<{ Element: HTMLElement; Args: { event: IssueEventDetai
       {{#if @event.path}}· <span class="bd-mono">{{@event.path}}</span>{{/if}}
     </p>
     {{#if @event.replayId}}
-      <p><LinkTo @route="replay" @model={{@event.replayId}}>Watch the replay</LinkTo></p>
+      {{! The replay opens 5 s before the error, with the Errors tab (FR-5). }}
+      <p><LinkTo @route="replay" @model={{@event.replayId}} @query={{hash at=@event.timestamp tab="errors" t=null row=null}}>Watch the replay</LinkTo></p>
     {{/if}}
     <h3>Stack trace</h3>
     <pre class="bd-stack" aria-label="Stack trace">{{@event.stack}}</pre>
