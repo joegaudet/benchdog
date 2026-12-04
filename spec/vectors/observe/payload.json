@@ -1,0 +1,95 @@
+{
+  "description": "The client payload with and without the Observe rules (OBSERVE.md section 7).",
+  "flagSet": {
+    "environment": "production",
+    "segments": {},
+    "flags": {
+      "new-checkout": {
+        "key": "new-checkout",
+        "tags": [
+          "client"
+        ],
+        "gates": {
+          "actors": [
+            "user:1"
+          ]
+        }
+      },
+      "server-only": {
+        "key": "server-only",
+        "gates": {
+          "boolean": true
+        }
+      }
+    }
+  },
+  "now": "2026-12-01T12:00:00Z",
+  "cases": [
+    {
+      "name": "with rules",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "secrets",
+            "keys": [
+              "password"
+            ],
+            "action": "drop"
+          }
+        ],
+        "unmask": [
+          "[data-test-price]"
+        ]
+      },
+      "expect": {
+        "environment": "production",
+        "generatedAt": "2026-12-01T12:00:00Z",
+        "flags": {
+          "new-checkout": {
+            "value": true,
+            "variation": "on"
+          }
+        },
+        "rules": {
+          "salt": "s3cret",
+          "redact": [
+            {
+              "id": "secrets",
+              "keys": [
+                "password"
+              ],
+              "action": "drop"
+            }
+          ],
+          "unmask": [
+            "[data-test-price]"
+          ]
+        }
+      }
+    },
+    {
+      "name": "with no rules",
+      "context": {
+        "actor": {
+          "id": "user:1"
+        }
+      },
+      "expect": {
+        "environment": "production",
+        "generatedAt": "2026-12-01T12:00:00Z",
+        "flags": {
+          "new-checkout": {
+            "value": true,
+            "variation": "on"
+          }
+        }
+      }
+    }
+  ]
+}

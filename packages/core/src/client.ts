@@ -26,6 +26,8 @@ export interface BenchdogOptions<D extends FlagDeclarations> {
    * does no I/O. Call `flushUsage()` before the process ends.
    */
   usage?: { store: UsageStore; flushIntervalMs?: number }
+  /** Called after each evaluation, for example with `createExposureLogger` (OBSERVE.md section 2). */
+  onEvaluation?: (key: string, variation: string | null, actor: Actor | undefined) => void
 }
 
 /** A Benchdog client: it keeps a snapshot of one environment and evaluates from it. */
@@ -168,6 +170,7 @@ export function createBenchdog<D extends FlagDeclarations = FlagDeclarations>(
       },
     )
     if (options.usage && result.reason !== 'ERROR') record(key, result.variation)
+    options.onEvaluation?.(key, result.variation, actor)
     return result
   }
 

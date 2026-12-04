@@ -5,3 +5,5 @@ interface ValidateFunction {
 }
 export declare const validateFlag: ValidateFunction
 export declare const validateExpression: ValidateFunction
+export declare const validateObserveRules: ValidateFunction
+export declare const validateEventsFile: ValidateFunction

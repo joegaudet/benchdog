@@ -30,7 +30,11 @@ class Client:
         groups: Groups | None = None,
         clock: Callable[[], float] = time.time,
         random: Callable[[], float] = _random.random,
+        on_evaluation: Callable[[str, str | None], object] | None = None,
     ) -> None:
+        self.on_evaluation = on_evaluation
+        """Called with the key and the variation after each evaluation, for example
+        ``benchdog_otel.flag_checked``."""
         self.store = store
         self.environment = environment
         self.groups = groups or {}
@@ -50,7 +54,7 @@ class Client:
         context: dict[str, Any] | None = None,
     ) -> Result:
         """The full result (SPEC section 5.2)."""
-        return evaluate(
+        result = evaluate(
             self.snapshot,
             key,
             {**(context or {}), **({"actor": actor} if actor else {})},
@@ -59,6 +63,9 @@ class Client:
             clock=self.clock,
             random=self.random,
         )
+        if self.on_evaluation is not None:
+            self.on_evaluation(key, result.variation)
+        return result
 
     def enabled(
         self, key: str, actor: dict[str, Any] | None = None, context: dict[str, Any] | None = None
@@ -83,9 +90,10 @@ def client_payload(
     *,
     groups: Groups | None = None,
     clock: Callable[[], float] = time.time,
+    rules: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluates the flags with the ``client`` tag for one context. The rules and the other
-    actors stay on the server."""
+    actors stay on the server. ``rules`` adds the Observe rules (OBSERVE.md section 7)."""
     now = clock()
     flags: dict[str, Any] = {}
     for key, flag in flag_set["flags"].items():
@@ -97,4 +105,5 @@ def client_payload(
         **({"environment": flag_set["environment"]} if "environment" in flag_set else {}),
         "generatedAt": iso_time(now),
         "flags": flags,
+        **({"rules": rules} if rules is not None else {}),
     }

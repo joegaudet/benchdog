@@ -31,7 +31,15 @@
       "default": "./dist/services/benchdog.js"
     },
     "./addon-main.js": "./addon-main.cjs",
-    "./_app_/*": "./dist/_app_/*"
+    "./_app_/*": "./dist/_app_/*",
+    "./consent": {
+      "types": "./declarations/consent.d.ts",
+      "default": "./dist/consent.js"
+    },
+    "./services/benchdog-consent": {
+      "types": "./declarations/services/benchdog-consent.d.ts",
+      "default": "./dist/services/benchdog-consent.js"
+    }
   },
   "typesVersions": {
     "*": {
@@ -55,11 +63,13 @@
     "@benchdog-ts/client": "workspace:^",
     "@embroider/addon-shim": "^1.10.3",
     "@harnessed-ts/core": "^0.10.0",
-    "decorator-transforms": "^2.4.0"
+    "decorator-transforms": "^2.4.0",
+    "@benchdog-ts/core": "workspace:^"
   },
   "peerDependencies": {
     "@ember/test-helpers": ">= 4.0.0",
-    "ember-source": ">= 5.12.0"
+    "ember-source": ">= 5.12.0",
+    "@ember-joinery/ember": ">= 1.0.0"
   },
   "publishConfig": {
     "access": "public"
@@ -75,6 +85,7 @@
     "type": "addon",
     "main": "addon-main.cjs",
     "app-js": {
+      "./services/benchdog-consent.js": "./dist/_app_/services/benchdog-consent.js",
       "./services/benchdog.js": "./dist/_app_/services/benchdog.js"
     }
   },
@@ -83,6 +94,7 @@
     "@babel/plugin-transform-typescript": "^7.29.15",
     "@babel/runtime": "^7.29.15",
     "@benchdog-ts/core": "workspace:^",
+    "@ember-joinery/ember": "^1.0.1",
     "@ember/library-tsconfig": "^3.0.0",
     "@ember/test-helpers": "^5.8.1",
     "@embroider/addon-dev": "^8.5.0",
@@ -98,6 +110,9 @@
   },
   "peerDependenciesMeta": {
     "@ember/test-helpers": {
+      "optional": true
+    },
+    "@ember-joinery/ember": {
       "optional": true
     }
   }

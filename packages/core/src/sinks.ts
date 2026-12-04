@@ -92,6 +92,11 @@ export function webhookSink(options: { url: string; secret: string; fetch?: Fetc
   }
 }
 
+/** The `x-benchdog-signature` value of a body: `sha256=<hex>` of HMAC-SHA256 with the secret. */
+export async function signWebhook(body: string, secret: string): Promise<string> {
+  return `sha256=${await hmac(secret, body)}`
+}
+
 /** Checks a webhook signature in constant time. */
 export async function verifyWebhookSignature(
   body: string,

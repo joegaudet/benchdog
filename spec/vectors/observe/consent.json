@@ -1,0 +1,869 @@
+{
+  "description": "consentDecision(state, kind) (OBSERVE.md section 3).",
+  "cases": [
+    {
+      "name": "consent, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "consent",
+      "expect": "full"
+    },
+    {
+      "name": "consent, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "consent",
+      "expect": "full"
+    },
+    {
+      "name": "consent, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "consent",
+      "expect": "full"
+    },
+    {
+      "name": "consent, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "consent",
+      "expect": "full"
+    },
+    {
+      "name": "consent, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "consent",
+      "expect": "full"
+    },
+    {
+      "name": "consent, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "consent",
+      "expect": "full"
+    },
+    {
+      "name": "page_view, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "page_view",
+      "expect": "anonymous"
+    },
+    {
+      "name": "page_view, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "page_view",
+      "expect": "full"
+    },
+    {
+      "name": "page_view, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "page_view",
+      "expect": "full"
+    },
+    {
+      "name": "page_view, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "page_view",
+      "expect": "anonymous"
+    },
+    {
+      "name": "page_view, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "page_view",
+      "expect": "anonymous"
+    },
+    {
+      "name": "page_view, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "page_view",
+      "expect": "full"
+    },
+    {
+      "name": "web_vital, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "web_vital",
+      "expect": "anonymous"
+    },
+    {
+      "name": "web_vital, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "web_vital",
+      "expect": "full"
+    },
+    {
+      "name": "web_vital, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "web_vital",
+      "expect": "full"
+    },
+    {
+      "name": "web_vital, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "web_vital",
+      "expect": "anonymous"
+    },
+    {
+      "name": "web_vital, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "web_vital",
+      "expect": "anonymous"
+    },
+    {
+      "name": "web_vital, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "web_vital",
+      "expect": "full"
+    },
+    {
+      "name": "error, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "error",
+      "expect": "anonymous"
+    },
+    {
+      "name": "error, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "error",
+      "expect": "full"
+    },
+    {
+      "name": "error, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "error",
+      "expect": "full"
+    },
+    {
+      "name": "error, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "error",
+      "expect": "anonymous"
+    },
+    {
+      "name": "error, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "error",
+      "expect": "anonymous"
+    },
+    {
+      "name": "error, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "error",
+      "expect": "full"
+    },
+    {
+      "name": "event, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "event",
+      "expect": "drop"
+    },
+    {
+      "name": "event, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "event",
+      "expect": "full"
+    },
+    {
+      "name": "event, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "event",
+      "expect": "full"
+    },
+    {
+      "name": "event, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "event",
+      "expect": "drop"
+    },
+    {
+      "name": "event, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "event",
+      "expect": "drop"
+    },
+    {
+      "name": "event, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "event",
+      "expect": "full"
+    },
+    {
+      "name": "exposure, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "exposure",
+      "expect": "drop"
+    },
+    {
+      "name": "exposure, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "exposure",
+      "expect": "full"
+    },
+    {
+      "name": "exposure, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "exposure",
+      "expect": "full"
+    },
+    {
+      "name": "exposure, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "exposure",
+      "expect": "drop"
+    },
+    {
+      "name": "exposure, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "exposure",
+      "expect": "drop"
+    },
+    {
+      "name": "exposure, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "exposure",
+      "expect": "full"
+    },
+    {
+      "name": "identify, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "identify",
+      "expect": "drop"
+    },
+    {
+      "name": "identify, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "identify",
+      "expect": "full"
+    },
+    {
+      "name": "identify, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "identify",
+      "expect": "full"
+    },
+    {
+      "name": "identify, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "identify",
+      "expect": "drop"
+    },
+    {
+      "name": "identify, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "identify",
+      "expect": "drop"
+    },
+    {
+      "name": "identify, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "identify",
+      "expect": "full"
+    },
+    {
+      "name": "span, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "span",
+      "expect": "drop"
+    },
+    {
+      "name": "span, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "span",
+      "expect": "full"
+    },
+    {
+      "name": "span, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "span",
+      "expect": "full"
+    },
+    {
+      "name": "span, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "span",
+      "expect": "drop"
+    },
+    {
+      "name": "span, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "span",
+      "expect": "drop"
+    },
+    {
+      "name": "span, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "span",
+      "expect": "full"
+    },
+    {
+      "name": "log, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "log",
+      "expect": "drop"
+    },
+    {
+      "name": "log, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "log",
+      "expect": "full"
+    },
+    {
+      "name": "log, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "log",
+      "expect": "full"
+    },
+    {
+      "name": "log, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "log",
+      "expect": "drop"
+    },
+    {
+      "name": "log, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "log",
+      "expect": "drop"
+    },
+    {
+      "name": "log, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "log",
+      "expect": "full"
+    },
+    {
+      "name": "replay, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "replay",
+      "expect": "drop"
+    },
+    {
+      "name": "replay, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "replay",
+      "expect": "full"
+    },
+    {
+      "name": "replay, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "replay",
+      "expect": "drop"
+    },
+    {
+      "name": "replay, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "replay",
+      "expect": "drop"
+    },
+    {
+      "name": "replay, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "replay",
+      "expect": "drop"
+    },
+    {
+      "name": "replay, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "replay",
+      "expect": "full"
+    },
+    {
+      "name": "marketing, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "marketing",
+      "expect": "drop"
+    },
+    {
+      "name": "marketing, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "marketing",
+      "expect": "full"
+    },
+    {
+      "name": "marketing, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "marketing",
+      "expect": "drop"
+    },
+    {
+      "name": "marketing, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "marketing",
+      "expect": "drop"
+    },
+    {
+      "name": "marketing, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "marketing",
+      "expect": "full"
+    },
+    {
+      "name": "marketing, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "marketing",
+      "expect": "drop"
+    },
+    {
+      "name": "pixel, no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "kind": "pixel",
+      "expect": "drop"
+    },
+    {
+      "name": "pixel, all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "pixel",
+      "expect": "drop"
+    },
+    {
+      "name": "pixel, analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "kind": "pixel",
+      "expect": "drop"
+    },
+    {
+      "name": "pixel, replay without analytics",
+      "state": {
+        "choice": {
+          "replay": true
+        },
+        "gpc": false
+      },
+      "kind": "pixel",
+      "expect": "drop"
+    },
+    {
+      "name": "pixel, marketing only",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "kind": "pixel",
+      "expect": "drop"
+    },
+    {
+      "name": "pixel, all granted with GPC",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "kind": "pixel",
+      "expect": "drop"
+    }
+  ]
+}

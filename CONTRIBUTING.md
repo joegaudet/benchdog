@@ -57,6 +57,24 @@ redis-server --port 16379 --save '' --appendonly no
 
 The tests create their tables with `prisma db push`. Use a database for tests only.
 
+## Observe
+
+`pnpm test:observe` runs the Observe tests that need ClickHouse, the OTel Collector and Docker:
+the schema, the store contract through the Collector, and the redaction vectors in a real
+Collector. Start the self-host stack first. It is the same stack that users run:
+
+```bash
+docker compose -f collector/docker-compose.yml up -d --wait
+export BENCHDOG_TEST_CLICKHOUSE_URL=http://benchdog:benchdog@127.0.0.1:8123
+export BENCHDOG_TEST_OTLP_URL=http://127.0.0.1:4318
+export BENCHDOG_TEST_COLLECTOR_IMAGE=otel/opentelemetry-collector-contrib:0.165.0
+pnpm build && pnpm test:observe
+```
+
+`collector/otelcol.yaml` is the output of `collectorYaml(COMPOSE_COLLECTOR)`. A test fails when
+it is old. To write it again: `node packages/cli/dist/bin.js collector-config >
+collector/otelcol.yaml`.
+
 ## The spec and the vectors
 
 `spec/VERSION` holds the spec version. Each core has a `SPEC_VERSION` constant, and its tests

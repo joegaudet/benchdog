@@ -46,9 +46,13 @@
   },
   "devDependencies": {
     "@benchdog-ts/api-tests": "workspace:*",
-    "@benchdog-ts/core": "workspace:^"
+    "@benchdog-ts/core": "workspace:^",
+    "@harnessed-ts/core": "^0.10.0",
+    "@harnessed-ts/should": "^0.10.0"
   },
   "dependencies": {
+    "@benchdog-ts/stats": "workspace:^",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
   }

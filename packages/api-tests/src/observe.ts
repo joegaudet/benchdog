@@ -1,0 +1,1521 @@
+import '@harnessed-ts/should/register'
+
+import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { createHmac } from 'node:crypto'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
+import { describe, it } from 'vitest'
+
+import { SENT_EMAILS } from './alert-outbox.js'
+
+import type { Host } from './index.js'
+
+const ns = (iso: string, ms = 0) => `${BigInt(Date.parse(iso) + ms) * 1_000_000n}`
+
+/** An event of a unit, on 2026-12-05 (outside the ranges of the other tests). */
+const unitEvent = (
+  minute: number,
+  name: string,
+  unit: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  timeUnixNano: ns(`2026-12-05T10:${String(minute).padStart(2, '0')}:00Z`),
+  eventName: name,
+  attributes: [
+    { key: 'user.id', value: { stringValue: unit } },
+    ...Object.entries(extra).map(([key, value]) => ({
+      key,
+      value: typeof value === 'number' ? { doubleValue: value } : { stringValue: String(value) },
+    })),
+  ],
+})
+const exposed = (unit: string, variant: string) =>
+  unitEvent(0, 'feature_flag.evaluation', unit, {
+    'feature_flag.key': 'checkout',
+    'feature_flag.result.variant': variant,
+  })
+
+/**
+ * The experiment data: 3 units for each variation of the flag `checkout`. `blue` sells more,
+ * and shows an error to each of its units.
+ */
+const EXPERIMENT_RECORDS = [
+  ...['c1', 'c2', 'c3'].map(u => exposed(`user:${u}`, 'control')),
+  ...['t1', 't2', 't3'].map(u => exposed(`user:${u}`, 'blue')),
+  unitEvent(5, 'purchase', 'user:c1', { total: 10 }),
+  unitEvent(5, 'purchase', 'user:c2', { total: 12 }),
+  unitEvent(5, 'purchase', 'user:c3', { total: 11 }),
+  unitEvent(5, 'purchase', 'user:t1', { total: 20 }),
+  unitEvent(5, 'purchase', 'user:t2', { total: 22 }),
+  unitEvent(5, 'purchase', 'user:t3', { total: 21 }),
+  ...['t1', 't2', 't3'].map(u => unitEvent(6, 'error.shown', `user:${u}`)),
+]
+
+const resource = (environment: string) => ({
+  attributes: [
+    { key: 'service.name', value: { stringValue: 'shop' } },
+    { key: 'deployment.environment.name', value: { stringValue: environment } },
+  ],
+})
+
+/**
+ * A webhook and Slack receiver on a free port, as a harness: it keeps each POST. The contract
+ * host sends the alerts to it.
+ */
+export class AlertReceiverHarness extends ComponentHarness {
+  static async start(): Promise<AlertReceiverHarness> {
+    const harness = new AlertReceiverHarness({ driver: 'none' })
+    const server = createServer((req, res) => {
+      let body = ''
+      req.on('data', chunk => (body += String(chunk)))
+      req.on('end', () => {
+        harness.received.push({
+          path: req.url ?? '',
+          signature: String(req.headers['x-benchdog-signature'] ?? ''),
+          body,
+        })
+        res.writeHead(200).end('ok')
+      })
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    harness.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    harness.close = () =>
+      new Promise<void>(resolve => {
+        server.closeAllConnections()
+        server.close(() => resolve())
+      })
+    return harness
+  }
+
+  url = ''
+  received: { path: string; signature: string; body: string }[] = []
+  close: () => Promise<void> = async () => undefined
+
+  /** Each POST as `<path> <alert lines or text>`. */
+  async posts(): Promise<string[]> {
+    return this.received.map(r => {
+      const body = JSON.parse(r.body) as { text?: string; alerts?: { message: string }[] }
+      return `${r.path} ${body.text ?? (body.alerts ?? []).map(a => a.message).join(' | ')}`
+    })
+  }
+
+  /**
+   * Does each POST to `path` have a valid signature for the secret? The contract runs with no
+   * built package (the Ruby and Python jobs), so it checks the HMAC with `node:crypto`.
+   */
+  async signed(path: string, secret: string): Promise<boolean[]> {
+    return this.received
+      .filter(r => r.path === path)
+      .map(
+        r => r.signature === `sha256=${createHmac('sha256', secret).update(r.body).digest('hex')}`,
+      )
+  }
+
+  /** The emails of the host, as `<to> <subject>`. */
+  async emails(): Promise<string[]> {
+    return SENT_EMAILS.map(e => `${e.to} ${e.subject}`)
+  }
+}
+Harness({ host: testId('benchdog-alert-receiver') as Selector })(
+  AlertReceiverHarness as abstract new (
+    env: EnvConfig,
+    parentScope?: readonly Selector[],
+  ) => unknown,
+  undefined as never,
+)
+
+/** The fingerprint of the issue of the fixture. */
+export const ISSUE = 'c'.repeat(64)
+
+/** A source map of `assets/app-3f9a2c1d.js`: column 101 of line 1 is `renderCart` in `src/cart.ts:10:3`. */
+export const CART_MAP = JSON.stringify({
+  version: 3,
+  sources: ['src/cart.ts'],
+  names: ['renderCart'],
+  mappings: 'oGASEA',
+})
+
+/** A chunk of the session replay `replay-1`. */
+const replayChunk = (time: string, seq: number, events: unknown[]) => ({
+  timeUnixNano: ns(time),
+  eventName: 'benchdog.replay',
+  body: { stringValue: JSON.stringify(events) },
+  attributes: [
+    { key: 'benchdog.replay.id', value: { stringValue: 'replay-1' } },
+    { key: 'benchdog.replay.seq', value: { intValue: String(seq) } },
+    { key: 'session.id', value: { stringValue: 'session-1' } },
+  ],
+})
+
+/** A browser error on 2026-12-02, as the RUM sends it. */
+const browserError = (time: string, message: string) => ({
+  timeUnixNano: ns(time),
+  severityText: 'ERROR',
+  severityNumber: 17,
+  traceId: '2af7651916cd43dd8448eb211c80319c',
+  spanId: 'c7ad6b7169203331',
+  attributes: [
+    { key: 'exception.type', value: { stringValue: 'TypeError' } },
+    { key: 'exception.message', value: { stringValue: message } },
+    {
+      key: 'exception.stacktrace',
+      value: {
+        stringValue: `TypeError: ${message}\n    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)`,
+      },
+    },
+    { key: 'benchdog.fingerprint', value: { stringValue: ISSUE } },
+    { key: 'benchdog.breadcrumbs', value: { stringValue: '["click [data-test-pay]"]' } },
+    { key: 'url.path', value: { stringValue: '/cart' } },
+    { key: 'benchdog.replay.id', value: { stringValue: 'replay-1' } },
+  ],
+})
+
+/**
+ * The OTLP data that a host MUST put in its Observe store for {@link observeApiContract}. The
+ * environments are those of the admin API contract fixture.
+ */
+export const OBSERVE_FIXTURE = {
+  logs: {
+    resourceLogs: [
+      {
+        resource: {
+          attributes: [
+            ...resource('production').attributes,
+            { key: 'service.version', value: { stringValue: '1.1' } },
+          ],
+        },
+        scopeLogs: [
+          {
+            logRecords: [
+              browserError('2026-12-02T10:00:00Z', 'No user'),
+              browserError('2026-12-02T11:00:00Z', 'No user 2'),
+            ],
+          },
+        ],
+      },
+      {
+        resource: resource('production'),
+        scopeLogs: [
+          {
+            logRecords: [
+              { timeUnixNano: ns('2026-12-03T10:00:00Z'), eventName: 'checkout.completed' },
+              // Two chunks of a session replay. They are not events.
+              replayChunk('2026-12-03T10:00:05Z', 1, [{ type: 3, timestamp: 2 }]),
+              replayChunk('2026-12-03T10:00:00Z', 0, [
+                { type: 4, timestamp: 0 },
+                { type: 2, timestamp: 1 },
+              ]),
+              {
+                timeUnixNano: ns('2026-12-03T10:00:06Z'),
+                eventName: 'benchdog.replay',
+                body: { stringValue: 'not json' },
+                attributes: [
+                  { key: 'benchdog.replay.id', value: { stringValue: 'replay-1' } },
+                  { key: 'benchdog.replay.seq', value: { intValue: '2' } },
+                ],
+              },
+              { timeUnixNano: ns('2026-12-03T10:30:00Z'), eventName: 'checkout.completed' },
+              { timeUnixNano: ns('2026-12-03T11:15:00Z'), eventName: 'cart.viewed' },
+              {
+                timeUnixNano: ns('2026-12-03T11:20:00Z'),
+                eventName: 'cart.viewed',
+                attributes: [{ key: 'benchdog.reject', value: { stringValue: 'TYPE /items' } }],
+              },
+              ...EXPERIMENT_RECORDS,
+              {
+                timeUnixNano: ns('2026-12-05T09:00:00Z'),
+                eventName: 'signup.completed',
+                attributes: [{ key: 'user.id', value: { stringValue: 'user:eve' } }],
+              },
+              {
+                timeUnixNano: ns('2026-12-05T08:00:00Z'),
+                eventName: 'page.opened',
+                attributes: [{ key: 'benchdog.anonymous_id', value: { stringValue: 'anon-1' } }],
+              },
+              {
+                timeUnixNano: ns('2026-12-03T10:00:01Z'),
+                severityText: 'ERROR',
+                severityNumber: 17,
+                body: { stringValue: 'Payment failed' },
+                traceId: '0af7651916cd43dd8448eb211c80319c',
+                spanId: 'b7ad6b7169203331',
+              },
+              {
+                timeUnixNano: ns('2026-12-03T10:00:02Z'),
+                severityText: 'INFO',
+                severityNumber: 9,
+                body: { stringValue: 'Cart saved' },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  traces: {
+    resourceSpans: [
+      {
+        resource: resource('production'),
+        scopeSpans: [
+          {
+            spans: [
+              {
+                // An AI span (OTel GenAI conventions), in its own trace.
+                traceId: '4af7651916cd43dd8448eb211c80319c',
+                spanId: 'd7ad6b7169203331',
+                name: 'chat gpt-4o',
+                kind: 3,
+                startTimeUnixNano: ns('2026-12-03T10:05:00Z'),
+                endTimeUnixNano: ns('2026-12-03T10:05:00Z', 400),
+                attributes: [
+                  { key: 'gen_ai.operation.name', value: { stringValue: 'chat' } },
+                  { key: 'gen_ai.provider.name', value: { stringValue: 'openai' } },
+                  { key: 'gen_ai.request.model', value: { stringValue: 'gpt-4o' } },
+                  { key: 'gen_ai.response.model', value: { stringValue: 'gpt-4o-2024-08-06' } },
+                  { key: 'gen_ai.usage.input_tokens', value: { intValue: '120' } },
+                  { key: 'gen_ai.usage.output_tokens', value: { intValue: '30' } },
+                  { key: 'benchdog.gen_ai.cost_usd', value: { doubleValue: 0.0006 } },
+                ],
+              },
+              {
+                traceId: '0af7651916cd43dd8448eb211c80319c',
+                spanId: 'b7ad6b7169203331',
+                name: 'POST /checkout',
+                kind: 2,
+                startTimeUnixNano: ns('2026-12-03T10:00:01Z'),
+                endTimeUnixNano: ns('2026-12-03T10:00:01Z', 250),
+                status: { code: 2, message: 'boom' },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+}
+
+type User = 'alice' | 'eve' | 'val' | 'amy' | null
+
+/** The Observe query routes of a host, over HTTP, as a harness. */
+export class ObserveApiHarness extends ComponentHarness {
+  static create(host: Host, user: User): ObserveApiHarness {
+    const harness = new ObserveApiHarness({ driver: 'none' })
+    harness.host = host
+    harness.user = user
+    return harness
+  }
+
+  host!: Host
+  user: User = null
+
+  private async get(
+    path: string,
+    method = 'GET',
+    body?: unknown,
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
+    const response = await fetch(`${this.host.baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(this.user ? { authorization: `Bearer ${this.user}` } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    const text = await response.text()
+    return {
+      status: response.status,
+      body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+    }
+  }
+
+  /** A `POST` with a JSON body: `<status>`, or `<status> <code>` for a problem. */
+  async post(path: string, body: unknown): Promise<string> {
+    const { status, body: answer } = await this.get(path, 'POST', body)
+    return status < 300 ? String(status) : `${status} ${String(answer.code)}`
+  }
+
+  /** `DELETE`: `<status>`, or `<status> <code>` for a problem. */
+  async delete(path: string): Promise<string> {
+    const { status, body } = await this.get(path, 'DELETE')
+    return status < 300 ? String(status) : `${status} ${String(body.code)}`
+  }
+
+  /** The export of a subject: the ids, the event names, and the consent and alias counts. */
+  async subject(environment: string, id: string) {
+    const { body } = await this.get(
+      `/observe/subjects/${encodeURIComponent(id)}?environment=${environment}`,
+    )
+    return {
+      ids: body.ids,
+      events: (body.events as { eventName: string }[]).map(e => e.eventName),
+      consent: (body.consent as { choice: unknown; version: string }[]).map(
+        c => `${c.version} ${JSON.stringify(c.choice)}`,
+      ),
+      aliases: (body.aliases as { anonymousId: string; actor: string }[]).map(
+        a => `${a.anonymousId} ${a.actor}`,
+      ),
+    }
+  }
+
+  /** A `POST` with headers and no user: `<status> <body JSON>`. */
+  async cron(path: string, secret: string): Promise<string> {
+    const response = await fetch(`${this.host.baseUrl}${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${secret}` },
+    })
+    return `${response.status} ${await response.text()}`
+  }
+
+  /** The results of an experiment, in short: the arms, the sample ratio, and each comparison. */
+  async results(path: string): Promise<string[]> {
+    const { status, body } = await this.get(path)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    const r = body as {
+      arms: Record<string, number>
+      srm: { mismatch: boolean }
+      metrics: {
+        id: string
+        role: string
+        comparisons: {
+          variant: string
+          control: { mean: number }
+          treatment: { mean: number }
+          significant: boolean
+          harmful: boolean
+        }[]
+      }[]
+    }
+    return [
+      `arms ${JSON.stringify(r.arms)} mismatch ${r.srm.mismatch}`,
+      ...r.metrics.flatMap(m =>
+        m.comparisons.map(
+          c =>
+            `${m.role} ${m.id} ${c.variant} ${c.control.mean} -> ${c.treatment.mean}${c.significant ? ' significant' : ''}${c.harmful ? ' harmful' : ''}`,
+        ),
+      ),
+    ]
+  }
+
+  /** The fallthrough of a flag, and the status of an experiment. */
+  async flagAndExperiment(environment: string, flag: string, experiment: string) {
+    const f = (await this.get(`/environments/${environment}/flags/${flag}`)).body
+    const list = (await this.get(`/observe/experiments?environment=${environment}`)).body
+    const e = (list.experiments as { key: string; status: string; stoppedReason?: string }[]).find(
+      x => x.key === experiment,
+    )
+    return { fallthrough: f.fallthrough, status: e?.status, stoppedReason: e?.stoppedReason }
+  }
+
+  /** A `PUT` with a JSON body: `<status>`, or `<status> <code>: <title>` for a problem. */
+  async put(path: string, body: unknown): Promise<string> {
+    const { status, body: answer } = await this.get(path, 'PUT', body)
+    return status < 300
+      ? String(status)
+      : `${status} ${String(answer.code)}: ${String(answer.title)}`
+  }
+
+  /** The `salt` of the stored rules: `64 hex` for a salt that the server made. */
+  async saltShape(environment: string): Promise<string> {
+    const { body } = await this.get(`/observe/config?environment=${environment}`)
+    const salt = (body.rules as { salt?: string }).salt ?? ''
+    return /^[0-9a-f]{64}$/.test(salt) ? '64 hex' : salt
+  }
+
+  /** Each audit entry of the Observe config as `<seq> <action> <actor> <reason>`. */
+  async configAudit(environment: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/config/audit?environment=${environment}`)
+    return (
+      body.entries as { seq: number; action: string; actor: { id: string }; reason: string }[]
+    ).map(e => `${e.seq} ${e.action} ${e.actor.id} ${e.reason}`)
+  }
+
+  /** The `rules` field of `GET /client`. */
+  async clientRules(environment: string): Promise<unknown> {
+    return (await this.get(`/client?env=${environment}`)).body.rules ?? null
+  }
+
+  /** `<status>` and, for a problem, its code: `200`, `404 NOT_FOUND`. */
+  async status(path: string): Promise<string> {
+    const { status, body } = await this.get(path)
+    return status < 300 ? String(status) : `${status} ${String(body.code)}`
+  }
+
+  async body(path: string): Promise<Record<string, unknown>> {
+    return (await this.get(path)).body
+  }
+
+  /** Each trace as `<trace id 4 chars> <root> <spans> <errors> <duration ms>`, or the problem. */
+  async traces(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/traces?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.traces as {
+        traceId: string
+        rootName: string
+        spanCount: number
+        errorCount: number
+        durationNs: number
+      }[]
+    ).map(
+      t =>
+        `${t.traceId.slice(0, 4)} ${t.rootName} ${t.spanCount} ${t.errorCount} ${t.durationNs / 1e6}`,
+    )
+  }
+
+  /** A `POST` with a JSON body: `<status>`, or `<status> <code>: <title>` for a problem. */
+  async postJson(path: string, body: unknown): Promise<string> {
+    const { status, body: answer } = await this.get(path, 'POST', body)
+    return status < 300
+      ? String(status)
+      : `${status} ${String(answer.code)}: ${String(answer.title)}`
+  }
+
+  /**
+   * A test alert of the channel form: `204`, or `<status> <code>: <title up to the first colon>`
+   * (the rest of the title names the error of the network).
+   */
+  async testAlert(environment: string, channel: unknown): Promise<string> {
+    const { status, body } = await this.get('/observe/alerts/test', 'POST', {
+      environment,
+      channel,
+    })
+    return status < 300
+      ? String(status)
+      : `${status} ${String(body.code)}: ${String(body.title).split(':')[0]}`
+  }
+
+  /** The alert channels as `<id> <kind> <target> <secret: 64 hex, or none>`. */
+  async channels(environment: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/alerts?environment=${environment}`)
+    return (body.channels as { id: string; kind: string; target: string; secret?: string }[]).map(
+      c =>
+        `${c.id} ${c.kind} ${c.target} ${c.secret && /^[0-9a-f]{64}$/.test(c.secret) ? '64 hex' : 'none'}`,
+    )
+  }
+
+  /** The secret of a webhook channel (for an admin). */
+  async channelSecret(environment: string, id: string): Promise<string> {
+    const { body } = await this.get(`/observe/alerts?environment=${environment}`)
+    return (body.channels as { id: string; secret?: string }[]).find(c => c.id === id)?.secret ?? ''
+  }
+
+  /** The rules as `<id> <conditions> <channels> <active signals>`. */
+  async alertRules(environment: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/alerts?environment=${environment}`)
+    const active = body.active as Record<string, string[]>
+    return (body.rules as { id: string; conditions: { kind: string }[]; channels: string[] }[]).map(
+      r =>
+        `${r.id} ${r.conditions.map(c => c.kind).join(',')} ${r.channels.join(',')} [${(active[r.id] ?? []).join(',')}]`,
+    )
+  }
+
+  /** Each replay as `<id> <chunks> <session>`, or the problem. */
+  async replays(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/replays?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (body.replays as { replayId: string; chunks: number; sessionId: string }[]).map(
+      r => `${r.replayId} ${r.chunks} ${r.sessionId}`,
+    )
+  }
+
+  /** The events of a replay as `<type>@<timestamp>`, or the problem. */
+  async replayEvents(id: string, environment: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/replays/${id}?environment=${environment}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (body.events as { type: number; timestamp: number }[]).map(
+      e => `${e.type}@${e.timestamp}`,
+    )
+  }
+
+  /** Each model as `<provider> <model> <calls> <errors> <in> <out> <cost> <mean ms>`. */
+  async ai(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/ai?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.models as {
+        provider: string
+        model: string
+        calls: number
+        errors: number
+        inputTokens: number
+        outputTokens: number
+        costUsd: number
+        meanDurationNs: number
+      }[]
+    ).map(
+      m =>
+        `${m.provider} ${m.model} ${m.calls} ${m.errors} ${m.inputTokens} ${m.outputTokens} ${m.costUsd.toFixed(5)} ${m.meanDurationNs / 1e6}`,
+    )
+  }
+
+  /** Each issue as `<fingerprint 1st char> <state> <type> <message> <count> <releases>`. */
+  async issues(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/issues?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.issues as {
+        fingerprint: string
+        state: string
+        type: string
+        message: string
+        count: number
+        releases: { release: string }[]
+      }[]
+    ).map(
+      i =>
+        `${i.fingerprint[0]} ${i.state} ${i.type} ${i.message} ${i.count} ${i.releases.map(r => r.release).join(',')}`,
+    )
+  }
+
+  /** An issue page: the state, and each event with its stack, breadcrumbs and trace. */
+  async issue(query: string) {
+    const { status, body } = await this.get(`/observe/issues/${ISSUE}?${query}`)
+    if (status !== 200) return `${status} ${String(body.code)}`
+    const { issue, events } = body as {
+      issue: { state: string; status: { state: string; release?: string } | null }
+      events: {
+        timestamp: string
+        release: string
+        path: string
+        message: string
+        stack: string
+        breadcrumbs: string[]
+        traceId: string
+        replayId: string
+      }[]
+    }
+    return {
+      state: issue.state,
+      release: issue.status?.release ?? null,
+      events: events.map(e => ({
+        at: e.timestamp.slice(0, 19),
+        release: e.release,
+        path: e.path,
+        message: e.message,
+        stack: e.stack.split('\n'),
+        breadcrumbs: e.breadcrumbs,
+        traceId: e.traceId,
+        replayId: e.replayId,
+      })),
+    }
+  }
+
+  /** The stack lines of the newest event of the issue. */
+  async newestStack(query: string): Promise<string[]> {
+    const page = (await this.issue(`${query}&limit=1`)) as { events: { stack: string[] }[] }
+    return page.events[0]?.stack ?? []
+  }
+
+  /** The state of the issue and the release of its status: `resolved 1.2`. */
+  async issueState(query: string): Promise<string> {
+    const page = (await this.issue(query)) as { state: string; release: string | null }
+    return `${page.state} ${page.release ?? '-'}`
+  }
+
+  /** The releases with source maps as `<release> <files>`. */
+  async releases(environment: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/releases?environment=${environment}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (body.releases as { release: string; files: string[] }[]).map(
+      r => `${r.release} ${r.files.join(',')}`,
+    )
+  }
+
+  /** The `observe` field of `GET /capabilities`. */
+  async observeCapability(): Promise<unknown> {
+    return (await this.get('/capabilities')).body.observe
+  }
+
+  /** Each span of a trace as `<name> <status> <duration ns>`. */
+  async spans(path: string): Promise<string[]> {
+    const spans = (await this.get(path)).body.spans as {
+      name: string
+      statusCode: string
+      durationNs: number
+    }[]
+    return spans.map(s => `${s.name} ${s.statusCode} ${s.durationNs}`)
+  }
+
+  /** Each log record as `<severity> <body>`. */
+  async logs(path: string): Promise<string[]> {
+    const logs = (await this.get(path)).body.logs as { severityText: string; body: string }[]
+    return logs.map(l => `${l.severityText} ${l.body}`)
+  }
+}
+Harness({ host: testId('benchdog-observe-api') as Selector })(
+  ObserveApiHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
+  undefined as never,
+)
+
+const RANGE = 'from=2026-12-03T00:00:00Z&to=2026-12-04T00:00:00Z'
+const ISSUE_RANGE = 'from=2026-12-02T00:00:00Z&to=2026-12-03T00:00:00Z'
+const TRACE = '0af7651916cd43dd8448eb211c80319c'
+
+/**
+ * The contract of the Observe query routes. `makeHost(true)` gives a host with the admin API
+ * contract fixture, an Observe store that has {@link OBSERVE_FIXTURE}, and an empty Observe
+ * config store. `makeHost(false)` gives a host with neither.
+ */
+export function observeApiContract(
+  name: string,
+  makeHost: (observe: boolean) => Promise<Host>,
+): void {
+  const withHost =
+    (observe: boolean, test: (host: Host) => Promise<void>) => async (): Promise<void> => {
+      const host = await makeHost(observe)
+      try {
+        await test(host)
+      } finally {
+        await host.close()
+      }
+    }
+  const as = (host: Host, user: User) => ObserveApiHarness.create(host, user)
+
+  describe(`${name}: Observe query API contract`, () => {
+    it(
+      'says in GET /capabilities if Observe is on',
+      withHost(true, async host => {
+        await as(host, 'val').observeCapability().should.equal(true)
+      }),
+    )
+
+    it(
+      'gives 404 for each query route, and observe false, with no Observe store',
+      withHost(false, async host => {
+        await as(host, 'val').observeCapability().should.equal(false)
+        await as(host, 'val')
+          .status(`/observe/events?environment=production&${RANGE}&interval=hour`)
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/traces/${TRACE}?environment=production`)
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/logs?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status('/observe/config?environment=production')
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/events/rejects?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/traces?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/ai?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
+      }),
+    )
+
+    it(
+      'counts the events for each hour',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .body(`/observe/events?environment=production&${RANGE}&interval=hour`)
+          .should.eql({
+            counts: [
+              { name: 'checkout.completed', bucket: '2026-12-03T10:00:00.000Z', count: 2 },
+              { name: 'cart.viewed', bucket: '2026-12-03T11:00:00.000Z', count: 1 },
+            ],
+          })
+      }),
+    )
+
+    it(
+      'counts one event name for each day',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .body(
+            `/observe/events?environment=production&${RANGE}&interval=day&name=checkout.completed`,
+          )
+          .should.eql({
+            counts: [{ name: 'checkout.completed', bucket: '2026-12-03T00:00:00.000Z', count: 2 }],
+          })
+      }),
+    )
+
+    it(
+      'gives the spans of a trace, and 404 for an unknown trace',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .spans(`/observe/traces/${TRACE}?environment=production`)
+          .should.eql(['POST /checkout Error 250000000'])
+        await as(host, 'val')
+          .status(`/observe/traces/${'f'.repeat(32)}?environment=production`)
+          .should.equal('404 NOT_FOUND')
+      }),
+    )
+
+    it(
+      'finds the traces by span name, errors and duration, newest first',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const query = `environment=production&${RANGE}`
+        await api
+          .traces(query)
+          .should.eql(['4af7 chat gpt-4o 1 0 400', '0af7 POST /checkout 1 1 250'])
+        await api.traces(`${query}&errors=true`).should.eql(['0af7 POST /checkout 1 1 250'])
+        await api.traces(`${query}&name=CHAT`).should.eql(['4af7 chat gpt-4o 1 0 400'])
+        await api.traces(`${query}&minDurationMs=300`).should.eql(['4af7 chat gpt-4o 1 0 400'])
+        await api.traces(`${query}&service=shop&limit=1`).should.eql(['4af7 chat gpt-4o 1 0 400'])
+        await api.traces(`${query}&limit=0`).should.eql(['422 INVALID'])
+        await api.traces(`${query}&minDurationMs=-1`).should.eql(['422 INVALID'])
+        await api.traces(`environment=development&${RANGE}`).should.eql([])
+      }),
+    )
+
+    it(
+      'lists the session replays, and gives the events of one in order',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        await api.replays(`environment=production&${RANGE}`).should.eql(['replay-1 3 session-1'])
+        await api.replays(`environment=development&${RANGE}`).should.eql([])
+        await api.replayEvents('replay-1', 'production').should.eql(['4@0', '2@1', '3@2'])
+        await api.replayEvents('replay-1', 'development').should.eql(['404 NOT_FOUND'])
+        await api
+          .body(`/observe/events?environment=production&${RANGE}&interval=day&name=benchdog.replay`)
+          .should.eql({ counts: [] })
+      }),
+    )
+
+    it(
+      'keeps the alert channels and rules with audit, and shows the targets to admins only',
+      withHost(true, async host => {
+        const receiver = await AlertReceiverHarness.start()
+        try {
+          const env = 'production'
+          const channel = (id: string, channel: unknown, user: User = 'alice') =>
+            as(host, user).put(`/observe/alerts/channels/${id}`, {
+              environment: env,
+              channel,
+              reason: 'On call',
+            })
+          const hook = { name: 'Ops hook', kind: 'webhook', target: `${receiver.url}/hook` }
+          await channel('ops', hook, 'val').should.equal(
+            '403 FORBIDDEN: This needs the admin role in production',
+          )
+          await channel('ops', hook).should.equal('200')
+          await channel('mail', {
+            name: 'Ops mail',
+            kind: 'email',
+            target: 'ops@shop.example',
+          }).should.equal('200')
+          await channel('chat', { name: 'Chat', kind: 'slack', target: 'not a url' }).should.equal(
+            '422 INVALID: The target of a slack channel is an http or https URL',
+          )
+          const rule = {
+            name: 'Checkout errors',
+            conditions: [{ kind: 'issue.new' }, { kind: 'errors', threshold: 1 }],
+            windowMinutes: 1440,
+            channels: ['ops', 'mail'],
+            enabled: true,
+          }
+          const putRule = (id: string, body: unknown, user: User = 'alice') =>
+            as(host, user).put(`/observe/alerts/rules/${id}`, {
+              environment: env,
+              rule: body,
+              reason: 'Watch checkout',
+            })
+          await putRule('errors', rule, 'eve').should.equal(
+            '403 FORBIDDEN: This needs the editor role in production',
+          )
+          await putRule('errors', { ...rule, channels: ['nope'] }).should.equal(
+            '422 INVALID: No channel "nope"',
+          )
+          await putRule('errors', {
+            ...rule,
+            conditions: [{ kind: 'latency', thresholdMs: -1 }],
+          }).should.equal('422 INVALID: A latency condition needs thresholdMs of 0 or more')
+          await putRule('errors', rule).should.equal('200')
+
+          const port = receiver.url.replace('http://', '')
+          await as(host, 'val')
+            .channels(env)
+            .should.eql([`ops webhook ${port}/**** none`, 'mail email ****@shop.example none'])
+          await as(host, 'alice')
+            .channels(env)
+            .should.eql([
+              `ops webhook ${receiver.url}/hook 64 hex`,
+              'mail email ops@shop.example none',
+            ])
+          await as(host, 'val').alertRules(env).should.eql(['errors issue.new,errors ops,mail []'])
+          await as(host, 'val')
+            .configAudit(env)
+            .should.eql([
+              '1 observe.alert.channel alice On call',
+              '2 observe.alert.channel alice On call',
+              '3 observe.alert.rule alice Watch checkout',
+            ])
+        } finally {
+          await receiver.close()
+        }
+      }),
+    )
+
+    it(
+      'sends a signed test alert from the channel form, and says when it fails',
+      withHost(true, async host => {
+        const receiver = await AlertReceiverHarness.start()
+        try {
+          const env = 'production'
+          const hook = { name: 'Ops hook', kind: 'webhook', target: `${receiver.url}/hook` }
+          await as(host, 'alice')
+            .put('/observe/alerts/channels/ops', { environment: env, channel: hook, reason: 'x' })
+            .should.equal('200')
+          await as(host, 'alice')
+            .postJson('/observe/alerts/test', { environment: env, channel: { ...hook, id: 'ops' } })
+            .should.equal('204')
+          await as(host, 'alice')
+            .postJson('/observe/alerts/test', {
+              environment: env,
+              channel: { name: 'Chat', kind: 'slack', target: `${receiver.url}/slack` },
+            })
+            .should.equal('204')
+          await receiver
+            .posts()
+            .should.eql([
+              '/hook This is a test alert from the Benchdog dashboard.',
+              '/slack Benchdog alert "Test" in production:\n- This is a test alert from the Benchdog dashboard.',
+            ])
+          const secret = await as(host, 'alice').channelSecret(env, 'ops')
+          await receiver.signed('/hook', secret).should.eql([true])
+          await as(host, 'alice')
+            .testAlert(env, { name: 'Down', kind: 'webhook', target: 'http://127.0.0.1:1/down' })
+            .should.equal('422 INVALID: The test alert failed')
+        } finally {
+          await receiver.close()
+        }
+      }),
+    )
+
+    it(
+      'the check sends each new signal once to each channel of the rule, with audit',
+      withHost(true, async host => {
+        const receiver = await AlertReceiverHarness.start()
+        try {
+          const env = 'production'
+          const admin = as(host, 'alice')
+          await admin
+            .put('/observe/alerts/channels/ops', {
+              environment: env,
+              channel: { name: 'Ops', kind: 'webhook', target: `${receiver.url}/hook` },
+              reason: 'x',
+            })
+            .should.equal('200')
+          await admin
+            .put('/observe/alerts/channels/mail', {
+              environment: env,
+              channel: { name: 'Mail', kind: 'email', target: 'ops@shop.example' },
+              reason: 'x',
+            })
+            .should.equal('200')
+          await admin
+            .put('/observe/alerts/rules/errors', {
+              environment: env,
+              rule: {
+                name: 'Checkout errors',
+                conditions: [{ kind: 'issue.new' }, { kind: 'errors', threshold: 1 }],
+                windowMinutes: 1440,
+                channels: ['ops', 'mail'],
+                enabled: true,
+              },
+              reason: 'x',
+            })
+            .should.equal('200')
+          const check = '/observe/alerts/check?to=2026-12-02T12:00:00Z'
+          await admin
+            .cron(check, 'wrong')
+            .should.equal(
+              '401 {"type":"about:blank","title":"The cron secret is wrong or not set","status":401,"code":"UNAUTHENTICATED"}',
+            )
+          await admin
+            .cron(check, 'contract-cron')
+            .should.equal(
+              `200 {"fired":[{"environment":"production","rule":"errors","signals":["errors","issue.new:${ISSUE}"],"failed":[]}]}`,
+            )
+          await receiver
+            .posts()
+            .should.eql([
+              '/hook New issue: TypeError: No user 2 | 2 errors in 1440 min (more than 1)',
+            ])
+          await receiver.emails().should.eql(['ops@shop.example Benchdog alert: Checkout errors'])
+          await admin.cron(check, 'contract-cron').should.equal('200 {"fired":[]}')
+          await receiver
+            .posts()
+            .should.eql([
+              '/hook New issue: TypeError: No user 2 | 2 errors in 1440 min (more than 1)',
+            ])
+          await as(host, 'val')
+            .alertRules(env)
+            .should.eql([`errors issue.new,errors ops,mail [errors,issue.new:${ISSUE}]`])
+          await as(host, 'val')
+            .configAudit(env)
+            .should.eql([
+              '1 observe.alert.channel alice x',
+              '2 observe.alert.channel alice x',
+              '3 observe.alert.rule alice x',
+              `4 observe.alert.fired benchdog:alerts The alert "Checkout errors" fired: errors, issue.new:${ISSUE}`,
+            ])
+        } finally {
+          await receiver.close()
+        }
+      }),
+    )
+
+    it(
+      'sums the AI spans for each provider and model',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .ai(`environment=production&${RANGE}`)
+          .should.eql(['openai gpt-4o-2024-08-06 1 0 120 30 0.00060 400'])
+        await as(host, 'val').ai(`environment=production`).should.eql(['422 INVALID'])
+      }),
+    )
+
+    it(
+      'gives the log records, newest first, and finds them by text and by trace',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        await api
+          .logs(`/observe/logs?environment=production&${RANGE}`)
+          .should.eql(['INFO Cart saved', 'ERROR Payment failed'])
+        await api
+          .logs(`/observe/logs?environment=production&${RANGE}&q=payment`)
+          .should.eql(['ERROR Payment failed'])
+        await api
+          .logs(`/observe/logs?environment=production&${RANGE}&traceId=${TRACE}`)
+          .should.eql(['ERROR Payment failed'])
+        await api
+          .logs(`/observe/logs?environment=production&${RANGE}&limit=1`)
+          .should.eql(['INFO Cart saved'])
+      }),
+    )
+
+    it(
+      'keeps the environments apart',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .body(`/observe/events?environment=development&${RANGE}&interval=day`)
+          .should.eql({ counts: [] })
+      }),
+    )
+
+    it(
+      'counts the rejected events by name and reason',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .body(`/observe/events/rejects?environment=production&${RANGE}`)
+          .should.eql({ rejects: [{ name: 'cart.viewed', reason: 'TYPE /items', count: 1 }] })
+      }),
+    )
+
+    it(
+      'groups the error records into issues, with their releases',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .issues(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['c open TypeError No user 2 2 1.1'])
+        await as(host, 'val').issues(`environment=development&${ISSUE_RANGE}`).should.eql([])
+        await as(host, 'val')
+          .issues(`environment=production&${ISSUE_RANGE}&state=bad`)
+          .should.eql(['422 INVALID'])
+      }),
+    )
+
+    it(
+      'gives the events of an issue with the stack, the breadcrumbs and the trace',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .issue(`environment=production&${ISSUE_RANGE}&limit=1`)
+          .should.eql({
+            state: 'open',
+            release: null,
+            events: [
+              {
+                at: '2026-12-02T11:00:00',
+                release: '1.1',
+                path: '/cart',
+                message: 'No user 2',
+                stack: [
+                  'TypeError: No user 2',
+                  '    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)',
+                ],
+                breadcrumbs: ['click [data-test-pay]'],
+                traceId: '2af7651916cd43dd8448eb211c80319c',
+                replayId: 'replay-1',
+              },
+            ],
+          })
+        await as(host, 'val')
+          .issue(`environment=development&${ISSUE_RANGE}`)
+          .should.equal('404 NOT_FOUND')
+      }),
+    )
+
+    it(
+      'applies the source maps of the release to the stack, after an upload with audit',
+      withHost(true, async host => {
+        const upload = {
+          environment: 'production',
+          file: 'assets/app-3f9a2c1d.js',
+          map: CART_MAP,
+          reason: 'Release 1.1',
+        }
+        await as(host, 'val')
+          .put('/observe/releases/1.1/sourcemaps', upload)
+          .should.equal('403 FORBIDDEN: This needs the editor role in production')
+        await as(host, 'alice')
+          .put('/observe/releases/1.1/sourcemaps', { ...upload, map: '{}' })
+          .should.equal('422 INVALID: The map must be a version 3 source map with "mappings"')
+        await as(host, 'alice')
+          .put('/observe/releases/1.1/sourcemaps', {
+            ...upload,
+            file: 'https://shop.example/assets/app-3f9a2c1d.js',
+          })
+          .should.equal(
+            '422 INVALID: "file" is the path of the minified file, with no scheme, host, leading / or query',
+          )
+        await as(host, 'alice').put('/observe/releases/1.1/sourcemaps', upload).should.equal('204')
+        await as(host, 'val').releases('production').should.eql(['1.1 assets/app-3f9a2c1d.js'])
+        await as(host, 'val')
+          .newestStack(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['TypeError: No user 2', '    at renderCart (src/cart.ts:10:3)'])
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql(['1 observe.sourcemap alice Release 1.1'])
+      }),
+    )
+
+    it(
+      'keeps the state of an issue with audit: resolved in a release, ignored, open again',
+      withHost(true, async host => {
+        const put = (body: Record<string, unknown>) =>
+          as(host, 'alice').put(`/observe/issues/${ISSUE}`, {
+            environment: 'production',
+            reason: 'Triage',
+            ...body,
+          })
+        await as(host, 'val')
+          .put(`/observe/issues/${ISSUE}`, {
+            environment: 'production',
+            state: 'ignored',
+            reason: 'x',
+          })
+          .should.equal('403 FORBIDDEN: This needs the editor role in production')
+        await put({ state: 'closed' }).should.equal(
+          '422 INVALID: "state" must be open, resolved or ignored',
+        )
+        await put({ state: 'ignored', release: '1.2' }).should.equal(
+          '422 INVALID: "release" is the release with the fix, only for a resolved issue',
+        )
+        await put({ state: 'resolved', release: '1.2' }).should.equal('200')
+        const query = `environment=production&${ISSUE_RANGE}`
+        await as(host, 'val')
+          .issues(`${query}&state=resolved`)
+          .should.eql(['c resolved TypeError No user 2 2 1.1'])
+        await as(host, 'val').issues(`${query}&state=open`).should.eql([])
+        await as(host, 'val').issueState(query).should.equal('resolved 1.2')
+        await put({ state: 'ignored' }).should.equal('200')
+        await as(host, 'val')
+          .issues(`${query}&state=ignored`)
+          .should.eql(['c ignored TypeError No user 2 2 1.1'])
+        await put({ state: 'open' }).should.equal('200')
+        await as(host, 'val')
+          .issues(`${query}&state=open`)
+          .should.eql(['c open TypeError No user 2 2 1.1'])
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql([
+            '1 observe.issue alice Triage',
+            '2 observe.issue alice Triage',
+            '3 observe.issue alice Triage',
+          ])
+      }),
+    )
+
+    it(
+      'starts with an empty config',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .body('/observe/config?environment=production')
+          .should.eql({
+            rules: {},
+            events: null,
+            experiments: [],
+            issues: [],
+            alerts: { rules: [], channels: [], active: {} },
+          })
+      }),
+    )
+
+    it(
+      'stores the rules with an audit entry, and serves them in the client payload',
+      withHost(true, async host => {
+        const rules = {
+          salt: '0123456789abcdef0123456789abcdef',
+          redact: [{ id: 'orders', pattern: 'ORD-[0-9]{6}', action: 'hash' }],
+          unmask: ['[data-test-price]'],
+        }
+        await as(host, 'alice')
+          .put('/observe/rules', { environment: 'production', rules, reason: 'Hash the order ids' })
+          .should.equal('200')
+        await as(host, 'val')
+          .body('/observe/config?environment=production')
+          .should.eql({
+            rules,
+            events: null,
+            experiments: [],
+            issues: [],
+            alerts: { rules: [], channels: [], active: {} },
+          })
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql(['1 observe.rules alice Hash the order ids'])
+        await as(host, 'val').clientRules('production').should.eql(rules)
+        await as(host, 'val').clientRules('development').should.equal(null)
+      }),
+    )
+
+    it(
+      'makes a salt of 32 bytes for a hash rule with no salt, and refuses a short salt',
+      withHost(true, async host => {
+        const redact = [{ id: 'people', detect: ['email'], action: 'hash' }]
+        await as(host, 'alice')
+          .put('/observe/rules', { environment: 'production', rules: { redact }, reason: 'x' })
+          .should.equal('200')
+        await as(host, 'val').saltShape('production').should.equal('64 hex')
+        await as(host, 'alice')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules: { salt: 'short', redact },
+            reason: 'x',
+          })
+          .should.equal(
+            '422 INVALID: The salt must have 32 bytes or more, because the Collector hash needs it. Leave it out, and the server makes one.',
+          )
+      }),
+    )
+
+    it(
+      'refuses rules that are not valid, and custom patterns outside the portable subset',
+      withHost(true, async host => {
+        await as(host, 'alice')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules: { redact: [{ id: 'x', action: 'zap', keys: ['a'] }] },
+            reason: 'x',
+          })
+          .should.match(/^422 INVALID: The rules are not valid/)
+        await as(host, 'alice')
+          .put('/observe/rules', {
+            environment: 'production',
+            rules: { redact: [{ id: 'p', pattern: '^a.b$', action: 'mask' }] },
+            reason: 'x',
+          })
+          .should.equal(
+            '422 INVALID: The pattern of rule "p": Do not use the anchors ^ and $. Do not use ".". Use a class such as [^\\n].',
+          )
+        await as(host, 'alice')
+          .put('/observe/rules', { environment: 'production', rules: {} })
+          .should.equal('422 INVALID: A reason (1 to 1000 characters) is required')
+      }),
+    )
+
+    it(
+      'stores the events file, and refuses one that is not valid',
+      withHost(true, async host => {
+        const events = { events: { 'page.opened': { properties: { path: { type: 'string' } } } } }
+        await as(host, 'alice')
+          .put('/observe/events-schema', { environment: 'production', events, reason: 'v1' })
+          .should.equal('200')
+        await as(host, 'val')
+          .body('/observe/config?environment=production')
+          .should.eql({
+            rules: {},
+            events,
+            experiments: [],
+            issues: [],
+            alerts: { rules: [], channels: [], active: {} },
+          })
+        await as(host, 'alice')
+          .put('/observe/events-schema', {
+            environment: 'production',
+            events: { events: { e: { type: 'object', minimum: 1 } } },
+            reason: 'v2',
+          })
+          .should.match(/^422 INVALID: The events file is not valid/)
+        await as(host, 'val').configAudit('production').should.eql(['1 observe.events alice v1'])
+      }),
+    )
+
+    it(
+      'needs the admin role to change the config',
+      withHost(true, async host => {
+        await as(host, 'eve')
+          .put('/observe/rules', { environment: 'development', rules: {}, reason: 'x' })
+          .should.equal('403 FORBIDDEN: This needs the admin role in development')
+        await as(host, 'eve')
+          .put('/observe/events-schema', {
+            environment: 'development',
+            events: { events: {} },
+            reason: 'x',
+          })
+          .should.equal('403 FORBIDDEN: This needs the admin role in development')
+      }),
+    )
+
+    it(
+      'records a consent choice with no sign-in, and checks it',
+      withHost(true, async host => {
+        const choice = { analytics: true, replay: false, marketing: false }
+        await as(host, null)
+          .post('/observe/consent', {
+            environment: 'production',
+            anonymousId: 'anon-1',
+            choice,
+            gpc: false,
+            version: 'v1',
+          })
+          .should.equal('204')
+        await as(host, null)
+          .post('/observe/consent', {
+            environment: 'production',
+            choice: 'yes',
+            gpc: false,
+            version: 'v1',
+          })
+          .should.equal('422 INVALID')
+        await as(host, 'alice')
+          .subject('production', 'anon-1')
+          .should.eql({
+            ids: ['anon-1'],
+            events: ['page.opened'],
+            consent: [`v1 ${JSON.stringify(choice)}`],
+            aliases: [],
+          })
+      }),
+    )
+
+    it(
+      'links an anonymous id to the signed-in actor, and exports both',
+      withHost(true, async host => {
+        await as(host, null)
+          .post('/observe/identify', { environment: 'production', anonymousId: 'anon-1' })
+          .should.equal('401 UNAUTHENTICATED')
+        await as(host, 'eve')
+          .post('/observe/identify', { environment: 'production', anonymousId: 'anon-1' })
+          .should.equal('204')
+        await as(host, 'alice')
+          .subject('production', 'user:eve')
+          .should.eql({
+            ids: ['anon-1', 'user:eve'],
+            events: ['page.opened', 'signup.completed'],
+            consent: [],
+            aliases: ['anon-1 user:eve'],
+          })
+      }),
+    )
+
+    it(
+      'deletes all that it keeps about a person, with an audit entry',
+      withHost(true, async host => {
+        await as(host, 'eve')
+          .post('/observe/identify', { environment: 'production', anonymousId: 'anon-1' })
+          .should.equal('204')
+        await as(host, 'alice')
+          .delete('/observe/subjects/user%3Aeve?environment=production')
+          .should.equal('422 INVALID')
+        await as(host, 'alice')
+          .delete('/observe/subjects/user%3Aeve?environment=production&reason=GDPR%20request%2042')
+          .should.equal('204')
+        await as(host, 'alice')
+          .subject('production', 'user:eve')
+          .should.eql({ ids: ['user:eve'], events: [], consent: [], aliases: [] })
+        await as(host, 'alice')
+          .subject('production', 'anon-1')
+          .should.eql({
+            ids: ['anon-1'],
+            events: [],
+            consent: [],
+            aliases: [],
+          })
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql(['1 observe.subject.delete alice GDPR request 42'])
+      }),
+    )
+
+    it(
+      'needs the admin role to export or delete a person',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .status('/observe/subjects/user%3Aeve?environment=production')
+          .should.equal('403 FORBIDDEN')
+        await as(host, 'val')
+          .delete('/observe/subjects/user%3Aeve?environment=production&reason=x')
+          .should.equal('403 FORBIDDEN')
+      }),
+    )
+
+    const FLAG = {
+      key: 'checkout',
+      type: 'string',
+      enabled: true,
+      offVariation: 'control',
+      onVariation: 'control',
+      variations: [
+        { key: 'control', value: 'control' },
+        { key: 'blue', value: 'blue' },
+      ],
+      fallthrough: {
+        rollout: [
+          { variation: 'control', weight: 50 },
+          { variation: 'blue', weight: 50 },
+        ],
+      },
+    }
+    const metric = (id: string, event: string, extra: Record<string, unknown>) => ({
+      id,
+      event,
+      windowDays: 1,
+      ...extra,
+    })
+    const EXPERIMENT = {
+      key: 'checkout-test',
+      flag: 'checkout',
+      control: 'control',
+      treatments: ['blue'],
+      primary: metric('revenue', 'purchase', {
+        aggregate: 'sum',
+        property: 'total',
+        direction: 'increase',
+      }),
+      guardrails: [metric('errors', 'error.shown', { aggregate: 'count', direction: 'decrease' })],
+      minimumEffect: 1,
+      status: 'running',
+      startedAt: '2026-12-05T00:00:00.000Z',
+    }
+    const start = async (host: Host) => {
+      await as(host, 'alice')
+        .put('/environments/production/flags/checkout', { flag: FLAG, reason: 'test' })
+        .should.equal('200')
+      await as(host, 'alice')
+        .put('/observe/experiments/checkout-test', {
+          environment: 'production',
+          experiment: EXPERIMENT,
+          reason: 'Test the blue button',
+        })
+        .should.equal('200')
+    }
+
+    it(
+      'stores an experiment, and checks that its flag has the variations',
+      withHost(true, async host => {
+        await start(host)
+        await as(host, 'val')
+          .body('/observe/experiments?environment=production')
+          .should.eql({ experiments: [EXPERIMENT] })
+        await as(host, 'alice')
+          .put('/observe/experiments/checkout-test', {
+            environment: 'production',
+            experiment: { ...EXPERIMENT, treatments: ['green'] },
+            reason: 'x',
+          })
+          .should.equal('422 INVALID: The flag "checkout" has no variation "green"')
+        await as(host, 'val')
+          .put('/observe/experiments/checkout-test', {
+            environment: 'production',
+            experiment: EXPERIMENT,
+            reason: 'x',
+          })
+          .should.equal('403 FORBIDDEN: This needs the editor role in production')
+      }),
+    )
+
+    it(
+      'gives the results: the arms, the sample ratio, the primary metric and the guardrails',
+      withHost(true, async host => {
+        await start(host)
+        await as(host, 'val')
+          .results(
+            '/observe/experiments/checkout-test/results?environment=production&to=2026-12-06T00:00:00Z',
+          )
+          .should.eql([
+            'arms {"blue":3,"control":3} mismatch false',
+            'primary revenue blue 11 -> 21 significant',
+            'guardrail errors blue 0 -> 1 significant harmful',
+          ])
+      }),
+    )
+
+    it(
+      'stops an experiment when a guardrail is harmful, as benchdog:experiments',
+      withHost(true, async host => {
+        await start(host)
+        await as(host, null).cron('/observe/experiments/check', 'wrong').should.match(/^401 /)
+        await as(host, null)
+          .cron('/observe/experiments/check?to=2026-12-06T00:00:00Z', 'contract-cron')
+          .should.equal(
+            '200 {"stopped":[{"environment":"production","experiment":"checkout-test","metric":"errors","approval":false}]}',
+          )
+        await as(host, 'val')
+          .flagAndExperiment('production', 'checkout', 'checkout-test')
+          .should.eql({
+            fallthrough: { variation: 'control' },
+            status: 'stopped',
+            stoppedReason: 'The guardrail "errors" is harmful for "blue"',
+          })
+      }),
+    )
+
+    it(
+      'needs a sign-in, and the viewer role in the environment',
+      withHost(true, async host => {
+        const path = `/observe/events?environment=production&${RANGE}&interval=day`
+        await as(host, null).status(path).should.equal('401 UNAUTHENTICATED')
+        await as(host, 'amy').status(path).should.equal('403 FORBIDDEN')
+        await as(host, 'amy')
+          .status(`/observe/traces/${TRACE}?environment=production`)
+          .should.equal('403 FORBIDDEN')
+        await as(host, 'amy')
+          .status(`/observe/logs?environment=production&${RANGE}`)
+          .should.equal('403 FORBIDDEN')
+      }),
+    )
+
+    it(
+      'refuses a query that is not valid',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        await api
+          .status(`/observe/events?environment=staging&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
+        await api.status(`/observe/events?${RANGE}&interval=day`).should.equal('422 INVALID')
+        await api
+          .status('/observe/events?environment=production&from=2026-12-03T00:00:00Z&interval=day')
+          .should.equal('422 INVALID')
+        await api
+          .status(
+            '/observe/events?environment=production&from=yesterday&to=2026-12-03T00:00:00Z&interval=day',
+          )
+          .should.equal('422 INVALID')
+        await api
+          .status(
+            '/observe/events?environment=production&from=2026-12-04T00:00:00Z&to=2026-12-03T00:00:00Z&interval=day',
+          )
+          .should.equal('422 INVALID')
+        await api
+          .status(`/observe/events?environment=production&${RANGE}&interval=minute`)
+          .should.equal('422 INVALID')
+        await api
+          .status(`/observe/logs?environment=production&${RANGE}&limit=501`)
+          .should.equal('422 INVALID')
+        await api
+          .status('/observe/traces/not-a-trace?environment=production')
+          .should.equal('422 INVALID')
+      }),
+    )
+  })
+}

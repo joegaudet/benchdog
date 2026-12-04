@@ -343,6 +343,7 @@ def create_admin_api(
     approvals: ApprovalStore | None = None,
     cron_secret: str | None = None,
     references: dict[str, Any] | Callable[[], dict[str, Any]] | None = None,
+    observe_rules: dict[str, Any] | None = None,
 ) -> Handler:
     """Creates the admin and client API as one handler.
 
@@ -351,7 +352,9 @@ def create_admin_api(
     gives the actor of ``GET /client`` (default: ``{"id": user["id"]}``). ``references`` is the
     output of ``benchdog refs --json``, or a function that gives it. ``cron_secret`` turns on
     ``POST /cron/schedules``. ``approvals`` keeps the requests of protected environments
-    (default: in memory).
+    (default: in memory). ``observe_rules`` are the Observe rules of ``GET /client``
+    (OBSERVE.md section 7). shortcut: they come from config, and no route writes them. Phase 20
+    or 21 stores them, with audit.
     """
     approval_store: ApprovalStore = approvals or MemoryApprovalStore()
     known = {e["name"]: e for e in environments}
@@ -735,7 +738,7 @@ def create_admin_api(
         else:
             actor = {"id": user["id"]} if user else None
         context = {"actor": actor} if actor else {}
-        return _json(client_payload(store.load(env), context, groups=registry))
+        return _json(client_payload(store.load(env), context, groups=registry, rules=observe_rules))
 
     def get_audience(request: Request, _params: list[str]) -> Response:
         user = signed_in(request)

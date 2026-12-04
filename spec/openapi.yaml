@@ -24,6 +24,12 @@ tags:
   - name: audience
   - name: approvals
   - name: client
+  - name: observe
+    description: |
+      The Observe query routes. A host serves them when it has an Observe store. Without one,
+      each route gives `404`, and `GET /capabilities` gives `observe: false`. The environment of
+      a record is its resource attribute `deployment.environment.name`. The user needs the
+      `viewer` role in the environment.
 paths:
   /capabilities:
     get:
@@ -541,6 +547,470 @@ paths:
           content:
             text/event-stream:
               schema: { type: string }
+  /observe/events:
+    get:
+      tags: [observe]
+      operationId: getEventCounts
+      summary: The count of each event name in each time bucket
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: interval
+          in: query
+          schema: { enum: [hour, day], default: day }
+        - name: name
+          in: query
+          description: Only this event name.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The counts, sorted by bucket and then by name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts]
+                properties:
+                  counts:
+                    type: array
+                    items: { $ref: '#/components/schemas/EventCount' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/events/rejects:
+    get:
+      tags: [observe]
+      operationId: getRejectCounts
+      summary: The rejected events, counted by name and reason (OBSERVE.md section 8.1)
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+      responses:
+        '200':
+          description: The counts, sorted by name and then by reason
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rejects]
+                properties:
+                  rejects:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, reason, count]
+                      properties:
+                        name: { type: string }
+                        reason: { type: string, description: '`<code> <path>`' }
+                        count: { type: integer, minimum: 1 }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/config:
+    get:
+      tags: [observe]
+      operationId: getObserveConfig
+      summary: The Observe rules and the events file of an environment
+      description: A host with no Observe config store gives `404`.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The config
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/config/audit:
+    get:
+      tags: [observe]
+      operationId: getObserveConfigAudit
+      summary: The audit log of the Observe config, oldest first
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [seq, at, environment, action, actor, source, before, after]
+                      properties:
+                        seq: { type: integer, minimum: 1 }
+                        at: { type: string, format: date-time }
+                        environment: { type: string }
+                        action:
+                          {
+                            enum:
+                              [
+                                observe.rules,
+                                observe.events,
+                                observe.experiment,
+                                observe.subject.delete,
+                              ],
+                          }
+                        actor:
+                          type: object
+                          required: [id]
+                          properties: { id: { type: string }, name: { type: string } }
+                        source: { type: string }
+                        reason: { type: string }
+                        before: {}
+                        after: {}
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/rules:
+    put:
+      tags: [observe]
+      operationId: putObserveRules
+      summary: Replace the Observe rules of an environment
+      description: |
+        Needs the `admin` role. Each custom pattern must be in the portable subset (OBSERVE.md
+        section 4.4). A rule set with a `hash` rule needs a salt of 32 bytes or more, because the
+        Collector `hmac-sha256` needs it. With no salt, the server makes one (64 hex characters).
+        `GET /client` then serves these rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, rules, reason]
+              properties:
+                environment: { type: string }
+                rules: { $ref: 'schema/observe-rules.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The config after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/events-schema:
+    put:
+      tags: [observe]
+      operationId: putEventsSchema
+      summary: Replace the events file of an environment
+      description: Needs the `admin` role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, events, reason]
+              properties:
+                environment: { type: string }
+                events: { $ref: 'schema/events.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The config after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/consent:
+    post:
+      tags: [observe]
+      operationId: recordConsent
+      summary: Record a consent choice (the consent log)
+      description: |
+        No sign-in is needed: the browser SDK calls it. The subject is the actor of the request
+        (as for `GET /client`), else `anonymousId`, else empty (the cookieless mode).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice, gpc, version]
+              properties:
+                environment: { type: string }
+                anonymousId: { type: string }
+                choice:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      additionalProperties: false
+                      properties:
+                        analytics: { type: boolean }
+                        replay: { type: boolean }
+                        marketing: { type: boolean }
+                gpc: { type: boolean }
+                version: { type: string, minLength: 1 }
+      responses:
+        '204': { description: Recorded }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/identify:
+    post:
+      tags: [observe]
+      operationId: identify
+      summary: Link an anonymous id to the actor of the request (an alias)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [anonymousId]
+              properties:
+                environment: { type: string }
+                anonymousId: { type: string, minLength: 1 }
+      responses:
+        '204': { description: Linked }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/subjects/{subject}:
+    parameters:
+      - name: subject
+        in: path
+        required: true
+        description: An actor id or an anonymous id
+        schema: { type: string }
+      - $ref: '#/components/parameters/environmentQuery'
+    get:
+      tags: [observe]
+      operationId: exportSubject
+      summary: All that Observe keeps about one person (GDPR and CCPA access)
+      description: Needs the `admin` role. The ids are the subject and the ids that an alias links.
+      responses:
+        '200':
+          description: The export
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, ids, consent, aliases, events]
+                properties:
+                  subject: { type: string }
+                  ids: { type: array, items: { type: string } }
+                  consent: { type: array, items: { type: object } }
+                  aliases: { type: array, items: { type: object } }
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/LogRecord' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [observe]
+      operationId: deleteSubject
+      summary: Delete all that Observe keeps about one person (GDPR and CCPA erasure)
+      description: |
+        Needs the `admin` role. It deletes the events, logs, spans, aliases and consent entries of
+        the subject and the ids that an alias links. The Observe audit log gets an entry
+        `observe.subject.delete`.
+      parameters:
+        - $ref: '#/components/parameters/reason'
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments:
+    get:
+      tags: [observe]
+      operationId: listExperiments
+      summary: The experiments of an environment
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The experiments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [experiments]
+                properties:
+                  experiments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Experiment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/{experiment}:
+    put:
+      tags: [observe]
+      operationId: putExperiment
+      summary: Add or replace an experiment
+      description: |
+        Needs the `editor` role. The flag must exist in the environment and have the control and
+        each treatment as variations. The Observe audit log gets an `observe.experiment` entry.
+      parameters:
+        - { name: experiment, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, experiment, reason]
+              properties:
+                environment: { type: string }
+                experiment: { $ref: '#/components/schemas/Experiment' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The experiment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Experiment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/{experiment}/results:
+    get:
+      tags: [observe]
+      operationId: getExperimentResults
+      summary: The results of an experiment (OBSERVE.md section 10)
+      description: |
+        The units with a first exposure from `startedAt` to `to`. For each metric and treatment:
+        the CUPED-adjusted effect, the always-valid interval and p-value (mSPRT, with
+        `tau2 = minimumEffect^2`), and if a guardrail is harmful. Also the sample ratio check.
+      parameters:
+        - { name: experiment, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/environmentQuery'
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: The results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, status, from, to, arms, srm, metrics]
+                properties:
+                  key: { type: string }
+                  status: { type: string }
+                  from: { type: string }
+                  to: { type: string }
+                  arms: { type: object, additionalProperties: { type: integer } }
+                  srm:
+                    type: object
+                    properties: { p: { type: number }, mismatch: { type: boolean } }
+                  metrics: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/check:
+    post:
+      tags: [observe]
+      operationId: checkExperiments
+      summary: Stop the running experiments that a guardrail finds harmful
+      description: |
+        For a cron job, with `Authorization: Bearer <cron secret>`, as `POST /cron/schedules`.
+        The actor `benchdog:experiments` sets the fallthrough of the flag to the control, or asks
+        for an approval in a protected environment, and stops the experiment.
+      responses:
+        '200':
+          description: The stopped experiments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stopped]
+                properties:
+                  stopped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        environment: { type: string }
+                        experiment: { type: string }
+                        metric: { type: string }
+                        approval: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/traces/{traceId}:
+    get:
+      tags: [observe]
+      operationId: getTrace
+      summary: The spans of one trace, in start order
+      parameters:
+        - name: traceId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{32}$' }
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The spans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [spans]
+                properties:
+                  spans:
+                    type: array
+                    items: { $ref: '#/components/schemas/Span' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/logs:
+    get:
+      tags: [observe]
+      operationId: getLogs
+      summary: Log records (not events), newest first
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: q
+          in: query
+          description: Text that the body contains, in any letter case.
+          schema: { type: string }
+        - name: traceId
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        '200':
+          description: The log records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs]
+                properties:
+                  logs:
+                    type: array
+                    items: { $ref: '#/components/schemas/LogRecord' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     env:
@@ -563,6 +1033,18 @@ components:
       required: true
       description: The environment name. An unknown name gives `404`.
       schema: { type: string }
+    from:
+      name: from
+      in: query
+      required: true
+      description: The start of the time range (in the range), ISO 8601. The range is 400 days or less.
+      schema: { type: string, format: date-time }
+    to:
+      name: to
+      in: query
+      required: true
+      description: The end of the time range (not in the range), ISO 8601. It is after `from`.
+      schema: { type: string, format: date-time }
     reason:
       name: reason
       in: query
@@ -617,6 +1099,114 @@ components:
         audience:
           type: boolean
           description: The API has `/audience`, `/actors` and `/flags/{key}/check`
+        observe:
+          type: boolean
+          description: The API has the Observe query routes (`/observe/...`)
+    Metric:
+      type: object
+      required: [id, event, aggregate, windowDays, direction]
+      properties:
+        id: { type: string, minLength: 1 }
+        event: { type: string, minLength: 1 }
+        aggregate: { enum: [count, sum, conversion] }
+        property: { type: string }
+        windowDays: { type: integer, minimum: 1, maximum: 90 }
+        direction: { enum: [increase, decrease] }
+    Experiment:
+      type: object
+      required: [key, flag, control, treatments, primary, guardrails, minimumEffect, status]
+      properties:
+        key: { type: string }
+        flag: { type: string }
+        control: { type: string }
+        treatments: { type: array, minItems: 1, items: { type: string } }
+        weights: { type: object, additionalProperties: { type: number } }
+        primary: { $ref: '#/components/schemas/Metric' }
+        guardrails: { type: array, items: { $ref: '#/components/schemas/Metric' } }
+        minimumEffect: { type: number, exclusiveMinimum: 0 }
+        alpha: { type: number }
+        status: { enum: [draft, running, stopped] }
+        startedAt: { type: string, format: date-time }
+        stoppedReason: { type: string }
+    ObserveConfig:
+      type: object
+      required: [rules, events, experiments]
+      properties:
+        rules: { $ref: 'schema/observe-rules.schema.json' }
+        events:
+          oneOf:
+            - $ref: 'schema/events.schema.json'
+            - type: 'null'
+        experiments:
+          type: array
+          items: { $ref: '#/components/schemas/Experiment' }
+    Attributes:
+      type: object
+      description: Flat attributes. A value that is not a string is its string form.
+      additionalProperties: { type: string }
+    EventCount:
+      type: object
+      required: [name, bucket, count]
+      properties:
+        name: { type: string }
+        bucket: { type: string, format: date-time, description: The start of the bucket }
+        count: { type: integer, minimum: 1 }
+    Span:
+      type: object
+      required:
+        [
+          timestamp,
+          traceId,
+          spanId,
+          parentSpanId,
+          name,
+          kind,
+          serviceName,
+          durationNs,
+          statusCode,
+          statusMessage,
+          attributes,
+          resource,
+        ]
+      properties:
+        timestamp: { type: string, description: 'The start, ISO 8601 with nanoseconds' }
+        traceId: { type: string }
+        spanId: { type: string }
+        parentSpanId: { type: string, description: 'Empty for a root span' }
+        name: { type: string }
+        kind: { enum: [Unspecified, Internal, Server, Client, Producer, Consumer] }
+        serviceName: { type: string }
+        durationNs: { type: integer, minimum: 0 }
+        statusCode: { enum: [Unset, Ok, Error] }
+        statusMessage: { type: string }
+        attributes: { $ref: '#/components/schemas/Attributes' }
+        resource: { $ref: '#/components/schemas/Attributes' }
+    LogRecord:
+      type: object
+      required:
+        [
+          timestamp,
+          traceId,
+          spanId,
+          severityText,
+          severityNumber,
+          serviceName,
+          body,
+          eventName,
+          attributes,
+          resource,
+        ]
+      properties:
+        timestamp: { type: string, description: 'ISO 8601 with nanoseconds' }
+        traceId: { type: string }
+        spanId: { type: string }
+        severityText: { type: string }
+        severityNumber: { type: integer, minimum: 0, maximum: 24 }
+        serviceName: { type: string }
+        body: { type: string }
+        eventName: { type: string, description: 'Empty: the query routes give no events here' }
+        attributes: { $ref: '#/components/schemas/Attributes' }
+        resource: { $ref: '#/components/schemas/Attributes' }
     Audience:
       type: object
       required: [groups, actorTypes, actorLookup]

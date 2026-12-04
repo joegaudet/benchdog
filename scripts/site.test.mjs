@@ -106,6 +106,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     'servers',
     'front-ends',
     'operations',
+    'observe',
     'more',
   ])
   const pages = {
@@ -125,6 +126,20 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
     operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
+    observe: [
+      'overview',
+      'self-host',
+      'events',
+      'privacy',
+      'experiments',
+      'rum',
+      'backends',
+      'errors',
+      'traces-and-logs',
+      'replay',
+      'alerts',
+      'testing',
+    ],
     more: ['from-flipper'],
   }
   for (const [section, names] of Object.entries(pages)) {
@@ -193,6 +208,55 @@ test('the hero is the dark band of the siblings, with a picture of a rollout', (
   // The band is dark in both themes and has the faint grid of the siblings.
   assert.match(css, /\.hero-band\s*\{[^}]*background-color:\s*#0b0b14/)
   assert.match(css, /\.hero-band::before\s*\{[^}]*background-size:\s*48px 48px/)
+})
+
+test('the landing page shows Observe as a key feature, above the demo', () => {
+  const html = read('index.html')
+  const hero = html.slice(html.indexOf('<header class="hero-band">'), html.indexOf('</header>'))
+  assert.match(hero, /experiments/i)
+  assert.match(hero, /traces/i)
+  assert.match(html, /<li><a href="#observe-title">Observe<\/a><\/li>/)
+  const observe = html.indexOf('id="observe-title"')
+  assert.ok(
+    observe > 0 && observe < html.indexOf('id="demo-title"'),
+    'Observe comes before the demo',
+  )
+  // The trace picture: one click, through the backend, into a job.
+  assert.match(html, /<figure\s+class="trace"/)
+  for (const span of ['click', 'POST /orders', 'OrdersController#create', 'ReceiptJob'])
+    assert.ok(html.includes(span), `the trace shows ${span}`)
+  for (const feature of [
+    'Typed events',
+    'Experiments',
+    'Consent',
+    'Errors',
+    'Session replay',
+    'Logs',
+    'Alerts',
+    'AI spans',
+  ])
+    assert.match(html, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
+})
+
+test('the code blocks are highlighted with Prism, as on the sibling sites', () => {
+  const html = read('index.html')
+  assert.match(html, /prism\/1\.29\.0\/themes\/prism-tomorrow\.min\.css/)
+  assert.match(html, /prism\/1\.29\.0\/prism\.min\.js/)
+  const blocks = html.match(/<pre><code[^>]*>/g) ?? []
+  assert.ok(blocks.length >= 4)
+  for (const block of blocks) assert.match(block, /class="language-(typescript|tsx|ruby|bash)"/)
+})
+
+test('the comparison tables are matrices with marks, and Benchdog is the first column', () => {
+  const html = read('index.html')
+  const tables = html.match(/<table class="matrix">[\s\S]*?<\/table>/g) ?? []
+  assert.equal(tables.length, 2)
+  for (const table of tables) {
+    assert.match(table, /<th scope="col" class="us">Benchdog<\/th>/)
+    // Each yes, no and partly cell is a mark that a screen reader reads as a word.
+    assert.doesNotMatch(table, /<td>(Yes|No|Partly)<\/td>/)
+    assert.match(table, /<td class="yes"><span>Yes<\/span><\/td>/)
+  }
 })
 
 test('the landing page copy avoids the slogan patterns', () => {

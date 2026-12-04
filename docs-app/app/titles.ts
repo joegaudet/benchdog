@@ -1,7 +1,9 @@
 /** Words the sidebar spells in capitals. */
 const ACRONYMS: Record<string, string> = {
+  ai: 'AI',
   api: 'API',
   cli: 'CLI',
+  rum: 'RUM',
 }
 
 /** Names with a spelling of their own. */
@@ -9,6 +11,8 @@ const NAMES: Record<string, string> = {
   next: 'Next.js',
   nestjs: 'NestJS',
   openfeature: 'OpenFeature',
+  'self-host': 'Self-Host',
+  'traces-and-logs': 'Traces and Logs',
 }
 
 /**

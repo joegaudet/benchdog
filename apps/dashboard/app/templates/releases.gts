@@ -1,0 +1,84 @@
+import Component from '@glimmer/component'
+import { tracked } from '@glimmer/tracking'
+import { service } from '@ember/service'
+import type RouterService from '@ember/routing/router-service'
+import { Form } from '@ember-formwright/ember'
+import { Alert } from '@ember-joinery/ember'
+import type { SourceMapRelease } from '@benchdog-ts/core'
+
+import { SourceMapDraft, validateSourceMap } from '../observe.ts'
+import type ApiService from '../services/api.ts'
+import type SessionService from '../services/session.ts'
+
+const files = (r: SourceMapRelease) => r.files.join(', ')
+
+export default class ReleasesPage extends Component<{ Args: { model: { releases: SourceMapRelease[] | null } } }> {
+  @service declare api: ApiService
+  @service declare session: SessionService
+  @service declare router: RouterService
+  @tracked error = ''
+  @tracked model = new SourceMapDraft()
+
+  /** `false` when the backend keeps no source maps. An empty list is still a store. */
+  get hasStore() {
+    return this.args.model.releases !== null
+  }
+
+  upload = async (m: SourceMapDraft) => {
+    this.error = ''
+    try {
+      await this.api.putSourceMap(this.session.environment, m.release.trim(), m.file.trim(), m.map, m.reason)
+      this.model = new SourceMapDraft()
+      await this.router.refresh()
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e)
+    }
+  }
+
+  <template>
+    <div class="bd-page-header">
+      <div>
+        <h1>Releases</h1>
+        <p class="bd-subtitle">The source maps of each release in {{this.session.environment}}. The issue pages show the original files, lines and names. In CI, use benchdog sourcemaps upload.</p>
+      </div>
+    </div>
+    {{#if this.error}}
+      <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
+    {{/if}}
+    {{#if this.hasStore}}
+      {{#if @model.releases.length}}
+        <section class="bd-card">
+          <table class="bd-table" aria-label="Releases">
+            <thead><tr><th scope="col">Release</th><th scope="col">Files</th><th scope="col">Uploaded</th></tr></thead>
+            <tbody>
+              {{#each @model.releases as |r|}}
+                <tr>
+                  <td class="bd-mono">{{r.release}}</td>
+                  <td class="bd-mono">{{files r}}</td>
+                  <td>{{r.uploadedAt}}</td>
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </section>
+      {{else}}
+        <p class="bd-muted" data-test-no-releases>No source maps yet.</p>
+      {{/if}}
+      <section class="bd-card bd-card-padded bd-narrow">
+        <h2>Upload a source map</h2>
+        <Form @model={{this.model}} @name="source-map" @validator={{validateSourceMap}} @onSubmit={{this.upload}} as |f|>
+          <f.Field @for="release" @label="Release" @placeholder="1.4.2" @hint="The release that the RUM sends (service.version)." />
+          <f.Field @for="file" @label="File" @placeholder="assets/app-3f9a2c1d.js" @hint="The path of the minified file on the site, with no host." />
+          <f.Field @for="map" @control="textarea" @label="Source map" @hint="Paste the .js.map file." />
+          <f.Field @for="reason" @label="Reason" />
+          <f.Submit>Upload the source map</f.Submit>
+        </Form>
+      </section>
+    {{else}}
+      <Alert data-test-no-sourcemaps as |a|>
+        <a.Title>This backend does not keep source maps</a.Title>
+        <a.Description>Give createAdminApi a sourceMaps store (see the guide, Observe).</a.Description>
+      </Alert>
+    {{/if}}
+  </template>
+}

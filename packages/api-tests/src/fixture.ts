@@ -2,9 +2,11 @@ import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-import { MemoryStore } from '@benchdog-ts/core'
+import { MemoryObserveConfigStore, MemoryStore } from '@benchdog-ts/core'
+import { MemoryObserveStore } from '@benchdog-ts/observe'
 
-import { CONTRACT_FIXTURE } from './index.js'
+import { SENT_EMAILS } from './alert-outbox.js'
+import { CONTRACT_FIXTURE, OBSERVE_FIXTURE } from './index.js'
 import type { Host } from './index.js'
 
 type Name = keyof typeof CONTRACT_FIXTURE.roles
@@ -48,6 +50,27 @@ export function contractOptions() {
     actorFor(_request: Request, user: { id: string } | null) {
       return user ? { id: `user:${user.id}` } : undefined
     },
+  }
+}
+
+/**
+ * The admin API options for the Observe contract: {@link contractOptions}, and, when `observe` is
+ * `true`, a memory Observe store with `OBSERVE_FIXTURE` and an empty Observe config store.
+ */
+export function observeContractOptions(observe: boolean) {
+  if (!observe) return contractOptions()
+  SENT_EMAILS.length = 0
+  const store = new MemoryObserveStore()
+  store.ingestLogs(OBSERVE_FIXTURE.logs)
+  store.ingestTraces(OBSERVE_FIXTURE.traces)
+  return {
+    ...contractOptions(),
+    observe: store,
+    privacy: store,
+    sourceMaps: store,
+    observeConfig: new MemoryObserveConfigStore(),
+    sendEmail: async (email: { to: string; subject: string; text: string }) =>
+      void SENT_EMAILS.push({ ...email }),
   }
 }
 

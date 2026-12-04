@@ -42,7 +42,9 @@
     "node": ">=22.12.0"
   },
   "devDependencies": {
-    "jsdom": "^29.1.1"
+    "jsdom": "^29.1.1",
+    "@harnessed-ts/core": "^0.10.0",
+    "@harnessed-ts/should": "^0.10.0"
   },
   "dependencies": {
     "@benchdog-ts/core": "workspace:^"

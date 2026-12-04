@@ -8,11 +8,13 @@ module Benchdog
   class Client
     attr_reader :snapshot
 
-    # `groups`: name => callable on the actor hash.
-    def initialize(store:, environment:, groups: {})
+    # `groups`: name => callable on the actor hash. `on_evaluation`: called with the key and the
+    # variation after each evaluation, for example Benchdog::Otel.method(:flag_checked).
+    def initialize(store:, environment:, groups: {}, on_evaluation: nil)
       @store = store
       @environment = environment
       @groups = groups
+      @on_evaluation = on_evaluation
       refresh
     end
 
@@ -24,7 +26,10 @@ module Benchdog
 
     # The full result (SPEC section 5.2).
     def details(key, actor = nil, default = nil, context = {})
-      Benchdog.evaluate(@snapshot, key, actor ? context.merge("actor" => actor) : context, default, groups: @groups)
+      result = Benchdog.evaluate(@snapshot, key, actor ? context.merge("actor" => actor) : context, default,
+                                 groups: @groups)
+      @on_evaluation&.call(key, result.variation)
+      result
     end
 
     # Is a boolean flag on for the actor?

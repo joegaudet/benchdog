@@ -97,6 +97,54 @@ the work. When it is down, the bench is clear. That is a feature flag.
 20. Repo: one polyglot monorepo. It publishes to npm, RubyGems and PyPI. One CI runs every
     conformance suite.
 
+## Decisions (from the 30-question intake, 2026-12-03)
+
+These are for Benchdog Observe: analytics, experiments, consent, logs, traces, RUM, errors,
+replay and alerts. The design and the phases are in
+[BENCHDOG_OBSERVE_PLAN.md](BENCHDOG_OBSERVE_PLAN.md).
+
+1. Storage: Benchdog's own ClickHouse schema, based on the OTel Collector ClickHouse exporter.
+   Compare it with the SigNoz and HyperDX schemas before the schema is final.
+2. Wire protocol: OTLP only, through an OTel Collector.
+3. Hosting: self-host first (`docker compose`). A hosted service comes later.
+4. Packages: in this repo, in the existing scopes (`@benchdog-ts/*`, `benchdog-*` gems and
+   wheels). Q4 said `@benchdog/*`; that means the existing scope.
+5. Event types: a JSON Schema file in the app repo. The CLI generates TS, Ruby and Python types.
+   The ingest rejects unknown events.
+6. Statistics: sequential tests (mSPRT) with CUPED.
+7. Exposure: automatic on each variant evaluation, with one exposure for each actor, flag and
+   session.
+8. Metrics: a UI builder over events. SQL metrics come later.
+9. Consent: a headless API and an optional Joinery banner.
+10. Privacy rules: GDPR and UK GDPR, CCPA and CPRA, Google Consent Mode v2, IAB TCF v2.2 (late
+    phase, after Joe registers as a CMP).
+11. Before consent: cookieless aggregate data only.
+12. Identity: an alias on `identify()`. The same actor ID that flags bucket on.
+13. RUM core budget: 15 kB gzip or less. Replay is lazy and not in the budget.
+14. Replay: rrweb, lazy-loaded.
+15. Front ends: Ember, vanilla JS, React and Next, Vue, Svelte.
+16. Errors: issues with fingerprints, source-map upload, releases, and issue states.
+17. Log redaction: in the SDKs and again in the Collector, from one rule spec with vectors.
+18. Replay mask: all text and inputs. Harnessed selectors or `data-benchdog-unmask` unmask.
+19. Rules: managed in the dashboard and pushed to the SDKs with the flag payload. Audited.
+20. Detectors: a key denylist, value patterns, custom regex, and hash instead of drop.
+21. Backends: a thin layer on the official OTel SDKs.
+22. Hosts: Rails, Django, the Node hosts, FastAPI, Flask. Go, Java and .NET get a guide page.
+23. Jobs: Sidekiq, ActiveJob, Celery, RQ, BullMQ, GoodJob, Solid Queue.
+24. Logs: bridges for the loggers that apps already use.
+25. Click to backend: an `interaction` span is the root. Its name comes from the Harnessed
+    selector.
+26. Propagation: same origin plus an allowlist of origins.
+27. AI spans: the OTel GenAI conventions. Content is opt-in.
+28. Alerts: new and regressed issues, metric thresholds, experiment guardrails. Slack, email and
+    webhook.
+29. Sampling: tail sampling in the Collector. TTLs for each data type, with project settings.
+30. Order: analytics and experiments first.
+
+Also decided 2026-12-03: each part has a Harnessed harness, each test uses `should` matchers,
+each UI part has a Jig story, and each dashboard form follows the Formwright pattern of
+`apps/dashboard/app/templates/new-flag.gts`.
+
 ## Design notes
 
 ### Bucket function (Flipper compatible)
@@ -197,10 +245,15 @@ benchdog/
     cli                      import, export, code references, audit verify, scheduler run
     server                   standalone server (Hono on Node, Docker image), OIDC, API tokens
     skills                   Claude skills, as in the siblings
+    rum                      browser RUM core (Observe), 15 kB gzip budget
+    replay                   rrweb recorder, lazy-loaded (Observe)
+    otel                     OTel SDK layer for the Node hosts and BullMQ (Observe)
+    stats                    experiment statistics (Observe, server only)
   ruby/                      gems: benchdog, benchdog-rails, benchdog-sidekiq, benchdog-redis,
-                             benchdog-flipper
+                             benchdog-flipper, benchdog-otel (Observe)
   python/                    packages: benchdog, benchdog-django, benchdog-fastapi, benchdog-flask,
-                             benchdog-celery, benchdog-redis, benchdog-waffle
+                             benchdog-celery, benchdog-redis, benchdog-waffle, benchdog-otel
+  collector/                 OTel Collector config, ClickHouse schema, docker compose (Observe)
   docs/site/                 marketing site (static, as the siblings)
   docs-app/                  the guide (Ember), with a live dashboard on an in-browser memory store
   test-apps/                 ember, rails, django, express, next, ... (each runs the contract suite)
@@ -579,6 +632,12 @@ dashboard; (3) rule editor and segments page; (4) site and guide.
 
 - Freeze the spec, the schema and the admin API. Publish a stability policy.
 
+### Phases 19 to 33: Benchdog Observe
+
+- Analytics, experiments, consent, RUM, tracing, logs, errors, replay and alerts. See
+  [BENCHDOG_OBSERVE_PLAN.md](BENCHDOG_OBSERVE_PLAN.md). Changes to the flag spec and the admin
+  API in these phases are additive under the 1.0 stability policy.
+
 ## Marketing site and guide
 
 - **Site** (`docs/site`, sibling layout and type): a hero with a live dashboard demo, sections
@@ -641,3 +700,5 @@ Done in `docs/joe/guide-app` (2026-12-01):
   batches, and make it optional.
 - **Release tools.** `oss-release` is npm only today. Phase 10 must finish before the first gem
   or wheel release.
+- **Observe.** TCF needs IAB CMP registration (Joe). The Collector needs a way to reload rules.
+  See the risks in [BENCHDOG_OBSERVE_PLAN.md](BENCHDOG_OBSERVE_PLAN.md).

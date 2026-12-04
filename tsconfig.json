@@ -14,7 +14,19 @@
       "path": "./packages/redis"
     },
     {
+      "path": "./packages/stats"
+    },
+    {
       "path": "./packages/admin-api"
+    },
+    {
+      "path": "./packages/observe"
+    },
+    {
+      "path": "./packages/rum"
+    },
+    {
+      "path": "./packages/otel"
     },
     {
       "path": "./packages/express"

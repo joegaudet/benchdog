@@ -21,7 +21,103 @@ export type { Benchdog, BenchdogOptions } from './client.js'
 export { defineFlags } from './define.js'
 export type { BooleanKey, FlagDeclaration, FlagDeclarations, ValueOf } from './define.js'
 export { CLIENT_TAG, clientPayload } from './payload.js'
+export {
+  OBSERVE_VERSION,
+  consentDecision,
+  consentMode,
+  eventRecord,
+  initialConsent,
+  fingerprint,
+  fingerprintText,
+  otlpAttributes,
+  otlpValue,
+  isUnmaskSelector,
+  replayMasked,
+  shouldExpose,
+  validateEvent,
+} from './observe.js'
+export type {
+  ConsentDecision,
+  ConsentMode,
+  ConsentModeKeys,
+  ConsentState,
+  EventErrorCode,
+  EventInput,
+  EventRecord,
+  EventSchema,
+  EventType,
+  EventValidation,
+  EventsFile,
+  Exposure,
+  IssueError,
+  IssueFrame,
+  OtlpAnyValue,
+  OtlpAttribute,
+  ReplayElement,
+} from './observe.js'
+export { DETECTORS, MASK, redact } from './redact.js'
+export { EXPOSURE_EVENT, createExposureLogger, createTracker, otlpHttpSender } from './track.js'
+export {
+  MemoryObserveConfigStore,
+  applyObserveChange,
+  alertTransition,
+  checkPattern,
+  issueState,
+  maskTarget,
+  publicChannel,
+  observeAuditEntry,
+} from './observe-config.js'
+export type {
+  AlertChannel,
+  AlertCondition,
+  AlertRule,
+  AlertsConfig,
+  IssueState,
+  IssueStatus,
+  ObserveAuditEntry,
+  ObserveConfig,
+  ObserveConfigChange,
+  ObserveConfigStore,
+} from './observe-config.js'
+export type { EventIdentity, OtlpHttpSenderOptions, Tracker, TrackerOptions } from './track.js'
+export type { Detector, ObserveRules, RedactRule } from './redact.js'
 export type { ClientPayload } from './payload.js'
+export type {
+  Experiment,
+  ExperimentQuery,
+  ExperimentUnit,
+  AiModelUsage,
+  AlertMetric,
+  ReplayChunk,
+  ReplaySummary,
+  TraceQuery,
+  TraceSummary,
+  IssueEventQuery,
+  IssueGroup,
+  IssueRelease,
+  SourceMap,
+  SourceMapRelease,
+  SourceMapStore,
+  Metric,
+  AliasEntry,
+  ConsentEntry,
+  PrivacyStore,
+  SubjectExport,
+  EventCount,
+  EventCountQuery,
+  LogQuery,
+  LogRecord,
+  ObserveStore,
+  RejectCount,
+  SpanRecord,
+  TimeRange,
+} from './observe-store.js'
+export {
+  FINGERPRINT_ATTRIBUTE,
+  REJECT_ATTRIBUTE,
+  REPLAY_EVENT,
+  REPLAY_ID_ATTRIBUTE,
+} from './observe-store.js'
 export {
   ALL_CAPABILITIES,
   MemoryChangeFeed,
@@ -45,6 +141,7 @@ export {
   httpSink,
   slackSink,
   teamsSink,
+  signWebhook,
   verifyWebhookSignature,
   webhookSink,
   withAuditSinks,

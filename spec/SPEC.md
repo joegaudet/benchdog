@@ -360,6 +360,9 @@ evaluates it on the server. `schema/client-payload.schema.json` is the JSON Sche
 }
 ```
 
+The optional field `rules` holds the Observe rules (redaction and replay masks). `OBSERVE.md`
+section 7 defines it. A payload with no rules has no `rules` field.
+
 ## 10. Vectors
 
 Each core MUST pass every file in `vectors/`:
@@ -371,6 +374,8 @@ Each core MUST pass every file in `vectors/`:
   MUST still pass its cases.
 - `vectors/audit.json`: audit entries with their canonical JSON and hashes, and chains with the
   expected result of a verification.
+
+The Observe vectors are in `vectors/observe/`. `OBSERVE.md` section 8 lists them.
 
 `tools/flipper-oracle.rb` computes the Flipper-compatible expected results with the real Flipper
 gem. Thus the vectors test Benchdog against Flipper, not against itself.

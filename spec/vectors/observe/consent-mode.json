@@ -1,0 +1,132 @@
+{
+  "description": "initialConsent(mode, gpc) and consentMode(state) (OBSERVE.md sections 3.3 and 3.4).",
+  "initial": [
+    {
+      "name": "opt-in",
+      "mode": "opt-in",
+      "gpc": false,
+      "expect": {
+        "choice": null,
+        "gpc": false
+      }
+    },
+    {
+      "name": "opt-in with GPC",
+      "mode": "opt-in",
+      "gpc": true,
+      "expect": {
+        "choice": null,
+        "gpc": true
+      }
+    },
+    {
+      "name": "opt-out",
+      "mode": "opt-out",
+      "gpc": false,
+      "expect": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      }
+    },
+    {
+      "name": "opt-out with GPC",
+      "mode": "opt-out",
+      "gpc": true,
+      "expect": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": true
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "no choice",
+      "state": {
+        "choice": null,
+        "gpc": false
+      },
+      "expect": {
+        "ad_personalization": "denied",
+        "ad_storage": "denied",
+        "ad_user_data": "denied",
+        "analytics_storage": "denied"
+      }
+    },
+    {
+      "name": "analytics only",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": false,
+          "marketing": false
+        },
+        "gpc": false
+      },
+      "expect": {
+        "ad_personalization": "denied",
+        "ad_storage": "denied",
+        "ad_user_data": "denied",
+        "analytics_storage": "granted"
+      }
+    },
+    {
+      "name": "all granted",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "expect": {
+        "ad_personalization": "granted",
+        "ad_storage": "granted",
+        "ad_user_data": "granted",
+        "analytics_storage": "granted"
+      }
+    },
+    {
+      "name": "GPC refuses the ad keys",
+      "state": {
+        "choice": {
+          "analytics": true,
+          "replay": true,
+          "marketing": true
+        },
+        "gpc": true
+      },
+      "expect": {
+        "ad_personalization": "denied",
+        "ad_storage": "denied",
+        "ad_user_data": "denied",
+        "analytics_storage": "granted"
+      }
+    },
+    {
+      "name": "marketing without analytics",
+      "state": {
+        "choice": {
+          "analytics": false,
+          "replay": false,
+          "marketing": true
+        },
+        "gpc": false
+      },
+      "expect": {
+        "ad_personalization": "granted",
+        "ad_storage": "granted",
+        "ad_user_data": "granted",
+        "analytics_storage": "denied"
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "order": [
+    "overview",
+    "self-host",
+    "events",
+    "privacy",
+    "experiments",
+    "rum",
+    "backends",
+    "errors",
+    "traces-and-logs",
+    "replay",
+    "alerts",
+    "testing"
+  ]
+}

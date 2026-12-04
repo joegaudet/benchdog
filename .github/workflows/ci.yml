@@ -86,7 +86,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: bundle install (the other gems and the Rails test app)
         run: |
-          for dir in ruby/benchdog-rails ruby/benchdog-flipper test-apps/rails; do
+          for dir in ruby/benchdog-rails ruby/benchdog-flipper ruby/benchdog-otel test-apps/rails; do
             (cd "$dir" && bundle install)
           done
       - run: sh scripts/ruby-check.sh
@@ -155,3 +155,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:databases
+
+  # ClickHouse and the OTel Collector of collector/docker-compose.yml (Benchdog Observe).
+  observe:
+    name: observe (clickhouse, collector)
+    runs-on: ubuntu-latest
+    env:
+      BENCHDOG_TEST_CLICKHOUSE_URL: http://benchdog:benchdog@127.0.0.1:8123
+      BENCHDOG_TEST_OTLP_URL: http://127.0.0.1:4318
+      BENCHDOG_TEST_COLLECTOR_IMAGE: otel/opentelemetry-collector-contrib:0.165.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The self-host stack: the same compose file that users run.
+      - run: docker compose -f collector/docker-compose.yml up -d --wait
+      - run: pnpm test:observe
+      - if: failure()
+        run: docker compose -f collector/docker-compose.yml logs
