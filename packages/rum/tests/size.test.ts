@@ -12,6 +12,13 @@ import { it } from 'vitest'
 /** The budget of the RUM core with its dependencies, minified and gzipped (decision 13). */
 const BUDGET = 15 * 1024
 
+/**
+ * The replay entry before the Replay Inspector (WI-2: rrweb and the masks, no capture), gzip
+ * bytes on top of the RUM core. The capture of WI-3 can add 6 kB or less (NFR-2).
+ */
+const REPLAY_BASE = 23_518
+const REPLAY_GROWTH = 6 * 1024
+
 /** The bundle of `@benchdog-ts/rum` as an app gets it, as a harness. */
 class BundleHarness extends ComponentHarness {
   static create(): BundleHarness {
@@ -19,10 +26,10 @@ class BundleHarness extends ComponentHarness {
   }
 
   /** The gzip size in bytes of `createRum` and all that it imports, minified. */
-  async gzipBytes(): Promise<number> {
+  async gzipBytes(contents = "export { createRum } from './src/index.ts'"): Promise<number> {
     const result = await build({
       stdin: {
-        contents: "export { createRum } from './src/index.ts'",
+        contents,
         resolveDir: new URL('..', import.meta.url).pathname,
         loader: 'ts',
       },
@@ -35,6 +42,17 @@ class BundleHarness extends ComponentHarness {
     })
     return gzipSync(result.outputFiles[0]!.contents, { level: 9 }).length
   }
+
+  /**
+   * The gzip bytes that the replay entry adds to the RUM core, with rrweb and the console plugin
+   * (its dynamic imports are in the bundle). An app that records loads both.
+   */
+  async replayGzipBytes(): Promise<number> {
+    const both = await this.gzipBytes(
+      "export { createRum } from './src/index.ts'; export { startReplay } from './src/replay.ts'",
+    )
+    return both - (await this.gzipBytes())
+  }
 }
 Harness({ host: testId('benchdog-rum-bundle') as Selector })(
   BundleHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
@@ -45,4 +63,10 @@ it('createRum is 15 kB gzip or less, with its dependencies', async () => {
   await BundleHarness.create()
     .gzipBytes()
     .should.be.below(BUDGET + 1)
+})
+
+it('the replay entry, with rrweb and the console plugin, grows by 6 kB gzip or less', async () => {
+  await BundleHarness.create()
+    .replayGzipBytes()
+    .should.be.below(REPLAY_BASE + REPLAY_GROWTH + 1)
 })

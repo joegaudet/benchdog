@@ -214,7 +214,14 @@ export type BenchdogEvent =
   | { kind: 'state'; machine: string; from: string; to: string; event?: string }
   | { kind: 'flag'; key: string; value: unknown; variation?: string; experiment?: string }
   | { kind: 'error'; type: string; message: string; traceId?: string; spanId?: string }
-  | { kind: 'signal'; signal: 'rage' | 'dead' | 'error'; selector: string; count: number }
+  | {
+      kind: 'signal'
+      signal: 'rage' | 'dead' | 'error'
+      selector: string
+      count: number
+      /** The time of the first click, in ms since the epoch. */
+      time?: number
+    }
   | { kind: 'visibility'; hidden: boolean }
   | { kind: 'console-dropped'; count: number }
   | { kind: 'stop'; reason: 'consent' | 'stop' }
