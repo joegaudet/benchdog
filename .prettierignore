@@ -15,3 +15,8 @@ scripts/workbench-footer/
 docs/site/workbench-footer.css
 docs-app/app/styles/workbench-footer.css
 docs-app/app/components/workbench-footer.gts
+
+# skillsaw pages: built by the CLI, not formatted.
+docs/prd/
+docs/index.html
+docs/tree.json

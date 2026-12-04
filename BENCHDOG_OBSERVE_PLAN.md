@@ -680,6 +680,39 @@ Done in `feature/joe/observe-31b-lattice` (2026-12-04):
   does not have. Move them in a later phase, with harness calls in place of those checks.
 - No Lattice bug blocked a grid.
 
+### Phase 31c: Replay Inspector
+
+The replay page becomes a session inspector: a fitted player with a timeline, speed and skip
+inactivity, and six tabs (Activity, Console, Network, Errors, Elements, Info) that follow the
+playhead. The replay and the trace viewer link to each other at the span. Joe approved the PRD on
+2026-12-04: [docs/prd/2026-12-04-replay-inspector/index.html](docs/prd/2026-12-04-replay-inspector/index.html).
+The PRD is the source of truth for this phase: its requirements (FR-1 to FR-16, NFR-1 to NFR-6),
+its acceptance criteria (the first tests), its decisions (DEC-1 to DEC-8) and its work items
+(WI-1 to WI-11). Open its mock-ups in `docs/prd/2026-12-04-replay-inspector/ui/` for the layout.
+
+- A remote session does this phase. The first base is `docs/joe/replay-inspector-prd`, which is
+  stacked on `feature/joe/observe-31b-lattice`.
+- Each work item is one draft PR, stacked in this order: WI-1, WI-2, WI-4, WI-3, WI-5, WI-6,
+  WI-7, WI-8, WI-9, WI-11, WI-10. Branch names: `feature/joe/observe-31c-wi<N>-<slug>` (for
+  example `feature/joe/observe-31c-wi1-capture-spec`). The PR title starts with `[WI-N]`.
+- Read the PRD sections of each work item before you write code: the requirements in its
+  `data-reqs`, the decision cards, the data model and API cards, and the edge case table.
+- Read the API of `@rrweb/record`, `@rrweb/replay` and `@rrweb/rrweb-plugin-console-record`
+  2.3.1 in their typings and docs. The Replayer has no `goto`: seek with `play(t)` or `pause(t)`.
+  Do not add `rrweb-player`.
+- Use the Lattice grids of Phase 31b (`DataGrid`, `DataGridHarness`) for the Activity, Console,
+  Network and Replays lists. Do not build a second grid.
+- Console capture is on by default for log, info, warn and error. Network headers and bodies are
+  off until an admin allow-lists a URL (DEC-2). The always-denied headers are in NFR-3.
+- If a decision of the PRD proves wrong, choose the best fix, record it in the PRD (a changelog
+  row "<owner> (agent)") and in the PR, and go on.
+- After each PR opens, add a PRD changelog row ("WI-N in review: PR #N") and the PR under
+  _Related_. When a WI-N starts, set the PRD status to Building. Run
+  `npx @skillsaw/cli prd build` and `prd check` on the PRD after each change.
+- WI-10 also makes the walkthrough of the PRD flow with real screenshots of the demo, and puts
+  its link in `a.walkthrough`.
+- Each PR passes the full gate of CONTRIBUTING.md and gives the pass and fail counts.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
@@ -747,6 +780,14 @@ machine, so all context is in the repo. The Phase 20 research is in
 > `BENCHDOG_OBSERVE_RESEARCH.md`. Do Phases 20 to 31 of `BENCHDOG_OBSERVE_PLAN.md` in order, with
 > no check-ins. Follow its "Rules for the remote session". Each phase is one stacked draft PR.
 > When all phases are done, reply with the PR list and the release command.
+
+**Launch brief for Phase 31c** (paste into the remote session)
+
+> In `joegaudet/benchdog`, check out `docs/joe/replay-inspector-prd`. Read `CLAUDE.md`,
+> `CONTRIBUTING.md`, `BENCHDOG_OBSERVE_PLAN.md` (Phase 31c and "Rules for the remote session") and
+> the PRD `docs/prd/2026-12-04-replay-inspector/index.html`. Do the work items WI-1 to WI-11 of the
+> PRD in the order of Phase 31c, with no check-ins. Each work item is one stacked draft PR. When
+> all are done, reply with the PR list and the release command.
 
 ## Risks and open items
 
