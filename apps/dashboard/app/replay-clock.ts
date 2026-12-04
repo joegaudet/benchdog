@@ -42,6 +42,14 @@ export class ReplayClock {
   /** The last seek, for the polite live region: one message for each seek, not each frame. */
   @tracked announcement = ''
 
+  /**
+   * The iframe of the Replayer, for the Elements tab. `frameVersion` changes when the frame shows
+   * a new time while the player is paused, so the tab reads the tree again then, not on each
+   * frame.
+   */
+  @tracked frame: HTMLIFrameElement | null = null
+  @tracked frameVersion = 0
+
   driver: ReplayDriver | null = null
 
   constructor(readonly index: ReplayIndex) {
@@ -66,6 +74,7 @@ export class ReplayClock {
     driver.setConfig({ speed: this.speed })
     if (this.playing) driver.play(this.time)
     else driver.pause(this.time)
+    this.frameVersion++
   }
 
   play(): void {
@@ -78,6 +87,7 @@ export class ReplayClock {
     this.sync()
     this.playing = false
     this.driver?.pause(this.time)
+    this.frameVersion++
   }
 
   toggle(): void {
@@ -89,8 +99,12 @@ export class ReplayClock {
   seek(time: number): void {
     this.time = Math.min(Math.max(0, time), this.duration)
     this.message = ''
-    if (this.playing) this.driver?.play(this.time)
-    else this.driver?.pause(this.time)
+    if (this.playing) {
+      this.driver?.play(this.time)
+    } else {
+      this.driver?.pause(this.time)
+      this.frameVersion++
+    }
     this.announcement = `At ${this.timeText}`
   }
 
@@ -150,6 +164,7 @@ export class ReplayClock {
       this.time = this.duration
       this.playing = false
       this.driver.pause(this.duration)
+      this.frameVersion++
     }
   }
 

@@ -7,6 +7,7 @@ import { Switch } from '@ember-joinery/ember'
 import ReplayActivity from './replay-activity.gts'
 import ReplayConsole from './replay-console.gts'
 import ReplayNetwork from './replay-network.gts'
+import ReplayElements from './replay-elements.gts'
 import ReplayErrors from './replay-errors.gts'
 import ReplayInfo from './replay-info.gts'
 import type { ReplayClock } from '../replay-clock.ts'
@@ -17,13 +18,14 @@ export type { PanelArgs } from '../replay-panels.ts'
 import type { ReplayMeta } from '@benchdog-ts/core'
 
 /** A tab of the inspector. */
-export type InspectorTab = 'activity' | 'console' | 'network' | 'errors' | 'info'
+export type InspectorTab = 'activity' | 'console' | 'network' | 'errors' | 'elements' | 'info'
 
 const TABS: readonly { id: InspectorTab; label: string }[] = [
   { id: 'activity', label: 'Activity' },
   { id: 'console', label: 'Console' },
   { id: 'network', label: 'Network' },
   { id: 'errors', label: 'Errors' },
+  { id: 'elements', label: 'Elements' },
   { id: 'info', label: 'Info' },
 ]
 
@@ -64,6 +66,7 @@ export default class ReplayInspector extends Component<{
       console: { n: index.console.length, error: consoleErrors > 0 },
       network: { n: index.network.length, error: false },
       errors: { n: index.errors.length, error: index.errors.length > 0 },
+      elements: null,
       info: null,
     }
     return TABS.map(t => ({ ...t, count: count[t.id] }))
@@ -130,6 +133,8 @@ export default class ReplayInspector extends Component<{
           <ReplayNetwork @clock={{@clock}} @selected={{@row}} @follow={{this.follow}} @onSelect={{this.select}} @onUserScroll={{this.userScroll}} />
         {{else if (eq this.tab "errors")}}
           <ReplayErrors @clock={{@clock}} @replayId={{@replayId}} @selected={{@row}} @follow={{this.follow}} @onSelect={{this.select}} @onUserScroll={{this.userScroll}} />
+        {{else if (eq this.tab "elements")}}
+          <ReplayElements @clock={{@clock}} />
         {{else}}
           <ReplayInfo @clock={{@clock}} @meta={{@meta}} />
         {{/if}}
