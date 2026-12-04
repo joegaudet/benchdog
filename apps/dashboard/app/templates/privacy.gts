@@ -5,6 +5,8 @@ import { Form } from '@ember-formwright/ember'
 import { Alert } from '@ember-joinery/ember'
 import type { ObserveConfig } from '@benchdog-ts/core'
 
+import { ConsoleLevelsControl, TextRowsControl } from '../components/capture-controls.gts'
+import { SwitchControl, SwitchLayout } from '../components/flag-controls.gts'
 import RedactRulesControl from '../components/redact-rules-control.gts'
 import { PrivacySettings, validatePrivacy } from '../observe.ts'
 import type ApiService from '../services/api.ts'
@@ -33,7 +35,7 @@ export default class PrivacyPage extends Component<{ Args: { model: { config: Ob
     <div class="bd-page-header">
       <div>
         <h1>Privacy</h1>
-        <p class="bd-subtitle">The redaction rules and the replay unmask list of {{this.session.environment}}. The SDKs and the Collector apply the rules.</p>
+        <p class="bd-subtitle">The redaction rules, the replay unmask list and the capture rules of the replay in {{this.session.environment}}. The SDKs and the Collector apply the rules.</p>
       </div>
     </div>
     {{#if this.error}}
@@ -48,6 +50,14 @@ export default class PrivacyPage extends Component<{ Args: { model: { config: Ob
           <f.Field @for="rules" @control={{RedactRulesControl}} @label="Redaction rules" @hint="They apply in this order. A key rule matches a key, or a key that ends with . and the key." />
           <f.Field @for="salt" @label="Salt" @hint="For hash rules. Use 32 characters or more, or leave it empty and the server makes one. The browser gets it, so it is not a secret." />
           <f.Field @for="unmask" @control="textarea" @label="Replay unmask list" @hint="One selector on each line, for example [data-test-price]. Replay shows the text of these elements." />
+          <fieldset class="bd-fieldset" role="group" aria-label="Capture rules" data-test-capture>
+            <legend>Capture rules of the replay</legend>
+            <p class="bd-muted">The replay records these only with replay consent and a sample hit. The redaction rules apply to each console message, URL, header and body before it leaves the page.</p>
+            <f.Field @for="consoleLevels" @control={{ConsoleLevelsControl}} @label="Console levels" @hint="The console calls that the replay records. Clear all of them to record no console." />
+            <f.Field @for="networkAllow" @control={{component TextRowsControl noun="URL" placeholder="https://shop.example/orders"}} @label="Network allow list" @hint="Headers and bodies are recorded only for these URLs. Use a URL prefix, and * for one whole path segment." />
+            <f.Field @for="headers" @control={{component TextRowsControl noun="header" placeholder="content-type"}} @label="Headers to record" @hint="Only for the URLs on the allow list. Authorization, cookies and other credentials are never recorded." />
+            <f.Field @for="bodies" @control={{SwitchControl}} @layout={{SwitchLayout}} @label="Record bodies" @hint="The request and response bodies of the URLs on the allow list, at most 150,000 characters each." />
+          </fieldset>
           <f.Field @for="reason" @label="Reason" />
           <f.Submit>Save the rules</f.Submit>
         </Form>

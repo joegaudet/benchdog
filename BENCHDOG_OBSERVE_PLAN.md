@@ -815,6 +815,17 @@ Done in `feature/joe/observe-31c-wi8-replays-list` (WI-8, 2026-12-04):
   `ReplayList.sessions` counts the sessions of the range, for "3 of 214 sessions match".
 - The existing list test keeps its meaning: it lists the replay, and its play link opens it.
 
+Done in `feature/joe/observe-31c-wi9-capture-form` (WI-9, 2026-12-04):
+
+- `PrivacySettings` has `consoleLevels`, `networkAllow`, `headers` and `bodies`, and
+  `validatePrivacy` checks them with `captureErrors` of the core. The form saves `capture` only
+  when the rules had it or it is not the default, so a save of the redaction rules alone does not
+  add it.
+- `ConsoleLevelsControl` and `TextRowsControl` (`components/capture-controls.gts`) are row-form
+  Formwright controls; "Record bodies" uses the switch of the flag form.
+- `PrivacySettings.toRules` keeps the parts of the rules that the page does not edit (the consent
+  settings). Before, a save of the Privacy page dropped them.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
