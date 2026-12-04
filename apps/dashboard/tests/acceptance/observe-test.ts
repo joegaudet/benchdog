@@ -559,6 +559,42 @@ module('Acceptance | Observe', function (hooks) {
     await page().heading().should.equal('Trace')
   })
 
+  test('shows a summary for a RUM record that has no body', async function () {
+    const kind = (name: string) => ({ key: 'benchdog.kind', value: { stringValue: name } })
+    backend().observe.ingestLogs({
+      resourceLogs: [
+        {
+          resource,
+          scopeLogs: [
+            {
+              logRecords: [
+                {
+                  timeUnixNano: now(),
+                  attributes: [
+                    kind('page_view'),
+                    { key: 'url.path', value: { stringValue: '/checkout' } },
+                  ],
+                },
+                {
+                  timeUnixNano: now(),
+                  attributes: [
+                    kind('web_vital'),
+                    { key: 'web_vital.name', value: { stringValue: 'LCP' } },
+                    { key: 'web_vital.value', value: { doubleValue: 2140 } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    await visit('/logs')
+    await page()
+      .tableRows('Logs')
+      .should.eql(['<time> page_view /checkout', '<time> web_vital LCP 2140'])
+  })
+
   test('lists the replays, plays one, and links to it from its error and its trace', async function () {
     const at = BigInt(now())
     const ms = (n: number) => `${at + BigInt(n) * 1_000_000n}`

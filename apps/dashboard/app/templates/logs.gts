@@ -9,6 +9,13 @@ import { LogSearch, validateLogSearch } from '../observe.ts'
 
 const time = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 23)}`
 
+/** The body, or for a RUM record with no body (a page view, a web vital), its kind and values. */
+const message = (l: LogRecord) => {
+  if (l.body) return l.body
+  const a = l.attributes
+  return [a['benchdog.kind'], a['url.path'], a['web_vital.name'], a['web_vital.value']].filter(Boolean).join(' ')
+}
+
 export default class LogsPage extends Component<{ Args: { model: { logs: LogRecord[]; q: string } } }> {
   @service declare router: RouterService
   form = new LogSearch(this.args.model.q)
@@ -41,10 +48,10 @@ export default class LogsPage extends Component<{ Args: { model: { logs: LogReco
                 <td>{{time l.timestamp}}</td>
                 <td>{{l.severityText}}</td>
                 <td>{{l.serviceName}}</td>
-                <td>{{l.body}}</td>
+                <td>{{message l}}</td>
                 <td>
                   {{#if l.traceId}}
-                    <LinkTo @route="trace" @model={{l.traceId}} aria-label="Trace of {{l.body}}">trace</LinkTo>
+                    <LinkTo @route="trace" @model={{l.traceId}} aria-label="Trace of {{message l}}">trace</LinkTo>
                   {{/if}}
                 </td>
               </tr>
