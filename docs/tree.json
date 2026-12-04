@@ -1,0 +1,24 @@
+{
+  "title": "Benchdog knowledge base",
+  "owner": "Joe Gaudet",
+  "groups": [
+    {
+      "id": "plan",
+      "title": "Plan",
+      "summary": "The plan of Benchdog, and the specification of flag data and flag evaluation."
+    }
+  ],
+  "place": {
+    "prd/2026-12-01-benchdog-plan": {
+      "group": "plan"
+    },
+    "prd/2026-12-01-benchdog-spec": {
+      "parent": "prd/2026-12-01-benchdog-plan"
+    }
+  },
+  "published": {},
+  "up": {
+    "title": "Ember Workbench",
+    "url": "https://ember-workbench.dev/knowledge-base/"
+  }
+}

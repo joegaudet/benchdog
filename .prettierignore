@@ -15,3 +15,8 @@ scripts/workbench-footer/
 docs/site/workbench-footer.css
 docs-app/app/styles/workbench-footer.css
 docs-app/app/components/workbench-footer.gts
+# The skillsaw pages and the files that the skillsaw CLI writes. The CLI checks the bytes.
+docs/prd/
+docs/index.html
+docs/tree.json
+.skillsaw/

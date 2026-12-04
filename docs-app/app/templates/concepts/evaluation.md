@@ -43,5 +43,5 @@ import { evaluate } from '@benchdog-ts/core'
 evaluate(flagSet, 'new-checkout', { actor: { id: 'user:42' } }, false)
 ```
 
-The full rules are in [spec/SPEC.md](https://github.com/joegaudet/benchdog/blob/main/spec/SPEC.md).
+The full rules are in [the specification](https://joegaudet.com/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html).
 The TypeScript, Ruby and Python cores pass the same test vectors.

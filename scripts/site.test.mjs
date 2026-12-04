@@ -1,5 +1,5 @@
 // Checks the static landing page in docs/site (the parts that Pages and link previews need, and
-// the brand colours from BENCHDOG_PLAN.md, Phase 0), the guide's docs-app sources and the site build.
+// the brand colours from the plan, docs/prd/2026-12-01-benchdog-plan/index.html, Phase 0), the guide's docs-app sources and the site build.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -198,4 +198,12 @@ test('the hero is the dark band of the siblings, with a picture of a rollout', (
 test('the landing page copy avoids the slogan patterns', () => {
   const text = read('index.html').replace(/<[^>]+>/g, ' ')
   assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
+})
+
+test('scripts/build-site.mjs copies the skillsaw knowledge base to docs/ of the site', async () => {
+  const { KNOWLEDGE_BASE } = await import('./build-site.mjs')
+  assert.deepEqual(KNOWLEDGE_BASE, ['docs/prd', 'docs/index.html'])
+  const root = new URL('../', import.meta.url)
+  for (const part of KNOWLEDGE_BASE)
+    assert.ok(existsSync(new URL(part, root)), `${part} is missing`)
 })
