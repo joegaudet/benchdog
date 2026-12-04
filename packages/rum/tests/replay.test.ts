@@ -448,6 +448,23 @@ describe('startReplay', () => {
   })
 })
 
+describe('the meta event (FR-11)', () => {
+  it('has the OS version of the client hints, because the user agent freezes it', async () => {
+    Object.defineProperty(navigator, 'userAgentData', {
+      configurable: true,
+      value: { getHighEntropyValues: async () => ({ platformVersion: '15.1.0' }) },
+    })
+    try {
+      h = ReplayHarness.create()
+      await h.start()
+      await h.flush()
+      await h.firstEvent('meta').should.match(/"platformVersion":"15.1.0"/)
+    } finally {
+      Reflect.deleteProperty(navigator, 'userAgentData')
+    }
+  })
+})
+
 describe('console capture (FR-7, NFR-2)', () => {
   it('records the console levels of the capture rules, with the limits of NFR-2', async () => {
     h = ReplayHarness.create()

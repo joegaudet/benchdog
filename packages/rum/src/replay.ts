@@ -231,6 +231,14 @@ export async function startReplay(rum: Rum, options: ReplayOptions = {}): Promis
         ((await import('@rrweb/rrweb-plugin-console-record')).getRecordConsolePlugin as (
           o: ConsolePluginOptions,
         ) => unknown))
+  // The user agent freezes the OS version (macOS 10.15), so the meta event has the client hint.
+  const hints = await (
+    globalThis.navigator as {
+      userAgentData?: { getHighEntropyValues?(h: string[]): Promise<{ platformVersion?: string }> }
+    }
+  )?.userAgentData
+    ?.getHighEntropyValues?.(['platformVersion'])
+    .catch(() => undefined)
   const id = options.id ?? randomId()
   const pageLoad = session ? nextPageLoad(session) : 1
   const win = globalThis as typeof globalThis & Window
@@ -493,6 +501,7 @@ export async function startReplay(rum: Rum, options: ReplayOptions = {}): Promis
     userAgent: win.navigator?.userAgent ?? '',
     ...(rum.release ? { release: rum.release } : {}),
     ...(win.innerWidth ? { viewport: { width: win.innerWidth, height: win.innerHeight } } : {}),
+    ...(hints?.platformVersion ? { platformVersion: hints.platformVersion } : {}),
   })
   cleanups.push(
     rum.listen(

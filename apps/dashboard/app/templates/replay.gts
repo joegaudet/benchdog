@@ -8,6 +8,7 @@ import { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
 import { Button } from '@ember-joinery/ember'
 
+import ReplayInspector from '../components/replay-inspector.gts'
 import ReplayPlayer from '../components/replay-player.gts'
 import { clockText } from '../replay-index.ts'
 import type ReplayController from '../controllers/replay.ts'
@@ -148,18 +149,30 @@ class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayCo
           <span class="bd-muted" role="status" data-test-copied>{{this.copied}}</span>
         </div>
       </div>
-      <ReplayPlayer
-        @events={{@model.events}}
-        @gaps={{@model.gaps}}
-        @clock={{this.clock}}
-        @truncated={{@model.truncated}}
-        @onSelect={{@controller.select}}
-      />
-      {{#if this.atEnd}}
-        {{#if this.next}}
-          <p class="bd-replay-next"><Button @variant="default" data-test-play-next {{on "click" this.playNext}}>Play the next page load</Button></p>
-        {{/if}}
-      {{/if}}
+      <div class="bd-replay-body">
+        <div class="bd-replay-main">
+          <ReplayPlayer
+            @events={{@model.events}}
+            @gaps={{@model.gaps}}
+            @clock={{this.clock}}
+            @truncated={{@model.truncated}}
+            @onSelect={{@controller.select}}
+          />
+          {{#if this.atEnd}}
+            {{#if this.next}}
+              <p class="bd-replay-next"><Button @variant="default" data-test-play-next {{on "click" this.playNext}}>Play the next page load</Button></p>
+            {{/if}}
+          {{/if}}
+        </div>
+        <ReplayInspector
+          @clock={{this.clock}}
+          @replayId={{@model.replayId}}
+          @meta={{@model.meta}}
+          @tab={{@controller.tab}}
+          @row={{@controller.row}}
+          @onSelect={{@controller.select}}
+        />
+      </div>
     </div>
   </template>
 }

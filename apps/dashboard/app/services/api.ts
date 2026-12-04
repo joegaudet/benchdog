@@ -137,6 +137,22 @@ const defaultBase = (): string => {
 }
 
 /** The Benchdog admin API (`spec/openapi.yaml`). Every write records the dashboard as its source. */
+/** One error of a replay, with the source maps of its release (FR-9). */
+export interface ReplayError {
+  time: string
+  fingerprint: string
+  traceId: string
+  spanId: string
+  type: string
+  message: string
+  release: string
+  /** The error records of its issue in the log retention. */
+  issueEvents: number
+  frames: { function: string; file: string; line: number; column: number }[]
+  /** 5 lines of code around the top frame, or `null` with no source map with `sourcesContent`. */
+  code: { file: string; start: number; hit: number; lines: string[] } | null
+}
+
 /** `GET /observe/replays/:id`: the events of a replay and its metadata. */
 export interface ReplayData {
   replayId: string
@@ -586,6 +602,16 @@ export default class ApiService extends Service {
     const q = new URLSearchParams({ environment: env })
     return (await this.#call<ReplayData>('GET', `/observe/replays/${encodeURIComponent(id)}?${q}`))
       .data
+  }
+  /** The errors of a replay with their mapped frames and code (`GET /observe/replays/:id/errors`). */
+  async replayErrors(env: string, id: string): Promise<ReplayError[]> {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<{ errors: ReplayError[] }>(
+        'GET',
+        `/observe/replays/${encodeURIComponent(id)}/errors?${q}`,
+      )
+    ).data.errors
   }
   /** The releases with source maps, or `null` when the backend keeps no source maps (`404`). */
   async sourceMapReleases(env: string): Promise<SourceMapRelease[] | null> {
