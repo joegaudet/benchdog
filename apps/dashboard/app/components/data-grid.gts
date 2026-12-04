@@ -72,6 +72,11 @@ interface Signature<T extends object> {
      * opens to show them. Sorting sorts the top rows.
      */
     subRows?: (row: T) => readonly T[] | undefined
+    /**
+     * Fill the height of a flex column (an inspector panel, FR-17) in place of the height of
+     * `maxRows`. The rows in view are the rows that fit.
+     */
+    fill?: boolean
   }
 }
 
@@ -182,6 +187,7 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
 
   /** The height for the header row and the rows in view. */
   get style() {
+    if (this.args.fill) return htmlSafe('')
     const rows = Math.max(1, Math.min(this.args.rows.length, this.args.maxRows ?? 12))
     return htmlSafe(`block-size: ${(rows + 1) * ROW_PX + 2}px`)
   }
@@ -199,33 +205,56 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
 
   activate = ({ row }: { row: { id: string } }) => this.args.onRowActivate?.(row.id)
 
-  /** Scrolls to `followIndex`, and tells the owner when the user scrolls. */
+  /**
+   * Scrolls to `followIndex`, and tells the owner when the user scrolls. A scroll is the user's
+   * only just after a wheel, a touch, a pointer or a key in the grid: a scroll of the code (this
+   * one, Lattice, a resize of a grid that fills a panel) does not turn the follow off. A new height
+   * keeps the followed row in the middle (FR-17).
+   */
   follow = modifier((element: HTMLElement, [index]: [number | null | undefined]) => {
     const scroller = element.querySelector<HTMLElement>('.lt-scroller')
     if (!scroller) return
+    // The position of the last scroll that the grid made itself.
     let mine = -1
-    if (index !== null && index !== undefined && index >= 0) {
+    const place = () => {
+      if (index === null || index === undefined || index < 0) return
       const top = Math.max(0, (index + 1) * ROW_PX - scroller.clientHeight / 2)
       if (Math.abs(scroller.scrollTop - top) > 1) {
-        mine = top
         scroller.scrollTop = top
+        mine = scroller.scrollTop
       }
     }
+    place()
+    let height = scroller.clientHeight
+    const resized = new ResizeObserver(() => {
+      if (scroller.clientHeight === height) return
+      height = scroller.clientHeight
+      place()
+    })
+    resized.observe(scroller)
+    let input = -Infinity
+    const mark = () => (input = performance.now())
+    const INPUT = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+    for (const type of INPUT) scroller.addEventListener(type, mark, { passive: true })
+    let lastTop = scroller.scrollTop
     const onScroll = () => {
+      // A scroll across (a narrow panel) does not move the rows.
+      if (scroller.scrollTop === lastTop) return
+      lastTop = scroller.scrollTop
       if (mine >= 0 && Math.abs(scroller.scrollTop - mine) <= 2) return
-      mine = -1
+      if (performance.now() - input > 1000) return
       this.args.onUserScroll?.()
     }
-    // The scroll event of the line above comes after this, so the listener waits a frame.
-    const frame = requestAnimationFrame(() => scroller.addEventListener('scroll', onScroll))
+    scroller.addEventListener('scroll', onScroll)
     return () => {
-      cancelAnimationFrame(frame)
+      resized.disconnect()
+      for (const type of INPUT) scroller.removeEventListener(type, mark)
       scroller.removeEventListener('scroll', onScroll)
     }
   })
 
   <template>
-    <div class="bd-grid" style={{this.style}} {{on "click" this.click}} {{this.follow @followIndex}} ...attributes>
+    <div class="bd-grid" data-fill={{if @fill "true"}} style={{this.style}} {{on "click" this.click}} {{this.follow @followIndex}} ...attributes>
       <LatticeGrid @table={{this.table}} @label={{@label}} @onCellActivate={{this.activate}} />
     </div>
   </template>

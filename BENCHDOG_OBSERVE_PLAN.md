@@ -863,6 +863,20 @@ Done in `feature/joe/observe-31c-wi12-joinery-shell` (WI-12, 2026-12-04):
   `should` and no `read`), so the dashboard harness holds it and gives each reading as a method.
   The existing tests that read the frame did not change.
 
+Done in `feature/joe/observe-31c-wi13-split-view` (WI-13, 2026-12-04):
+
+- `ReplaySplit` (`components/replay-split.gts`) is a Joinery `ResizablePanelGroup` named
+  `replay-split`: the player, a handle named "Resize the inspector", and the inspector (58% and
+  42% at first). The browser keeps the sizes for each orientation. Below 48rem the panels stack.
+- The replay page fills `Main`, and `Main` does not scroll on a desktop. The player fits the width
+  and the height of its stage (`@fitHeight`). `<DataGrid @fill>` takes the free height of a flex
+  column in place of `maxRows`; a resize of the grid does not turn off "Follow playback".
+- The inspector is narrower than the 42rem column of before, so the Network grid scrolls across
+  more often. The inspector harness scrolls a grid to its last column before it reads a row
+  action. The time columns are 96 px, so the time shows in full.
+- `ReplaySplitHarness` (`tests/harnesses/split.ts`) holds Joinery's `ResizableHarness`, as the
+  shell harness does.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
