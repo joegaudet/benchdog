@@ -351,7 +351,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-05</time></dd></div>
     <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-05</time></dd></div>
     <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
-    <div><dt>Related</dt><dd data-meta="related"><a href="../2026-12-04-replay-inspector/index.html">Replay Inspector PRD</a> (FR-16, FR-18), <a href="../../../BENCHDOG_OBSERVE_PLAN.md">BENCHDOG_OBSERVE_PLAN.md</a> (Phases 26, 27, 28), <a href="https://github.com/joegaudet/benchdog/pull/103">PR #103</a> (L-1), <a href="https://github.com/joegaudet/benchdog/pull/104">PR #104</a> (L-2), <a href="https://github.com/joegaudet/benchdog/pull/105">PR #105</a> (WI-1), <a href="https://github.com/joegaudet/benchdog/pull/106">PR #106</a> (WI-2), <a href="https://github.com/joegaudet/benchdog/pull/107">PR #107</a> (WI-3)</dd></div>
+    <div><dt>Related</dt><dd data-meta="related"><a href="../2026-12-04-replay-inspector/index.html">Replay Inspector PRD</a> (FR-16, FR-18), <a href="../../../BENCHDOG_OBSERVE_PLAN.md">BENCHDOG_OBSERVE_PLAN.md</a> (Phases 26, 27, 28), <a href="https://github.com/joegaudet/benchdog/pull/103">PR #103</a> (L-1), <a href="https://github.com/joegaudet/benchdog/pull/104">PR #104</a> (L-2), <a href="https://github.com/joegaudet/benchdog/pull/105">PR #105</a> (WI-1), <a href="https://github.com/joegaudet/benchdog/pull/106">PR #106</a> (WI-2), <a href="https://github.com/joegaudet/benchdog/pull/107">PR #107</a> (WI-3), <a href="https://github.com/joegaudet/benchdog/pull/108">PR #108</a> (WI-4)</dd></div>
   </dl>
 </header>
 
@@ -1566,6 +1566,7 @@ await traced('sendEmail', () => mailer.send(message))</ins></code></pre></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>WI-4 in review: PR #108. Ruby 3.3 gives only the method name as the function (3.4 gives <code>Class#method</code>). The ActionPack instrumentation, not Rails, makes the server span. No Sidekiq hook: jobs use <code>run_job</code>.</td></tr>
       <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>WI-3 in review: PR #107. The http instrumentation starts the server span before the route handler, so <code>tracedRoute(handler)</code> gives the origin of framework routes. Exceptions become issues at the span end, so the instrumentation exceptions count too.</td></tr>
       <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>WI-2 in review: PR #106. The code metadata of a release is in the audited Observe config, not in a new <code>ReleaseStore</code> and <code>bd_releases</code> table: that store already has the audit and both backends. The <code>vcs.*</code> resource attributes join it in the trace route. Path maps are <code>from=to</code> lines, as the <code>--path-map</code> of the CLI.</td></tr>
       <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>WI-1 in review: PR #105. The new rules are <code>OBSERVE.md</code> section 11, not section 9: section 9 is the list of vector files, and the code quotes the section numbers. A host of <code>observe.codeHosts</code> has a kind (github, gitlab or bitbucket), so a self-hosted GitLab gets the GitLab link form.</td></tr>
