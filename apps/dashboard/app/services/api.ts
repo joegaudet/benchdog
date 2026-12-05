@@ -34,7 +34,7 @@ import type {
   TraceSummary,
 } from '@benchdog-ts/core'
 import type { IssueEvent, References } from '@benchdog-ts/admin-api'
-import type { ReleaseCode } from '../code-links.ts'
+import type { LogSearchFields, ReleaseCode } from '../code-links.ts'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
 
@@ -587,14 +587,19 @@ export default class ApiService extends Service {
     return (await this.#call<{ models: AiModelUsage[] }>('GET', `/observe/ai?${q}`)).data.models
   }
   /** The log records of the last `days` days, newest first, with text in the body. */
-  async searchLogs(env: string, text: string, days = 7) {
+  /** The log records of a search (FR-17): the text and the `trace:`, `span:` and `code:` fields. */
+  async searchLogs(env: string, search: LogSearchFields, days = 7) {
     const to = Date.now()
     const q = new URLSearchParams({
       environment: env,
       from: new Date(to - days * 86_400_000).toISOString(),
       to: new Date(to + 1).toISOString(),
       limit: '100',
-      ...(text ? { q: text } : {}),
+      ...(search.q ? { q: search.q } : {}),
+      ...(search.traceId ? { traceId: search.traceId } : {}),
+      ...(search.spanId ? { spanId: search.spanId } : {}),
+      ...(search.codeFile ? { codeFile: search.codeFile } : {}),
+      ...(search.codeLine ? { codeLine: String(search.codeLine) } : {}),
     })
     return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
   }

@@ -434,3 +434,78 @@ export class TraceViewHarness extends ComponentHarness {
   }
 }
 host(role('region', { name: 'Trace' }))(TraceViewHarness)
+
+/** The Logs page: the grid with the Code column, the search and the detail panel (FR-17). */
+export class LogsPageHarness extends ComponentHarness {
+  #cells(column: string): HTMLElement[] {
+    return [
+      ...document.querySelectorAll<HTMLElement>(
+        `[role=grid][aria-label="Logs"] [role=gridcell][data-column-id="${column}"]`,
+      ),
+    ]
+  }
+
+  /** The text of each cell of the Code column, in the rows in view. */
+  async codeColumn(): Promise<string[]> {
+    await settled()
+    return this.#cells('code').map(c => squash(c.textContent ?? ''))
+  }
+
+  /** The host link of the Code cell with the text. */
+  async codeLink(text: string): Promise<string> {
+    await settled()
+    const cell = this.#cells('code').find(c => squash(c.textContent ?? '') === text)
+    return cell?.querySelector('[data-test-host-link]')?.getAttribute('href') ?? ''
+  }
+
+  /** The messages of the rows in view, newest first. */
+  async messages(): Promise<string[]> {
+    await settled()
+    if (!document.querySelector('[role=grid][aria-label="Logs"]')) return []
+    return this.#cells('message').map(c => squash(c.textContent ?? ''))
+  }
+
+  /** Opens the detail of the record with the message. */
+  async open(message: string): Promise<void> {
+    await settled()
+    const cell = this.#cells('message').find(c => squash(c.textContent ?? '') === message)
+    if (!cell) throw new Error(`No log "${message}"`)
+    await click(cell)
+  }
+
+  async detailTitle(): Promise<string> {
+    return squash(await this.elementBy(testId('log-title')).text())
+  }
+
+  async writtenBy(): Promise<string> {
+    return squash(await this.elementBy(testId('written-by')).text())
+  }
+
+  async detailFacts(): Promise<string[]> {
+    return (await this.elementBy(testId('log-fact')).texts()).map(squash)
+  }
+
+  /** The span link: `<text>|<href>`. */
+  async spanLink(): Promise<string> {
+    await settled()
+    const link = document.querySelector('[data-test-log-span]')
+    return link
+      ? `${squash(link.textContent ?? '')}|${(link.getAttribute('href') ?? '').replace(/^#/, '')}`
+      : ''
+  }
+
+  /** The attributes of the record: `<key>=<value>`. */
+  async attributes(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll('[data-test-log-attribute]')].map(
+      a =>
+        `${a.getAttribute('data-test-log-attribute')}=${squash(a.querySelector('dd')?.textContent ?? '')}`,
+    )
+  }
+
+  async search(text: string): Promise<void> {
+    await this.elementBy(label('Text')).fill(text)
+    await this.elementBy(role('button', { name: 'Search' })).click()
+  }
+}
+host(role('main'))(LogsPageHarness)

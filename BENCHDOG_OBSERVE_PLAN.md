@@ -1188,6 +1188,16 @@ Done in `feature/joe/observe-31d-wi11-code-link-stack` (WI-11, 2026-12-05):
 - The replay Errors tab keeps its frame list and the code of the top frame (FR-9 of the Replay
   Inspector), with a link to the issue page, which has the stack view.
 
+Done in `feature/joe/observe-31d-wi12-log-detail` (WI-12, 2026-12-05):
+
+- The logs grid has a Code column with the code link of each record (`releaseCodeOf`: the stored
+  release code, else the `vcs.*` resource attributes). A click on a row opens `LogDetail`: the
+  body, the level, the service, the release, "Written by" with the code origin, the span (named
+  from its trace) and the trace, "Watch the replay at this log" when the record has a replay,
+  and all attributes.
+- The search reads `trace:<id>`, `span:<id>` and `code:<file>[:<line>]` (`parseLogSearch`), and
+  the rest is the text. An error record with no body shows its exception.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
