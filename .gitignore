@@ -31,3 +31,6 @@ packages/prisma/tests/.generated/
 # Copies of the dashboard build, made by scripts/bundle-dashboard.sh for the gem and the wheel.
 ruby/benchdog-rails/dashboard/
 python/benchdog-django/src/benchdog_django/dashboard/
+
+# Portable copies that `skillsaw prd build --inline` and `adr build --inline` write. The source is index.html.
+index.inline.html
