@@ -104,7 +104,7 @@ module('Integration | dashboard shell', function (hooks) {
       .should.eql([
         'RELEASE: Flags, Segments, Audience, Approvals',
         'PRODUCT: Events, Experiments',
-        'OBSERVE: Issues, Replays, Traces, Logs, Alerts',
+        'OBSERVE: Issues, Replays, Traces, Code, Logs, Alerts',
         'TRUST: Privacy, Consent, Data requests, Audit log',
       ])
     await shell().foot().should.eql(['environment', 'user'])

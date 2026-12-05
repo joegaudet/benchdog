@@ -236,13 +236,13 @@ passed.
 Done in `feature/joe/observe-20-ingest` (2026-12-03):
 
 - Schema check (SigNoz and HyperDX, from `BENCHDOG_OBSERVE_RESEARCH.md`): SigNoz uses its own
-  exporters and snake_case tables, so the contrib exporter cannot write them. ClickStack
+  exporters and snake*case tables, so the contrib exporter cannot write them. ClickStack
   (HyperDX) keeps the contrib column set, sets `create_schema: false` and owns its DDL. Benchdog
   does the same: `packages/observe/schema/001_otel.sql` has the contrib v0.165.0 columns of
   `otel_traces`, `otel_traces_trace_id_ts` (and its MV) and `otel_logs`, plus `bd_events` (logs
   columns, 13 months). Benchdog adds MATERIALIZED columns (`Environment`, `ActorId`,
   `AnonymousId`, `SessionId`), the `EventName` index that the 26.8 auto DDL leaves out, and a TTL
-  for each table. Bloom filter indexes, not text indexes. The other `bd_*` tables come with the
+  for each table. Bloom filter indexes, not text indexes. The other `bd*\*` tables come with the
   phase that needs them.
 - The tenant is the environment: the resource attribute `deployment.environment.name`. This
   closes the open point "ProjectId" of the research. One Benchdog install is one project.
@@ -1197,6 +1197,18 @@ Done in `feature/joe/observe-31d-wi12-log-detail` (WI-12, 2026-12-05):
   and all attributes.
 - The search reads `trace:<id>`, `span:<id>` and `code:<file>[:<line>]` (`parseLogSearch`), and
   the rest is the text. An error record with no body shows its exception.
+
+Done in `feature/joe/observe-31d-wi13-code-page` (WI-13, 2026-12-05):
+
+- The Code page (`#/code`, in the OBSERVE group after Traces) lists the files with telemetry
+  (the most errors first), and the lines of a file with their spans and p95, errors and logs by
+  level. A selected line shows its issue, its newest trace and replay, its code link, and the
+  context lines of its newest error. The range is 1, 7 or 14 days. The page shows the command
+  that gives the same data.
+- `benchdog code <file>[:<line>] --api <url> [--env] [--days] [--json]` prints the telemetry
+  and the link of the Code page. An absolute path becomes relative to the git root; a path
+  outside it gives exit code 2. No telemetry prints the text of the page and exit code 0.
+- The sidebar has "Code" between Traces and Logs: four tests of the sidebar order changed.
 
 ### Phase 32: IAB TCF v2.2
 

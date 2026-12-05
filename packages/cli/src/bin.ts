@@ -11,6 +11,7 @@ import {
   eventsCodegen,
   findReferences,
   flagKeys,
+  codeTelemetry,
   parsePathMap,
   setReleaseCode,
   uploadSourceMaps,
@@ -44,6 +45,10 @@ const HELP = `benchdog: the Benchdog command line
       links of the dashboard. With no --repo or --commit, it reads git remote get-url origin and
       git rev-parse HEAD. An SSH remote becomes its https URL. --path-map /app/=api/ changes the
       path /app/x.rb of a stack frame into api/x.rb in the repository.
+
+  benchdog code <file>[:<line>] --api <url> [--env <name>] [--days 1|7|14] [--json] [--token <token>]
+      Prints the spans, errors and logs of a file or a line of code, and the link of the Code page.
+      An absolute path becomes relative to the git root of the current folder.
 
   benchdog collector-config [--config <config.json>] [--rules <rules.json>]
       [--clickhouse <tcp://host:9000>]
@@ -278,6 +283,35 @@ async function releases(argv: string[]) {
   }
 }
 
+async function code(argv: string[]) {
+  const [target, ...args] = argv
+  if (!target || target.startsWith('--')) fail('code needs a file: benchdog code <file>[:<line>]')
+  const { values } = parseArgs({
+    args,
+    options: {
+      api: { type: 'string' },
+      env: { type: 'string', default: 'production' },
+      days: { type: 'string', default: '7' },
+      json: { type: 'boolean' },
+      token: { type: 'string' },
+    },
+  })
+  if (!values.api) fail('code needs --api <url>')
+  const days = Number(values.days)
+  if (![1, 7, 14].includes(days)) fail('--days must be 1, 7 or 14')
+  const result = await codeTelemetry({
+    api: values.api!,
+    environment: values.env!,
+    target: target!,
+    days,
+    json: Boolean(values.json),
+    ...(values.token ? { token: values.token } : {}),
+  })
+  if (result.code === 2) fail(result.output.trim())
+  process.stdout.write(result.output)
+  if (result.code) process.exit(result.code)
+}
+
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'refs') await refs(rest)
 else if (command === 'audit-verify') await auditVerify(rest)
@@ -285,4 +319,5 @@ else if (command === 'collector-config') collectorConfigCommand(rest)
 else if (command === 'events') events(rest)
 else if (command === 'sourcemaps') await sourcemaps(rest)
 else if (command === 'releases') await releases(rest)
+else if (command === 'code') await code(rest)
 else process.stdout.write(HELP)

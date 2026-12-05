@@ -21,7 +21,9 @@ import type {
   IssueStatus,
   LogRecord,
   SourceMapRelease,
+  CodeFile,
   CodeHostKind,
+  CodeLine,
   PathMap,
   ReleaseCodeRecord,
   SpanRecord,
@@ -543,6 +545,23 @@ export default class ApiService extends Service {
         return { spans: [], releases: {}, codeHosts: {}, truncated: false }
       throw e
     }
+  }
+  /** The files with telemetry, or the lines of one file (`GET /observe/code`, FR-18). */
+  async code(
+    env: string,
+    query: { file?: string; days: number },
+  ): Promise<{ files?: CodeFile[]; file?: string; service?: string; lines?: CodeLine[] }> {
+    const q = new URLSearchParams({
+      environment: env,
+      days: String(query.days),
+      ...(query.file ? { file: query.file } : {}),
+    })
+    return (
+      await this.#call<{ files?: CodeFile[]; file?: string; service?: string; lines?: CodeLine[] }>(
+        'GET',
+        `/observe/code?${q}`,
+      )
+    ).data
   }
   /** The log records of a trace, in the day around a time, newest first. */
   async traceLogs(env: string, traceId: string, around: string) {

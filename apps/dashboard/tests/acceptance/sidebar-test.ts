@@ -57,7 +57,7 @@ function error(backend: Backend, type: string) {
 const ALL_GROUPS = [
   'RELEASE: Flags, Segments, Audience, Approvals',
   'PRODUCT: Events, Experiments',
-  'OBSERVE: Issues, Replays, Traces, Logs, Alerts',
+  'OBSERVE: Issues, Replays, Traces, Code, Logs, Alerts',
   'TRUST: Privacy, Consent, Data requests, Audit log',
 ]
 
@@ -188,6 +188,7 @@ module('Acceptance | sidebar', function (hooks) {
         'Issues',
         'Replays',
         'Traces',
+        'Code',
         'Logs',
         'Alerts',
         'TRUST',

@@ -509,3 +509,75 @@ export class LogsPageHarness extends ComponentHarness {
   }
 }
 host(role('main'))(LogsPageHarness)
+
+/** The Code page (FR-18): the files, the lines of a file and the selected line. */
+export class CodePageHarness extends ComponentHarness {
+  async heading(): Promise<string> {
+    return squash(await this.elementBy(role('heading', { level: 1 })).text())
+  }
+
+  #rows(grid: string): string[] {
+    return [
+      ...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`),
+    ].map(r =>
+      squash([...r.querySelectorAll('[role=gridcell]')].map(c => c.textContent ?? '').join(' ')),
+    )
+  }
+
+  /** The files: `<file> <service> <errors> <spans> <logs>`. */
+  async files(): Promise<string[]> {
+    await settled()
+    return this.#rows('Files')
+  }
+
+  /** The lines of the file: `<line> <function> <spans> <p95> <errors> <logs by level>`. */
+  async lines(): Promise<string[]> {
+    await settled()
+    return this.#rows('Lines')
+  }
+
+  async openFile(file: string): Promise<void> {
+    await settled()
+    const link = [...document.querySelectorAll<HTMLElement>('[data-test-code-file]')].find(
+      l => l.getAttribute('data-test-code-file') === file,
+    )
+    if (!link) throw new Error(`No file ${file}`)
+    await click(link)
+  }
+
+  async selectLine(line: number): Promise<void> {
+    await settled()
+    const link = document.querySelector<HTMLElement>(`[data-test-code-line="${line}"]`)
+    if (!link) throw new Error(`No line ${line}`)
+    await click(link)
+  }
+
+  /** The command that gives the same data. */
+  async command(): Promise<string> {
+    return squash(await this.elementBy(testId('code-command')).text())
+  }
+
+  /** The links of the selected line: `<text>|<route>`. */
+  async lineLinks(): Promise<string[]> {
+    return [...document.querySelectorAll('[data-test-line-links] a')].map(
+      a =>
+        `${squash(a.textContent ?? '')}|${(a.getAttribute('href') ?? '').replace(/^#/, '').replace(/\?.*$/, '')}`,
+    )
+  }
+
+  /** The line numbers of the context lines of the selected line, with `hit`. */
+  async context(): Promise<string[]> {
+    return [...document.querySelectorAll('[data-test-line-detail] [data-test-context-line]')].map(
+      l => `${l.getAttribute('data-line')}${l.hasAttribute('data-hit') ? ' hit' : ''}`,
+    )
+  }
+
+  async empty(): Promise<string> {
+    return squash(await this.elementBy(testId('code-empty')).text())
+  }
+
+  async setRange(label: string): Promise<void> {
+    await this.elementBy(role('button', { name: label })).click()
+  }
+}
+host(role('main'))(CodePageHarness)
