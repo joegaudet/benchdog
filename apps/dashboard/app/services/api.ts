@@ -33,10 +33,12 @@ import type {
   AlertsConfig,
   ReplayMeta,
   ReplaySummary,
+  TraceFacets,
   TraceSummary,
 } from '@benchdog-ts/core'
 import type { IssueEvent, References } from '@benchdog-ts/admin-api'
 import type { LogSearchFields, ReleaseCode } from '../code-links.ts'
+import type { TraceListQuery } from '../observe.ts'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
 
@@ -575,25 +577,33 @@ export default class ApiService extends Service {
     })
     return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
   }
-  /** The traces of the last `days` days with a span that matches, newest first. */
-  async searchTraces(
-    env: string,
-    search: { service?: string; name?: string; errors?: boolean; minDurationMs?: number },
-    days = 7,
-  ) {
+  /**
+   * The traces of the last `hours` hours that match, newest first, and the facets of the same
+   * search (FR-10).
+   */
+  async searchTraces(env: string, search: TraceListQuery, hours = 24 * 7) {
     const to = Date.now()
     const q = new URLSearchParams({
       environment: env,
-      from: new Date(to - days * 86_400_000).toISOString(),
+      from: new Date(to - hours * 3_600_000).toISOString(),
       to: new Date(to + 1).toISOString(),
       ...(search.service ? { service: search.service } : {}),
       ...(search.name ? { name: search.name } : {}),
       ...(search.errors ? { errors: 'true' } : {}),
+      ...(search.release ? { release: search.release } : {}),
       ...(search.minDurationMs === undefined
         ? {}
         : { minDurationMs: String(search.minDurationMs) }),
+      ...(search.maxDurationMs === undefined
+        ? {}
+        : { maxDurationMs: String(search.maxDurationMs) }),
     })
-    return (await this.#call<{ traces: TraceSummary[] }>('GET', `/observe/traces?${q}`)).data.traces
+    return (
+      await this.#call<{ traces: TraceSummary[]; facets: TraceFacets }>(
+        'GET',
+        `/observe/traces?${q}`,
+      )
+    ).data
   }
   /** The AI spans of the last `days` days, for each provider and model. */
   async aiUsage(env: string, days = 7) {

@@ -62,6 +62,21 @@ export class ObserveStoreHarness extends ComponentHarness {
     )
   }
 
+  /**
+   * The time by service of each trace as `<trace id 4 chars> s<service count>
+   * <service:ms,...>`, the services sorted.
+   */
+  async traceServices(environment: string, query: TraceQuery): Promise<string[]> {
+    const traces = await this.store.searchTraces(this.prefix + environment, this.service(query))
+    return traces.map(
+      t =>
+        `${t.traceId.slice(0, 4)} s${t.serviceCount} ${Object.entries(t.services)
+          .map(([key, ms]) => `${key.replace(this.prefix, '')}:${ms}`)
+          .sort()
+          .join(',')}`,
+    )
+  }
+
   /** The value of an alert metric in an environment, or `null`. */
   async alertMetric(environment: string, range: TimeRange, metric: AlertMetric) {
     return this.store.alertMetric(this.prefix + environment, range, metric)
@@ -290,8 +305,8 @@ export class ObserveStoreHarness extends ComponentHarness {
    * The facets of a trace search of `code` as `services <name:count,...> ok<n> error<n>
    * releases <release:count,...> d<durations> p<p50>/<p95>/<p99>`.
    */
-  async traceFacets(query: TraceQuery): Promise<string> {
-    const f = await this.store.traceFacets(this.prefix + 'code', this.service(query))
+  async traceFacets(query: TraceQuery, environment = 'code'): Promise<string> {
+    const f = await this.store.traceFacets(this.prefix + environment, this.service(query))
     const counts = (map: Record<string, number>) =>
       Object.entries(map)
         .map(([key, n]) => `${key.replace(this.prefix, '')}:${n}`)
@@ -536,6 +551,37 @@ export function observeStoreContract(
       await store
         .traceFacets({ ...range, name: 'nope', limit })
         .should.equal('services  ok0 error0 releases  d p0/0/0')
+      await store
+        .traceFacets({ ...range, release: '1.2', limit })
+        .should.equal('services shop:1 ok0 error1 releases 1.2:1 d420 p420/420/420')
+      await store
+        .traceFacets({ ...range, maxDurationNs: 420_000_000, limit })
+        .should.equal('services shop:1 ok0 error1 releases 1.2:1 d420 p420/420/420')
+      await store
+        .traceFacets({ ...range, maxDurationNs: 419_000_000, limit })
+        .should.equal('services  ok0 error0 releases  d p0/0/0')
+    })
+
+    it('counts the traces of a release or a duration range for the facets', async () => {
+      const limit = 1
+      await store
+        .traceFacets({ ...range, limit }, 'traces')
+        .should.equal(
+          'services api:2,db:2 ok1 error1 releases 2.0:1,2.1:1,9.1:2 d300,1200 p300/1200/1200',
+        )
+      // A release is a release of a span of the trace, not of the span that matches.
+      await store
+        .traceFacets({ ...range, service: 'db', release: '2.0', limit }, 'traces')
+        .should.equal('services api:1,db:1 ok0 error1 releases 2.0:1,9.1:1 d300 p300/300/300')
+      await store
+        .traceFacets(
+          { ...range, minDurationNs: 200_000_000, maxDurationNs: 1_000_000_000, limit },
+          'traces',
+        )
+        .should.equal('services api:1,db:1 ok0 error1 releases 2.0:1,9.1:1 d300 p300/300/300')
+      await store
+        .traceFacets({ ...range, release: '3.0', limit }, 'traces')
+        .should.equal('services  ok0 error0 releases  d p0/0/0')
     })
 
     it('gives the units of an experiment: the first variation, the metric after and before', async () => {
@@ -631,6 +677,47 @@ export function observeStoreContract(
       await store
         .searchTraces('ai', { ...range, name: 'CHAT', limit })
         .should.eql(['3af7 POST /chat shop 4 2 900'])
+    })
+
+    it('finds the traces of a release and a duration range, newest first', async () => {
+      const limit = 10
+      await store
+        .searchTraces('traces', { ...range, limit })
+        .should.eql(['8af7 GET /home api 2 0 1200', '7af7 GET /cart api 3 1 300'])
+      await store
+        .searchTraces('traces', { ...range, release: '2.0', limit })
+        .should.eql(['7af7 GET /cart api 3 1 300'])
+      await store
+        .searchTraces('traces', { ...range, release: '9.1', limit: 1 })
+        .should.eql(['8af7 GET /home api 2 0 1200'])
+      // A release is a release of a span of the trace, not of the span that matches.
+      await store
+        .searchTraces('traces', { ...range, service: `${run}-db`, release: '2.1', limit })
+        .should.eql(['8af7 GET /home api 2 0 1200'])
+      await store.searchTraces('traces', { ...range, release: '3.0', limit }).should.eql([])
+      // The longest span of the trace is 300 ms or longer, and the trace is 1 s or shorter.
+      await store
+        .searchTraces('traces', { ...range, minDurationNs: 300_000_000, maxDurationNs: 1e9, limit })
+        .should.eql(['7af7 GET /cart api 3 1 300'])
+      // The limit applies after the duration filter.
+      await store
+        .searchTraces('traces', { ...range, maxDurationNs: 300_000_000, limit: 1 })
+        .should.eql(['7af7 GET /cart api 3 1 300'])
+      await store
+        .searchTraces('traces', { ...range, maxDurationNs: 299_000_000, limit })
+        .should.eql([])
+    })
+
+    it('gives the time of each service of a trace: the sum of its span durations', async () => {
+      await store
+        .traceServices('traces', { ...range, limit: 10 })
+        .should.eql(['8af7 s2 api:1200,db:300', '7af7 s2 api:400,db:100'])
+      await store
+        .traceServices('code', { ...range, limit: 10 })
+        .should.eql(['6af7 s1 web:900', '5af7 s1 shop:885'])
+      await store
+        .traceServices('production', { ...range, limit: 10 })
+        .should.eql(['0af7 s1 shop:270'])
     })
 
     it('sums the AI spans for each provider and model', async () => {

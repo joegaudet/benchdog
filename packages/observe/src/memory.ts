@@ -448,9 +448,16 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
       if (rows) rows.push(row)
       else traces.set(row.record.traceId, [row])
     }
+    const keep = (rows: Row<SpanRecord>[]) =>
+      rows.some(row => matches(row.record)) &&
+      (query.release === undefined ||
+        rows.some(row => row.record.resource['service.version'] === query.release))
     for (const [traceId, rows] of traces) {
-      if (rows.some(row => matches(row.record))) rows.sort(byNanos)
-      else traces.delete(traceId)
+      rows.sort(byNanos)
+      const long =
+        query.maxDurationNs !== undefined &&
+        MemoryObserveStore.traceDuration(rows) > BigInt(Math.floor(query.maxDurationNs))
+      if (!keep(rows) || long) traces.delete(traceId)
     }
     return traces
   }
@@ -465,6 +472,18 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
       0n,
     )
     return end - sorted[0]!.nanos
+  }
+
+  /** For each service, the sum of the durations of its spans in ms. */
+  private static serviceTimes(rows: Row<SpanRecord>[]) {
+    const ns = new Map<string, number>()
+    for (const { record } of rows) {
+      ns.set(record.serviceName, (ns.get(record.serviceName) ?? 0) + record.durationNs)
+    }
+    return {
+      serviceCount: ns.size,
+      services: Object.fromEntries([...ns].map(([service, n]) => [service, n / 1e6])),
+    }
   }
 
   async traceFacets(environment: string, query: TraceQuery): Promise<TraceFacets> {
@@ -622,6 +641,7 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
         rootService: root.record.serviceName,
         spanCount: sorted.length,
         errorCount: sorted.filter(row => row.record.statusCode === 'Error').length,
+        ...MemoryObserveStore.serviceTimes(sorted),
       })
     }
     return found

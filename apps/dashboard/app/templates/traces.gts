@@ -1,72 +1,197 @@
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
+import { fn } from '@ember/helper'
+import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
+import { htmlSafe } from '@ember/template'
 import type RouterService from '@ember/routing/router-service'
 import { Form } from '@ember-formwright/ember'
-import type { AiModelUsage, TraceSummary } from '@benchdog-ts/core'
+import type { AiModelUsage, TraceFacets, TraceSummary } from '@benchdog-ts/core'
 
 import AiUsage from '../components/ai-usage.gts'
 import DataGrid from '../components/data-grid.gts'
-import { TraceSearch, validateTraceSearch } from '../observe.ts'
+import Segmented from '../components/segmented.gts'
+import TraceHistogram from '../components/trace-histogram.gts'
+import type TracesController from '../controllers/traces.ts'
+import { TraceSearch, durationToken, parseTraceSearch, validateTraceSearch, withTraceField } from '../observe.ts'
+import { serviceColor } from '../trace-model.ts'
 
 const ms = (ns: unknown) => `${(Number(ns) / 1e6).toFixed(1)} ms`
 const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 19)}`
 const rootName = (t: TraceSummary) => t.rootName
 const rootService = (t: TraceSummary) => t.rootService
 const spans = (t: TraceSummary) => t.spanCount
-const errors = (t: TraceSummary) => t.errorCount
+const serviceCount = (t: TraceSummary) => t.serviceCount
 const duration = (t: TraceSummary) => t.durationNs
 const start = (t: TraceSummary) => t.start
 const traceId = (t: TraceSummary) => t.traceId
+const dot = (service: string) => htmlSafe(`background: ${serviceColor(service)}`)
+
+const RANGES = [
+  { value: '1h', label: '1 h' },
+  { value: '24h', label: '24 h' },
+  { value: '7d', label: '7 d' },
+]
+
+/** The time of each service of a trace, the most first, with its percent of the sum. */
+function timeBar(t: TraceSummary) {
+  const entries = Object.entries(t.services ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const sum = entries.reduce((s, [, v]) => s + v, 0) || 1
+  const parts = entries.map(([service, v]) => ({
+    service,
+    pct: Math.round((v / sum) * 100),
+    style: htmlSafe(`width: ${(v / sum) * 100}%; background: ${serviceColor(service)}`),
+  }))
+  return {
+    parts,
+    label: `Time by service: ${parts.map(p => `${p.service} ${p.pct}%`).join(', ')}`,
+  }
+}
+
+interface Facet {
+  group: string
+  key: string
+  value: string
+  count: number
+  checked: boolean
+  /** No checkbox: the search cannot select it. */
+  fixed?: boolean
+}
 
 interface Model {
   traces: TraceSummary[]
+  facets: TraceFacets
   models: AiModelUsage[]
-  search: { service?: string; name?: string; errors?: boolean; minDurationMs?: string }
+  q: string
 }
 
-export default class TracesPage extends Component<{ Args: { model: Model } }> {
+const byCount = (a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].localeCompare(b[0])
+
+/**
+ * The traces list (FR-10): one search field, range buttons, facets with counts, a duration
+ * histogram with p50, p95 and p99, and a grid with the service count and the time by service.
+ */
+export default class TracesPage extends Component<{ Args: { model: Model; controller: TracesController } }> {
   @service declare router: RouterService
-  form = new TraceSearch(this.args.model.search)
+  form = new TraceSearch(this.args.model.q)
+
+  get query() {
+    return parseTraceSearch(this.args.model.q).query
+  }
+
+  get traceCount() {
+    const { ok, error } = this.args.model.facets.status
+    return ok + error
+  }
+
+  get facetGroups(): { name: string; facets: Facet[] }[] {
+    const f = this.args.model.facets
+    const q = this.query
+    const services = Object.entries(f.services)
+      .filter(([, n]) => n > 0)
+      .sort(byCount)
+      .map(([value, count]) => ({ group: 'Service', key: 'service', value, count, checked: q.service === value }))
+    const status: Facet[] = [
+      { group: 'Status', key: 'status', value: 'Error', count: f.status.error, checked: q.errors === true },
+      { group: 'Status', key: 'status', value: 'Ok', count: f.status.ok, checked: false, fixed: true },
+    ].filter(s => s.count > 0)
+    const releases = Object.entries(f.releases)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([value, count]) => ({ group: 'Release', key: 'release', value, count, checked: q.release === value }))
+    return [
+      { name: 'Service', facets: services },
+      { name: 'Status', facets: status },
+      { name: 'Release', facets: releases },
+    ].filter(g => g.facets.length)
+  }
+
+  #go(q: string) {
+    this.form.q = q
+    this.router.transitionTo('traces', { queryParams: { q } })
+  }
 
   search = (m: TraceSearch) => {
-    this.router.transitionTo('traces', { queryParams: m.toQuery() })
+    this.#go(m.q.trim())
+  }
+
+  toggle = (facet: Facet) => {
+    const value = facet.key === 'status' ? 'error' : facet.value
+    this.#go(withTraceField(this.args.model.q, facet.key, facet.checked ? null : value))
+  }
+
+  pickDuration = (minMs: number, maxMs: number) => {
+    this.#go(withTraceField(this.args.model.q, 'duration', `${durationToken(minMs)}..${durationToken(maxMs)}`))
+  }
+
+  setRange = (range: string) => {
+    this.args.controller.range = range
   }
 
   <template>
     <div class="bd-page-header">
       <div>
         <h1>Traces</h1>
-        <p class="bd-subtitle">The traces of the last 7 days with a span that matches. A click in the browser is the root of one trace, through the backend and its jobs.</p>
+        <p class="bd-subtitle">The traces that the sampler kept. A trace goes across services: its root service is where it started.</p>
       </div>
       <LinkTo @route="logs" class="bd-button-link">Search the logs</LinkTo>
     </div>
-    <section class="bd-card bd-card-padded bd-narrow">
+    <section class="bd-card bd-card-padded bd-traces-search">
       <Form @model={{this.form}} @name="trace-search" @validator={{validateTraceSearch}} @onSubmit={{this.search}} as |f|>
-        <f.Field @for="name" @label="Span name" @hint="Text in the name of a span, for example checkout." />
-        <f.Field @for="service" @label="Service" @hint="The service.name of the span." />
-        <f.Field @for="minDurationMs" @label="Slower than (ms)" />
-        <f.Field @for="errors" @control="checkbox" @label="Only spans with an error" />
+        <f.Field @for="q" @label="Search" @placeholder="service:shop-api status:error duration:>500ms" @hint="The fields service:, status:error, duration:, release: and name:, and text in a span name." />
         <f.Submit>Search</f.Submit>
       </Form>
+      <Segmented aria-label="Range" data-test-trace-range @value={{@controller.range}} @options={{RANGES}} @onChange={{this.setRange}} />
     </section>
-    {{#if @model.traces.length}}
-      <section class="bd-card">
-        <DataGrid @label="Traces" @rows={{@model.traces}} @rowId={{traceId}} @maxRows={{15}} as |g|>
-          {{! The name of the root span: a link to the trace. }}
-          <g.Column @id="trace" @label="Trace" @value={{rootName}} @sortable={{true}} @flex={{3}} @minSize={{176}}>
-            <:cell as |c|><LinkTo @route="trace" @model={{c.data.traceId}} class="bd-mono">{{c.data.rootName}}</LinkTo></:cell>
-          </g.Column>
-          <g.Column @id="service" @label="Service" @value={{rootService}} @sortable={{true}} @flex={{2}} @minSize={{112}} />
-          <g.Column @id="spans" @label="Spans" @value={{spans}} @sortable={{true}} @align="end" @minSize={{80}} />
-          <g.Column @id="errors" @label="Errors" @value={{errors}} @sortable={{true}} @align="end" @minSize={{80}} />
-          <g.Column @id="duration" @label="Duration" @value={{duration}} @format={{ms}} @sortable={{true}} @align="end" @minSize={{104}} />
-          <g.Column @id="start" @label="Start" @value={{start}} @format={{time}} @sortable={{true}} @minSize={{200}} />
-        </DataGrid>
-      </section>
-    {{else}}
-      <p class="bd-muted" data-test-no-traces>No traces match.</p>
-    {{/if}}
+    <div class="bd-traces-layout">
+      <aside class="bd-card bd-card-padded bd-facets" aria-label="Facets">
+        {{#each this.facetGroups as |g|}}
+          <fieldset class="bd-facet-group">
+            <legend>{{g.name}}</legend>
+            {{#each g.facets as |facet|}}
+              {{#if facet.fixed}}
+                <div class="bd-facet" data-test-facet data-group={{facet.group}} data-value={{facet.value}}><span>{{facet.value}}</span> <span class="bd-facet-count">{{facet.count}}</span></div>
+              {{else}}
+                <label class="bd-facet" data-test-facet data-group={{facet.group}} data-value={{facet.value}}><input type="checkbox" checked={{facet.checked}} {{on "change" (fn this.toggle facet)}} /> <span>{{facet.value}}</span> <span class="bd-facet-count">{{facet.count}}</span></label>
+              {{/if}}
+            {{/each}}
+          </fieldset>
+        {{else}}
+          <p class="bd-muted">No facets.</p>
+        {{/each}}
+      </aside>
+      <div class="bd-traces-main">
+        <section class="bd-card bd-card-padded">
+          <TraceHistogram @durations={{@model.facets.durationsMs}} @count={{this.traceCount}} @p50={{@model.facets.p50Ms}} @p95={{@model.facets.p95Ms}} @p99={{@model.facets.p99Ms}} @onSelect={{this.pickDuration}} />
+        </section>
+        {{#if @model.traces.length}}
+          <section class="bd-card">
+            <DataGrid @label="Traces" @rows={{@model.traces}} @rowId={{traceId}} @maxRows={{15}} as |g|>
+              <g.Column @id="start" @label="Start" @value={{start}} @format={{time}} @sortable={{true}} @minSize={{184}} />
+              {{! The name of the root span: a link to the trace. }}
+              <g.Column @id="trace" @label="Root span" @value={{rootName}} @sortable={{true}} @flex={{3}} @minSize={{150}}>
+                <:cell as |c|><span class="bd-root-span"><LinkTo @route="trace" @model={{c.data.traceId}} class="bd-mono" data-test-root-name>{{c.data.rootName}}</LinkTo>{{#if c.data.errorCount}} <span class="bd-pill bd-pill-small" data-tone="error">error</span>{{/if}}</span></:cell>
+              </g.Column>
+              <g.Column @id="service" @label="Root service" @value={{rootService}} @sortable={{true}} @flex={{2}} @minSize={{112}}>
+                <:cell as |c|><span class="bd-svc-dot" style={{dot c.data.rootService}}></span> {{c.data.rootService}}</:cell>
+              </g.Column>
+              <g.Column @id="duration" @label="Duration" @value={{duration}} @format={{ms}} @sortable={{true}} @align="end" @minSize={{96}} />
+              <g.Column @id="spans" @label="Spans" @value={{spans}} @sortable={{true}} @align="end" @minSize={{76}} />
+              <g.Column @id="services" @label="Services" @value={{serviceCount}} @sortable={{true}} @align="end" @minSize={{84}} />
+              <g.Column @id="time" @label="Time by service" @value={{serviceCount}} @flex={{2}} @minSize={{96}}>
+                <:cell as |c|>
+                  {{#let (timeBar c.data) as |bar|}}
+                    <span class="bd-time-bar" role="img" aria-label={{bar.label}} data-test-time-bar>{{#each bar.parts as |p|}}<span style={{p.style}}></span>{{/each}}</span>
+                  {{/let}}
+                </:cell>
+              </g.Column>
+            </DataGrid>
+          </section>
+        {{else}}
+          <p class="bd-muted" data-test-no-traces>No traces match.</p>
+        {{/if}}
+      </div>
+    </div>
     {{#if @model.models.length}}
       <h2>AI models</h2>
       <AiUsage @models={{@model.models}} />

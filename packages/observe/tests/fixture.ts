@@ -541,8 +541,77 @@ export function contractData(run: string, base: number) {
     ),
   ]
 
+  // The traces list (FR-10 of the code links PRD): two traces of `api` and `db` in `traces`.
+  // The error and the replay keep the traces in sampling.
+  const listResource = (name: string, release: string) => ({
+    attributes: [
+      { key: 'service.name', value: { stringValue: `${run}-${name}` } },
+      { key: 'deployment.environment.name', value: { stringValue: `${run}-traces` } },
+      { key: 'service.version', value: { stringValue: release } },
+    ],
+  })
+  const listSpan = (
+    traceId: string,
+    spanId: string,
+    name: string,
+    ms: number,
+    duration: number,
+    parentSpanId?: string,
+  ) => ({
+    traceId,
+    spanId,
+    ...(parentSpanId ? { parentSpanId } : {}),
+    name,
+    kind: 2,
+    startTimeUnixNano: ns(ms),
+    endTimeUnixNano: ns(ms + duration),
+  })
+  const CART_TRACE = '7af7651916cd43dd8448eb211c80319c'
+  const HOME_TRACE = '8af7651916cd43dd8448eb211c80319c'
+  const listTraces = [
+    {
+      resource: listResource('api', '2.0'),
+      scopeSpans: [
+        {
+          spans: [
+            {
+              ...listSpan(CART_TRACE, 'f000000000000001', 'GET /cart', 0, 300),
+              status: { code: 2 },
+            },
+            listSpan(CART_TRACE, 'f000000000000003', 'render', 160, 100, 'f000000000000001'),
+          ],
+        },
+      ],
+    },
+    {
+      resource: listResource('api', '2.1'),
+      scopeSpans: [
+        {
+          spans: [
+            {
+              ...listSpan(HOME_TRACE, 'f000000000000011', 'GET /home', 2000, 1200),
+              attributes: [{ key: 'benchdog.replay', value: { boolValue: true } }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      resource: listResource('db', '9.1'),
+      scopeSpans: [
+        {
+          spans: [
+            listSpan(CART_TRACE, 'f000000000000002', 'SELECT carts', 50, 100, 'f000000000000001'),
+            listSpan(HOME_TRACE, 'f000000000000012', 'SELECT home', 2100, 300, 'f000000000000011'),
+          ],
+        },
+      ],
+    },
+  ]
+
   const traces: OtlpTracesRequest = {
     resourceSpans: [
+      ...listTraces,
       {
         // A request of the replay r4: its trace is kept (OBSERVE.md section 8.2).
         resource: resource('replay', '2026.12.4'),

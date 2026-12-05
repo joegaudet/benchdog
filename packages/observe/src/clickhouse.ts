@@ -220,21 +220,37 @@ interface LineRow {
   replay: string
 }
 
-/** The span filters of a trace search, and their parameters. */
-function traceFilters(query: TraceQuery) {
+/**
+ * The filters of a trace search, and their parameters. `filters` selects the spans that match
+ * and the traces of the release. `having` is the `HAVING` condition on `durationNs`, the
+ * duration of a trace, in a query grouped by `TraceId`.
+ */
+function traceFilters(db: string, query: TraceQuery) {
   const filters = [
     query.service === undefined ? '' : 'AND ServiceName = {service:String}',
     query.name === undefined ? '' : 'AND positionCaseInsensitiveUTF8(SpanName, {name:String}) > 0',
     query.errors ? "AND StatusCode = 'Error'" : '',
     query.minDurationNs === undefined ? '' : 'AND Duration >= {min:UInt64}',
+    query.release === undefined
+      ? ''
+      : `AND TraceId IN (SELECT TraceId FROM ${db}.otel_traces
+                         WHERE Environment = {env:String} AND ${RANGE}
+                           AND ResourceAttributes['service.version'] = {release:String})`,
   ].join(' ')
+  const having = query.maxDurationNs === undefined ? '1' : 'durationNs <= {max:UInt64}'
   const params = {
     ...(query.service === undefined ? {} : { service: query.service }),
     ...(query.name === undefined ? {} : { name: query.name }),
     ...(query.minDurationNs === undefined ? {} : { min: query.minDurationNs }),
+    ...(query.release === undefined ? {} : { release: query.release }),
+    ...(query.maxDurationNs === undefined ? {} : { max: Math.floor(query.maxDurationNs) }),
   }
-  return { filters, params }
+  return { filters, having, params }
 }
+
+/** The duration of a trace in nanoseconds, in a query grouped by `TraceId`. */
+const TRACE_DURATION_NS =
+  'max(toUnixTimestamp64Nano(Timestamp) + Duration) - min(toUnixTimestamp64Nano(Timestamp))'
 
 interface SpanRow {
   nanos: string
@@ -617,7 +633,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
   }
 
   async traceFacets(environment: string, query: TraceQuery): Promise<TraceFacets> {
-    const { filters, params } = traceFilters(query)
+    const { filters, having, params } = traceFilters(this.db, query)
     const [row] = await this.client.query<{
       n: string
       errors: string
@@ -630,7 +646,8 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
     }>(
       `WITH t AS (
          SELECT TraceId,
-                (max(toUnixTimestamp64Nano(Timestamp) + Duration) - min(toUnixTimestamp64Nano(Timestamp))) / 1e6 AS ms,
+                ${TRACE_DURATION_NS} AS durationNs,
+                durationNs / 1e6 AS ms,
                 countIf(StatusCode = 'Error') > 0 AS failed,
                 groupUniqArray(toString(ServiceName)) AS services,
                 groupUniqArrayIf(ResourceAttributes['service.version'], ResourceAttributes['service.version'] != '') AS releases
@@ -639,6 +656,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
            AND TraceId IN (SELECT TraceId FROM ${this.db}.otel_traces
                            WHERE Environment = {env:String} AND ${RANGE} ${filters})
          GROUP BY TraceId
+         HAVING ${having}
        )
        SELECT count() AS n, countIf(failed) AS errors,
               sumMap(services, arrayMap(x -> toUInt64(1), services)) AS services,
@@ -915,7 +933,10 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
   }
 
   async searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]> {
-    const { filters, params } = traceFilters(query)
+    const { filters, having, params } = traceFilters(this.db, query)
+    // With no maximum duration, the newest matched traces are the result, so the limit applies
+    // before the traces are grouped. With a maximum, it applies after.
+    const early = query.maxDurationNs === undefined ? 'ORDER BY t DESC LIMIT {limit:UInt32}' : ''
     const rows = await this.client.query<{
       TraceId: string
       start: string
@@ -924,23 +945,28 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       service: string
       spans: string
       errors: string
+      services: [string[], (string | number)[]]
     }>(
       `WITH matched AS (
          SELECT TraceId, min(Timestamp) AS t FROM ${this.db}.otel_traces
          WHERE Environment = {env:String} AND ${RANGE} ${filters}
-         GROUP BY TraceId ORDER BY t DESC LIMIT {limit:UInt32}
+         GROUP BY TraceId ${early}
        )
        SELECT TraceId,
               toString(min(toUnixTimestamp64Nano(Timestamp))) AS start,
-              toString(max(toUnixTimestamp64Nano(Timestamp) + Duration) - min(toUnixTimestamp64Nano(Timestamp))) AS duration,
+              ${TRACE_DURATION_NS} AS durationNs,
+              toString(durationNs) AS duration,
               if(countIf(ParentSpanId = '') > 0, argMinIf(SpanName, Timestamp, ParentSpanId = ''), argMin(SpanName, Timestamp)) AS root,
               if(countIf(ParentSpanId = '') > 0, argMinIf(ServiceName, Timestamp, ParentSpanId = ''), argMin(ServiceName, Timestamp)) AS service,
               count() AS spans,
-              countIf(StatusCode = 'Error') AS errors
+              countIf(StatusCode = 'Error') AS errors,
+              sumMap([toString(ServiceName)], [toUInt64(Duration)]) AS services
        FROM ${this.db}.otel_traces
        WHERE Environment = {env:String} AND ${RANGE} AND TraceId IN (SELECT TraceId FROM matched)
        GROUP BY TraceId
-       ORDER BY min(Timestamp) DESC`,
+       HAVING ${having}
+       ORDER BY min(Timestamp) DESC
+       LIMIT {limit:UInt32}`,
       {
         env: environment,
         ...rangeParams(query),
@@ -956,6 +982,10 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       rootService: r.service,
       spanCount: Number(r.spans),
       errorCount: Number(r.errors),
+      serviceCount: r.services[0].length,
+      services: Object.fromEntries(
+        r.services[0].map((service, i) => [service, Number(r.services[1][i]) / 1e6]),
+      ),
     }))
   }
 

@@ -455,35 +455,93 @@ export const validateReleaseCode = (m: ReleaseCodeDraft): Record<string, string[
 }
 
 /** The trace search form. A search is not a write, so it has no reason. */
-export class TraceSearch {
-  @tracked name: string
-  @tracked service: string
-  @tracked minDurationMs: string
-  @tracked errors: boolean
-  constructor(
-    q: { name?: string; service?: string; minDurationMs?: string; errors?: boolean } = {},
-  ) {
-    this.name = q.name ?? ''
-    this.service = q.service ?? ''
-    this.minDurationMs = q.minDurationMs ?? ''
-    this.errors = q.errors ?? false
-  }
+/** The query of the traces list (FR-10), from its one search field. */
+export interface TraceListQuery {
+  service?: string
+  errors?: boolean
+  release?: string
+  name?: string
+  minDurationMs?: number
+  maxDurationMs?: number
+}
 
-  toQuery() {
-    return {
-      name: this.name.trim(),
-      service: this.service.trim(),
-      minDurationMs: this.minDurationMs.trim(),
-      errors: this.errors,
+const DURATION_HINT = 'Type a duration such as duration:>500ms or duration:1s..2.5s.'
+const FIELD = /^(service|status|duration|release|name):(.*)$/
+
+/** A duration in ms from `500ms`, `1s` or `2.5s` (a bare number is ms), or `undefined`. */
+function readDuration(text: string): number | undefined {
+  const m = /^(\d+(?:\.\d+)?)(ms|s)?$/.exec(text.trim())
+  if (!m) return undefined
+  return Number(m[1]) * (m[2] === 's' ? 1000 : 1)
+}
+
+/** A duration for the search field: `380ms`, `1s`, `2.45s`. */
+export function durationToken(ms: number): string {
+  return ms < 1000 ? `${Math.round(ms)}ms` : `${Number((ms / 1000).toFixed(2))}s`
+}
+
+/**
+ * Reads the search field of the traces list: `service:`, `status:error`, `release:`, `name:`,
+ * `duration:>500ms`, `duration:<2s` and `duration:1s..2.5s`. The rest is text in a span name.
+ */
+export function parseTraceSearch(q: string): { query: TraceListQuery; errors: string[] } {
+  const query: TraceListQuery = {}
+  const errors: string[] = []
+  const text: string[] = []
+  for (const token of q.trim().split(/\s+/).filter(Boolean)) {
+    const m = FIELD.exec(token)
+    if (!m) {
+      text.push(token)
+      continue
     }
+    const [, key, value = ''] = m
+    if (key === 'service' && value) query.service = value
+    else if (key === 'release' && value) query.release = value
+    else if (key === 'name' && value) text.unshift(value)
+    else if (key === 'status') {
+      if (value === 'error') query.errors = true
+      else errors.push('The status can only be status:error.')
+    } else if (key === 'duration') {
+      const range = /^(.+)\.\.(.+)$/.exec(value)
+      const more = /^>=?(.+)$/.exec(value)
+      const less = /^<=?(.+)$/.exec(value)
+      const min = range ? readDuration(range[1]!) : more ? readDuration(more[1]!) : undefined
+      const max = range ? readDuration(range[2]!) : less ? readDuration(less[1]!) : undefined
+      if (
+        (range && (min === undefined || max === undefined)) ||
+        (!range && min === undefined && max === undefined)
+      ) {
+        errors.push(DURATION_HINT)
+      } else {
+        if (min !== undefined) query.minDurationMs = min
+        if (max !== undefined) query.maxDurationMs = max
+      }
+    }
+  }
+  if (text.length) query.name = text.join(' ')
+  return { query, errors }
+}
+
+/** Sets one field of the search text (or removes it with `null`), and keeps the rest. */
+export function withTraceField(q: string, key: string, value: string | null): string {
+  const rest = q
+    .trim()
+    .split(/\s+/)
+    .filter(t => t && !t.startsWith(`${key}:`))
+  return [...rest, ...(value === null ? [] : [`${key}:${value}`])].join(' ')
+}
+
+/** The search form of the traces list: one field. A search is not a write: no reason. */
+export class TraceSearch {
+  @tracked q: string
+  constructor(q = '') {
+    this.q = q
   }
 }
 
 export const validateTraceSearch = (m: TraceSearch): Record<string, string[]> => {
-  const min = m.minDurationMs.trim()
-  return min && !(Number(min) >= 0)
-    ? { minDurationMs: ['Type a number of milliseconds, 0 or more, or leave it empty.'] }
-    : {}
+  const { errors } = parseTraceSearch(m.q)
+  return errors.length ? { q: errors } : {}
 }
 
 /** The log search form. */
