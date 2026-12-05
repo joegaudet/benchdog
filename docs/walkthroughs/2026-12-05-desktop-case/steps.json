@@ -1,0 +1,160 @@
+{
+  "audience": "users",
+  "phone": false,
+  "allowOrigins": [],
+  "steps": [
+    {
+      "id": "new-case",
+      "title": "Start a new case",
+      "actions": [
+        {
+          "goto": "cases.html"
+        }
+      ],
+      "highlight": {
+        "role": "link",
+        "name": "New case"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "link",
+            "name": "New case"
+          }
+        }
+      ],
+      "help": "Select Cases in the sidebar. The list shows each case on this computer, with its state.\n\nSelect New case.",
+      "tip": "A case keeps its evidence. Open an old case to read it again with no new requests to the host."
+    },
+    {
+      "id": "describe",
+      "title": "Describe the incident",
+      "actions": [
+        {
+          "fill": {
+            "label": "Name"
+          },
+          "value": "Checkout errors"
+        }
+      ],
+      "highlight": {
+        "role": "button",
+        "name": "Collect evidence"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Collect evidence"
+          }
+        }
+      ],
+      "help": "Type a name for the case. Select the host and the environment.\n\nSet the start and the end of the incident. Add the services that had the problem. Then select Collect evidence.",
+      "tip": "Set a time window that starts before the problem. The app also reads the audit entries of the 30 minutes before the window."
+    },
+    {
+      "id": "evidence",
+      "title": "Check the evidence",
+      "actions": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Checkout errors"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "[data-slot=\"alert\"]"
+      },
+      "help": "The app reads the audit log, the traces, the logs and the tools that you turned on in Sources. It keeps a copy of each result in the case.\n\nThe first line tells you if the audit chain is valid. The second line gives the count of each type of evidence.",
+      "warning": "If the audit chain is not valid, do not trust the audit entries of the case. Tell the owner of the host."
+    },
+    {
+      "id": "timeline",
+      "title": "Read the timeline",
+      "actions": [],
+      "highlight": {
+        "css": "#timeline"
+      },
+      "help": "The timeline puts the events of all the sources in one list, in time sequence. The label at the start of each row gives the source.\n\nThe chart above it shows the errors each minute. The marks on the chart show the flag changes."
+    },
+    {
+      "id": "open-audit",
+      "title": "Open an audit entry",
+      "actions": [],
+      "highlight": {
+        "role": "link",
+        "name": "#812 flag.update"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "link",
+            "name": "#812 flag.update"
+          }
+        }
+      ],
+      "help": "Select a row of the timeline to see its evidence. Here, select the audit entry #812."
+    },
+    {
+      "id": "audit-change",
+      "title": "See what changed",
+      "actions": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Audit entry #812"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "#change"
+      },
+      "help": "The audit entry shows who made the change, the reason and the time. The hash and the previous entry show its place in the audit chain.\n\nThe card at the bottom shows the flag before and after the change."
+    },
+    {
+      "id": "open-trace",
+      "title": "Open the trace evidence",
+      "actions": [
+        {
+          "goto": "case.html"
+        },
+        {
+          "scroll": {
+            "css": "#timeline"
+          }
+        }
+      ],
+      "highlight": {
+        "role": "link",
+        "name": "checkout-api errors"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "link",
+            "name": "checkout-api errors"
+          }
+        }
+      ],
+      "help": "Go back to the case. Select the trace row of the timeline."
+    },
+    {
+      "id": "by-flag",
+      "title": "Compare the flag values",
+      "actions": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Errors by flag value"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "#values"
+      },
+      "help": "The table splits the spans by the value of the flag. Here, almost all the errors are in spans with the flag on.",
+      "tip": "This table needs the flag value on each span. The Benchdog OpenTelemetry integration of your app adds it."
+    }
+  ]
+}

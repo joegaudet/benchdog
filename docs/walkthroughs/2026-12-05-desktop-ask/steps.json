@@ -1,0 +1,105 @@
+{
+  "audience": "users",
+  "phone": false,
+  "allowOrigins": [],
+  "steps": [
+    {
+      "id": "question",
+      "title": "Ask a question",
+      "actions": [
+        {
+          "goto": "case.html"
+        },
+        {
+          "fill": {
+            "label": "Question"
+          },
+          "value": "Why did checkout fail at 14:05?"
+        }
+      ],
+      "highlight": {
+        "role": "button",
+        "name": "Ask"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Ask"
+          }
+        }
+      ],
+      "help": "Open the case. In the Claude panel, type your question in plain words. Then select Ask.\n\nThe app runs Claude Code on your computer, with your own login. Claude reads the evidence of the case.",
+      "tip": "Ask a second question in the same panel. Claude continues from the first answer."
+    },
+    {
+      "id": "tools",
+      "title": "See what Claude read",
+      "actions": [
+        {
+          "waitFor": {
+            "css": "#answer"
+          }
+        }
+      ],
+      "highlight": {
+        "css": ".dk-calls"
+      },
+      "help": "The list above the answer shows each tool that Claude used. A tool reads the Benchdog evidence or a monitoring tool that you turned on in Sources.",
+      "tip": "Claude can only read. It cannot change a flag, edit a file or run a command."
+    },
+    {
+      "id": "answer",
+      "title": "Read the answer",
+      "actions": [],
+      "highlight": {
+        "css": "#answer"
+      },
+      "help": "Each claim in the answer has a citation. Select a citation to open its evidence: an audit entry, a log line, the impact report or a recording.",
+      "warning": "Check a claim that has no citation before you act on it."
+    },
+    {
+      "id": "estimate",
+      "title": "See the cost",
+      "actions": [],
+      "highlight": {
+        "css": "#estimate"
+      },
+      "help": "The line below the answer gives the turns, the tokens and an estimate of the cost of the answer."
+    },
+    {
+      "id": "open-impact",
+      "title": "Open the impact report",
+      "actions": [],
+      "highlight": {
+        "role": "link",
+        "name": "Open impact report"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "link",
+            "name": "Open impact report"
+          }
+        }
+      ],
+      "help": "Select Open impact report to see the numbers behind the answer."
+    },
+    {
+      "id": "impact",
+      "title": "Read the impact report",
+      "actions": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Impact of audit entry #812"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "#stats"
+      },
+      "help": "The report compares the 15 minutes before the change with the 15 minutes after it. It gives the error rate and the p95 duration.\n\nThe table also splits the spans after the change by the flag value."
+    }
+  ]
+}

@@ -7,5 +7,26 @@
   },
   "tracker": {
     "pagesUrl": "https://joegaudet.com/benchdog"
+  },
+  "design": {
+    "system": "Joinery, in the Benchdog dashboard",
+    "components": "https://joegaudet.com/ember-joinery/",
+    "chrome": "docs/prd/2026-12-05-benchdog-desktop/mockup/chrome.html",
+    "tokens": [
+      "apps/dashboard/app/styles/app.css"
+    ]
+  },
+  "walkthrough": {
+    "start": [
+      "python3",
+      "-m",
+      "http.server",
+      "4327",
+      "--bind",
+      "127.0.0.1"
+    ],
+    "signIn": "none",
+    "baseUrl": "http://127.0.0.1:4327/docs/prd/2026-12-05-benchdog-desktop/mockup/",
+    "seed": "Run pnpm install. The mock-ups load the Joinery styles from node_modules."
   }
 }

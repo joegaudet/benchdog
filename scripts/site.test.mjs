@@ -202,7 +202,7 @@ test('the landing page copy avoids the slogan patterns', () => {
 
 test('scripts/build-site.mjs copies the skillsaw knowledge base to docs/ of the site', async () => {
   const { KNOWLEDGE_BASE } = await import('./build-site.mjs')
-  assert.deepEqual(KNOWLEDGE_BASE, ['docs/prd', 'docs/index.html'])
+  assert.deepEqual(KNOWLEDGE_BASE, ['docs/prd', 'docs/walkthroughs', 'docs/index.html'])
   const root = new URL('../', import.meta.url)
   for (const part of KNOWLEDGE_BASE)
     assert.ok(existsSync(new URL(part, root)), `${part} is missing`)

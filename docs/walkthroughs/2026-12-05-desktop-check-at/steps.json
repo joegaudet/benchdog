@@ -1,0 +1,67 @@
+{
+  "audience": "users",
+  "phone": false,
+  "allowOrigins": [],
+  "steps": [
+    {
+      "id": "enter",
+      "title": "Enter the actor and the time",
+      "actions": [
+        {
+          "goto": "case.html"
+        },
+        {
+          "fill": {
+            "label": "Actor"
+          },
+          "value": "user:42"
+        },
+        {
+          "fill": {
+            "label": "At"
+          },
+          "value": "14:10"
+        }
+      ],
+      "highlight": {
+        "role": "button",
+        "name": "Check"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Check"
+          }
+        }
+      ],
+      "help": "Open the case. In the Point-in-time check panel, make sure that the flag is correct.\n\nType the id of the actor, for example a user id from a support ticket. Type the time. Then select Check.",
+      "tip": "The check uses no model. It gives the same result each time."
+    },
+    {
+      "id": "result",
+      "title": "Read the result",
+      "actions": [
+        {
+          "waitFor": {
+            "css": "#check-result"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "#check-result"
+      },
+      "help": "The result gives the value of the flag for this actor at this time. It also names the rule that decided the value.\n\nThe result cites the audit entry of the flag state at that time. Select it to open the entry."
+    },
+    {
+      "id": "before",
+      "title": "Compare with an earlier time",
+      "actions": [],
+      "highlight": {
+        "css": "#check-before"
+      },
+      "help": "The panel also gives the result before the last change. Here, the actor got the new value only after the change at 14:02.",
+      "tip": "Select Check again to try a different actor or time."
+    }
+  ]
+}

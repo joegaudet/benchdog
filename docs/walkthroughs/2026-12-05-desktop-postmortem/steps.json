@@ -1,0 +1,122 @@
+{
+  "audience": "users",
+  "phone": false,
+  "allowOrigins": [],
+  "steps": [
+    {
+      "id": "start",
+      "title": "Start the postmortem",
+      "actions": [
+        {
+          "goto": "case-answer.html"
+        },
+        {
+          "scroll": {
+            "role": "link",
+            "name": "Write postmortem"
+          }
+        }
+      ],
+      "highlight": {
+        "role": "link",
+        "name": "Write postmortem"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "link",
+            "name": "Write postmortem"
+          }
+        }
+      ],
+      "help": "Open the case and ask Claude about the incident. Then select Write postmortem.\n\nClaude writes the postmortem from the evidence of the case and from the answers in the panel."
+    },
+    {
+      "id": "draft",
+      "title": "Read the draft",
+      "actions": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Summary"
+          }
+        }
+      ],
+      "highlight": {
+        "role": "heading",
+        "name": "Summary"
+      },
+      "help": "The draft has a summary, the impact, a timeline, the root cause and the action items. Each statement has a citation to its evidence.\n\nRead the draft. Ask Claude in the case for a change if a part is not correct."
+    },
+    {
+      "id": "timeline",
+      "title": "Check the timeline",
+      "actions": [],
+      "highlight": {
+        "css": "#pm-timeline"
+      },
+      "help": "Each row of the timeline has a time, the event and its evidence. The app refuses a timeline row that has no citation."
+    },
+    {
+      "id": "verify",
+      "title": "Verify the citations",
+      "actions": [
+        {
+          "scroll": {
+            "role": "link",
+            "name": "Verify citations"
+          },
+          "block": "start"
+        }
+      ],
+      "highlight": {
+        "role": "link",
+        "name": "Verify citations"
+      },
+      "after": [
+        {
+          "click": {
+            "role": "link",
+            "name": "Verify citations"
+          }
+        }
+      ],
+      "help": "Select Verify citations. The app compares each citation with the evidence in the case.",
+      "tip": "Save to a repo stays off until the citations pass."
+    },
+    {
+      "id": "verified",
+      "title": "Read the result",
+      "actions": [
+        {
+          "waitFor": {
+            "css": "#verify"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "#verify"
+      },
+      "help": "The result gives each citation that the app checked. An audit citation must match the entry and its hash. A log citation must match the line in the copy of the log.\n\nA replay link cannot be checked in the case. The result records it.",
+      "warning": "If a citation fails, do not save the postmortem. Ask Claude to correct it, then verify again."
+    },
+    {
+      "id": "save",
+      "title": "Save the postmortem",
+      "actions": [
+        {
+          "scroll": {
+            "role": "link",
+            "name": "Save to a repo"
+          },
+          "block": "start"
+        }
+      ],
+      "highlight": {
+        "role": "link",
+        "name": "Save to a repo"
+      },
+      "help": "Select Save to a repo. Select the folder of a repository on your computer.\n\nThe app copies the postmortem into docs/postmortems/ of that repository. Commit it with your usual process."
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 const META = /<meta name="benchdog-api" content="[^"]*"\s*\/?>/
 
 /** The skillsaw knowledge base: the pages and their index. The site has them at the same paths. */
-export const KNOWLEDGE_BASE = ['docs/prd', 'docs/index.html']
+export const KNOWLEDGE_BASE = ['docs/prd', 'docs/walkthroughs', 'docs/index.html']
 
 /** The dashboard's index.html, with the API set to the in-browser demo. */
 export function demoIndex(html) {

@@ -17,6 +17,18 @@
     },
     "prd/2026-12-05-benchdog-desktop": {
       "parent": "prd/2026-12-01-benchdog-plan"
+    },
+    "walkthrough/2026-12-05-desktop-case": {
+      "parent": "prd/2026-12-05-benchdog-desktop"
+    },
+    "walkthrough/2026-12-05-desktop-ask": {
+      "parent": "prd/2026-12-05-benchdog-desktop"
+    },
+    "walkthrough/2026-12-05-desktop-check-at": {
+      "parent": "prd/2026-12-05-benchdog-desktop"
+    },
+    "walkthrough/2026-12-05-desktop-postmortem": {
+      "parent": "prd/2026-12-05-benchdog-desktop"
     }
   },
   "published": {},
