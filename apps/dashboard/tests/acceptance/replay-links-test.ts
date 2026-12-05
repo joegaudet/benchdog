@@ -95,7 +95,7 @@ module('Acceptance | replay and trace links', function (hooks) {
     ingestOrderTrace(backend().observe, start)
     await visit(`/traces/${HERO_TRACE}?span=ffffffffffffffff`)
     await page().waterfall().selected().should.equal('')
-    await page().heading().should.equal('Trace')
+    await page().heading().should.equal('POST /orders')
   })
 
   test('"Watch at this span" opens the replay 5 s before the span', async function () {
