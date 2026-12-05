@@ -1,4 +1,9 @@
-import { MemoryObserveConfigStore, MemoryStore, MemoryUsageStore } from '@benchdog-ts/core'
+import {
+  MemoryApprovalStore,
+  MemoryObserveConfigStore,
+  MemoryStore,
+  MemoryUsageStore,
+} from '@benchdog-ts/core'
 import { MemoryObserveStore } from '@benchdog-ts/observe'
 import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
 import { createAdminApi } from '@benchdog-ts/admin-api'
@@ -12,6 +17,8 @@ import type ApiService from 'benchdog-dashboard/services/api'
 export interface Backend {
   store: MemoryStore
   usage: MemoryUsageStore
+  /** The approvals of the protected environments. */
+  approvals: MemoryApprovalStore
   /** The signed-in user. Change it before `visit` to test another role. */
   user: { id: string; name?: string }
   roles: Record<string, Record<string, Role>>
@@ -38,19 +45,23 @@ export interface Backend {
 export function setupBackend(hooks: NestedHooks): () => Backend {
   let backend: Backend
   hooks.beforeEach(function (this: TestContext) {
-    // The replay page keeps its layout in the browser (FR-17, FR-18): each test starts with none.
+    // The replay page keeps its layout in the browser (FR-17, FR-18), and the sidebar its rail and
+    // its groups (FR-20): each test starts with none.
     for (const key of Object.keys(localStorage))
       if (
         key.startsWith('benchdog.replay.split') ||
+        key.startsWith('benchdog.sidebar') ||
         key === 'benchdog.replay.trace' ||
         key === 'benchdog.replay.trail'
       )
         localStorage.removeItem(key)
     const store = new MemoryStore()
     const usage = new MemoryUsageStore()
+    const approvals = new MemoryApprovalStore()
     backend = {
       store,
       usage,
+      approvals,
       user: { id: 'alice', name: 'Alice' },
       roles: {
         alice: { development: 'admin', production: 'admin', regulated: 'admin' },
@@ -86,6 +97,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
         { name: 'regulated', protected: true },
       ],
       usage,
+      approvals,
       authenticate: () => backend.user,
       roleFor: (user: { id: string }, env: string) => backend.roles[user.id]?.[env] ?? null,
       basePath: '/api',

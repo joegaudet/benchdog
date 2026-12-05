@@ -1,14 +1,40 @@
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
-import { LinkTo } from '@ember/routing'
+import type Owner from '@ember/owner'
+import { registerDestructor } from '@ember/destroyable'
 import type RouterService from '@ember/routing/router-service'
 
 import DashboardShell from '../components/dashboard-shell.gts'
+import { navGroups } from '../navigation.ts'
+import type NavCountsService from '../services/nav-counts.ts'
 import type SessionService from '../services/session.ts'
 
 export default class Application extends Component {
   @service declare session: SessionService
   @service declare router: RouterService
+  @service('nav-counts') declare navCounts: NavCountsService
+
+  constructor(owner: Owner, args: object) {
+    super(owner, args)
+    // After each transition (a new page, a new environment, a decision): the badge counts again.
+    const load = () => void this.navCounts.load()
+    this.router.on('routeDidChange', load)
+    registerDestructor(this, () => this.router.off('routeDidChange', load))
+    load()
+  }
+
+  /** The groups of the sidebar (FR-20), with the current page and the badge counts. */
+  get groups() {
+    return navGroups({
+      observe: this.session.observe,
+      current: this.router.currentRouteName ?? 'index',
+      counts: this.navCounts.counts,
+    })
+  }
+
+  hrefFor = (route: string) => this.router.urlFor(route)
+
+  navigate = (route: string) => void this.router.transitionTo(route)
 
   switchEnvironment = (name: string) => {
     this.session.environment = name
@@ -31,73 +57,12 @@ export default class Application extends Component {
       @userId={{this.session.me.user.id}}
       @role={{this.session.currentRole}}
       @live={{this.isLive}}
+      @groups={{this.groups}}
+      @hrefFor={{this.hrefFor}}
+      @onNavigate={{this.navigate}}
       @onEnvironmentChange={{this.switchEnvironment}}
     >
-      <:nav>
-        <LinkTo @route="index">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3m0 1h9l-1.5 3L13 10H4" /></svg>
-          Flags
-        </LinkTo>
-        <LinkTo @route="segments" data-test-nav-segments>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.5" cy="8" r="2.5" /><circle cx="13" cy="8" r="2.5" /><path d="M3 16c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5M11 12.6c.6-.1 1.3-.1 2 0 2.1.3 3.5 1.5 4 3.4" /></svg>
-          Segments
-        </LinkTo>
-        <LinkTo @route="audience" data-test-nav-audience>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3" /><path d="M4 17c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5" /></svg>
-          Audience
-        </LinkTo>
-        <LinkTo @route="approvals">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5Z" /><path d="m7 10 2 2 4-4" /></svg>
-          Approvals
-        </LinkTo>
-        {{#if this.session.observe}}
-          <LinkTo @route="events" data-test-nav-events>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15l4-5 3 3 4-6 3 4" /></svg>
-            Events
-          </LinkTo>
-          <LinkTo @route="experiments" data-test-nav-experiments>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3v5l-4 8h12l-4-8V3M7 3h6" /></svg>
-            Experiments
-          </LinkTo>
-          <LinkTo @route="issues" data-test-nav-issues>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 2.5 16.5h15L10 3Z" /><path d="M10 8v4M10 14.5v.5" /></svg>
-            Issues
-          </LinkTo>
-          <LinkTo @route="traces" data-test-nav-traces>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h8M6 10h8M9 15h8" /></svg>
-            Traces
-          </LinkTo>
-          <LinkTo @route="logs" data-test-nav-logs>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12M4 8h12M4 12h8M4 16h10" /></svg>
-            Logs
-          </LinkTo>
-          <LinkTo @route="replays" data-test-nav-replays>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1.5" /><path d="m8.5 7.5 4 2.5-4 2.5z" /></svg>
-            Replays
-          </LinkTo>
-          <LinkTo @route="alerts" data-test-nav-alerts>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13z" /><path d="M8.5 17.5a1.5 1.5 0 0 0 3 0" /></svg>
-            Alerts
-          </LinkTo>
-          <LinkTo @route="privacy" data-test-nav-privacy>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="9" width="10" height="8" rx="1" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>
-            Privacy
-          </LinkTo>
-          <LinkTo @route="consent" data-test-nav-consent>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14l8-8" /></svg>
-            Consent
-          </LinkTo>
-          <LinkTo @route="subjects" data-test-nav-subjects>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3" /><path d="M4 17c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5" /></svg>
-            Data requests
-          </LinkTo>
-        {{/if}}
-        <LinkTo @route="audit">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z" /><path d="M8 9h5M8 12h5M8 15h3" /></svg>
-          Audit log
-        </LinkTo>
-      </:nav>
-      <:default>{{outlet}}</:default>
+      {{outlet}}
     </DashboardShell>
   </template>
 }

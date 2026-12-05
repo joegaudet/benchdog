@@ -1,0 +1,209 @@
+import { module, test } from 'qunit'
+import { setupApplicationTest } from 'ember-qunit'
+import { visit } from '@ember/test-helpers'
+
+import { auditA11y, setupBackend } from '../helpers.ts'
+import type { Backend } from '../helpers.ts'
+import { DashboardShellHarness } from '../harnesses/shell.ts'
+
+const shell = () => new DashboardShellHarness()
+
+/** A change that waits for a second person in `environment`. */
+async function pendingApproval(backend: Backend, environment: string, n: number) {
+  await backend.approvals.create({
+    id: `approval-${environment}-${n}`,
+    environment,
+    state: 'pending',
+    requestedBy: 'eve',
+    requestedAt: new Date().toISOString(),
+    reason: `Change ${n}`,
+    decidedBy: null,
+    change: { kind: 'putFlag', flag: { key: `flag-${n}` } },
+  })
+}
+
+/** An error record in the development environment, in its own issue. */
+function error(backend: Backend, type: string) {
+  backend.observe.ingestLogs({
+    resourceLogs: [
+      {
+        resource: {
+          attributes: [
+            { key: 'deployment.environment.name', value: { stringValue: 'development' } },
+            { key: 'service.name', value: { stringValue: 'shop-web' } },
+          ],
+        },
+        scopeLogs: [
+          {
+            logRecords: [
+              {
+                timeUnixNano: `${BigInt(Date.now() - 3_600_000) * 1_000_000n}`,
+                severityText: 'ERROR',
+                severityNumber: 17,
+                attributes: [
+                  { key: 'exception.type', value: { stringValue: type } },
+                  { key: 'exception.message', value: { stringValue: 'Failed' } },
+                  { key: 'benchdog.fingerprint', value: { stringValue: type.padEnd(64, '0') } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+}
+
+const ALL_GROUPS = [
+  'RELEASE: Flags, Segments, Audience, Approvals',
+  'PRODUCT: Events, Experiments',
+  'OBSERVE: Issues, Replays, Traces, Logs, Alerts',
+  'TRUST: Privacy, Consent, Data requests, Audit log',
+]
+
+// Phase 31c, WI-17: the sidebar has groups by job, an icon rail and count badges (FR-20).
+module('Acceptance | sidebar', function (hooks) {
+  setupApplicationTest(hooks)
+  const backend = setupBackend(hooks)
+
+  test('the sidebar has four groups by job, and the environment and the user at its foot', async function (assert) {
+    await visit('/')
+    await shell().groups().should.eql(ALL_GROUPS)
+    await shell().foot().should.eql(['environment', 'user'])
+    await shell().view().should.equal('expanded')
+    await auditA11y(assert)
+  })
+
+  test('with no Observe routes, only the groups with pages show', async function () {
+    backend().noObserve = true
+    await visit('/')
+    await shell()
+      .groups()
+      .should.eql(['RELEASE: Flags, Segments, Audience, Approvals', 'TRUST: Audit log'])
+  })
+
+  test('the trigger collapses the sidebar to a rail of icons with tooltips', async function (assert) {
+    await visit('/')
+    await shell().tooltip('Replays').should.equal('')
+    await shell().toggleSidebar()
+    await shell().view().should.equal('rail')
+    await shell().tooltip('Replays').should.equal('Replays')
+    await shell().tooltip('Audit log').should.equal('Audit log')
+    await auditA11y(assert)
+    await shell().toggleSidebar()
+    await shell().view().should.equal('expanded')
+  })
+
+  test('Ctrl+B and ⌘B collapse the sidebar to the rail and open it again', async function () {
+    await visit('/')
+    await shell().pressShortcut()
+    await shell().view().should.equal('rail')
+    await shell().pressShortcut()
+    await shell().view().should.equal('expanded')
+    await shell().pressShortcut(true)
+    await shell().view().should.equal('rail')
+  })
+
+  test('the rail shows the icons of each group, also of a closed group', async function () {
+    await visit('/')
+    await shell().toggleGroup('OBSERVE')
+    await shell().toggleSidebar()
+    await shell().navLinks().should.include('Replays')
+    await shell().navigate('Replays')
+    await shell()
+      .page()
+      .url()
+      .should.match(/^\/replays/)
+  })
+
+  test('a group label opens and closes its group', async function () {
+    await visit('/')
+    await shell().isGroupOpen('OBSERVE').should.be.true()
+    await shell().toggleGroup('OBSERVE')
+    await shell().isGroupOpen('OBSERVE').should.be.false()
+    await shell()
+      .groups()
+      .should.eql(ALL_GROUPS.map(g => (g.startsWith('OBSERVE') ? 'OBSERVE' : g)))
+    await shell().toggleGroup('OBSERVE')
+    await shell().groups().should.eql(ALL_GROUPS)
+  })
+
+  test('the group of the current page is always open', async function () {
+    await visit('/')
+    await shell().toggleGroup('OBSERVE')
+    await shell().toggleGroup('RELEASE')
+    await shell().isGroupOpen('RELEASE').should.be.true()
+    await visit('/replays')
+    await shell().isGroupOpen('OBSERVE').should.be.true()
+    await shell().navigate('Flags')
+    await shell().isGroupOpen('OBSERVE').should.be.false()
+  })
+
+  test('Approvals and Issues show their counts for the current environment', async function (assert) {
+    for (const n of [1, 2, 3]) await pendingApproval(backend(), 'development', n)
+    await pendingApproval(backend(), 'production', 4)
+    error(backend(), 'TypeError')
+    error(backend(), 'RangeError')
+    await visit('/')
+    await shell().badges().should.eql(['Approvals 3 (3 pending)', 'Issues 2 (2 new)'])
+    await auditA11y(assert)
+    await shell().selectEnvironment('production')
+    await shell().badges().should.eql(['Approvals 1 (1 pending)'])
+  })
+
+  test('a count of 0 shows no badge', async function () {
+    await visit('/')
+    await shell().badges().should.eql([])
+  })
+
+  test('a decision on an approval changes the count', async function () {
+    backend().user = { id: 'amy' }
+    backend().roles.amy!.development = 'viewer'
+    await pendingApproval(backend(), 'regulated', 1)
+    await visit('/')
+    await shell().selectEnvironment('regulated')
+    await shell().badges().should.eql(['Approvals 1 (1 pending)'])
+    await shell().navigate('Approvals')
+    await shell().page().fill('Reason for the decision', 'Fine by me')
+    await shell().page().submit('Approve')
+    await shell().badges().should.eql([])
+  })
+
+  test('the Tab key goes through the group labels, the links and the trigger, expanded and as a rail', async function (assert) {
+    await visit('/')
+    // RELEASE has the current page, so its label is disabled: it is not in the path.
+    await shell()
+      .tabOrder()
+      .should.eql([
+        'Benchdog',
+        'Sidebar',
+        'Flags',
+        'Segments',
+        'Audience',
+        'Approvals',
+        'PRODUCT',
+        'Events',
+        'Experiments',
+        'OBSERVE',
+        'Issues',
+        'Replays',
+        'Traces',
+        'Logs',
+        'Alerts',
+        'TRUST',
+        'Privacy',
+        'Consent',
+        'Data requests',
+        'Audit log',
+        'Environment',
+      ])
+    await auditA11y(assert)
+    // The rail hides the group labels: the path has only the icons.
+    await shell().toggleSidebar()
+    const links = ALL_GROUPS.flatMap(g => g.split(': ')[1]!.split(', '))
+    await shell()
+      .tabOrder()
+      .should.eql(['Benchdog', 'Sidebar', ...links, 'Environment'])
+    await auditA11y(assert)
+  })
+})

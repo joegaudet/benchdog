@@ -1,12 +1,17 @@
 import type { PlayContext } from '@jig-ts/harnessed'
 
 import DashboardShell from 'benchdog-dashboard/components/dashboard-shell'
+import { navGroups } from 'benchdog-dashboard/navigation'
 import { DashboardShellHarness } from '../harnesses/shell.ts'
 
 const environments = ['staging', 'production']
 const noop = () => {}
+const hrefFor = (route: string) => `#/${route}`
+const groups = navGroups({ observe: true, current: 'replay', counts: { approvals: 3, issues: 12 } })
 
-// FR-19: the frame of each dashboard page, a fullscreen Joinery AppShell. Production gets the banner.
+// FR-19 and FR-20: the frame of each dashboard page, a fullscreen Joinery AppShell, with the
+// sidebar in groups by job. The play goes through the badges, a closed group and the rail, and
+// leaves the sidebar as it found it.
 export const story = {
   name: 'Dashboard/Shell',
   parameters: { order: 15 },
@@ -15,7 +20,24 @@ export const story = {
     const shell = new DashboardShellHarness(env)
     await shell.isFullscreen().should.be.true()
     await shell.sidebarLabel().should.equal('Main')
-    await shell.navLinks().should.eql(['Flags', 'Replays'])
+    await shell.view().should.equal('expanded')
+    await shell
+      .groups()
+      .should.eql([
+        'RELEASE: Flags, Segments, Audience, Approvals',
+        'PRODUCT: Events, Experiments',
+        'OBSERVE: Issues, Replays, Traces, Logs, Alerts',
+        'TRUST: Privacy, Consent, Data requests, Audit log',
+      ])
+    await shell.badges().should.eql(['Approvals 3 (3 pending)', 'Issues 12 (12 new)'])
+    await shell.toggleGroup('PRODUCT')
+    await shell.isGroupOpen('PRODUCT').should.be.false()
+    await shell.toggleGroup('PRODUCT')
+    await shell.toggleSidebar()
+    await shell.view().should.equal('rail')
+    await shell.navLinks().should.include('Replays')
+    await shell.toggleSidebar()
+    await shell.view().should.equal('expanded')
     await shell.environment().should.equal('production')
     await shell.liveBanner().should.equal('production')
     await shell.user().should.equal('J joe Admin')
@@ -23,14 +45,18 @@ export const story = {
 }
 
 export const template = <template>
-  <DashboardShell @environment="production" @environments={{environments}} @userId="joe" @role="Admin" @live={{true}} @onEnvironmentChange={{noop}}>
-    <:nav>
-      <a href="#/">Flags</a>
-      <a href="#/replays">Replays</a>
-    </:nav>
-    <:default>
-      <h1>Flags</h1>
-      <p>The content of the page is here. Only this part scrolls.</p>
-    </:default>
+  <DashboardShell
+    @environment="production"
+    @environments={{environments}}
+    @userId="joe"
+    @role="Admin"
+    @live={{true}}
+    @groups={{groups}}
+    @hrefFor={{hrefFor}}
+    @onNavigate={{noop}}
+    @onEnvironmentChange={{noop}}
+  >
+    <h1>Replays</h1>
+    <p>The content of the page is here. Only this part scrolls.</p>
   </DashboardShell>
 </template>

@@ -109,6 +109,12 @@ body {
   color: var(--bd-green);
 }
 
+/* A link in a line of text: the underline, not only the color, says that it is a link (WCAG 1.4.1). */
+:where(p a:not(.jn-button)) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 a.jn-button {
   display: inline-flex;
   gap: 0.375rem;
@@ -153,45 +159,104 @@ a.jn-button-variant-outline {
   --app-shell-header-height: 1.75rem;
 }
 
+/*
+ * The sidebar (FR-20): the Joinery Sidebar in the sidebar region of the shell. Its gap holds the
+ * width of the region: 15rem open, the icon width as a rail. On a phone it is the sheet, and the
+ * region has the bar with the brand and the trigger.
+ */
+.bd-sidebar-provider {
+  --sidebar-width: 15rem;
+  --sidebar-width-icon: 3.25rem;
+}
+
 .bd-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  width: 15rem;
-  box-sizing: border-box;
-  padding: 1.25rem 0.75rem;
-  border-right: 1px solid var(--border);
+  overflow: visible;
+}
+
+.bd-sidebar-panel {
   background: var(--sidebar, var(--background));
+}
+
+.bd-sidebar-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0.5rem 0.5rem 0.75rem;
 }
 
 .bd-brand {
   display: flex;
   gap: 0.625rem;
   align-items: center;
-  padding: 0 0.5rem;
+  min-width: 0;
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--foreground);
   text-decoration: none;
+  border-radius: 6px;
 }
 
 .bd-brand img {
+  flex: none;
   border-radius: 6px;
+}
+
+.bd-brand:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .bd-nav {
-  display: flex;
-  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.bd-nav-label {
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: none;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.bd-nav-label:hover:not(:disabled) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+/* The group of the current page stays open: its label is not a toggle, so it has no chevron. */
+.bd-nav-label:disabled {
+  cursor: default;
+}
+
+.bd-nav-label:disabled .bd-nav-chevron {
+  visibility: hidden;
+}
+
+.bd-nav-chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+
+.bd-nav-group[data-state='closed'] .bd-nav-chevron {
+  transform: rotate(-90deg);
+}
+
+.bd-nav .jn-sidebar-menu {
   gap: 0.125rem;
 }
 
-.bd-nav a {
-  display: flex;
-  gap: 0.625rem;
-  align-items: center;
-  padding: 0.4375rem 0.625rem;
-  border-radius: 6px;
+.bd-nav .jn-sidebar-menu-button {
   color: var(--muted-foreground);
   font-weight: 500;
   text-decoration: none;
@@ -200,10 +265,19 @@ a.jn-button-variant-outline {
     color 0.12s;
 }
 
-.bd-nav svg {
+.bd-nav .jn-sidebar-menu-button:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.bd-nav .jn-sidebar-menu-button[data-active='true'] {
+  background: color-mix(in srgb, var(--bd-green) 10%, transparent);
+  color: var(--bd-green-text);
+}
+
+.bd-nav .jn-sidebar-menu-button > .bd-nav-icon {
   width: 1.125rem;
   height: 1.125rem;
-  flex: none;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
@@ -211,22 +285,96 @@ a.jn-button-variant-outline {
   stroke-linejoin: round;
 }
 
-.bd-nav a:hover {
-  background: var(--muted);
-  color: var(--foreground);
+/*
+ * A count: a pill at the end of the link. The rail has no room for it: a dot on the icon. Joinery
+ * sets its `top` with a rule for the next sibling of the link, and the tooltip of the link is
+ * between them, so the top is set here.
+ */
+.bd-nav-count {
+  top: 0.375rem;
+  background: color-mix(in srgb, var(--bd-green) 14%, transparent);
+  color: var(--bd-green-text);
+  border-radius: 999px;
+  font-weight: 600;
 }
 
-.bd-nav a.active {
-  background: color-mix(in srgb, var(--bd-green) 10%, transparent);
-  color: var(--bd-green-text);
+[data-collapsible='icon'] .bd-nav [data-count]::after {
+  content: '';
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--bd-green);
+  pointer-events: none;
 }
 
 .bd-sidebar-foot {
-  display: grid;
   gap: 0.75rem;
-  margin-top: auto;
-  padding-top: 1rem;
+  padding: 1rem 0.5rem 1.25rem;
   border-top: 1px solid var(--border);
+}
+
+/* The rail: the brand over the trigger, no group labels, and only the dot of the environment. */
+[data-collapsible='icon'] .bd-sidebar-head {
+  flex-direction: column;
+  padding-inline: 0.5rem;
+}
+
+[data-collapsible='icon'] .bd-brand-name,
+[data-collapsible='icon'] .bd-env-label,
+[data-collapsible='icon'] .bd-user-id,
+[data-collapsible='icon'] .bd-user .jn-badge {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-collapsible='icon'] .bd-nav-label {
+  display: none;
+}
+
+[data-collapsible='icon'] .bd-sidebar-foot {
+  align-items: center;
+  padding-inline: 0.25rem;
+}
+
+[data-collapsible='icon'] .bd-env,
+[data-collapsible='icon'] .bd-user {
+  padding: 0;
+}
+
+[data-collapsible='icon'] .bd-env-select select {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: transparent;
+}
+
+[data-collapsible='icon'] .bd-env-select select option {
+  color: var(--foreground);
+}
+
+[data-collapsible='icon'] .bd-env-select::before {
+  left: 50%;
+  margin-left: -0.25rem;
+}
+
+[data-collapsible='icon'] .bd-env-select::after {
+  display: none;
+}
+
+/* On a phone: the bar over the page, with the brand and the trigger of the sheet. */
+.bd-mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .bd-env {
@@ -1793,60 +1941,7 @@ h3.bd-eyebrow {
   }
 
   .bd-sidebar {
-    flex-flow: row wrap;
-    gap: 0.5rem;
-    align-items: center;
-    width: auto;
-    max-height: 40dvh;
-    padding: 0.625rem 1rem 0.5rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .bd-brand {
-    padding: 0;
-  }
-
-  .bd-sidebar-foot {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-    margin: 0 0 0 auto;
-    padding: 0;
-    border: 0;
-  }
-
-  .bd-env {
-    padding: 0;
-  }
-
-  .bd-env-select select {
-    width: auto;
-    box-shadow: none;
-  }
-
-  .bd-env-label,
-  .bd-user-id {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .bd-user {
-    padding: 0;
-  }
-
-  .bd-nav {
-    flex-flow: row wrap;
-    order: 3;
-    width: 100%;
-  }
-
-  .bd-nav a {
-    padding: 0.375rem 0.625rem;
+    overflow: visible;
   }
 
   .bd-main {
