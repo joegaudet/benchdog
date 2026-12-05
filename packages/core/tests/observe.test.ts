@@ -235,3 +235,59 @@ describe('spec/vectors/observe/code.json', () => {
     })
   }
 })
+
+// The stores index the code of each record with these (schema 007). They are not in the vectors:
+// only the TypeScript server reads the stored frames.
+describe('the code of a stored record', () => {
+  const code = CodeCoreHarness.create()
+  const frames = JSON.stringify([
+    {
+      function: 'call',
+      file: '/usr/lib/ruby/gems/3.3.0/gems/stripe-12/lib/x.rb',
+      line: 9,
+      inApp: false,
+    },
+    {
+      function: 'PaymentService#charge',
+      file: 'app/services/payment_service.rb',
+      line: 27,
+      inApp: true,
+      context: { start: 24, hit: 27, lines: ['a', 'b', 'c', 'd', 'e'] },
+    },
+  ])
+
+  it('reads the frames of benchdog.frames, and drops the values that are not valid', async () => {
+    await code
+      .call('readFrames', [
+        JSON.stringify([
+          { function: 'f', file: 'app/a.rb', line: 3, column: 2, inApp: true },
+          { file: 'node_modules/x/y.js', line: 'nine', context: { start: 1 } },
+          'not a frame',
+          { function: 7, module: 'app.views', line: 0 },
+        ]),
+      ])
+      .should.eql([
+        { function: 'f', file: 'app/a.rb', line: 3, column: 2, inApp: true },
+        { file: 'node_modules/x/y.js', inApp: false },
+        { module: 'app.views', inApp: false },
+      ])
+    await code.call('readFrames', ['not json']).should.eql([])
+    await code.call('readFrames', ['{"file":"a.rb"}']).should.eql([])
+    await code.call('readFrames', [undefined]).should.eql([])
+  })
+
+  it('gives the code origin of the attributes first, then the first in-app frame', async () => {
+    await code
+      .call('recordCode', [
+        { 'code.file.path': 'app/a.rb', 'code.line.number': '4', 'benchdog.frames': frames },
+      ])
+      .should.eql({ file: 'app/a.rb', line: 4 })
+    await code.call('recordCode', [{ 'benchdog.frames': frames }]).should.eql({
+      function: 'PaymentService#charge',
+      file: 'app/services/payment_service.rb',
+      line: 27,
+    })
+    await code.call('recordCode', [{ 'benchdog.frames': '[]' }]).should.equal(null)
+    await code.call('recordCode', [{}]).should.equal(null)
+  })
+})

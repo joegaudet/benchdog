@@ -3,6 +3,7 @@ import '@harnessed-ts/should/register'
 import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import type {
+  CodeQuery,
   EventCountQuery,
   LogQuery,
   ReplayQuery,
@@ -253,6 +254,57 @@ export class ObserveStoreHarness extends ComponentHarness {
     )
   }
 
+  /** Each file of `code` as `<file> <service> s<spans> e<errors> l<logs>`. */
+  async codeFiles(query: CodeQuery): Promise<string[]> {
+    const files = await this.store.codeFiles(this.prefix + 'code', this.service(query))
+    return files.map(
+      f => `${f.file} ${f.service.replace(this.prefix, '')} s${f.spans} e${f.errors} l${f.logs}`,
+    )
+  }
+
+  /**
+   * Each line of a file of `code` as `<line> <function> <service> s<spans> p<p95 ms>
+   * e<errors> [<first char of each issue>] <logs> t<trace id 4 chars> r<replay> c<context>`
+   * (`-` for none). The context is `<start>:<first line>`.
+   */
+  async codeLines(query: CodeQuery & { file: string }): Promise<string[]> {
+    const lines = await this.store.codeLines(this.prefix + 'code', this.service(query))
+    return lines.map(l =>
+      [
+        l.line,
+        l.function,
+        l.service.replace(this.prefix, ''),
+        `s${l.spans}`,
+        `p${l.p95Ms}`,
+        `e${l.errors}`,
+        `[${l.issues.map(i => i[0]).join(',')}]`,
+        JSON.stringify(Object.fromEntries(Object.entries(l.logs).sort())),
+        `t${l.newestTraceId?.slice(0, 4) ?? '-'}`,
+        `r${l.newestReplayId ?? '-'}`,
+        `c${l.context ? `${l.context.start}:${l.context.lines[0]}` : '-'}`,
+      ].join(' '),
+    )
+  }
+
+  /**
+   * The facets of a trace search of `code` as `services <name:count,...> ok<n> error<n>
+   * releases <release:count,...> d<durations> p<p50>/<p95>/<p99>`.
+   */
+  async traceFacets(query: TraceQuery): Promise<string> {
+    const f = await this.store.traceFacets(this.prefix + 'code', this.service(query))
+    const counts = (map: Record<string, number>) =>
+      Object.entries(map)
+        .map(([key, n]) => `${key.replace(this.prefix, '')}:${n}`)
+        .sort()
+        .join(',')
+    return `services ${counts(f.services)} ok${f.status.ok} error${f.status.error} releases ${counts(f.releases)} d${f.durationsMs.join(',')} p${f.p50Ms}/${f.p95Ms}/${f.p99Ms}`
+  }
+
+  /** The query with the run prefix on its service. */
+  private service<T extends { service?: string }>(query: T): T {
+    return query.service === undefined ? query : { ...query, service: this.prefix + query.service }
+  }
+
   async firstLog(environment: string, query: LogQuery) {
     const [log] = await this.store.logs(this.prefix + environment, query)
     return log
@@ -384,6 +436,106 @@ export function observeStoreContract(
       await store
         .logs('production', { ...range, limit: 1 })
         .should.eql(['WARN Slow payment provider'])
+    })
+
+    const PAY = 'app/services/payment_service.rb'
+
+    it('lists the files with telemetry: the most errors first, then the most spans', async () => {
+      await store
+        .codeFiles(range)
+        .should.eql([
+          `${PAY} shop s3 e2 l3`,
+          'web/src/checkout.ts web s1 e1 l0',
+          '/app/app/services/payment_service.rb shop s1 e0 l0',
+          'app/controllers/orders_controller.rb shop s1 e0 l0',
+          'myapp/services/payment_service.rb shop s1 e0 l0',
+        ])
+    })
+
+    it('filters the files by release, service and file, and by time', async () => {
+      await store
+        .codeFiles({ ...range, release: '2026.12.4' })
+        .should.eql(['web/src/checkout.ts web s1 e1 l0'])
+      await store
+        .codeFiles({ ...range, service: 'shop', file: PAY })
+        .should.eql([`${PAY} shop s3 e2 l3`, '/app/app/services/payment_service.rb shop s1 e0 l0'])
+      await store.codeFiles({ ...range, service: 'web', file: PAY }).should.eql([])
+      await store.codeFiles({ from: at(11), to: at(12) }).should.eql([])
+    })
+
+    it('gives each line of a file: spans, p95, errors, issues, logs and the newest links', async () => {
+      await store
+        .codeLines({ ...range, file: PAY })
+        .should.eql([
+          '18 PaymentService#charge shop s2 p300 e0 [] {} t5af7 r- c-',
+          '19 PaymentService#refund shop s0 p0 e0 [] {"DEBUG":1} t- r- c-',
+          '26 PaymentService#charge shop s0 p0 e0 [] {"INFO":1,"WARN":1} t5af7 r- c-',
+          '27 PaymentService#charge shop s0 p0 e2 [e] {} t5af7 rreplay-9 c24:new',
+          '41 PaymentService#refund shop s1 p50 e0 [] {} t5af7 r- c-',
+          '48 PaymentService#sync shop s1 p20 e0 [] {} t5af7 r- c-',
+        ])
+    })
+
+    it('finds a file of a deploy by its end only after a slash, and filters the lines', async () => {
+      await store
+        .codeLines({ ...range, file: 'services/payment_service.rb', release: '1.2' })
+        .should.eql([
+          '5 Other#sync shop s1 p10 e0 [] {} t5af7 r- c-',
+          '18 PaymentService#charge shop s2 p300 e0 [] {} t5af7 r- c-',
+          '19 PaymentService#refund shop s0 p0 e0 [] {"DEBUG":1} t- r- c-',
+          '26 PaymentService#charge shop s0 p0 e0 [] {"INFO":1,"WARN":1} t5af7 r- c-',
+          '27 PaymentService#charge shop s0 p0 e2 [e] {} t5af7 rreplay-9 c24:new',
+          '41 PaymentService#refund shop s1 p50 e0 [] {} t5af7 r- c-',
+          '48 PaymentService#sync shop s1 p20 e0 [] {} t5af7 r- c-',
+        ])
+      await store.codeLines({ ...range, file: 'payment_service' }).should.eql([])
+      await store.codeLines({ ...range, file: PAY, release: '2026.12.4' }).should.eql([])
+      await store
+        .codeLines({ ...range, file: 'web/src/checkout.ts' })
+        .should.eql(['88 placeOrder web s1 p900 e1 [9] {} t6af7 r- c-'])
+    })
+
+    it('finds log records by span, code file and code line', async () => {
+      await store
+        .logs('code', { ...range, spanId: 'b000000000000002', limit: 50 })
+        .should.eql([
+          'ERROR PaymentDeclined: card_declined',
+          'ERROR PaymentDeclined: card_declined',
+          'WARN Card declined',
+        ])
+      await store
+        .logs('code', { ...range, codeFile: PAY, codeLine: 26, limit: 50 })
+        .should.eql(['INFO Charging', 'WARN Card declined'])
+      await store
+        .logs('code', { ...range, codeFile: 'services/payment_service.rb', limit: 50 })
+        .should.eql([
+          'ERROR PaymentDeclined: card_declined',
+          'ERROR PaymentDeclined: card_declined',
+          'DEBUG Refund check',
+          'INFO Charging',
+          'WARN Card declined',
+        ])
+      await store
+        .logs('code', { ...range, codeFile: 'web/src/checkout.ts', codeLine: 27, limit: 50 })
+        .should.eql([])
+    })
+
+    it('counts the traces of a search for the facets', async () => {
+      const limit = 1
+      await store
+        .traceFacets({ ...range, limit })
+        .should.equal(
+          'services shop:1,web:1 ok1 error1 releases 1.2:1,2026.12.4:1 d420,900 p420/900/900',
+        )
+      await store
+        .traceFacets({ ...range, errors: true, limit })
+        .should.equal('services shop:1 ok0 error1 releases 1.2:1 d420 p420/420/420')
+      await store
+        .traceFacets({ ...range, service: 'web', limit })
+        .should.equal('services web:1 ok1 error0 releases 2026.12.4:1 d900 p900/900/900')
+      await store
+        .traceFacets({ ...range, name: 'nope', limit })
+        .should.equal('services  ok0 error0 releases  d p0/0/0')
     })
 
     it('gives the units of an experiment: the first variation, the metric after and before', async () => {
