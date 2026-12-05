@@ -461,10 +461,27 @@ host(role('article', { name: 'Error event' }))(IssueEventHarness)
 /** `<TraceWaterfall>`: a region named "Trace waterfall", with one list item for each span. */
 export class TraceWaterfallHarness extends ComponentHarness {
   /**
+   * The trace page opens the flame graph first (DEC-1 of the code links PRD). When the page shows
+   * another view, this switches it to the waterfall, as a user does.
+   */
+  async #show(): Promise<void> {
+    // No `settled()` first: in a Jig play it waits for the play itself.
+    if (document.querySelector('.bd-waterfall')) return
+    const button = document.querySelector<HTMLElement>(
+      '[data-test-trace-views] [data-test-option="waterfall"]',
+    )
+    if (button) {
+      button.click()
+      await settled()
+    }
+  }
+
+  /**
    * Each span as `<depth dots><name> <service> <duration>` and, for an AI span, the model,
    * the tokens and the cost.
    */
   async rows(): Promise<string[]> {
+    await this.#show()
     const rows: string[] = []
     for (const item of await this.elementBy(role('listitem')).all()) {
       const depth = Number(await item.attribute('data-depth'))
@@ -475,6 +492,7 @@ export class TraceWaterfallHarness extends ComponentHarness {
 
   /** The name of the selected span, or `''`. */
   async selected(): Promise<string> {
+    await this.#show()
     await settled()
     const row = document.querySelector('.bd-waterfall-row[data-selected] .bd-waterfall-pick')
     return squash(row?.textContent ?? '')
@@ -482,6 +500,7 @@ export class TraceWaterfallHarness extends ComponentHarness {
 
   /** `true` when the selected span is in the view of the window. */
   async selectedInView(): Promise<boolean> {
+    await this.#show()
     await settled()
     const row = document.querySelector('.bd-waterfall-row[data-selected]')
     if (!row) return false
@@ -491,6 +510,7 @@ export class TraceWaterfallHarness extends ComponentHarness {
 
   /** The name of the span at the playhead of the replay (FR-18), or `''`. */
   async atPlayhead(): Promise<string> {
+    await this.#show()
     const row = document.querySelector(
       '.bd-waterfall-row[data-current] .bd-waterfall-name > .bd-mono',
     )
@@ -499,11 +519,13 @@ export class TraceWaterfallHarness extends ComponentHarness {
 
   /** Clicks the name of a span. */
   async pick(name: string): Promise<void> {
+    await this.#show()
     await this.elementBy(role('button', { name })).click()
   }
 
   /** Clicks "Watch at this span" of a span. */
   async watchAtSpan(name: string): Promise<void> {
+    await this.#show()
     await this.elementBy(role('link', { name: `Watch at this span: ${name}` })).click()
   }
 }

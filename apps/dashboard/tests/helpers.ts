@@ -46,9 +46,11 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
   let backend: Backend
   hooks.beforeEach(function (this: TestContext) {
     // The replay page keeps its layout in the browser (FR-17, FR-18), and the sidebar its rail and
-    // its groups (FR-20): each test starts with none.
+    // its groups (FR-20), and the trace page its view (DEC-1 of the code links PRD): each test
+    // starts with none.
     for (const key of Object.keys(localStorage))
       if (
+        key.startsWith('benchdog.trace.') ||
         key.startsWith('benchdog.replay.split') ||
         key.startsWith('benchdog.sidebar') ||
         key === 'benchdog.replay.trace' ||

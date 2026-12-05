@@ -1,5 +1,6 @@
 // The harnesses of the trace view (Phase 31d, the code links PRD).
-import { ComponentHarness, Harness, role, testId } from '@harnessed-ts/core'
+import { ComponentHarness, Harness, label, role, testId } from '@harnessed-ts/core'
+import { click, doubleClick, focus, settled, triggerKeyEvent } from '@ember/test-helpers'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 
 type HarnessClass = abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown
@@ -66,6 +67,78 @@ export class SpanPanelHarness extends ComponentHarness {
 }
 host(role('complementary', { name: 'Span' }))(SpanPanelHarness)
 
+/** `<FlameGraph>`: one button for each span bar, in rows by depth (FR-2, DEC-8). */
+export class FlameGraphHarness extends ComponentHarness {
+  #bar(name: string, service?: string): HTMLElement {
+    const bars = [...document.querySelectorAll<HTMLElement>('[data-test-flame-bar]')]
+    const bar = bars.find(
+      b => b.dataset.testFlameBar === name && (!service || b.dataset.service === service),
+    )
+    if (!bar) throw new Error(`No bar "${name}" in the flame graph`)
+    return bar
+  }
+
+  async rowCount(): Promise<number> {
+    return Number(await this.elementBy(testId('flame-rows')).attribute('data-rows'))
+  }
+
+  /** The bars in tree order: `<row> <name> <start ms>-<end ms>`. Merged bars are `<row> N small spans`. */
+  async bars(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll<HTMLElement>('[data-test-flame-bar]')].map(b =>
+      b.dataset.merged
+        ? `${Number(b.dataset.depth) + 1} ${b.dataset.testFlameBar}`
+        : `${Number(b.dataset.depth) + 1} ${b.dataset.testFlameBar} ${b.dataset.start}-${b.dataset.end}`,
+    )
+  }
+
+  /** The names of the bars that are not dimmed, in tree order. */
+  async undimmed(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll<HTMLElement>('[data-test-flame-bar]:not([data-dim])')].map(
+      b => b.dataset.testFlameBar ?? '',
+    )
+  }
+
+  /** The time range of the axis: `0 ms – 1.05 s`. */
+  async axis(): Promise<string> {
+    return squash(await this.elementBy(testId('flame-range')).text())
+  }
+
+  async click(name: string): Promise<void> {
+    await click(this.#bar(name))
+  }
+
+  async zoomTo(name: string): Promise<void> {
+    await doubleClick(this.#bar(name))
+  }
+
+  async focus(name: string, service?: string): Promise<void> {
+    await focus(this.#bar(name, service))
+  }
+
+  /** Presses a key on the bar with the focus, or on the graph. */
+  async press(key: string): Promise<void> {
+    const target = document.activeElement?.closest('[data-test-flame-rows]')
+      ? document.activeElement
+      : this.#graph()
+    await triggerKeyEvent(target as Element, 'keydown', key)
+  }
+
+  /** The accessible name of the bar with the focus (its text, with the hidden parts), or `''`. */
+  async focused(): Promise<string> {
+    await settled()
+    return squash(document.activeElement?.textContent ?? '')
+  }
+
+  #graph(): HTMLElement {
+    const graph = document.querySelector<HTMLElement>('[data-test-flame-rows]')
+    if (!graph) throw new Error('No flame graph')
+    return graph
+  }
+}
+host(role('group', { name: 'Flame graph' }))(FlameGraphHarness)
+
 /** The trace page: the header, the legend, the view and the span panel (FR-1 to FR-5). */
 export class TraceViewHarness extends ComponentHarness {
   async title(): Promise<string> {
@@ -96,17 +169,56 @@ export class TraceViewHarness extends ComponentHarness {
     return (await this.elementBy(testId('legend-key')).texts()).map(squash)
   }
 
-  /** Selects the first span with the name in the view. */
+  /** Selects the first span with the name in the view: a flame bar or a waterfall row. */
   async pick(name: string): Promise<void> {
-    const spans = await this.elementBy(testId('pick-span')).all()
-    for (const span of spans) {
-      if ((await span.attribute('data-test-pick-span')) === name) return span.click()
-    }
-    throw new Error(`No span "${name}" in the view`)
+    await settled()
+    const span = [
+      ...document.querySelectorAll<HTMLElement>('[data-test-flame-bar], [data-test-pick-span]'),
+    ].find(e => (e.dataset.testFlameBar ?? e.dataset.testPickSpan) === name)
+    if (!span) throw new Error(`No span "${name}" in the view`)
+    await click(span)
   }
 
   panel(): SpanPanelHarness {
     return this.childHarness(SpanPanelHarness)
+  }
+
+  flame(): FlameGraphHarness {
+    return this.childHarness(FlameGraphHarness)
+  }
+
+  /** The pressed button of the view switch. */
+  async viewName(): Promise<string> {
+    await settled()
+    const pressed = document.querySelector('[data-test-trace-views] [aria-pressed="true"]')
+    return squash(pressed?.textContent ?? '')
+  }
+
+  async showView(name: string): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  /** Types in "Find a span". */
+  async find(text: string): Promise<void> {
+    await this.elementBy(label('Find a span')).fill(text)
+  }
+
+  /** `3 of 15 spans`, or `''` with no search. */
+  async matchCount(): Promise<string> {
+    const count = this.elementBy(testId('match-count'))
+    return (await count.count()) ? squash(await count.text()) : ''
+  }
+
+  async errorsOnly(on = true): Promise<void> {
+    const box = this.elementBy(label('Errors only'))
+    if (on) await box.check()
+    else await box.uncheck()
+  }
+
+  async criticalPath(on = true): Promise<void> {
+    const box = this.elementBy(label('Critical path'))
+    if (on) await box.check()
+    else await box.uncheck()
   }
 }
 host(role('region', { name: 'Trace' }))(TraceViewHarness)
