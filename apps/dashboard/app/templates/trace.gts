@@ -5,8 +5,7 @@ import { LinkTo } from '@ember/routing'
 import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
 
 import DataGrid from '../components/data-grid.gts'
-import type { DataColumn } from '../components/data-grid.gts'
-import { levelColumn } from '../components/log-level.gts'
+import LevelColumn from '../components/log-level.gts'
 import TraceWaterfall from '../components/trace-waterfall.gts'
 import type TraceController from '../controllers/trace.ts'
 
@@ -16,12 +15,9 @@ const replayOf = (spans: SpanRecord[]) =>
 
 const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 23)}`
 
-const logColumns: DataColumn<LogRecord>[] = [
-  { id: 'time', header: 'Time', value: l => l.timestamp, format: time, minSize: 240 },
-  levelColumn,
-  { id: 'service', header: 'Service', value: l => l.serviceName, minSize: 112 },
-  { id: 'message', header: 'Message', value: l => l.body, flex: 4, minSize: 240 },
-]
+const timestamp = (l: LogRecord) => l.timestamp
+const service = (l: LogRecord) => l.serviceName
+const body = (l: LogRecord) => l.body
 
 /** The trace page, with the selected span of the `span` query param (FR-16). */
 class TraceView extends Component<{
@@ -64,7 +60,12 @@ class TraceView extends Component<{
     <h2>Logs</h2>
     {{#if @model.logs.length}}
       <section class="bd-card">
-        <DataGrid @label="Logs" @rows={{@model.logs}} @columns={{logColumns}} />
+        <DataGrid @label="Logs" @rows={{@model.logs}} as |g|>
+          <g.Column @id="time" @label="Time" @value={{timestamp}} @format={{time}} @sortable={{true}} @minSize={{240}} />
+          <LevelColumn @g={{g}} />
+          <g.Column @id="service" @label="Service" @value={{service}} @sortable={{true}} @minSize={{112}} />
+          <g.Column @id="message" @label="Message" @value={{body}} @sortable={{true}} @flex={{4}} @minSize={{240}} />
+        </DataGrid>
       </section>
     {{else}}
       <p class="bd-muted">No logs in this trace.</p>

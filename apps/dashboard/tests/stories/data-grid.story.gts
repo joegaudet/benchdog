@@ -1,7 +1,6 @@
 import type { PlayContext } from '@jig-ts/harnessed'
 
 import DataGrid from 'benchdog-dashboard/components/data-grid'
-import type { DataColumn } from 'benchdog-dashboard/components/data-grid'
 import { DataGridHarness } from '../harnesses/observe.ts'
 
 interface Deploy {
@@ -19,18 +18,9 @@ const deploys: Deploy[] = Array.from({ length: 500 }, (_, n) => ({
   durationMs: ((n * 37) % 500) + 20,
 }))
 
-const columns: DataColumn<Deploy>[] = [
-  { id: 'id', header: 'Deploy', value: d => d.id, mono: true, flex: 2 },
-  { id: 'service', header: 'Service', value: d => d.service },
-  {
-    id: 'duration',
-    header: 'Duration',
-    value: d => d.durationMs,
-    format: v => `${String(v)} ms`,
-    align: 'end',
-  },
-]
-
+const service = (d: Deploy) => d.service
+const duration = (d: Deploy) => d.durationMs
+const ms = (v: unknown) => `${String(v)} ms`
 const deployId = (d: Deploy) => d.id
 
 export const story = {
@@ -51,5 +41,13 @@ export const story = {
 }
 
 export const template = <template>
-  <section class="bd-card"><DataGrid @label="Deploys" @rows={{deploys}} @columns={{columns}} @rowId={{deployId}} /></section>
+  <section class="bd-card">
+    <DataGrid @label="Deploys" @rows={{deploys}} @rowId={{deployId}} as |g|>
+      <g.Column @id="id" @label="Deploy" @value={{deployId}} @sortable={{true}} @flex={{2}} @cellKind="cheap">
+        <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+      </g.Column>
+      <g.Column @id="service" @label="Service" @value={{service}} @sortable={{true}} />
+      <g.Column @id="duration" @label="Duration" @value={{duration}} @format={{ms}} @sortable={{true}} @align="end" />
+    </DataGrid>
+  </section>
 </template>

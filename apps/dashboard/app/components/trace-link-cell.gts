@@ -1,10 +1,10 @@
 import Component from '@glimmer/component'
 import { on } from '@ember/modifier'
 import { service } from '@ember/service'
-import type { LatticeCellSignature } from '@ember-lattice/ember'
 
 import type { ReplayRow } from '../replay-index.ts'
 import type ReplayTracesService from '../services/replay-traces.ts'
+import type { DataCellSignature } from './data-grid.gts'
 
 /** Why "Open trace" is off (FR-16). */
 export const NOT_KEPT = 'The trace is not kept (sampling or retention)'
@@ -15,11 +15,11 @@ export const NOT_KEPT = 'The trace is not kept (sampling or retention)'
  * to the trace page. When the backend did not keep the trace, the action is off, and its tooltip
  * says why.
  */
-export default class TraceLinkCell extends Component<LatticeCellSignature> {
+export default class TraceLinkCell extends Component<DataCellSignature<ReplayRow>> {
   @service('replay-traces') declare traces: ReplayTracesService
 
   get row() {
-    return this.args.row.original as ReplayRow
+    return this.args.row
   }
 
   get start() {

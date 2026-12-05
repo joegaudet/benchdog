@@ -2,24 +2,12 @@ import type { TOC } from '@ember/component/template-only'
 import { LinkTo } from '@ember/routing'
 import { Alert } from '@ember-joinery/ember'
 import type { Experiment } from '@benchdog-ts/core'
-import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 
 import DataGrid from '../components/data-grid.gts'
-import type { DataColumn } from '../components/data-grid.gts'
 
-const experiment = (row: GridRow) => row.original as Experiment
-
-/** The key of the experiment: a link to its page. */
-const ExperimentCell: TOC<LatticeCellSignature> = <template>
-  {{#let (experiment @row) as |e|}}<LinkTo @route="experiment" @model={{e.key}} class="bd-mono">{{e.key}}</LinkTo>{{/let}}
-</template>
-
-const columns: DataColumn<Experiment>[] = [
-  { id: 'experiment', header: 'Experiment', value: e => e.key, cell: ExperimentCell, flex: 2, minSize: 176 },
-  { id: 'flag', header: 'Flag', value: e => e.flag, mono: true, flex: 2, minSize: 144 },
-  { id: 'primary', header: 'Primary metric', value: e => e.primary.id, mono: true, flex: 2, minSize: 144 },
-  { id: 'status', header: 'Status', value: e => e.status },
-]
+const flag = (e: Experiment) => e.flag
+const primary = (e: Experiment) => e.primary.id
+const status = (e: Experiment) => e.status
 const experimentKey = (e: Experiment) => e.key
 
 const ExperimentsPage: TOC<{ Args: { model: { experiments: Experiment[] | null } } }> = <template>
@@ -35,7 +23,19 @@ const ExperimentsPage: TOC<{ Args: { model: { experiments: Experiment[] | null }
   {{#if @model.experiments}}
     {{#if @model.experiments.length}}
       <section class="bd-card">
-        <DataGrid @label="Experiments" @rows={{@model.experiments}} @columns={{columns}} @rowId={{experimentKey}} />
+        <DataGrid @label="Experiments" @rows={{@model.experiments}} @rowId={{experimentKey}} as |g|>
+          {{! The key of the experiment: a link to its page. }}
+          <g.Column @id="experiment" @label="Experiment" @value={{experimentKey}} @sortable={{true}} @flex={{2}} @minSize={{176}}>
+            <:cell as |c|><LinkTo @route="experiment" @model={{c.data.key}} class="bd-mono">{{c.data.key}}</LinkTo></:cell>
+          </g.Column>
+          <g.Column @id="flag" @label="Flag" @value={{flag}} @sortable={{true}} @flex={{2}} @minSize={{144}} @cellKind="cheap">
+            <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+          </g.Column>
+          <g.Column @id="primary" @label="Primary metric" @value={{primary}} @sortable={{true}} @flex={{2}} @minSize={{144}} @cellKind="cheap">
+            <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+          </g.Column>
+          <g.Column @id="status" @label="Status" @value={{status}} @sortable={{true}} />
+        </DataGrid>
       </section>
     {{else}}
       <p class="bd-muted" data-test-no-experiments>No experiments yet.</p>

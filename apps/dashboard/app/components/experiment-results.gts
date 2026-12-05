@@ -1,17 +1,13 @@
-import type { TOC } from '@ember/component/template-only'
 import Component from '@glimmer/component'
 import { Alert } from '@ember-joinery/ember'
-import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 
 import type { ExperimentResults as Results, ResultComparison } from '../services/api.ts'
 import DataGrid from './data-grid.gts'
-import type { DataColumn } from './data-grid.gts'
 
 /** The value of a cell with no number: it shows no text. */
 const NONE = Number.NEGATIVE_INFINITY
 const fixed = (n: unknown) => (n === NONE ? '' : Number.isFinite(n) ? (n as number).toFixed(2) : String(n))
 const pValue = (p: unknown) => (p === NONE ? '' : (p as number) < 0.001 ? '< 0.001' : (p as number).toFixed(3))
-const result = (row: GridRow) => row.original as ResultRow
 
 function verdict(role: string, c: ResultComparison): string {
   if (!c.ready) return 'Not enough data'
@@ -34,24 +30,15 @@ interface ResultRow {
   verdict: string
 }
 
-/** The role of the metric, and its ID in the mono font. */
-const MetricCell: TOC<LatticeCellSignature> = <template>
-  {{#let (result @row) as |r|}}<span>{{r.role}} <span class="bd-mono">{{r.metric}}</span></span>{{/let}}
-</template>
-
-/** The interval as text. The column sorts on its low end. */
-const IntervalCell: TOC<LatticeCellSignature> = <template>{{#let (result @row) as |r|}}{{r.interval}}{{/let}}</template>
-
-const columns: DataColumn<ResultRow>[] = [
-  { id: 'metric', header: 'Metric', value: r => `${r.role} ${r.metric}`, cell: MetricCell, flex: 2, minSize: 176 },
-  { id: 'variant', header: 'Variant', value: r => r.variant, mono: true },
-  { id: 'control', header: 'Control', value: r => r.control, format: fixed, align: 'end' },
-  { id: 'treatment', header: 'Treatment', value: r => r.treatment, format: fixed, align: 'end', minSize: 104 },
-  { id: 'effect', header: 'Effect', value: r => r.effect, format: fixed, align: 'end' },
-  { id: 'interval', header: 'Interval', value: r => r.low, cell: IntervalCell, flex: 2, minSize: 144 },
-  { id: 'p', header: 'p', value: r => r.p, format: pValue, align: 'end', minSize: 72 },
-  { id: 'verdict', header: 'Verdict', value: r => r.verdict, minSize: 136 },
-]
+const metric = (r: ResultRow) => `${r.role} ${r.metric}`
+const variant = (r: ResultRow) => r.variant
+const control = (r: ResultRow) => r.control
+const treatment = (r: ResultRow) => r.treatment
+const effect = (r: ResultRow) => r.effect
+/** The interval column sorts on its low end. */
+const low = (r: ResultRow) => r.low
+const pOf = (r: ResultRow) => r.p
+const verdictOf = (r: ResultRow) => r.verdict
 
 /**
  * The results of an experiment: a row for each metric and treatment, with the effect, its
@@ -89,7 +76,22 @@ export default class ExperimentResults extends Component<{ Element: HTMLDivEleme
         </Alert>
       {{/if}}
       <p class="bd-muted">Units: {{this.arms}}</p>
-      <DataGrid @label="Metrics" @rows={{this.rows}} @columns={{columns}} />
+      <DataGrid @label="Metrics" @rows={{this.rows}} as |g|>
+        <g.Column @id="metric" @label="Metric" @value={{metric}} @sortable={{true}} @flex={{2}} @minSize={{176}}>
+          <:cell as |c|><span>{{c.data.role}} <span class="bd-mono">{{c.data.metric}}</span></span></:cell>
+        </g.Column>
+        <g.Column @id="variant" @label="Variant" @value={{variant}} @sortable={{true}} @cellKind="cheap">
+          <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+        </g.Column>
+        <g.Column @id="control" @label="Control" @value={{control}} @format={{fixed}} @sortable={{true}} @align="end" />
+        <g.Column @id="treatment" @label="Treatment" @value={{treatment}} @format={{fixed}} @sortable={{true}} @align="end" @minSize={{104}} />
+        <g.Column @id="effect" @label="Effect" @value={{effect}} @format={{fixed}} @sortable={{true}} @align="end" />
+        <g.Column @id="interval" @label="Interval" @value={{low}} @sortable={{true}} @flex={{2}} @minSize={{144}}>
+          <:cell as |c|>{{c.data.interval}}</:cell>
+        </g.Column>
+        <g.Column @id="p" @label="p" @value={{pOf}} @format={{pValue}} @sortable={{true}} @align="end" @minSize={{72}} />
+        <g.Column @id="verdict" @label="Verdict" @value={{verdictOf}} @sortable={{true}} @minSize={{136}} />
+      </DataGrid>
     </div>
   </template>
 }

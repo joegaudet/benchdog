@@ -4,7 +4,6 @@ import { on } from '@ember/modifier'
 import { Input } from '@ember-joinery/ember'
 
 import DataGrid from './data-grid.gts'
-import type { DataColumn } from './data-grid.gts'
 import JsonTree from './json-tree.gts'
 import Segmented from './segmented.gts'
 import { currentIndex, rowTone } from '../replay-panels.ts'
@@ -21,12 +20,10 @@ export const consoleSource = (r: ReplayRow) => {
   return m ? m[1]! : frame
 }
 
-const columns: DataColumn<ReplayRow>[] = [
-  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 96, sort: false },
-  { id: 'level', header: 'Level', value: r => record(r).level, minSize: 64, sort: false },
-  { id: 'message', header: 'Message', value: r => r.text, mono: true, flex: 4, minSize: 200, sort: false },
-  { id: 'source', header: 'Source', value: consoleSource, minSize: 120, sort: false },
-]
+const time = (r: ReplayRow) => r.time
+const clock = (v: unknown) => clockText(Number(v))
+const level = (r: ReplayRow) => record(r).level
+const text = (r: ReplayRow) => r.text
 
 const rowId = (r: ReplayRow) => r.id
 
@@ -121,7 +118,6 @@ export default class ReplayConsole extends Component<{ Args: PanelArgs }> {
         <DataGrid
           @label="Console"
           @rows={{this.rows}}
-          @columns={{columns}}
           @rowId={{rowId}}
           @maxRows={{12}}
           @fill={{true}}
@@ -129,7 +125,17 @@ export default class ReplayConsole extends Component<{ Args: PanelArgs }> {
           @followIndex={{this.follow}}
           @onRowActivate={{this.activate}}
           @onUserScroll={{@onUserScroll}}
-        />
+          as |g|
+        >
+          <g.Column @id="time" @label="Time" @value={{time}} @format={{clock}} @minSize={{96}} @cellKind="cheap">
+            <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+          </g.Column>
+          <g.Column @id="level" @label="Level" @value={{level}} @minSize={{64}} />
+          <g.Column @id="message" @label="Message" @value={{text}} @flex={{4}} @minSize={{200}} @cellKind="cheap">
+            <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+          </g.Column>
+          <g.Column @id="source" @label="Source" @value={{consoleSource}} @minSize={{120}} />
+        </DataGrid>
       {{else}}
         <p class="bd-inspector-note" data-test-empty>No console message matches.</p>
       {{/if}}

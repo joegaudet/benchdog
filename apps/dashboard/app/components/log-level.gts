@@ -1,19 +1,18 @@
 import type { TOC } from '@ember/component/template-only'
 import type { LogRecord } from '@benchdog-ts/core'
-import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
+import type { GridColumns } from '@ember-lattice/ember'
 
-import type { DataColumn } from './data-grid.gts'
+/** The OTel severity number of a log: the level column sorts on it (ERROR after WARN). */
+const severity = (l: LogRecord) => l.severityNumber
 
-const record = (row: GridRow) => row.original as LogRecord
+/**
+ * The level column of a log grid: it shows the name (`severityText`), and sorts on the OTel
+ * severity number. Give it the `g` of the grid: `<LevelColumn @g={{g}} />`.
+ */
+const LevelColumn: TOC<{ Args: { g: GridColumns<LogRecord> } }> = <template>
+  <@g.Column @id="level" @label="Level" @value={{severity}} @sortable={{true}} @minSize={{80}}>
+    <:cell as |c|>{{c.data.severityText}}</:cell>
+  </@g.Column>
+</template>
 
-/** The level name (`severityText`) of a log. */
-const LevelCell: TOC<LatticeCellSignature> = <template>{{#let (record @row) as |l|}}{{l.severityText}}{{/let}}</template>
-
-/** The level of a log: it shows the name, and sorts on the OTel severity number (ERROR after WARN). */
-export const levelColumn: DataColumn<LogRecord> = {
-  id: 'level',
-  header: 'Level',
-  value: l => l.severityNumber,
-  cell: LevelCell,
-  minSize: 80,
-}
+export default LevelColumn
