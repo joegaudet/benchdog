@@ -108,5 +108,14 @@ A tag starts a release. A merge does not publish anything.
 header has the steps). After that, set `joegaudet/benchdog` / `release.yml` as the package's
 trusted publisher on npmjs.com.
 
-RubyGems and PyPI releases come in Phase 10 of the plan. Until then, the gem and the Python
-package are not published.
+The same tag publishes the gems to RubyGems.org and the Python packages to PyPI, also with OIDC
+trusted publishing. The gems share `Benchdog::VERSION`, and the two Python packages share one
+version. Each language has its own version, separate from the npm packages. To release a gem or
+a Python package, change its version by hand. The `native` job of `release.yml` builds only the
+versions that the registry does not list yet. A tag that changes only npm packages publishes no
+gem and no Python package.
+
+Each gem and each PyPI project names `joegaudet/benchdog`, `release.yml` and an environment as
+its trusted publisher: `rubygems` on RubyGems.org, `pypi` on PyPI.
+`ember-workbench/_release/trust-publishers.mjs` in joegaudet.github.io sets the npm trusted
+publishers and prints the RubyGems.org and PyPI steps.
