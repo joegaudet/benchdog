@@ -4,17 +4,31 @@ import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
 import { htmlSafe } from '@ember/template'
 import { modifier } from 'ember-modifier'
+import { tracked } from '@glimmer/tracking'
+import { cached } from '@glimmer/tracking'
 import type { SpanRecord } from '@benchdog-ts/core'
+
+import { TraceModel, durationText, serviceColor } from '../trace-model.ts'
+import type { TraceNode } from '../trace-model.ts'
 
 /** One row of the waterfall: a span, its depth, and its bar as percentages of the trace. */
 interface Row {
   span: SpanRecord
+  node: TraceNode
   depth: number
   bar: ReturnType<typeof htmlSafe>
   indent: ReturnType<typeof htmlSafe>
+  color: ReturnType<typeof htmlSafe>
   duration: string
   ai: string
+  /** The spans under a collapsed row, or 0. */
+  hidden: number
 }
+
+/** The row height of the waterfall, in px: the virtual rows use it (NFR-1). */
+const ROW_PX = 30
+/** More rows than this: only the rows in view are in the DOM (NFR-1). */
+const VIRTUAL_ABOVE = 200
 
 const ms = (ns: number) => `${(ns / 1e6).toFixed(1)} ms`
 
@@ -57,8 +71,73 @@ export default class TraceWaterfall extends Component<{
     replayLinks?: boolean
     /** The id of the span at the playhead of the replay beside it: it has a highlight (FR-18). */
     current?: string
+    /** Show the outline of the critical path (FR-3). */
+    critical?: boolean
+    /** Show "Collapse all" and "Expand all" (the trace page). */
+    controls?: boolean
   }
 }> {
+  /** The ids of the collapsed spans. */
+  @tracked collapsed = new Set<string>()
+  @tracked scrollTop = 0
+  @tracked viewHeight = 600
+
+  @cached
+  get trace() {
+    return new TraceModel(this.args.spans)
+  }
+
+  toggle = (id: string) => {
+    const next = new Set(this.collapsed)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    this.collapsed = next
+  }
+
+  collapseAll = () => {
+    this.collapsed = new Set(this.trace.nodes.filter(n => n.children.length).map(n => n.id))
+  }
+
+  expandAll = () => {
+    this.collapsed = new Set()
+  }
+
+  get axis() {
+    return `0 ms – ${durationText(this.trace.totalMs)}`
+  }
+
+  /** The rows in view: all rows, or with more than 200 rows, the rows in the scroll window. */
+  get shown(): { rows: Row[]; before: ReturnType<typeof htmlSafe>; after: ReturnType<typeof htmlSafe> } {
+    const rows = this.rows
+    const none = htmlSafe('')
+    if (rows.length <= VIRTUAL_ABOVE) return { rows, before: none, after: none }
+    const first = Math.max(0, Math.floor(this.scrollTop / ROW_PX) - 10)
+    const last = Math.min(rows.length, Math.ceil((this.scrollTop + this.viewHeight) / ROW_PX) + 10)
+    return {
+      rows: rows.slice(first, last),
+      before: htmlSafe(`height:${first * ROW_PX}px`),
+      after: htmlSafe(`height:${(rows.length - last) * ROW_PX}px`),
+    }
+  }
+
+  get virtual() {
+    return this.rows.length > VIRTUAL_ABOVE
+  }
+
+  /** Follows the scroll of a long waterfall. */
+  follow = modifier((element: HTMLElement) => {
+    const update = () => {
+      this.scrollTop = element.scrollTop
+      this.viewHeight = element.clientHeight || 600
+    }
+    update()
+    element.addEventListener('scroll', update, { passive: true })
+    return () => element.removeEventListener('scroll', update)
+  })
+
+  isCritical = (node: TraceNode) => Boolean(this.args.critical) && this.trace.critical.has(node.id)
+  isCollapsed = (node: TraceNode) => this.collapsed.has(node.id)
+
   /** Scrolls the selected span into view. */
   reveal = modifier((element: HTMLElement, [selected]: [string | undefined]) => {
     if (!selected) return
@@ -67,45 +146,53 @@ export default class TraceWaterfall extends Component<{
 
   pick = (spanId: string) => this.args.onSelect?.(spanId)
 
+  @cached
   get rows(): Row[] {
-    const spans = this.args.spans
-    if (spans.length === 0) return []
-    const start = Math.min(...spans.map(nanos))
-    const end = Math.max(...spans.map(s => nanos(s) + s.durationNs))
-    const total = Math.max(end - start, 1)
-    const ids = new Set(spans.map(s => s.spanId))
-    const children = new Map<string, SpanRecord[]>()
-    for (const s of spans) {
-      const parent = ids.has(s.parentSpanId) ? s.parentSpanId : ''
-      children.set(parent, [...(children.get(parent) ?? []), s])
-    }
+    const trace = this.trace
+    const total = Math.max(trace.totalMs, 0.001)
     const rows: Row[] = []
-    const walk = (parent: string, depth: number) => {
-      const list = [...(children.get(parent) ?? [])].sort((a, b) => nanos(a) - nanos(b))
-      for (const span of list) {
-        const left = ((nanos(span) - start) / total) * 100
-        const width = Math.max((span.durationNs / total) * 100, 0.5)
-        rows.push({
-          span,
-          depth,
-          bar: htmlSafe(`margin-left: ${left.toFixed(2)}%; width: ${width.toFixed(2)}%`),
-          indent: htmlSafe(`padding-left: ${depth * 1.25}rem`),
-          duration: ms(span.durationNs),
-          ai: aiSummary(span.attributes),
-        })
-        walk(span.spanId, depth + 1)
-      }
+    const walk = (node: TraceNode) => {
+      const left = (node.startMs / total) * 100
+      const width = Math.max((node.durationMs / total) * 100, 0.5)
+      const closed = this.collapsed.has(node.id) && node.children.length > 0
+      rows.push({
+        span: node.span,
+        node,
+        depth: node.depth,
+        bar: htmlSafe(`margin-left: ${left.toFixed(2)}%; width: ${width.toFixed(2)}%`),
+        indent: htmlSafe(`padding-left: ${node.depth * 1.25}rem`),
+        color: htmlSafe(`--c:${serviceColor(node.service)}`),
+        duration: ms(node.span.durationNs),
+        ai: aiSummary(node.span.attributes),
+        hidden: closed ? node.descendants : 0,
+      })
+      if (!closed) for (const child of node.children) walk(child)
     }
-    walk('', 0)
+    for (const root of trace.roots) walk(root)
     return rows
   }
 
   <template>
     <section class="bd-card bd-waterfall" role="region" aria-label="Trace waterfall" ...attributes>
-      <ol class="bd-waterfall-rows" {{this.reveal @selected}}>
-        {{#each this.rows as |r|}}
+      {{#if @controls}}
+        <div class="bd-waterfall-tools">
+          <button type="button" class="bd-button-link" {{on "click" this.collapseAll}} data-test-collapse-all>Collapse all</button>
+          <button type="button" class="bd-button-link" {{on "click" this.expandAll}} data-test-expand-all>Expand all</button>
+          <span class="bd-waterfall-axis bd-muted" data-test-waterfall-axis>{{this.axis}}</span>
+        </div>
+      {{/if}}
+      <ol class="bd-waterfall-rows" data-virtual={{if this.virtual "true"}} {{this.reveal @selected}} {{this.follow}}>
+        {{#if this.virtual}}<li class="bd-waterfall-spacer" style={{this.shown.before}} aria-hidden="true"></li>{{/if}}
+        {{#each this.shown.rows key="node.id" as |r|}}
           <li class="bd-waterfall-row" data-status={{r.span.statusCode}} data-depth={{r.depth}} data-selected={{if (isSelected r.span @selected) "true"}} data-current={{if (isSelected r.span @current) "true"}} aria-current={{if (isSelected r.span @selected) "true"}}>
             <span class="bd-waterfall-name" style={{r.indent}}>
+              {{#if r.node.children.length}}
+                <button type="button" class="bd-waterfall-toggle" aria-expanded={{if (this.isCollapsed r.node) "false" "true"}} aria-label="Collapse or expand {{r.span.name}}" data-test-toggle-span={{r.span.name}} {{on "click" (fn this.toggle r.node.id)}}></button>
+              {{else}}
+                <span class="bd-waterfall-toggle-gap"></span>
+              {{/if}}
+              <i class="bd-waterfall-color" style={{r.color}} aria-hidden="true"></i>
+              {{#if r.node.error}}<span class="bd-waterfall-error" role="img" aria-label="Error"></span>{{/if}}
               {{#if @onSelect}}
                 <button type="button" class="bd-waterfall-pick bd-mono" data-test-pick-span={{r.span.name}} aria-pressed={{if (isSelected r.span @selected) "true" "false"}} {{on "click" (fn this.pick r.span.spanId)}}>{{r.span.name}}</button>
               {{else}}
@@ -116,13 +203,15 @@ export default class TraceWaterfall extends Component<{
                   <LinkTo @route="replay" @model={{replayOf r.span}} @query={{hash at=r.span.timestamp row=r.span.spanId t=null tab=null}} class="bd-waterfall-watch" aria-label="Watch at this span: {{r.span.name}}" data-test-watch-at-span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></LinkTo>
                 {{/if}}
               {{/if}}
-              <span class="bd-muted">{{r.span.serviceName}}</span>
+              <span class="bd-muted">{{r.node.service}}</span>
+              {{#if r.hidden}}<span class="bd-muted" data-test-hidden-count>· {{r.hidden}} hidden</span>{{/if}}
               {{#if r.ai}}<span class="bd-waterfall-ai">{{r.ai}}</span>{{/if}}
             </span>
-            <span class="bd-waterfall-track"><span class="bd-waterfall-bar" style={{r.bar}}></span></span>
+            <span class="bd-waterfall-track"><span class="bd-waterfall-bar" style={{r.bar}} data-crit={{if (this.isCritical r.node) "true"}} data-error={{if r.node.error "true"}}></span></span>
             <span class="bd-waterfall-duration">{{r.duration}}</span>
           </li>
         {{/each}}
+        {{#if this.virtual}}<li class="bd-waterfall-spacer" style={{this.shown.after}} aria-hidden="true"></li>{{/if}}
       </ol>
     </section>
   </template>

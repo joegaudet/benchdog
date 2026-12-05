@@ -2040,9 +2040,23 @@ h3.bd-eyebrow {
 
 .bd-waterfall-name {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* The model, the tokens and the cost of an AI span go on a line of their own. */
+.bd-waterfall-name:has(.bd-waterfall-ai) {
+  flex-wrap: wrap;
+}
+
+.bd-waterfall-name > .bd-muted,
+.bd-waterfall-name > .bd-waterfall-pick {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bd-waterfall-ai {
@@ -3533,4 +3547,90 @@ h3.bd-eyebrow {
   margin-right: 0.2rem;
   color: var(--muted-foreground);
   content: '↳';
+}
+
+/* ---- The waterfall (FR-3) and the span list (FR-4) ---- */
+
+.bd-waterfall-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8125rem;
+}
+
+.bd-waterfall-axis {
+  margin-left: auto;
+}
+
+.bd-waterfall-rows[data-virtual] {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.bd-waterfall-toggle,
+.bd-waterfall-toggle-gap {
+  display: inline-block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.bd-waterfall-toggle::before {
+  content: '▾';
+}
+
+.bd-waterfall-toggle[aria-expanded='false']::before {
+  content: '▸';
+}
+
+.bd-waterfall-color {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.bd-waterfall-error::before {
+  color: var(--destructive);
+  font-weight: 700;
+  content: '!';
+}
+
+.bd-waterfall-bar[data-error] {
+  background: var(--destructive);
+}
+
+.bd-waterfall-bar[data-crit] {
+  box-shadow: 0 0 0 1.5px var(--foreground);
+}
+
+.bd-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.bd-pct-bar {
+  display: inline-block;
+  width: 4rem;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bd-canvas);
+}
+
+.bd-pct-bar b {
+  display: block;
+  height: 100%;
+  background: var(--c);
 }
