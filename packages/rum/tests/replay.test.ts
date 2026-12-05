@@ -230,6 +230,17 @@ class ReplayHarness extends ComponentHarness {
     )
   }
 
+  /** The document request events as `<url> <initiator> trace=<id> span=<id> noTrace=<reason>`. */
+  async documentRequests(): Promise<string[]> {
+    const events = await this.benchdogPayloads('request')
+    return events
+      .filter(e => e.initiator === 'document')
+      .map(
+        e =>
+          `${String(e.url)} ${String(e.initiator)} trace=${String(e.traceId ?? '-')} span=${String(e.spanId ?? '-')} noTrace=${String(e.noTrace ?? '-')}`,
+      )
+  }
+
   async firstRequest(): Promise<string> {
     return (await this.requests())[0] ?? ''
   }
@@ -616,6 +627,41 @@ describe('other resources and the tab (FR-8, edge cases)', () => {
       .should.eql([
         'GET http://localhost:3000/assets/app.js 200 script not-allowed ids=no req=- res=- body=-|-',
         'GET http://localhost:3000/assets/app.css 200 css not-allowed ids=no req=- res=- body=-|-',
+      ])
+  })
+
+  it('puts the trace of the Server-Timing traceparent on the document request, or the reason that it has none (FR-8)', async () => {
+    h = ReplayHarness.create()
+    let report: ((entries: PerformanceResourceTiming[]) => void) | undefined
+    await h.start(0.05, {
+      observeResources: r => {
+        report = r
+        return () => undefined
+      },
+    })
+    const trace = '4bf92f3577b34da6a3ce929d0e0e4736'
+    const document = (name: string, serverTiming: { name: string; description: string }[]) =>
+      ({
+        name,
+        initiatorType: 'navigation',
+        startTime: 0,
+        duration: 300,
+        encodedBodySize: 5000,
+        responseStatus: 200,
+        serverTiming,
+      }) as unknown as PerformanceResourceTiming
+    report!([
+      document('http://localhost:3000/checkout', [
+        { name: 'traceparent', description: `00-${trace}-00f067aa0ba902b7-01` },
+      ]),
+      document('http://localhost:3000/orders', []),
+    ])
+    await h.flush()
+    await h
+      .documentRequests()
+      .should.eql([
+        `http://localhost:3000/checkout document trace=${trace} span=00f067aa0ba902b7 noTrace=-`,
+        'http://localhost:3000/orders document trace=- span=- noTrace=the server sent no Server-Timing',
       ])
   })
 

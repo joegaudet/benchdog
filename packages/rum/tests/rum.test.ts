@@ -160,6 +160,49 @@ class RumHarness extends ComponentHarness {
     this.observers[type]?.(entries)
   }
 
+  /** The browser reports the navigation entry of the document, with its server timings. */
+  async navigate(serverTiming: { name: string; description: string }[]): Promise<void> {
+    const entry = {
+      name: 'http://localhost:3000/checkout',
+      startTime: 0,
+      loadEventEnd: 420,
+      serverTiming,
+    }
+    this.observers.navigation?.([entry as unknown as Record<string, number>])
+  }
+
+  /** The page load span as `<name> trace=<trace id> parent=<parent span id or root>`. */
+  async pageLoad(): Promise<string> {
+    await this.flush()
+    const span = this.spans().find(s => s.name.startsWith('page load'))
+    return span
+      ? `${span.name} trace=${span.traceId} parent=${span.parentSpanId ?? 'root'}`
+      : 'none'
+  }
+
+  /**
+   * The code origin of the span with this name, as `<function> <file name>:<line>:<column>`, or
+   * `none` with no `code.*` attribute.
+   */
+  async codeOrigin(name: string): Promise<string> {
+    const a = await this.spanAttributes(name)
+    const code = Object.keys(a).filter(k => k.startsWith('code.'))
+    if (!code.length) return 'none'
+    const file = String(a['code.file.path']).split('/').pop()
+    const line = /^\d+$/.test(String(a['code.line.number'])) ? 'line' : '-'
+    const column = /^\d+$/.test(String(a['code.column.number'])) ? 'column' : '-'
+    return `${String(a['code.function.name'])} ${file}:${line}:${column}`
+  }
+
+  /** Clicks a button whose click handler, in this file, sends a fetch. */
+  async clickPay(): Promise<void> {
+    document.body.innerHTML = '<button data-test-pay data-click>Pay</button>'
+    const target = document.body.querySelector<HTMLElement>('[data-click]')!
+    target.addEventListener('click', payHandler)
+    target.click()
+    await this.flush()
+  }
+
   /** The attributes of the span with this name. */
   async spanAttributes(name: string): Promise<Record<string, unknown>> {
     await this.flush()
@@ -206,6 +249,11 @@ function granted(): Consent {
   const c = consent()
   void c.choose({ analytics: true, replay: false, marketing: false })
   return c
+}
+
+/** The click handler of the app: its frame is the code origin of the interaction. */
+function payHandler(): void {
+  void globalThis.fetch('/api/pay')
 }
 
 let rum: RumHarness | undefined
@@ -364,5 +412,50 @@ describe('createRum', () => {
     listener(machine)
     await rum.throwError('declined')
     await rum.breadcrumbs().should.eql(['state checkout: paying paying.card'])
+  })
+})
+
+describe('the document trace (FR-8)', () => {
+  const trace = '4bf92f3577b34da6a3ce929d0e0e4736'
+  const server = '00f067aa0ba902b7'
+
+  it('gives the page load span the trace of the traceparent server timing, as a child of the server span', async () => {
+    rum = RumHarness.start()
+    await rum.navigate([
+      { name: 'db', description: '' },
+      { name: 'traceparent', description: `00-${trace}-${server}-01` },
+    ])
+    await rum.pageLoad().should.equal(`page load /checkout trace=${trace} parent=${server}`)
+  })
+
+  it('starts a new trace when serverTiming is empty (a cross-origin document)', async () => {
+    rum = RumHarness.start()
+    await rum.navigate([])
+    await rum.pageLoad().should.match(/^page load \/checkout trace=[0-9a-f]{32} parent=root$/)
+  })
+
+  it('starts a new trace when the traceparent is not valid or is all zeros', async () => {
+    rum = RumHarness.start()
+    await rum.navigate([
+      { name: 'traceparent', description: `00-${'0'.repeat(32)}-${server}-01` },
+      { name: 'traceparent', description: 'nonsense' },
+    ])
+    await rum.pageLoad().should.match(/parent=root$/)
+  })
+})
+
+describe('the code origin of an interaction (FR-12)', () => {
+  it('gives the interaction span the frame of the click handler, not a frame of the RUM core', async () => {
+    rum = RumHarness.start()
+    await rum.clickPay()
+    await rum
+      .codeOrigin('click [data-test-pay]')
+      .should.match(/payHandler rum\.test\.ts:line:column$/)
+  })
+
+  it('gives no code attribute with codeOrigin: false', async () => {
+    rum = RumHarness.start({ codeOrigin: false })
+    await rum.clickPay()
+    await rum.codeOrigin('click [data-test-pay]').should.equal('none')
   })
 })
