@@ -27,7 +27,8 @@
     "guide:start": "pnpm --filter docs-app start",
     "stories:build": "pnpm --filter test-app run build:jig",
     "test:guide": "pnpm --filter docs-app test",
-    "site:build": "node scripts/build-site.mjs"
+    "site:build": "node scripts/build-site.mjs",
+    "site:highlight": "node scripts/site-highlight.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
