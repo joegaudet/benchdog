@@ -3,5 +3,10 @@
   "owner": "skillsaw",
   "groups": [],
   "place": {},
-  "published": {}
+  "published": {
+    "prd/2026-12-05-trace-code-links": {
+      "url": "https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d",
+      "hash": "f17808f1a183ab76fbe771187acf5b7ac4a22518b082e4b581cc850d4b33348d"
+    }
+  }
 }

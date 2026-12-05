@@ -942,6 +942,45 @@ Done in `feature/joe/observe-31c-wi17-sidebar-groups` (WI-17, 2026-12-04):
   order test of WI-12 has the new order. A story clicks with the Harnessed driver: `settled()` of
   `@ember/test-helpers` in a Jig play waits for the play itself.
 
+### Phase 31d: Distributed Traces and Code Links
+
+The trace page becomes a distributed trace view in the style of Datadog (flame graph, waterfall,
+span list, span panel), and spans, error stacks and logs link to code in both directions. The
+PRD is the source of truth: [docs/prd/2026-12-05-trace-code-links/index.html](docs/prd/2026-12-05-trace-code-links/index.html)
+(FR-1 to FR-19, NFR-1 to NFR-6, DEC-1 to DEC-8, WI-1 to WI-15). Joe asked on 2026-12-05 to
+build it on a remote runner and to merge when it is complete. The recommended options of the
+PRD open questions stand: context lines on by default with redaction, no ADR before WI-3 (record
+DEC-4 in the PRD), the Code page in the OBSERVE group after Traces, and no extra code hosts.
+
+Before the work items, two lead items (Joe, 2026-12-05):
+
+- **L-1 Lattice 1.1.0.** Move `@ember-lattice/core`, `ember`, `test-support` and `theme` from
+  1.0.0 to 1.1.0 (the latest on npm) in each package that uses them, with the lockfile.
+- **L-2 The template form everywhere.** Lattice 1.1 configures a grid in its template (Lattice
+  ADR 0028 "the template is the configuration", ADR 0029 "cell blocks render into anchors"):
+  `<LatticeGrid @data as |g|>` with `<g.Column>` declarations and named cell blocks. Move each
+  Benchdog grid from `DataColumn` objects and `data-grid.gts` to the template form. Keep the
+  engine form only where the columns are generated. Each new grid of Phase 31d uses the template
+  form too.
+
+Order and branches: L-1, L-2, then WI-1 to WI-15 in PRD order, each one draft PR stacked on the
+one before it, the first on `docs/joe/trace-code-links-prd`. Branch names:
+`feature/joe/observe-31d-l1-lattice-1-1`, `feature/joe/observe-31d-l2-lattice-template`,
+`feature/joe/observe-31d-wi<N>-<slug>`. The PR title starts with `[L-N]` or `[WI-N]`.
+
+After WI-15:
+
+- **Marketing site.** Update the landing page `docs/site/index.html` and the guide pages in
+  `docs-app` for the trace view, the code links, the Code page, `benchdog code` and
+  `benchdog releases set`, and for the Replay Inspector, with real screenshots of the demo.
+  One more draft PR, `feature/joe/observe-31d-site`.
+- **Merge.** Joe asked for the merge when the work is complete. This rule replaces "Do not
+  merge" for Phase 31d only. When every PR of the stack from #77 to the site PR has a green CI
+  and no open review comment, merge them into `main` in stack order: #77 first, then each PR
+  after its base is merged (change its base to `main`, wait for CI, merge with a merge commit).
+  Do not merge a PR with a red check: fix it first. Do not tag, release or publish to npm. The
+  push to `main` publishes the site through `pages.yml`; check that the run passes.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
