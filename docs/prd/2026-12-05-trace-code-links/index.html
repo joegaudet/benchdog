@@ -346,12 +346,12 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h1>Distributed Traces and Code Links</h1>
   <p class="lead">The trace page becomes a distributed trace view in the style of Datadog: a flame graph, a waterfall and a span list in service colours, with a span panel. Each span, stack frame and log line links to its line of code at the commit of its release, and each line of code links back to its spans, errors and logs.</p>
   <dl class="meta">
-    <div><dt>Status</dt><dd data-meta="status" data-status="draft"><span class="tag">Draft</span></dd></div>
+    <div><dt>Status</dt><dd data-meta="status" data-status="building"><span class="tag">Building</span></dd></div>
     <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-05</time></dd></div>
     <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-05</time></dd></div>
     <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
-    <div><dt>Related</dt><dd data-meta="related"><a href="../2026-12-04-replay-inspector/index.html">Replay Inspector PRD</a> (FR-16, FR-18), <a href="../../../BENCHDOG_OBSERVE_PLAN.md">BENCHDOG_OBSERVE_PLAN.md</a> (Phases 26, 27, 28)</dd></div>
+    <div><dt>Related</dt><dd data-meta="related"><a href="../2026-12-04-replay-inspector/index.html">Replay Inspector PRD</a> (FR-16, FR-18), <a href="../../../BENCHDOG_OBSERVE_PLAN.md">BENCHDOG_OBSERVE_PLAN.md</a> (Phases 26, 27, 28), <a href="https://github.com/joegaudet/benchdog/pull/103">PR #103</a> (L-1)</dd></div>
   </dl>
 </header>
 
@@ -1566,6 +1566,7 @@ await traced('sendEmail', () => mailer.send(message))</ins></code></pre></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>L-1 in review: PR #103. Lattice 1.1.0 is less than one day old, so <code>pnpm-workspace.yaml</code> excludes its packages from the release age check, as it did for 1.0.0.</td></tr>
       <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>First draft, with research on Datadog APM (trace view, Code Origin, Source Code Integration), Sentry (code mappings, stack trace linking, trace view), LogRocket (backend links), the OTel code and VCS conventions and W3C Server Timing. The design kit (<code>_design/chrome.html</code>, <code>dashboard-used.css</code>) was built again from the WI-17 demo; the Replay Inspector mock-ups keep the old chrome, because they record that design.</td></tr>
     </tbody>
   </table></div>
