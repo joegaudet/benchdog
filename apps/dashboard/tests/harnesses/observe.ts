@@ -10,7 +10,7 @@ import {
 } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { GridHarness } from '@ember-lattice/test-support'
-import { currentURL, settled, visit, waitUntil } from '@ember/test-helpers'
+import { click, currentURL, settled, visit, waitUntil } from '@ember/test-helpers'
 
 // The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
 configure({ testIdAttribute: 'data-test-*' })
@@ -1041,6 +1041,12 @@ export class ReplayInspectorHarness extends GridHostHarness {
     await settled()
   }
 
+  /** Why the row of a grid has no trace (FR-8 of the code links PRD), or `''`. */
+  async noTrace(grid: string, column: string, value: string): Promise<string> {
+    const row = await this.rowWith(grid, column, value)
+    return squash(row?.querySelector('[data-test-no-trace]')?.textContent ?? '')
+  }
+
   /**
    * How "Open trace" of a row looks (FR-16): its color (`accent` for the token `--bd-link`, `muted`
    * for `--muted-foreground`, else the color), whether it has an underline and an icon, and its
@@ -1132,6 +1138,45 @@ export class TracePanelHarness extends ComponentHarness {
 
   waterfall(): TraceWaterfallHarness {
     return this.childHarness(TraceWaterfallHarness)
+  }
+
+  /** The pressed view of the panel: `Flame graph` or `Waterfall` (FR-9). */
+  async view(): Promise<string> {
+    await settled()
+    return squash(
+      document.querySelector(
+        '[data-test-trace-panel] [data-test-trace-views] [aria-pressed="true"]',
+      )?.textContent ?? '',
+    )
+  }
+
+  async setView(name: string): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  /** The name of the span in the compact span panel, or `''`. */
+  async spanTitle(): Promise<string> {
+    await settled()
+    return squash(
+      document.querySelector('[data-test-trace-panel] .bd-span-head h2')?.textContent ?? '',
+    )
+  }
+
+  async spanSummary(): Promise<string> {
+    await settled()
+    return squash(
+      document.querySelector('[data-test-trace-panel] [data-test-span-summary]')?.textContent ?? '',
+    )
+  }
+
+  /** Clicks the bar of the flame graph whose name starts with the span name. */
+  async pickBar(name: string): Promise<void> {
+    await settled()
+    const bar = [
+      ...document.querySelectorAll<HTMLElement>('[data-test-trace-panel] [data-test-flame-bar]'),
+    ].find(b => squash(b.textContent ?? '').startsWith(name))
+    if (!bar) throw new Error(`No bar ${name}`)
+    await click(bar)
   }
 
   /** Follows "Open full page". */

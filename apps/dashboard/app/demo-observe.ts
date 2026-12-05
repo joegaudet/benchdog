@@ -15,6 +15,7 @@ import {
   rageClickTrace,
   replayRecords,
 } from './demo-replay.ts'
+import { PAYMENT_DECLINED_FRAMES } from './demo-trace.ts'
 
 /** The trace id of the checkout story. */
 export const HERO_TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -120,6 +121,29 @@ type Level = keyof typeof SEVERITY
 
 const KIND = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 } as const
 
+/** The code origin attributes of a span or a log record (OBSERVE.md section 11.1). */
+const code = (fn: string, file: string, line: number) => ({
+  'code.function.name': fn,
+  'code.file.path': file,
+  'code.line.number': line,
+})
+
+/** The repository of the demo shop, and the commit of each release. */
+const REPOSITORY = 'https://github.com/alder/shop'
+const COMMITS: Record<string, string> = {
+  '1.2': '3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c',
+  '1.1': '9b1e4d7a2c5f8b0e3a6d9c2f5b8e1a4d7c0f3b6e',
+  '1.0': '5d8a1c4f7b0e3d6a9c2f5e8b1d4a7c0f3e6b9d2a',
+}
+/** Where the code of each service is in the repository (the path maps of FR-15). */
+const PATH_MAPS: Record<Service, { from: string; to: string }[]> = {
+  'shop-web': [{ from: 'app/', to: 'web/src/' }],
+  'shop-api': [{ from: 'app/', to: 'api/app/' }],
+  'shop-worker': [{ from: 'app/', to: 'api/app/' }],
+  'shop-recs': [{ from: 'recs/', to: 'recs/src/recs/' }],
+  'shop-notify': [{ from: 'src/', to: 'notify/src/' }],
+}
+
 interface SpanInput {
   service: Service
   name: string
@@ -150,7 +174,7 @@ const ISSUES = [
     type: 'Stripe::CardError',
     message: 'Your card was declined.',
     stack: (message: string) =>
-      `Stripe::CardError: ${message}\n    app/services/payments/charge.rb:42:in 'Payments::Charge#call'\n    app/controllers/orders_controller.rb:18:in 'OrdersController#create'`,
+      `Stripe::CardError: ${message}\n    app/services/payment_service.rb:27:in 'PaymentService#charge'\n    app/controllers/orders_controller.rb:48:in 'OrdersController#create'`,
     path: '/orders',
     weight: 4,
     releases: ['1.1', '1.2'],
@@ -771,7 +795,11 @@ export async function seedObserve(now = Date.now()) {
     kind: 'internal',
     start: at(53.0),
     ms: 3500,
-    attributes: { 'feature_flag.new-checkout': 'two-step', ...replay },
+    attributes: {
+      'feature_flag.new-checkout': 'two-step',
+      ...replay,
+      ...code('placeOrder', 'app/checkout/checkout.ts', 84),
+    },
   })
   const failedOrder = fixedSpan('7a00000000000002', {
     service: 'shop-web',
@@ -801,7 +829,119 @@ export async function seedObserve(now = Date.now()) {
       'http.route': '/orders',
       'http.response.status_code': 402,
       'feature_flag.new-checkout': 'two-step',
+      ...code('OrdersController#create', 'app/controllers/orders_controller.rb', 43),
     },
+  })
+  // The work of the API in the failed order (WI-15 of the code links PRD): 16 spans in 5
+  // services and the Stripe API, each server span with its code origin.
+  const paymentSpan = fixedSpan('7a00000000000005', {
+    service: 'shop-api',
+    name: 'PaymentService.charge',
+    kind: 'internal',
+    start: at(55.19),
+    ms: 1115,
+    parent: failedCreate,
+    error: 'PaymentDeclined',
+    attributes: code('PaymentService#charge', 'app/services/payment_service.rb', 20),
+  })
+  fixedSpan('7a00000000000006', {
+    service: 'shop-api',
+    name: 'SELECT products',
+    kind: 'client',
+    start: at(55.13),
+    ms: 9,
+    parent: failedCreate,
+    attributes: {
+      'db.system.name': 'postgresql',
+      'db.query.text': 'SELECT * FROM products WHERE id IN ($1, $2)',
+    },
+  })
+  const recsCall = fixedSpan('7a00000000000007', {
+    service: 'shop-api',
+    name: 'GET /recs',
+    kind: 'client',
+    start: at(55.14),
+    ms: 48,
+    parent: failedCreate,
+    attributes: { 'http.request.method': 'GET', 'http.response.status_code': 200 },
+  })
+  const failedRecs = fixedSpan('7a00000000000008', {
+    service: 'shop-recs',
+    name: 'GET /recs',
+    kind: 'server',
+    start: at(55.143),
+    ms: 42,
+    parent: recsCall,
+    attributes: {
+      'http.route': '/recs',
+      ...code('recommendations', 'recs/api.py', 31),
+    },
+  })
+  fixedSpan('7a00000000000009', {
+    service: 'shop-recs',
+    name: 'redis GET',
+    kind: 'client',
+    start: at(55.145),
+    ms: 3,
+    parent: failedRecs,
+    attributes: { 'db.system.name': 'redis' },
+  })
+  fixedSpan('7a0000000000000a', {
+    service: 'shop-recs',
+    name: 'SELECT similar_items',
+    kind: 'client',
+    start: at(55.15),
+    ms: 32,
+    parent: failedRecs,
+    attributes: { 'db.system.name': 'postgresql' },
+  })
+  fixedSpan('7a0000000000000b', {
+    service: 'shop-api',
+    name: 'INSERT audit_log',
+    kind: 'client',
+    start: at(56.33),
+    ms: 8,
+    parent: failedCreate,
+    attributes: { 'db.system.name': 'postgresql' },
+  })
+  const jobSend = fixedSpan('7a0000000000000c', {
+    service: 'shop-api',
+    name: 'PaymentFailedJob send',
+    kind: 'producer',
+    start: at(56.34),
+    ms: 3,
+    parent: failedCreate,
+    attributes: { 'messaging.system': 'sidekiq' },
+  })
+  const failedJob = fixedSpan('7a0000000000000d', {
+    service: 'shop-worker',
+    name: 'PaymentFailedJob process',
+    kind: 'consumer',
+    start: at(56.4),
+    ms: 150,
+    parent: jobSend,
+    attributes: {
+      'messaging.system': 'sidekiq',
+      ...code('PaymentFailedJob#perform', 'app/jobs/payment_failed_job.rb', 12),
+    },
+  })
+  const emailCall = fixedSpan('7a0000000000000e', {
+    service: 'shop-worker',
+    name: 'POST /email',
+    kind: 'client',
+    start: at(56.46),
+    ms: 70,
+    parent: failedJob,
+    attributes: { 'http.request.method': 'POST', 'http.response.status_code': 202 },
+  })
+  fixedSpan('7a0000000000000f', {
+    service: 'shop-notify',
+    name: 'POST /email',
+    kind: 'server',
+    start: at(56.465),
+    ms: 60,
+    parent: emailCall,
+    attributes: { 'http.route': '/email', ...code('sendEmail', 'src/routes/email.ts', 22) },
   })
   const charge = fixedSpan('7a00000000000004', {
     service: 'shop-api',
@@ -809,7 +949,7 @@ export async function seedObserve(now = Date.now()) {
     kind: 'client',
     start: at(55.2),
     ms: 1100,
-    parent: failedCreate,
+    parent: paymentSpan,
     error: 'card_declined',
     attributes: { 'server.address': 'api.stripe.com', 'http.response.status_code': 402 },
   })
@@ -904,8 +1044,26 @@ export async function seedObserve(now = Date.now()) {
       'exception.message': ISSUES[1].message,
       'exception.stacktrace': ISSUES[1].stack(ISSUES[1].message),
       'benchdog.fingerprint': ISSUES[1].fingerprint,
+      'benchdog.frames': JSON.stringify(PAYMENT_DECLINED_FRAMES),
       'url.path': '/orders',
+      ...code('PaymentService#charge', 'app/services/payment_service.rb', 27),
     },
+  )
+  addLog(
+    'shop-api',
+    at(55.125),
+    'INFO',
+    'Started POST "/orders" for 203.0.113.7',
+    { traceId: failed, spanId: failedCreate },
+    code('OrdersController#create', 'app/controllers/orders_controller.rb', 43),
+  )
+  addLog(
+    'shop-api',
+    at(56.28),
+    'WARN',
+    'Card declined for order 10481',
+    { traceId: failed, spanId: paymentSpan },
+    code('PaymentService#charge', 'app/services/payment_service.rb', 26),
   )
   // The error of the page, with the replay id: "Watch the replay" of its issue opens at 00:51.4.
   addLog(
@@ -1071,6 +1229,32 @@ export async function seedObserve(now = Date.now()) {
     },
     'Mask contact data, drop secrets',
   )
+  // The code links of each service and release (FR-11): the repository, the commit, the paths.
+  const releases: [Service, string][] = [
+    ['shop-web', '1.1'],
+    ['shop-web', '1.2'],
+    ['shop-api', '1.1'],
+    ['shop-api', '1.2'],
+    ['shop-worker', '1.0'],
+    ['shop-recs', '1.0'],
+    ['shop-notify', '1.0'],
+  ]
+  for (const [service, release] of releases) {
+    await write(
+      {
+        kind: 'release',
+        release: {
+          release,
+          service,
+          repositoryUrl: REPOSITORY,
+          commit: COMMITS[release]!,
+          pathMaps: PATH_MAPS[service],
+          updatedAt: new Date(now - DEPLOY_AGO).toISOString(),
+        },
+      },
+      `Code links of ${service} ${release}`,
+    )
+  }
   const events: EventsFile = {
     events: {
       page_view: {
