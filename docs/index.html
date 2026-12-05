@@ -184,11 +184,11 @@ img{max-width:100%;height:auto}
 <header>
   <div class="overline">Knowledge base</div>
   <h1>Knowledge base</h1>
-  <p class="lead">1 page in 1 group.</p>
+  <p class="lead">2 pages in 1 group.</p>
   <dl class="meta">
   <div><dt>Status</dt><dd data-meta="status" data-status="current"><span class="tag">Current</span></dd></div>
   <div><dt>Owner</dt><dd data-meta="owner">skillsaw</dd></div>
-  <div><dt>Last change</dt><dd data-meta="date">2026-12-04</dd></div>
+  <div><dt>Last change</dt><dd data-meta="date">2026-12-05</dd></div>
   </dl>
 </header>
 <nav class="kb-kinds" aria-label="Indexes of each kind"><ul><li><a href="prd/index.html">Product requirements</a></li></ul></nav>
@@ -196,7 +196,7 @@ img{max-width:100%;height:auto}
   <h2>The tree</h2>
   <div class="kb-controls" hidden>
     <label>Search <input type="search" name="q" autocomplete="off"></label>
-    <label>Status <select name="status"><option value="">All</option><option value="building">building</option></select></label>
+    <label>Status <select name="status"><option value="">All</option><option value="building">building</option><option value="draft">draft</option></select></label>
     <label>Kind <select name="kind"><option value="">All</option><option value="prd">PRD</option></select></label>
     <button type="button" data-open="1">Expand all</button>
     <button type="button" data-open="">Collapse all</button>
@@ -208,6 +208,11 @@ img{max-width:100%;height:auto}
 <div class="kb-body"><p class="kb-lead">The replay page becomes a full session inspector: a player with a timeline and speed controls, and a devtools panel with the activity, the console, the network requests with their backend traces…</p>
 </div>
 </details>
+<details class="kb-node" open data-kind="prd" data-status="draft" data-text="realtime with dovetail the dashboard and the host apps get live data through one live port.">
+<summary><span class="kb-kind">PRD</span> <a href="https://claude.ai/artifact/PdcpwFYHopJ3BGPMYT1RV8">Realtime with Dovetail</a> <span class="tag">Draft</span> <span class="kb-sub">Joe Gaudet · changed 2026-12-05</span></summary>
+<div class="kb-body"><p class="kb-lead">The dashboard and the host apps get live data through one live port.</p>
+</div>
+</details>
 </section>
 </section>
 <section id="whats-new">
@@ -216,6 +221,7 @@ img{max-width:100%;height:auto}
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Page</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
+<tr><td>2026-12-05</td><td><a href="https://claude.ai/artifact/PdcpwFYHopJ3BGPMYT1RV8">Realtime with Dovetail</a></td><td>Joe Gaudet (agent)</td><td>First draft, from the interview, the code at #83, the Authz plan, the Dovetail plan and the demo.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-3 in review: PR #83. The Benchdog events go into the event list of the replay, not through addCustomEvent, so the order stays right with the async redaction. A signal event has the time of its first click. The stop chunk after a consent withdrawal has no person ids.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-4 in review: PR #82. Bad query values give 422 INVALID, as for the other query routes.</td></tr>
 <tr><td>2026-12-04</td><td><a href="prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-2 in review: PR #81.</td></tr>
@@ -230,7 +236,7 @@ img{max-width:100%;height:auto}
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
-<tr><td>2026-12-04</td><td>skillsaw</td><td>Built from 1 page.</td></tr>
+<tr><td>2026-12-05</td><td>skillsaw</td><td>Built from 2 pages.</td></tr>
     </tbody>
   </table></div>
 </section>

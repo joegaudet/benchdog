@@ -3,5 +3,10 @@
   "owner": "skillsaw",
   "groups": [],
   "place": {},
-  "published": {}
+  "published": {
+    "prd/2026-12-05-dovetail-realtime": {
+      "url": "https://claude.ai/artifact/PdcpwFYHopJ3BGPMYT1RV8",
+      "hash": "bcab777df87e71ccfce69a1bfdd09102f995b850c27f90b0cbd7eaf893e287b1"
+    }
+  }
 }
