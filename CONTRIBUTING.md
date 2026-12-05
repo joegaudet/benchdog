@@ -104,7 +104,7 @@ A tag starts a release. A merge does not publish anything.
    publishes what CI cannot.
 
 `release.yml` publishes with OIDC trusted publishing and provenance, through
-`scripts/release-kit/publish.mjs`. There is no `NPM_TOKEN`. The script skips each version that
+`scripts/release-kit/publish.mjs`. An optional `NPM_TOKEN` secret publishes a package that has no trust setting yet. The script skips each version that
 is on npm, so a second run after a failure publishes only what is left.
 
 `release.yml` and `scripts/release-kit/` come from the Ember Workbench release kit. Do not edit

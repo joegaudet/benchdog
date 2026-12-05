@@ -40,14 +40,26 @@
 // When release-kit.json has "npm.legalFiles", each tarball must have those files (a port of
 // other work ships its licence and notices); a tarball without them is refused.
 //
+// Credentials. In CI, npm tries OIDC first: a package that names this repository and
+// release.yml as its trusted publisher publishes through OIDC. When the exchange fails (no trust
+// setting yet), npm uses NODE_AUTH_TOKEN, which release.yml sets from the NPM_TOKEN secret, if
+// the repo has one (ember-workbench/release-kit/token.mjs writes it). On a laptop, npm uses your
+// login, or the token file that token.mjs writes (NPM_CONFIG_USERCONFIG).
+//
+// Staging. When npm answers E_STAGE_REQUIRED (a stage-only token, or a trust setting that only
+// allows a stage), the script stages the same tarball with `npm stage publish`. A staged version
+// is not live: approve it on npmjs.com (Staged Packages, one 2FA for a batch) or with
+// `npm stage approve <id>`. A staged version is not in the packument, so approve or reject it
+// before you run the release again.
+//
 // Prints "New tag: name@version" per publish, the line changesets/action looks
 // for when it creates GitHub releases.
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { preflight, publishAll, succeeded } from './publish-plan.mjs'
+import { preflight, publishAll, stageRequired, succeeded } from './publish-plan.mjs'
 import { findRoot, npmVersions, npmWorkspace, publicPackages, readConfig } from './registry.mjs'
 
 const DRY_RUN = process.argv.includes('--dry-run')
@@ -94,6 +106,7 @@ if (problems.length) {
 }
 
 const staging = mkdtempSync(join(tmpdir(), `${config.slug}-publish-`))
+const staged = []
 
 const publish = pkg => {
   const { name, version } = pkg.manifest
@@ -143,7 +156,23 @@ const publish = pkg => {
   const prerelease = version.includes('-') ? version.split('-')[1].split('.')[0] : null
   if (prerelease) args.push('--tag', prerelease)
 
-  execFileSync('npm', args, { stdio: 'inherit' })
+  // stderr is read for E_STAGE_REQUIRED, then shown as it is.
+  const npm = argv => {
+    const run = spawnSync('npm', argv, { stdio: ['inherit', 'inherit', 'pipe'], encoding: 'utf8' })
+    process.stderr.write(run.stderr ?? '')
+    if (run.error) throw run.error
+    return run
+  }
+  let run = npm(args)
+  if (run.status !== 0 && stageRequired(run.stderr ?? '')) {
+    log(`  npm allows only a stage for ${name}: staging it`)
+    run = npm(['stage', ...args])
+    if (run.status !== 0) throw new Error(`npm stage publish exited with ${run.status}`)
+    staged.push(`${name}@${version}`)
+    log(`  ◐ ${name}@${version} staged: approve it on npmjs.com`)
+    return
+  }
+  if (run.status !== 0) throw new Error(`npm publish exited with ${run.status}`)
 
   if (DRY_RUN) {
     log(`  → would publish ${name}@${version}`)
@@ -167,10 +196,18 @@ try {
 
 const verb = DRY_RUN ? 'would publish' : 'published'
 log(
-  `\n${results.published.length} ${verb}, ${results.already.length} already up to date, ` +
+  `\n${results.published.length - staged.length} ${verb}, ${staged.length} staged, ${results.already.length} already up to date, ` +
     `${results.failed.length} failed, ${results.skipped.length} skipped`,
 )
 if (results.failed.length) log(`failed: ${results.failed.join(', ')}`)
+if (staged.length) {
+  const text = [
+    `${staged.length} staged, not live: ${staged.join(', ')}`,
+    'Approve them on npmjs.com (Staged Packages, one 2FA for a batch), or run `npm stage list` and `npm stage approve <id>`.',
+  ]
+  log(`\n${text.join('\n')}`)
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### npm\n\n${text.join('\n\n')}\n`)
+}
 if (results.skipped.length) log(`skipped (a dependency failed): ${results.skipped.join(', ')}`)
 
 if (!succeeded(results)) process.exit(1)

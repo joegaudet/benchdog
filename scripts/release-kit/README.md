@@ -1,7 +1,8 @@
 # The Ember Workbench release kit
 
-Each package of the Workbench tools publishes only through OIDC trusted publishing. This kit
-gives each tool repo the same release workflow and the same scripts.
+Each package of the Workbench tools publishes through OIDC trusted publishing. This kit gives
+each tool repo the same release workflow and the same scripts. Until trust is set on a package,
+an optional token can publish it (see "A token for every repo").
 
 This folder is the source. Each Workbench repo has a copy at `scripts/release-kit/`, and its own
 settings in `release-kit.json` at its root. Do not edit a copy. Change the source, then update
@@ -22,7 +23,8 @@ A package is done when all four are true:
 
 `audit.mjs` checks rule 2 and the files of rule 4. With a token that can read secrets, it also
 checks the secrets. Rules 1 and 3 are not visible from outside: `npm trust list <package>` shows
-the trust of a package.
+the trust of a package. While the `NPM_TOKEN` secret of `token.mjs` is there, rule 4 fails, and
+the audit says so.
 
 ## The files
 
@@ -30,13 +32,14 @@ the trust of a package.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `release-kit.mjs`       | Writes `.github/workflows/release.yml` from the template. `--check` fails when the repo is not current. `--from` copies the kit. |
 | `templates/release.yml` | The one release workflow: the version PR, the npm job, and the optional PyPI and RubyGems jobs.                            |
-| `publish.mjs`           | Publishes each npm package that is not on the registry: `pnpm pack`, then `npm publish --provenance`.                      |
+| `publish.mjs`           | Publishes each npm package that is not on the registry: `pnpm pack`, then `npm publish --provenance`. Stages it when npm requires a stage. |
 | `publish-plan.mjs`      | The decisions of `publish.mjs`: the order, the preflight, and what to skip after a failure.                                |
 | `unpublished.mjs`       | Keeps only the built sdists, wheels and gems that PyPI or RubyGems.org do not have.                                        |
 | `trust.mjs`             | Sets trust on each npm package (dry run by default). Prints the PyPI and RubyGems.org forms. `--lockdown` disallows tokens.  |
 | `claim.mjs`             | Claims a new npm name with a 0.0.0 stub from your laptop, then sets trust. It replaces `bootstrap-publish.yml`.            |
 | `audit.mjs`             | Shows how the latest version of each package was published. `--check` fails when a package is not done.                    |
 | `registry.mjs`          | The shared parts: `release-kit.json`, the packages of a repo, and the registry queries.                                    |
+| `token.mjs`             | Stays in this folder: `--from` copies the other files. Makes one npm token and saves it as `NPM_TOKEN` in each repo and in a file on your laptop. |
 
 The tests are in `_tests/release-kit/` of joegaudet.github.io. Run `npm run test:release-kit`
 in `_tests/`.
@@ -116,8 +119,9 @@ The script skips each package whose latest version came through OIDC: trust is s
 the next 5 minutes. npm lets about 80 packages through one window, so the script waits 2 seconds
 between calls. Use `--only a,b` to split a long list.
 
-A package can have only one trusted publisher. When `npm trust github` fails because one is set,
-see it with `npm trust list <package>`. Remove it with `npm trust revoke <package> --id <id>`.
+A new trust setting expires after 2 days if no publish uses it. So set trust at most 2 days before
+you push the release tag. A package can have up to 10 trusted publishers. See them with
+`npm trust list <package>`. Remove one with `npm trust revoke <package> --id <id>`.
 
 For PyPI and RubyGems.org, the script prints the values to fill in on each site. A name that is
 not published yet gets a pending publisher. The environment is `release`.
@@ -136,6 +140,9 @@ The script publishes a 0.0.0 stub from your laptop with 2FA, sets trust, depreca
 sets "Require 2FA and disallow tokens". The tag release then publishes the first real version
 through OIDC. A new PyPI project or gem needs no stub: add a pending publisher, then release.
 
+When the repo has the `NPM_TOKEN` secret of `token.mjs`, the tag release can publish a new name
+with the token, and no stub is necessary. Set trust after that release.
+
 ## Lock down
 
 After the release through OIDC, refuse each token publish on npm:
@@ -147,11 +154,73 @@ node scripts/release-kit/trust.mjs --lockdown --yes    # npm access set mfa=publ
 
 Without `--all`, the script locks only the packages whose latest version came through OIDC.
 After the lockdown, a token cannot rescue a broken release. Fix the workflow and push the tag
-again: `publish.mjs` skips each version that is published.
+again: `publish.mjs` skips each version that is published. The lockdown also stops the token of
+`token.mjs` for the package. When all packages are locked, run `token.mjs --remove`.
 
 On PyPI and RubyGems.org, revoke each API token with a scope for the packages. In GitHub, delete
 each `NPM_TOKEN`, `PYPI_TOKEN` and `RUBYGEMS_API_KEY` secret, and the `npm-bootstrap`
 environment.
+
+## A token for every repo (token.mjs)
+
+`token.mjs` makes one npm token and saves it in two places:
+
+- the `NPM_TOKEN` secret of each Workbench repo: each tool in `../footer/family.json`, and
+  dovetail;
+- a token file on your laptop: `~/.config/ember-workbench/npmrc`, mode 600.
+
+Run it in your own terminal, from the root of joegaudet.github.io. It needs `gh` with access to
+the repos, and `script`. macOS and Linux have `script`.
+
+```bash
+node ember-workbench/release-kit/token.mjs                  # dry run: the token and the repos
+node ember-workbench/release-kit/token.mjs --yes            # make the token, then save it
+```
+
+npm asks for your password and 2FA. The token does not show on the screen. It is not in an
+argument, a log or the shell history. `gh secret set` reads it on stdin. Before the script saves
+the token, it asks npm who owns the token. A token that npm refuses is not saved.
+
+Options:
+
+- `--paste`: make the token on npmjs.com, then paste it. The paste does not show. Use it when
+  `npm token create` fails.
+- `--stage-only`: a token that can only stage. Each release then waits for your approval on
+  npmjs.com.
+- `--expires DAYS`: the life of the token. The default is 30 days.
+- `--only OWNER/NAME`: only this repo. `--repo OWNER/NAME` adds a repo.
+- `--no-local`: write no token file.
+- `--remove --yes`: delete each `NPM_TOKEN` secret and the token file. Then revoke the token
+  with `npm token list` and `npm token revoke <id>`.
+
+How a release uses the token:
+
+1. The npm job of `release.yml` gives `NPM_TOKEN` to npm as `NODE_AUTH_TOKEN`.
+2. npm tries OIDC first. A package with trust publishes through OIDC, and npm does not use the
+   token.
+3. When there is no trust setting, npm uses the token. The provenance is still signed with the
+   OIDC token of the job.
+4. When npm answers `E_STAGE_REQUIRED`, `publish.mjs` stages the version with
+   `npm stage publish`. Approve the staged versions on npmjs.com (Staged Packages). One 2FA
+   approves a batch.
+
+An environment secret wins over a repo secret. So the script also writes the new token to each
+environment that has an `NPM_TOKEN` secret, for example `npm-bootstrap` in dovetail.
+
+To publish from your laptop with the token, give npm the token file:
+
+```bash
+NPM_CONFIG_USERCONFIG=~/.config/ember-workbench/npmrc pnpm release
+```
+
+Limits:
+
+- npm stops direct publishing with a 2FA-bypass token in January 2027. After that, use a
+  stage-only token, or trust.
+- `--packages-all` gives the token each package that your npm account can write. It gives no
+  rights to an org.
+- The token is a bridge. Rules 3 and 4 of "When is a package done" are not true while it is
+  there. The aim stays OIDC: set trust, lock down, then run `token.mjs --remove`.
 
 ## Audit
 

@@ -230,12 +230,14 @@ export function judge(result) {
   if (result.bootstrap) problems.push(`${BOOTSTRAP} is there: delete it`)
   if (!result.releaseWorkflow) problems.push(`.github/workflows/${WORKFLOW} is missing`)
   if (result.secrets) {
+    // token.mjs writes NPM_TOKEN as a bridge until trust is set. It is still a token that can publish.
+    const how = name => (name === 'NPM_TOKEN' ? 'delete it (token.mjs --remove)' : 'delete it')
     for (const name of result.secrets.secrets)
-      if (TOKEN_SECRET.test(name)) problems.push(`the repo secret ${name} can publish with a token: delete it`)
+      if (TOKEN_SECRET.test(name)) problems.push(`the repo secret ${name} can publish with a token: ${how(name)}`)
     for (const env of result.secrets.environments) {
       if (env.name === 'npm-bootstrap') problems.push('the environment npm-bootstrap is there: delete it')
       for (const name of env.secrets)
-        if (TOKEN_SECRET.test(name)) problems.push(`the secret ${name} of the environment ${env.name} can publish with a token: delete it`)
+        if (TOKEN_SECRET.test(name)) problems.push(`the secret ${name} of the environment ${env.name} can publish with a token: ${how(name)}`)
     }
   }
   if (!result.kit) warnings.push('the release kit is not in scripts/release-kit/')

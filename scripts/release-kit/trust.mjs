@@ -154,7 +154,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const line of registryForms(config, { pypi, rubygems })) console.log(line)
   }
 
+  // npm: "A newly created trusted publisher configuration must complete its first successful
+  // publish within 2 days." https://docs.npmjs.com/trusted-publishers
+  const expiry =
+    '\nA new trust setting expires after 2 days if no publish uses it. Push the release tag within 2 days.'
   if (!yes) {
+    if (todo.length && !lockdown) console.log(expiry)
     if (todo.length) console.log('\nDry run. Add --yes to run the npm commands.')
     process.exit(0)
   }
@@ -177,10 +182,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   console.log(`\n${todo.length - failed.length} done, ${failed.length} failed`)
+  if (!lockdown && todo.length > failed.length) console.log(expiry)
   if (failed.length) {
     console.log(`failed: ${failed.join(', ')}`)
-    if (!lockdown)
-      console.log('A package that has a trusted publisher already fails here. See it with: npm trust list <package>')
+    if (!lockdown) console.log('See the trust settings of a package with: npm trust list <package>')
     process.exit(1)
   }
 }
