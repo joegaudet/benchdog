@@ -1,0 +1,1900 @@
+{
+  "description": "The functions of OBSERVE.md section 11 (code origin, frames, paths and links). Each case calls fn with args. All three cores run this file.",
+  "cases": [
+    {
+      "name": "the new names",
+      "fn": "codeOrigin",
+      "args": [
+        {
+          "code.function.name": "OrdersController#create",
+          "code.file.path": "app/controllers/orders_controller.rb",
+          "code.line.number": 42,
+          "code.column.number": 5
+        }
+      ],
+      "expect": {
+        "function": "OrdersController#create",
+        "file": "app/controllers/orders_controller.rb",
+        "line": 42,
+        "column": 5
+      }
+    },
+    {
+      "name": "the old names when the new names are not there",
+      "fn": "codeOrigin",
+      "args": [
+        {
+          "code.function": "charge",
+          "code.filepath": "app/services/payment_service.rb",
+          "code.lineno": "18"
+        }
+      ],
+      "expect": {
+        "function": "charge",
+        "file": "app/services/payment_service.rb",
+        "line": 18
+      }
+    },
+    {
+      "name": "a new name wins over an old name",
+      "fn": "codeOrigin",
+      "args": [
+        {
+          "code.file.path": "new.py",
+          "code.filepath": "old.py",
+          "code.lineno": 3,
+          "code.line.number": 4
+        }
+      ],
+      "expect": {
+        "file": "new.py",
+        "line": 4
+      }
+    },
+    {
+      "name": "a line as text from the store",
+      "fn": "codeOrigin",
+      "args": [
+        {
+          "code.file.path": "recs/views.py",
+          "code.line.number": "44",
+          "code.column": "x"
+        }
+      ],
+      "expect": {
+        "file": "recs/views.py",
+        "line": 44
+      }
+    },
+    {
+      "name": "a line of 0 or a fraction is not there",
+      "fn": "codeOrigin",
+      "args": [
+        {
+          "code.file.path": "a.ts",
+          "code.line.number": "0",
+          "code.column.number": 1.5
+        }
+      ],
+      "expect": {
+        "file": "a.ts"
+      }
+    },
+    {
+      "name": "no file gives null",
+      "fn": "codeOrigin",
+      "args": [
+        {
+          "code.function.name": "x",
+          "code.line.number": 3
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "no attributes give null",
+      "fn": "codeOrigin",
+      "args": [
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "inApp of app/services/payment_service.rb",
+      "fn": "inApp",
+      "args": [
+        "app/services/payment_service.rb"
+      ],
+      "expect": true
+    },
+    {
+      "name": "inApp of /srv/app/node_modules/express/lib/router.js",
+      "fn": "inApp",
+      "args": [
+        "/srv/app/node_modules/express/lib/router.js"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of node_modules/pino/pino.js",
+      "fn": "inApp",
+      "args": [
+        "node_modules/pino/pino.js"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of /usr/lib/python3.12/site-packages/django/core/handlers.py",
+      "fn": "inApp",
+      "args": [
+        "/usr/lib/python3.12/site-packages/django/core/handlers.py"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of /usr/lib/python3/dist-packages/x.py",
+      "fn": "inApp",
+      "args": [
+        "/usr/lib/python3/dist-packages/x.py"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of /usr/local/bundle/gems/stripe-12.0.0/lib/stripe.rb",
+      "fn": "inApp",
+      "args": [
+        "/usr/local/bundle/gems/stripe-12.0.0/lib/stripe.rb"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of /app/vendor/bundle/ruby/3.3.0/x.rb",
+      "fn": "inApp",
+      "args": [
+        "/app/vendor/bundle/ruby/3.3.0/x.rb"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of /usr/lib/ruby/3.3.0/net/http.rb",
+      "fn": "inApp",
+      "args": [
+        "/usr/lib/ruby/3.3.0/net/http.rb"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of /usr/lib/python3.12/json/__init__.py",
+      "fn": "inApp",
+      "args": [
+        "/usr/lib/python3.12/json/__init__.py"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of node:internal/process/task_queues",
+      "fn": "inApp",
+      "args": [
+        "node:internal/process/task_queues"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of internal/timers.js",
+      "fn": "inApp",
+      "args": [
+        "internal/timers.js"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of <anonymous>",
+      "fn": "inApp",
+      "args": [
+        "<anonymous>"
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of an empty file",
+      "fn": "inApp",
+      "args": [
+        ""
+      ],
+      "expect": false
+    },
+    {
+      "name": "inApp of src/checkout/checkout.ts",
+      "fn": "inApp",
+      "args": [
+        "src/checkout/checkout.ts"
+      ],
+      "expect": true
+    },
+    {
+      "name": "context only on the first 5 in-app frames",
+      "fn": "frameList",
+      "args": [
+        [
+          {
+            "function": "f0",
+            "file": "app/x.rb",
+            "line": 1,
+            "inApp": true,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f1",
+            "file": "/gems/y.rb",
+            "line": 2,
+            "inApp": false,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f2",
+            "file": "app/x.rb",
+            "line": 3,
+            "inApp": true,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f3",
+            "file": "/gems/y.rb",
+            "line": 4,
+            "inApp": false,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f4",
+            "file": "app/x.rb",
+            "line": 5,
+            "inApp": true,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f5",
+            "file": "/gems/y.rb",
+            "line": 6,
+            "inApp": false,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f6",
+            "file": "app/x.rb",
+            "line": 7,
+            "inApp": true,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f7",
+            "file": "/gems/y.rb",
+            "line": 8,
+            "inApp": false,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f8",
+            "file": "app/x.rb",
+            "line": 9,
+            "inApp": true,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f9",
+            "file": "/gems/y.rb",
+            "line": 10,
+            "inApp": false,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f10",
+            "file": "app/x.rb",
+            "line": 11,
+            "inApp": true,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f11",
+            "file": "/gems/y.rb",
+            "line": 12,
+            "inApp": false,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f12",
+            "file": "app/x.rb",
+            "line": 13,
+            "inApp": true,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "function": "f13",
+            "file": "/gems/y.rb",
+            "line": 14,
+            "inApp": false,
+            "context": {
+              "start": 1,
+              "hit": 2,
+              "lines": [
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "function": "f0",
+          "file": "app/x.rb",
+          "line": 1,
+          "inApp": true,
+          "context": {
+            "start": 1,
+            "hit": 2,
+            "lines": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        {
+          "function": "f1",
+          "file": "/gems/y.rb",
+          "line": 2,
+          "inApp": false
+        },
+        {
+          "function": "f2",
+          "file": "app/x.rb",
+          "line": 3,
+          "inApp": true,
+          "context": {
+            "start": 1,
+            "hit": 2,
+            "lines": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        {
+          "function": "f3",
+          "file": "/gems/y.rb",
+          "line": 4,
+          "inApp": false
+        },
+        {
+          "function": "f4",
+          "file": "app/x.rb",
+          "line": 5,
+          "inApp": true,
+          "context": {
+            "start": 1,
+            "hit": 2,
+            "lines": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        {
+          "function": "f5",
+          "file": "/gems/y.rb",
+          "line": 6,
+          "inApp": false
+        },
+        {
+          "function": "f6",
+          "file": "app/x.rb",
+          "line": 7,
+          "inApp": true,
+          "context": {
+            "start": 1,
+            "hit": 2,
+            "lines": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        {
+          "function": "f7",
+          "file": "/gems/y.rb",
+          "line": 8,
+          "inApp": false
+        },
+        {
+          "function": "f8",
+          "file": "app/x.rb",
+          "line": 9,
+          "inApp": true,
+          "context": {
+            "start": 1,
+            "hit": 2,
+            "lines": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        {
+          "function": "f9",
+          "file": "/gems/y.rb",
+          "line": 10,
+          "inApp": false
+        },
+        {
+          "function": "f10",
+          "file": "app/x.rb",
+          "line": 11,
+          "inApp": true
+        },
+        {
+          "function": "f11",
+          "file": "/gems/y.rb",
+          "line": 12,
+          "inApp": false
+        },
+        {
+          "function": "f12",
+          "file": "app/x.rb",
+          "line": 13,
+          "inApp": true
+        },
+        {
+          "function": "f13",
+          "file": "/gems/y.rb",
+          "line": 14,
+          "inApp": false
+        }
+      ]
+    },
+    {
+      "name": "at most 50 frames",
+      "fn": "frameList",
+      "args": [
+        [
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 1,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 2,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 3,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 4,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 5,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 6,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 7,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 8,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 9,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 10,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 11,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 12,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 13,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 14,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 15,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 16,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 17,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 18,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 19,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 20,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 21,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 22,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 23,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 24,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 25,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 26,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 27,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 28,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 29,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 30,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 31,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 32,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 33,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 34,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 35,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 36,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 37,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 38,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 39,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 40,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 41,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 42,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 43,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 44,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 45,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 46,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 47,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 48,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 49,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 50,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 51,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 52,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 53,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 54,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 55,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 56,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 57,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 58,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 59,
+            "inApp": false
+          },
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 60,
+            "inApp": false
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 1,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 2,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 3,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 4,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 5,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 6,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 7,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 8,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 9,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 10,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 11,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 12,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 13,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 14,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 15,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 16,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 17,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 18,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 19,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 20,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 21,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 22,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 23,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 24,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 25,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 26,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 27,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 28,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 29,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 30,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 31,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 32,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 33,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 34,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 35,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 36,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 37,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 38,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 39,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 40,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 41,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 42,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 43,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 44,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 45,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 46,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 47,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 48,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 49,
+          "inApp": false
+        },
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 50,
+          "inApp": false
+        }
+      ]
+    },
+    {
+      "name": "no column or context when they have no value",
+      "fn": "frameList",
+      "args": [
+        [
+          {
+            "function": "f",
+            "file": "a.js",
+            "line": 1,
+            "column": null,
+            "inApp": true,
+            "context": null
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "function": "f",
+          "file": "a.js",
+          "line": 1,
+          "inApp": true
+        }
+      ]
+    },
+    {
+      "name": "3 lines before and 1 after",
+      "fn": "contextWindow",
+      "args": [
+        [
+          "line 1",
+          "line 2",
+          "line 3",
+          "line 4",
+          "line 5",
+          "line 6",
+          "line 7",
+          "line 8",
+          "line 9",
+          "line 10",
+          "line 11",
+          "line 12",
+          "line 13",
+          "line 14",
+          "line 15",
+          "line 16",
+          "line 17",
+          "line 18",
+          "line 19",
+          "line 20",
+          "line 21",
+          "line 22",
+          "line 23",
+          "line 24",
+          "line 25",
+          "line 26",
+          "line 27",
+          "line 28",
+          "line 29",
+          "line 30"
+        ],
+        27
+      ],
+      "expect": {
+        "start": 24,
+        "hit": 27,
+        "lines": [
+          "line 24",
+          "line 25",
+          "line 26",
+          "line 27",
+          "line 28"
+        ]
+      }
+    },
+    {
+      "name": "at the start of the file",
+      "fn": "contextWindow",
+      "args": [
+        [
+          "line 1",
+          "line 2",
+          "line 3",
+          "line 4",
+          "line 5",
+          "line 6",
+          "line 7",
+          "line 8",
+          "line 9",
+          "line 10",
+          "line 11",
+          "line 12",
+          "line 13",
+          "line 14",
+          "line 15",
+          "line 16",
+          "line 17",
+          "line 18",
+          "line 19",
+          "line 20",
+          "line 21",
+          "line 22",
+          "line 23",
+          "line 24",
+          "line 25",
+          "line 26",
+          "line 27",
+          "line 28",
+          "line 29",
+          "line 30"
+        ],
+        2
+      ],
+      "expect": {
+        "start": 1,
+        "hit": 2,
+        "lines": [
+          "line 1",
+          "line 2",
+          "line 3"
+        ]
+      }
+    },
+    {
+      "name": "at the end of the file",
+      "fn": "contextWindow",
+      "args": [
+        [
+          "line 1",
+          "line 2",
+          "line 3",
+          "line 4",
+          "line 5",
+          "line 6",
+          "line 7",
+          "line 8",
+          "line 9",
+          "line 10",
+          "line 11",
+          "line 12",
+          "line 13",
+          "line 14",
+          "line 15",
+          "line 16",
+          "line 17",
+          "line 18",
+          "line 19",
+          "line 20",
+          "line 21",
+          "line 22",
+          "line 23",
+          "line 24",
+          "line 25",
+          "line 26",
+          "line 27",
+          "line 28",
+          "line 29",
+          "line 30"
+        ],
+        30
+      ],
+      "expect": {
+        "start": 27,
+        "hit": 30,
+        "lines": [
+          "line 27",
+          "line 28",
+          "line 29",
+          "line 30"
+        ]
+      }
+    },
+    {
+      "name": "each line keeps 200 characters",
+      "fn": "contextWindow",
+      "args": [
+        [
+          "a",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ],
+        2
+      ],
+      "expect": {
+        "start": 1,
+        "hit": 2,
+        "lines": [
+          "a",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      }
+    },
+    {
+      "name": "a line out of the file gives null",
+      "fn": "contextWindow",
+      "args": [
+        [
+          "line 1",
+          "line 2",
+          "line 3",
+          "line 4",
+          "line 5",
+          "line 6",
+          "line 7",
+          "line 8",
+          "line 9",
+          "line 10",
+          "line 11",
+          "line 12",
+          "line 13",
+          "line 14",
+          "line 15",
+          "line 16",
+          "line 17",
+          "line 18",
+          "line 19",
+          "line 20",
+          "line 21",
+          "line 22",
+          "line 23",
+          "line 24",
+          "line 25",
+          "line 26",
+          "line 27",
+          "line 28",
+          "line 29",
+          "line 30"
+        ],
+        31
+      ],
+      "expect": null
+    },
+    {
+      "name": "line 0 gives null",
+      "fn": "contextWindow",
+      "args": [
+        [
+          "line 1",
+          "line 2",
+          "line 3",
+          "line 4",
+          "line 5",
+          "line 6",
+          "line 7",
+          "line 8",
+          "line 9",
+          "line 10",
+          "line 11",
+          "line 12",
+          "line 13",
+          "line 14",
+          "line 15",
+          "line 16",
+          "line 17",
+          "line 18",
+          "line 19",
+          "line 20",
+          "line 21",
+          "line 22",
+          "line 23",
+          "line 24",
+          "line 25",
+          "line 26",
+          "line 27",
+          "line 28",
+          "line 29",
+          "line 30"
+        ],
+        0
+      ],
+      "expect": null
+    },
+    {
+      "name": "a webpack source",
+      "fn": "sourcePath",
+      "args": [
+        "webpack://shop/./src/checkout.ts"
+      ],
+      "expect": "src/checkout.ts"
+    },
+    {
+      "name": "a webpack source with no name",
+      "fn": "sourcePath",
+      "args": [
+        "webpack:///./src/a.ts?abc"
+      ],
+      "expect": "src/a.ts"
+    },
+    {
+      "name": "a relative source",
+      "fn": "sourcePath",
+      "args": [
+        "./././lib/b.js"
+      ],
+      "expect": "lib/b.js"
+    },
+    {
+      "name": "a plain path stays",
+      "fn": "sourcePath",
+      "args": [
+        "src/c.ts"
+      ],
+      "expect": "src/c.ts"
+    },
+    {
+      "name": "the first map that matches",
+      "fn": "mapPath",
+      "args": [
+        "/app/app/services/payment_service.rb",
+        [
+          {
+            "from": "/app/",
+            "to": "api/"
+          },
+          {
+            "from": "/",
+            "to": "other/"
+          }
+        ]
+      ],
+      "expect": "api/app/services/payment_service.rb"
+    },
+    {
+      "name": "the next map when the first does not match",
+      "fn": "mapPath",
+      "args": [
+        "/srv/x.rb",
+        [
+          {
+            "from": "/app/",
+            "to": "api/"
+          },
+          {
+            "from": "/",
+            "to": "other/"
+          }
+        ]
+      ],
+      "expect": "other/srv/x.rb"
+    },
+    {
+      "name": "no map: remove the / at the start",
+      "fn": "mapPath",
+      "args": [
+        "/srv/x.rb",
+        []
+      ],
+      "expect": "srv/x.rb"
+    },
+    {
+      "name": "a map for a relative path",
+      "fn": "mapPath",
+      "args": [
+        "src/checkout.ts",
+        [
+          {
+            "from": "src/",
+            "to": "web/src/"
+          }
+        ]
+      ],
+      "expect": "web/src/checkout.ts"
+    },
+    {
+      "name": "GitHub",
+      "fn": "hostLink",
+      "args": [
+        "https://github.com/alder/shop",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "api/app/services/payment_service.rb",
+        27,
+        {}
+      ],
+      "expect": "https://github.com/alder/shop/blob/3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c/api/app/services/payment_service.rb#L27"
+    },
+    {
+      "name": "GitHub with .git and a / at the end",
+      "fn": "hostLink",
+      "args": [
+        "https://github.com/alder/shop.git/",
+        "3F9A2C1D8E7B6A5C4D3E2F1A0B9C8D7E6F5A4B3C",
+        "api/app/services/payment_service.rb",
+        27,
+        {}
+      ],
+      "expect": "https://github.com/alder/shop/blob/3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c/api/app/services/payment_service.rb#L27"
+    },
+    {
+      "name": "GitLab",
+      "fn": "hostLink",
+      "args": [
+        "https://gitlab.com/alder/shop",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "api/app/services/payment_service.rb",
+        27,
+        {}
+      ],
+      "expect": "https://gitlab.com/alder/shop/-/blob/3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c/api/app/services/payment_service.rb#L27"
+    },
+    {
+      "name": "Bitbucket",
+      "fn": "hostLink",
+      "args": [
+        "https://bitbucket.org/alder/shop",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "api/app/services/payment_service.rb",
+        27,
+        {}
+      ],
+      "expect": "https://bitbucket.org/alder/shop/src/3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c/api/app/services/payment_service.rb#lines-27"
+    },
+    {
+      "name": "a host of the server config",
+      "fn": "hostLink",
+      "args": [
+        "https://git.alder.example/alder/shop",
+        "3f9a2c1",
+        "web/a b.ts",
+        3,
+        {
+          "git.alder.example": "gitlab"
+        }
+      ],
+      "expect": "https://git.alder.example/alder/shop/-/blob/3f9a2c1/web/a%20b.ts#L3"
+    },
+    {
+      "name": "a host that is not allowed",
+      "fn": "hostLink",
+      "args": [
+        "https://evil.example/x",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "api/app/services/payment_service.rb",
+        1,
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "http is not allowed",
+      "fn": "hostLink",
+      "args": [
+        "http://github.com/alder/shop",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "api/app/services/payment_service.rb",
+        1,
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "a javascript URL",
+      "fn": "hostLink",
+      "args": [
+        "javascript:alert(1)",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "api/app/services/payment_service.rb",
+        1,
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "a short commit",
+      "fn": "hostLink",
+      "args": [
+        "https://github.com/alder/shop",
+        "3f9a2c",
+        "api/app/services/payment_service.rb",
+        1,
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "a commit that is not hex",
+      "fn": "hostLink",
+      "args": [
+        "https://github.com/alder/shop",
+        "3f9a2c1z",
+        "api/app/services/payment_service.rb",
+        1,
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "a path with ..",
+      "fn": "hostLink",
+      "args": [
+        "https://github.com/alder/shop",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "../etc/passwd",
+        1,
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "an empty path",
+      "fn": "hostLink",
+      "args": [
+        "https://github.com/alder/shop",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "",
+        1,
+        {}
+      ],
+      "expect": null
+    },
+    {
+      "name": "the host in capitals, a query and a fragment",
+      "fn": "hostLink",
+      "args": [
+        "https://GitHub.com/alder/shop?tab=x#readme",
+        "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+        "a#b.ts",
+        2,
+        {}
+      ],
+      "expect": "https://github.com/alder/shop/blob/3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c/a%23b.ts#L2"
+    },
+    {
+      "name": "httpsRemote of git@github.com:alder/shop.git",
+      "fn": "httpsRemote",
+      "args": [
+        "git@github.com:alder/shop.git"
+      ],
+      "expect": "https://github.com/alder/shop"
+    },
+    {
+      "name": "httpsRemote of ssh://git@gitlab.com/alder/shop.git",
+      "fn": "httpsRemote",
+      "args": [
+        "ssh://git@gitlab.com/alder/shop.git"
+      ],
+      "expect": "https://gitlab.com/alder/shop"
+    },
+    {
+      "name": "httpsRemote of https://github.com/alder/shop.git",
+      "fn": "httpsRemote",
+      "args": [
+        "https://github.com/alder/shop.git"
+      ],
+      "expect": "https://github.com/alder/shop"
+    },
+    {
+      "name": "httpsRemote of https://github.com/alder/shop/",
+      "fn": "httpsRemote",
+      "args": [
+        "https://github.com/alder/shop/"
+      ],
+      "expect": "https://github.com/alder/shop"
+    },
+    {
+      "name": "httpsRemote of file:///srv/repo.git",
+      "fn": "httpsRemote",
+      "args": [
+        "file:///srv/repo.git"
+      ],
+      "expect": null
+    },
+    {
+      "name": "httpsRemote of http://github.com/alder/shop",
+      "fn": "httpsRemote",
+      "args": [
+        "http://github.com/alder/shop"
+      ],
+      "expect": null
+    },
+    {
+      "name": "httpsRemote of an empty remote",
+      "fn": "httpsRemote",
+      "args": [
+        ""
+      ],
+      "expect": null
+    },
+    {
+      "name": "the Benchdog variables",
+      "fn": "releaseCode",
+      "args": [
+        {
+          "BENCHDOG_REPOSITORY_URL": "git@github.com:alder/shop.git",
+          "BENCHDOG_COMMIT": "3F9A2C1D8E7B6A5C4D3E2F1A0B9C8D7E6F5A4B3C",
+          "GITHUB_SHA": "aaaaaaa"
+        }
+      ],
+      "expect": {
+        "repositoryUrl": "https://github.com/alder/shop",
+        "commit": "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c"
+      }
+    },
+    {
+      "name": "GitHub Actions",
+      "fn": "releaseCode",
+      "args": [
+        {
+          "GITHUB_REPOSITORY": "alder/shop",
+          "GITHUB_SHA": "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c"
+        }
+      ],
+      "expect": {
+        "repositoryUrl": "https://github.com/alder/shop",
+        "commit": "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c"
+      }
+    },
+    {
+      "name": "GitHub Enterprise",
+      "fn": "releaseCode",
+      "args": [
+        {
+          "GITHUB_SERVER_URL": "https://ghe.alder.example",
+          "GITHUB_REPOSITORY": "alder/shop",
+          "GITHUB_SHA": "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c"
+        }
+      ],
+      "expect": {
+        "repositoryUrl": "https://ghe.alder.example/alder/shop",
+        "commit": "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c"
+      }
+    },
+    {
+      "name": "GitLab CI",
+      "fn": "releaseCode",
+      "args": [
+        {
+          "CI_PROJECT_URL": "https://gitlab.com/alder/shop",
+          "CI_COMMIT_SHA": "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c"
+        }
+      ],
+      "expect": {
+        "repositoryUrl": "https://gitlab.com/alder/shop",
+        "commit": "3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c"
+      }
+    },
+    {
+      "name": "Heroku: a commit only",
+      "fn": "releaseCode",
+      "args": [
+        {
+          "SOURCE_VERSION": "3f9a2c1"
+        }
+      ],
+      "expect": {
+        "commit": "3f9a2c1"
+      }
+    },
+    {
+      "name": "a commit that is not hex is skipped",
+      "fn": "releaseCode",
+      "args": [
+        {
+          "BENCHDOG_COMMIT": "main",
+          "GITHUB_SHA": "abcdef0"
+        }
+      ],
+      "expect": {
+        "commit": "abcdef0"
+      }
+    },
+    {
+      "name": "nothing",
+      "fn": "releaseCode",
+      "args": [
+        {}
+      ],
+      "expect": {}
+    }
+  ]
+}

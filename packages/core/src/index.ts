@@ -190,3 +190,27 @@ export {
   withAuditSinks,
 } from './sinks.js'
 export type { AuditSink, SinkedStore } from './sinks.js'
+export {
+  CONTEXT_FRAMES,
+  CONTEXT_LINE_CHARS,
+  COMMIT,
+  MAX_FRAMES,
+  codeHost,
+  codeOrigin,
+  contextWindow,
+  frameList,
+  hostLink,
+  httpsRemote,
+  inApp,
+  mapPath,
+  releaseCode,
+  sourcePath,
+} from './code-links.js'
+export type {
+  CodeFrame,
+  CodeHostKind,
+  CodeOrigin,
+  FrameContext,
+  PathMap,
+  ReleaseCode,
+} from './code-links.js'

@@ -21,7 +21,7 @@ import type {
   ObserveRules,
   ReplayElement,
 } from '../src/index.js'
-import { CaptureCoreHarness, ObserveCoreHarness } from './observe.harness.js'
+import { CaptureCoreHarness, CodeCoreHarness, ObserveCoreHarness } from './observe.harness.js'
 
 const spec = new URL('../../../spec/', import.meta.url)
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, spec), 'utf8')) as T
@@ -220,6 +220,18 @@ describe('spec/vectors/observe/capture.json', () => {
   for (const c of doc.cases) {
     it(c.name, async () => {
       await capture.call(c.fn, c.args).should.eql(c.expect)
+    })
+  }
+})
+
+describe('spec/vectors/observe/code.json', () => {
+  const code = CodeCoreHarness.create()
+  const doc = vectors<{ cases: { name: string; fn: string; args: unknown[]; expect: unknown }[] }>(
+    'code.json',
+  )
+  for (const c of doc.cases) {
+    it(`${c.fn}: ${c.name}`, async () => {
+      await code.call(c.fn, c.args).should.eql(c.expect)
     })
   }
 })
