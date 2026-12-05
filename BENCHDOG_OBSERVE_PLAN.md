@@ -1093,6 +1093,19 @@ Done in `feature/joe/observe-31d-wi5-python-sdk` (WI-5, 2026-12-05):
 - `server_timing(wsgi_app)` and `ServerTimingMiddleware` add the Server-Timing header to HTML
   responses. The NFR-2 benchmark gives about 11 µs at p50. No Celery hook: jobs use `run_job`.
 
+Done in `feature/joe/observe-31d-wi6-rum-server-timing` (WI-6, 2026-12-05):
+
+- The RUM core sends a page load span. A `traceparent` Server-Timing entry on the navigation
+  entry gives it the server trace and parent; else it starts a new trace (FR-8).
+- The replay records the document request from the navigation entry (the Resource Timing
+  observer never got it). The request has the trace id and the span id of the server span, or
+  `noTrace`. `OBSERVE.md` 8.2, `capture.json` and the core type have the field.
+- An interaction span gets the `code.*` origin of its handler (FR-12). The handler frame comes
+  from one stack capture when the handler starts the first child span, because the capture
+  listener of the RUM core runs before the handler. `codeOrigin: false` turns it off.
+- `createRum` is 8,108 bytes gzip: +427 on the WI-1 base of 7,681. `size.test.ts` checks the
+  limit of +600 (NFR-2).
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
