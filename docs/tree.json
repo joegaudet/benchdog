@@ -14,6 +14,9 @@
     },
     "prd/2026-12-01-benchdog-spec": {
       "parent": "prd/2026-12-01-benchdog-plan"
+    },
+    "prd/2026-12-05-benchdog-desktop": {
+      "parent": "prd/2026-12-01-benchdog-plan"
     }
   },
   "published": {},

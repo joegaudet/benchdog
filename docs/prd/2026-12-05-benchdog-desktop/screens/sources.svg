@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+  <title>Benchdog Desktop: the Sources screen, with the signal sources and the tools that Claude can call</title>
+  <rect width="1200" height="640" fill="#f4f5f4"/>
+  <rect width="1200" height="52" fill="#ffffff" stroke="#dfe3df"/>
+  <circle cx="26" cy="26" r="10" fill="#15803d"/>
+  <text x="44" y="31" font-size="15" font-weight="600" fill="#1c1f1c">Benchdog Desktop</text>
+  <text x="220" y="31" font-size="13" fill="#6b716b">Sources</text>
+  <!-- sources table -->
+  <rect x="16" y="68" width="740" height="556" rx="10" fill="#ffffff" stroke="#dfe3df"/>
+  <text x="32" y="96" font-size="15" font-weight="600" fill="#1c1f1c">Signal sources</text>
+  <text x="32" y="116" font-size="12" fill="#6b716b">A case collects from the sources that are on. Claude reads only what a source gives.</text>
+  <g font-size="11" font-weight="600" fill="#6b716b" letter-spacing="1">
+    <text x="32" y="148">SOURCE</text><text x="300" y="148">SIGNALS</text><text x="500" y="148">STATUS</text><text x="680" y="148">ON</text>
+  </g>
+  <line x1="32" y1="158" x2="740" y2="158" stroke="#eef0ee"/>
+  <g font-size="13" fill="#1c1f1c">
+    <text x="32" y="186">Benchdog: shop (admin API)</text><text x="300" y="186" fill="#3a3f3a">flags, audit, checks</text><text x="500" y="186" fill="#15803d">● viewer role</text>
+    <text x="32" y="226">Local telemetry (OTLP :4318)</text><text x="300" y="226" fill="#3a3f3a">traces, APM, logs</text><text x="500" y="226" fill="#15803d">● 18,204 spans</text>
+    <text x="32" y="266">File: log/production.log</text><text x="300" y="266" fill="#3a3f3a">logs</text><text x="500" y="266" fill="#15803d">● 52,110 lines</text>
+    <text x="32" y="306">Command: fly logs -a shop</text><text x="300" y="306" fill="#3a3f3a">logs</text><text x="500" y="306" fill="#6b716b">○ not run yet</text>
+    <text x="32" y="346">MCP: sentry</text><text x="300" y="346" fill="#3a3f3a">errors, replays, traces</text><text x="500" y="346" fill="#15803d">● 6 read tools</text>
+    <text x="32" y="386">MCP: datadog</text><text x="300" y="386" fill="#3a3f3a">APM, traces, logs</text><text x="500" y="386" fill="#15803d">● 9 read tools</text>
+    <text x="32" y="426">MCP: grafana</text><text x="300" y="426" fill="#3a3f3a">logs, traces, metrics</text><text x="500" y="426" fill="#6b716b">○ off</text>
+  </g>
+  <g>
+    <rect x="676" y="172" width="36" height="20" rx="10" fill="#15803d"/><circle cx="702" cy="182" r="7" fill="#fff"/>
+    <rect x="676" y="212" width="36" height="20" rx="10" fill="#15803d"/><circle cx="702" cy="222" r="7" fill="#fff"/>
+    <rect x="676" y="252" width="36" height="20" rx="10" fill="#15803d"/><circle cx="702" cy="262" r="7" fill="#fff"/>
+    <rect x="676" y="292" width="36" height="20" rx="10" fill="#15803d"/><circle cx="702" cy="302" r="7" fill="#fff"/>
+    <rect x="676" y="332" width="36" height="20" rx="10" fill="#15803d"/><circle cx="702" cy="342" r="7" fill="#fff"/>
+    <rect x="676" y="372" width="36" height="20" rx="10" fill="#15803d"/><circle cx="702" cy="382" r="7" fill="#fff"/>
+    <rect x="676" y="412" width="36" height="20" rx="10" fill="#cfd5cf"/><circle cx="686" cy="422" r="7" fill="#fff"/>
+  </g>
+  <rect x="32" y="458" width="708" height="66" rx="8" fill="#f4f5f4"/>
+  <text x="46" y="482" font-size="12" fill="#3a3f3a">MCP sources come from your Claude Code configuration (claude mcp list).</text>
+  <text x="46" y="502" font-size="12" fill="#3a3f3a">The app does not store their keys. Point a dev app at OTLP: OTEL_EXPORTER_OTLP_ENDPOINT=</text>
+  <text x="46" y="518" font-size="12" fill="#3a3f3a">http://127.0.0.1:4318</text>
+  <rect x="32" y="540" width="150" height="30" rx="6" fill="#ffffff" stroke="#15803d"/>
+  <text x="50" y="560" font-size="13" fill="#15803d">+ Add a source</text>
+  <!-- tools panel -->
+  <rect x="772" y="68" width="412" height="556" rx="10" fill="#ffffff" stroke="#dfe3df"/>
+  <text x="788" y="96" font-size="15" font-weight="600" fill="#1c1f1c">Tools that Claude can call: sentry</text>
+  <text x="788" y="116" font-size="12" fill="#6b716b">From the read-only mark of each tool. You can change it.</text>
+  <g font-size="12" fill="#1c1f1c">
+    <text x="788" y="150">☑ search_issues</text><text x="1060" y="150" fill="#15803d">read only</text>
+    <text x="788" y="178">☑ get_issue_details</text><text x="1060" y="178" fill="#15803d">read only</text>
+    <text x="788" y="206">☑ search_events</text><text x="1060" y="206" fill="#15803d">read only</text>
+    <text x="788" y="234">☑ list_replays</text><text x="1060" y="234" fill="#15803d">read only</text>
+    <text x="788" y="262">☑ get_trace</text><text x="1060" y="262" fill="#15803d">read only</text>
+    <text x="788" y="290">☑ find_releases</text><text x="1060" y="290" fill="#15803d">read only</text>
+    <text x="788" y="318" fill="#8a908a">☐ update_issue</text><text x="1060" y="318" fill="#b42318">writes</text>
+    <text x="788" y="346" fill="#8a908a">☐ create_project</text><text x="1060" y="346" fill="#b42318">writes</text>
+  </g>
+  <text x="788" y="372" font-size="11" fill="#8a908a">Tool names in this sketch are examples. FW-2 confirms them.</text>
+  <rect x="788" y="400" width="380" height="96" rx="8" fill="#fffbeb" stroke="#f59e0b"/>
+  <text x="802" y="424" font-size="12" font-weight="600" fill="#92400e">ANTHROPIC_API_KEY is set in your shell.</text>
+  <text x="802" y="444" font-size="12" fill="#92400e">Claude Code uses that key, not your login, in headless runs.</text>
+  <text x="802" y="470" font-size="12" fill="#1c1f1c">Claude account:  ◉ My Claude Code login   ○ The API key</text>
+  <text x="788" y="530" font-size="12" fill="#3a3f3a">claude: /usr/local/bin/claude · version 2.1.337</text>
+  <text x="788" y="550" font-size="12" fill="#15803d">● Found. The app does not read your Claude credentials.</text>
+</svg>
