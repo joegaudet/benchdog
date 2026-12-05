@@ -1054,7 +1054,7 @@ Done in `feature/joe/observe-31d-wi3-node-sdk` (WI-3, 2026-12-05):
   frames have redacted context lines from the disk (`contextLines: false` turns them off).
 - `serverTiming()` and `honoServerTiming()` add `Server-Timing: traceparent` to HTML responses.
   The NFR-2 benchmark (`pnpm --filter @benchdog-ts/otel bench`) gives a p50 difference of about
-  19 µs; its test allows 60 µs because CI is noisy. Next.js and NestJS have no hook of their own.
+  19 µs; its test allows 90 µs (the lowest of 3 runs), because the GitHub runners measured 72 to 83 µs. Next.js and NestJS have no hook of their own.
 
 ### Phase 32: IAB TCF v2.2
 
