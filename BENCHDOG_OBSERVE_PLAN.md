@@ -1106,6 +1106,24 @@ Done in `feature/joe/observe-31d-wi6-rum-server-timing` (WI-6, 2026-12-05):
 - `createRum` is 8,108 bytes gzip: +427 on the WI-1 base of 7,681. `size.test.ts` checks the
   limit of +600 (NFR-2).
 
+Done in `feature/joe/observe-31d-wi7-code-store` (WI-7, 2026-12-05):
+
+- Schema 007 adds the materialized columns `CodeFile`, `CodeLine` and `CodeFunction` to
+  `otel_traces` and `otel_logs`: the new OTel names first, then the old names. An exception
+  record with no `code.*` gets the first in-app frame of `benchdog.frames`. Each table has a bloom
+  filter index and an n-gram index on `CodeFile` (the n-gram index serves the suffix match).
+- `ObserveStore` has `codeFiles`, `codeLines` and `traceFacets`, and `LogQuery` takes `spanId`,
+  `codeFile` and `codeLine`. The memory store and ClickHouse pass the same contract.
+- `GET /observe/code` gives the files, or the lines of one file, for 1, 7 or 14 days (or `from`
+  and `to`). `GET /observe/traces/:id` adds `releases` (stored values win, field by field, over
+  the `vcs.*` resource attributes), `codeHosts` and `truncated` (20,000 spans), and maps the code
+  origin of browser spans with the source maps.
+- Each issue event adds `frames`, `releaseCode` and `causes` (the exceptions of other services in
+  the same trace, 1 hour around the event). `release` stays the release name.
+- `pnpm --filter @benchdog-ts/observe load:code` measures NFR-5: at 50 million spans, the code of
+  one file is 521 ms at p95. The list of all files is 1.5 s at p95 (`shortcut:`: the rollup table
+  of DEC-7).
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
