@@ -86,6 +86,7 @@ describe('MemoryObserveConfigStore', () => {
         experiments: [],
         issues: [],
         alerts: { rules: [], channels: [], active: {} },
+        releases: [],
       })
   })
 
@@ -103,6 +104,7 @@ describe('MemoryObserveConfigStore', () => {
       experiments: [],
       issues: [],
       alerts: { rules: [], channels: [], active: {} },
+      releases: [],
     })
     await config.load('development').should.eql({
       rules: {},
@@ -110,6 +112,7 @@ describe('MemoryObserveConfigStore', () => {
       experiments: [],
       issues: [],
       alerts: { rules: [], channels: [], active: {} },
+      releases: [],
     })
     await config
       .audit('production')
@@ -229,6 +232,7 @@ describe('issue states', () => {
       experiments: [],
       issues: [open],
       alerts: { rules: [], channels: [], active: {} },
+      releases: [],
     })
     await store
       .audit('production')

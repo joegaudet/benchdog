@@ -16,6 +16,7 @@ import {
 } from '@benchdog-ts/core'
 import { analyzeMetric, sampleRatio } from '@benchdog-ts/stats'
 import type {
+  CodeHostKind,
   Actor,
   Approval,
   ApprovalStore,
@@ -52,6 +53,7 @@ import type {
 import { channelProblem, deliver, ruleProblem } from './alerts.js'
 import type { AlertEmail, AlertLine } from './alerts.js'
 import { applySourceMaps, checkSourceMap, codeContext, stackFrames } from './sourcemaps.js'
+import { releaseCodeProblem, releaseCodeRecord } from './release-code.js'
 import {
   validateEventsFile,
   validateExpression,
@@ -169,6 +171,12 @@ export interface AdminApiOptions {
    * issue routes. The Observe stores of `@benchdog-ts/observe` are source map stores too.
    */
   sourceMaps?: SourceMapStore
+  /**
+   * More code hosts for the code links, by host name, with the kind of their links
+   * (`observe.codeHosts` of the server config). github.com, gitlab.com and bitbucket.org are
+   * always allowed (OBSERVE.md section 11.5, NFR-4 of the code links PRD).
+   */
+  codeHosts?: Record<string, CodeHostKind>
   /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
   audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
@@ -1645,6 +1653,64 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           auditInput(request, user, reason),
         )
         return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/code\/releases$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        const { releases } = await config.load(env)
+        // The release with the newest change first, then the services in order.
+        const newest = new Map<string, string>()
+        for (const r of releases) {
+          if (r.updatedAt > (newest.get(r.release) ?? '')) newest.set(r.release, r.updatedAt)
+        }
+        const sorted = [...releases].sort((a, b) =>
+          a.release !== b.release
+            ? (newest.get(b.release) ?? '').localeCompare(newest.get(a.release) ?? '') ||
+              a.release.localeCompare(b.release)
+            : a.service.localeCompare(b.service),
+        )
+        return json({ releases: sorted, codeHosts: options.codeHosts ?? {} })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/releases\/([^/]+)$/,
+      async (request, [release], url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        const { releases } = await config.load(env)
+        const name = decodeURIComponent(release!)
+        return json({
+          release: name,
+          services: releases
+            .filter(r => r.release === name)
+            .sort((a, b) => (a.service < b.service ? -1 : 1)),
+          codeHosts: options.codeHosts ?? {},
+        })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/releases\/([^/]+)$/,
+      async (request, [release]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const problem = releaseCodeProblem(body)
+        if (problem) throw invalid(problem)
+        const record = releaseCodeRecord(decodeURIComponent(release!), body)
+        await config.write(
+          env,
+          { kind: 'release', release: record },
+          auditInput(request, user, reason),
+        )
+        return json(record)
       },
     ],
     [

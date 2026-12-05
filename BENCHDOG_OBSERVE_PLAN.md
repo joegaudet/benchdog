@@ -1020,6 +1020,24 @@ Done in `feature/joe/observe-31d-wi1-code-spec` (WI-1, 2026-12-05):
 - The TS core (`code-links.ts`), the gem (`observe_code.rb`) and the wheel (`observe.py`) pass
   the same vectors, and each has `OBSERVE_VERSION` 0.6.
 
+Done in `feature/joe/observe-31d-wi2-release-code` (WI-2, 2026-12-05):
+
+- The code metadata of a release (`ReleaseCodeRecord`: the service, the repository, the commit
+  and the path maps) is in the Observe config (`releases`), with the audit action
+  `observe.release`, as the experiments and the alert rules are. The PRD planned a
+  `ReleaseStore` with a `bd_releases` table. The config store already has the audit and both
+  backends, so the table waits (a `shortcut:` in the type).
+- `PUT /observe/releases/:release` (editor, reason) checks the values: an https URL, 7 to 40 hex
+  digits, at most 20 path maps of 200 characters. `GET /observe/releases/:release` and
+  `GET /observe/code/releases` (all releases, for the Releases page) give `codeHosts`, the
+  hosts of the server option of that name.
+- `benchdog releases set <release> --service … --reason …` reads `git remote get-url origin` and
+  `git rev-parse HEAD` when `--repo` or `--commit` is not given, and prints one line.
+- The Releases page has the section "Code links": a grid and a form. A path map is one
+  `from=to` line in a text area, as the `--path-map` of the command; not a row form.
+- The `vcs.*` resource attributes of the spans join the stored values in the trace route (WI-7):
+  a value that an editor set wins.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
