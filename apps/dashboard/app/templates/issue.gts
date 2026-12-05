@@ -4,7 +4,7 @@ import { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
 import { Form } from '@ember-formwright/ember'
 import { Alert } from '@ember-joinery/ember'
-import type { IssueState } from '@benchdog-ts/core'
+import type { CodeHostKind, IssueState } from '@benchdog-ts/core'
 
 import IssueEventView from '../components/issue-event.gts'
 import { IssueStatusDraft, validateIssueStatus } from '../observe.ts'
@@ -14,7 +14,7 @@ import type SessionService from '../services/session.ts'
 
 const STATES: IssueState[] = ['open', 'resolved', 'ignored']
 
-export default class IssuePage extends Component<{ Args: { model: { issue: Issue; events: IssueEventDetail[] } } }> {
+export default class IssuePage extends Component<{ Args: { model: { issue: Issue; events: IssueEventDetail[]; codeHosts?: Record<string, CodeHostKind> } } }> {
   @service declare api: ApiService
   @service declare session: SessionService
   @service declare router: RouterService
@@ -60,7 +60,7 @@ export default class IssuePage extends Component<{ Args: { model: { issue: Issue
     </section>
     <h2>Events</h2>
     {{#each @model.events as |event|}}
-      <IssueEventView @event={{event}} />
+      <IssueEventView @event={{event}} @codeHosts={{@model.codeHosts}} />
     {{/each}}
   </template>
 }

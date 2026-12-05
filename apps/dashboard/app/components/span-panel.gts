@@ -4,8 +4,12 @@ import { fn, hash } from '@ember/helper'
 import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
 import { htmlSafe } from '@ember/template'
-import { codeOrigin } from '@benchdog-ts/core'
-import type { LogRecord } from '@benchdog-ts/core'
+import { codeOrigin, readFrames } from '@benchdog-ts/core'
+import type { CodeHostKind, LogRecord } from '@benchdog-ts/core'
+
+import CodeLink from './code-link.gts'
+import StackView from './stack-view.gts'
+import type { ReleaseCode } from '../code-links.ts'
 
 import { durationText, serviceColor } from '../trace-model.ts'
 import type { TraceNode } from '../trace-model.ts'
@@ -40,6 +44,9 @@ interface Signature {
     logs: readonly LogRecord[]
     /** The replay of the trace, or `''`. */
     replayId: string
+    /** The code metadata of each `<service>@<release>` of the trace (FR-15). */
+    releases?: Record<string, ReleaseCode>
+    hosts?: Record<string, CodeHostKind>
   }
 }
 
@@ -73,6 +80,20 @@ export default class SpanPanel extends Component<Signature> {
   get origin() {
     return codeOrigin(this.span.attributes)
   }
+
+  get release(): string {
+    return this.span.resource['service.version'] ?? ''
+  }
+
+  /** The code metadata of the service and release of the span, or `null`. */
+  get releaseCode(): ReleaseCode | null {
+    return this.args.releases?.[`${this.span.serviceName}@${this.release}`] ?? null
+  }
+
+  framesOf = (log: LogRecord) => readFrames(log.attributes['benchdog.frames'])
+  rawOf = (log: LogRecord) => log.attributes['exception.stacktrace'] ?? exceptionText(log)
+  typeOf = (log: LogRecord) => log.attributes['exception.type'] ?? ''
+  messageOf = (log: LogRecord) => log.attributes['exception.message'] ?? ''
 
   /** The log records of the span, oldest first. */
   get logs(): LogRecord[] {
@@ -162,7 +183,7 @@ export default class SpanPanel extends Component<Signature> {
               <h3>Code origin</h3>
               <div class="bd-origin" data-test-span-origin>
                 {{#if this.origin.function}}<span class="bd-origin-fn bd-mono">{{this.origin.function}}</span>{{/if}}
-                <span class="bd-mono">{{this.origin.file}}{{#if this.origin.line}}:{{this.origin.line}}{{/if}}</span>
+                <CodeLink @file={{this.origin.file}} @line={{this.origin.line}} @release={{this.releaseCode}} @releaseName={{this.release}} @hosts={{@hosts}} />
               </div>
             </section>
           {{/if}}
@@ -202,7 +223,16 @@ export default class SpanPanel extends Component<Signature> {
           </dl>
         {{else if (eq this.tab "Errors")}}
           {{#each this.errors as |e|}}
-            <p class="bd-mono" data-test-span-exception>{{exceptionText e}}</p>
+            <StackView
+              @type={{this.typeOf e}}
+              @message={{this.messageOf e}}
+              @frames={{this.framesOf e}}
+              @raw={{this.rawOf e}}
+              @service={{e.serviceName}}
+              @release={{this.release}}
+              @releaseCode={{this.releaseCode}}
+              @hosts={{@hosts}}
+            />
           {{else}}
             <p class="bd-muted">No exception in this span.</p>
           {{/each}}

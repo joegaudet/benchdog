@@ -1164,6 +1164,23 @@ export class ObserveApiHarness extends ComponentHarness {
     ])
   }
 
+  /**
+   * The code metadata of the causes of the first event of an issue, as `<service> <release>
+   * <release code JSON>`, and the `codeHosts` of the response.
+   */
+  async causeCode(fingerprint: string, query: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/issues/${fingerprint}?${query}`)
+    const events = body.events as {
+      causes: { service: string; release: string; releaseCode: unknown }[]
+    }[]
+    return [
+      ...(events[0]?.causes ?? []).map(
+        c => `${c.service} ${c.release} ${JSON.stringify(c.releaseCode)}`,
+      ),
+      `codeHosts ${JSON.stringify(body.codeHosts)}`,
+    ]
+  }
+
   /** The `observe` field of `GET /capabilities`. */
   async observeCapability(): Promise<unknown> {
     return (await this.get('/capabilities')).body.observe
@@ -1486,6 +1503,13 @@ export function observeApiContract(
             'frame PaymentService#charge app/services/payment_service.rb:27 app 24-27',
             'frame call /usr/lib/ruby/gems/3.3.0/gems/stripe-12/lib/x.rb:9 lib -',
             'cause shop-web CardError declined a100000000000001 1 a assets/app-3f9a2c1d.js:1 app -',
+          ])
+        // A cause has the code metadata of its own service, so its frames link (FR-16).
+        await api
+          .causeCode(BROWSER_ISSUE, query)
+          .should.eql([
+            `shop-api 1.2 {"repositoryUrl":"https://github.com/alder/shop","commit":"${COMMIT}","pathMaps":[]}`,
+            'codeHosts {}',
           ])
         await as(host, 'alice')
           .put('/observe/releases/1.1/sourcemaps', {

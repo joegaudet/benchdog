@@ -34,6 +34,7 @@ import type {
   TraceSummary,
 } from '@benchdog-ts/core'
 import type { IssueEvent, References } from '@benchdog-ts/admin-api'
+import type { ReleaseCode } from '../code-links.ts'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
 
@@ -476,10 +477,11 @@ export default class ApiService extends Service {
   async issue(env: string, fingerprint: string, limit = 10) {
     const q = new URLSearchParams({ environment: env, limit: String(limit) })
     return (
-      await this.#call<{ issue: Issue; events: IssueEvent[] }>(
-        'GET',
-        `/observe/issues/${encodeURIComponent(fingerprint)}?${q}`,
-      )
+      await this.#call<{
+        issue: Issue
+        events: IssueEvent[]
+        codeHosts?: Record<string, CodeHostKind>
+      }>('GET', `/observe/issues/${encodeURIComponent(fingerprint)}?${q}`)
     ).data
   }
   async putIssueState(
@@ -506,6 +508,39 @@ export default class ApiService extends Service {
         .data.spans
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return []
+      throw e
+    }
+  }
+  /**
+   * A trace with the code metadata of its releases (`<service>@<release>`), the code hosts and
+   * `truncated` (FR-1, NFR-1 of the code links PRD). A missing trace gives no spans.
+   */
+  async traceDetail(
+    env: string,
+    traceId: string,
+  ): Promise<{
+    spans: SpanRecord[]
+    releases: Record<string, ReleaseCode>
+    codeHosts: Record<string, CodeHostKind>
+    truncated: boolean
+  }> {
+    try {
+      const q = new URLSearchParams({ environment: env })
+      const { data } = await this.#call<{
+        spans: SpanRecord[]
+        releases?: Record<string, ReleaseCode>
+        codeHosts?: Record<string, CodeHostKind>
+        truncated?: boolean
+      }>('GET', `/observe/traces/${traceId}?${q}`)
+      return {
+        spans: data.spans,
+        releases: data.releases ?? {},
+        codeHosts: data.codeHosts ?? {},
+        truncated: data.truncated ?? false,
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404)
+        return { spans: [], releases: {}, codeHosts: {}, truncated: false }
       throw e
     }
   }

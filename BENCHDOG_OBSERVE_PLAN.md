@@ -1170,6 +1170,24 @@ Done in `feature/joe/observe-31d-wi10-waterfall-list` (WI-10, 2026-12-05):
   with the count, the mean, the exec time and its percent, and an error count badge. A click
   selects the slowest span of the row.
 
+Done in `feature/joe/observe-31d-wi11-code-link-stack` (WI-11, 2026-12-05):
+
+- `codeLink` (`app/code-links.ts`) builds a code link in the browser: the path maps of the
+  service, the host link at the commit (GitHub and Gitea, GitLab, Bitbucket, and the hosts of
+  `codeHosts`), and the editor link of the viewer. A library file gets no host link; a release
+  with no repository gets a hint. `CodeLink` shows it; `CodeSettingsService` keeps the editor and
+  the folder in the keys of the code references page (`benchdog.editor`, `benchdog.root`).
+- `StackView` shows the frames as rows with "In app", "All frames" and "Raw". Library frames
+  between app frames are one row ("9 frames in node_modules (ember-source, …)"). The first in-app
+  frame shows its context lines. The backend causes of the same trace follow under "Caused by a
+  backend error in the same trace".
+- The issue page has the stack view and the Code links box (repository, commit, path maps,
+  editor and folder). The span panel links the code origin, and its Errors tab has the stack
+  view. Each cause of an issue event now has its own `release` and `releaseCode`, and the issue
+  response has `codeHosts`.
+- The replay Errors tab keeps its frame list and the code of the top frame (FR-9 of the Replay
+  Inspector), with a link to the issue page, which has the stack view.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

@@ -10,7 +10,7 @@ import {
 } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { GridHarness } from '@ember-lattice/test-support'
-import { currentURL, settled, visit } from '@ember/test-helpers'
+import { currentURL, settled, visit, waitUntil } from '@ember/test-helpers'
 
 // The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
 configure({ testIdAttribute: 'data-test-*' })
@@ -433,8 +433,17 @@ host(role('region', { name: 'Issues' }))(IssueListHarness)
 
 /** `<IssueEventView>`: an article named "Error event". */
 export class IssueEventHarness extends GridHostHarness {
+  /** The lines of the stack text: the "Raw" mode of the stack view (FR-16). */
   async stack(): Promise<string[]> {
-    return (await this.elementBy(label('Stack trace')).text()).split('\n')
+    if (!document.querySelector('[data-test-stack-raw]')) {
+      const raw = [
+        ...document.querySelectorAll<HTMLElement>('[data-test-stack-modes] button'),
+      ].find(b => b.textContent?.trim() === 'Raw')
+      raw?.click()
+      // No `settled()`: in a Jig play it waits for the play itself.
+      await waitUntil(() => document.querySelector('[data-test-stack-raw]'))
+    }
+    return (document.querySelector('[data-test-stack-raw]')?.textContent ?? '').split('\n')
   }
 
   async breadcrumbs(): Promise<string[]> {

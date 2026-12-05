@@ -51,6 +51,8 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
     for (const key of Object.keys(localStorage))
       if (
         key.startsWith('benchdog.trace.') ||
+        key === 'benchdog.root' ||
+        key === 'benchdog.editor' ||
         key.startsWith('benchdog.replay.split') ||
         key.startsWith('benchdog.sidebar') ||
         key === 'benchdog.replay.trace' ||
