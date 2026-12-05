@@ -1239,6 +1239,16 @@ Done in `feature/joe/observe-31d-wi15-replay-trace-demo` (WI-15, 2026-12-05):
 - The walkthrough `docs/walkthroughs/2026-12-05-trace-code-links/` has nine screenshots of the
   demo (`npx @skillsaw/cli walkthrough capture`), and the PRD links to it.
 
+Done in `feature/joe/observe-31d-site` (the site of Phase 31d, 2026-12-05):
+
+- The landing page has "From an error to its line of code", with three screenshots of the demo:
+  the flame graph, the stack of an issue with its backend cause, and the Code page.
+- The guide has the page "Code links" (the code origin, the code links of a release and
+  `benchdog releases set`, the stack of an error, the Code page and `benchdog code`). "Traces and
+  Logs" has the traces list, the trace page and its views, and the log detail. "Replay" has the
+  trace panel that follows the selection, and the "No trace" text. Each has screenshots of the
+  demo.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

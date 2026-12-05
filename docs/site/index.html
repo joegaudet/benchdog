@@ -288,6 +288,62 @@
           </article>
         </div>
 
+        <div class="observe-shots">
+          <h3>From an error to its line of code</h3>
+          <p>
+            Each span, log line and stack frame knows its line of code. A link opens it on GitHub,
+            GitLab or Bitbucket at the commit of the release, or in your editor. The Code page goes
+            the other way: from a line to its spans, errors and logs. Benchdog never reads your
+            repository.
+          </p>
+          <figure>
+            <img
+              src="images/trace-flame.png"
+              alt="The trace page: a flame graph of 16 spans in 6 services, and the span panel of PaymentService.charge with its code origin"
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+            <figcaption>
+              The flame graph of one trace across the browser, the API, a job and two services. The
+              span panel links the code origin of the span.
+            </figcaption>
+          </figure>
+          <div class="observe-shots-pair">
+            <figure>
+              <img
+                src="images/issue-stack.png"
+                alt="The stack of a browser error with the backend error of the same trace, and the code links of the release"
+                width="958"
+                height="505"
+                loading="lazy"
+              />
+              <figcaption>
+                The stack of an issue shows the frames of your app, and the backend error of the
+                same trace.
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/code-page.png"
+                alt="The Code page of payment_service.rb: the lines with telemetry, and line 27 with its issue, trace and code"
+                width="1200"
+                height="900"
+                loading="lazy"
+              />
+              <figcaption>
+                The Code page shows the telemetry of each line. <code>benchdog code</code> prints
+                the same data in a terminal.
+              </figcaption>
+            </figure>
+          </div>
+          <p>
+            <a href="guide/observe/code-links.md">Read about code links</a> ·
+            <a href="guide/observe/traces-and-logs.md">Traces and logs</a> ·
+            <a href="guide/observe/replay.md">Replay</a>
+          </p>
+        </div>
+
         <div class="observe-code">
           <div>
             <h3>In the browser</h3>
