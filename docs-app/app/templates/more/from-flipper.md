@@ -55,7 +55,7 @@ Flipper has no audit log. Thus the store keeps the Benchdog audit entries in a s
 ## The importer
 
 The importer copies each Flipper feature into a Benchdog store one time. Each gate goes to the
-Benchdog gate in the table above, and each flag gets an audit entry with the source `external`.
+Benchdog gate in the table above. Each flag gets an audit entry with the source `external`.
 
 ```ruby
 Benchdog::Flipper.import(Flipper.instance, store: Benchdog::Rails::ActiveRecordStore.new,
@@ -102,9 +102,10 @@ end
 The app serves the features list, one feature, add, remove, clear, and enable and disable for
 each gate. Each write makes a Benchdog audit entry with the actor `flipper-api`.
 
-A Benchdog flag that Flipper cannot show (variants, rules, prerequisites, a schedule, segments
-or the kill switch) is not in the features list, so a Flipper client sees it as off. A read or a
-write of that flag gives `422` with the code `100`. Thus a Flipper client never gets wrong data.
+Flipper cannot show variants, rules, prerequisites, a schedule, segments or the kill switch. A
+Benchdog flag with one of these is not in the features list. A Flipper client sees the flag as off.
+A read or a write of that flag gives `422` with the code `100`. Thus a Flipper client never gets
+wrong data.
 
 ## Not yet
 

@@ -30,6 +30,7 @@ tags:
       each route gives `404`, and `GET /capabilities` gives `observe: false`. The environment of
       a record is its resource attribute `deployment.environment.name`. The user needs the
       `viewer` role in the environment.
+  - name: authz
 paths:
   /capabilities:
     get:
@@ -1100,6 +1101,285 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  # Authz (AUTHZ_PLAN.md A6). A host serves these routes only when it has Authz.
+  /authz/roles:
+    get:
+      tags: [authz]
+      operationId: listAuthzRoles
+      summary: The code roles, the store roles and the roles in effect (SPEC 11.10)
+      responses:
+        '200':
+          description: The roles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, store, roles]
+                properties:
+                  code: { $ref: '#/components/schemas/AuthzRoles' }
+                  store: { $ref: '#/components/schemas/AuthzRoles' }
+                  roles: { $ref: '#/components/schemas/AuthzRoles' }
+  /authz/roles/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [authz]
+      operationId: putAuthzRole
+      summary: Add or change a store role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissions, reason]
+              properties:
+                permissions: { type: array, items: { type: string } }
+                description: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The role }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [authz]
+      operationId: deleteAuthzRole
+      summary: Delete a store role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: Deleted }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/grants:
+    get:
+      tags: [authz]
+      operationId: listAuthzGrants
+      summary: The grants, or the grants of one subject
+      parameters:
+        - { name: subject, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The grants
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants]
+                properties:
+                  grants: { type: array, items: { $ref: 'schema/authz/grant.schema.json' } }
+    post:
+      tags: [authz]
+      operationId: addAuthzGrant
+      summary: Add a grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthzGrantChange' }
+      responses:
+        '201': { description: The grant }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /authz/grants/revoke:
+    post:
+      tags: [authz]
+      operationId: revokeAuthzGrant
+      summary: Revoke a grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthzGrantChange' }
+      responses:
+        '200': { description: The grant }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/subjects/{subject}/effective:
+    get:
+      tags: [authz]
+      operationId: authzEffective
+      summary: The effective roles and permissions of a subject for a target (SPEC 11.4)
+      parameters:
+        - { name: subject, in: path, required: true, schema: { type: string } }
+        - { name: tenant, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: id, in: query, schema: { type: string } }
+      responses:
+        '200': { description: The roles and the permission patterns }
+  /authz/explain:
+    post:
+      tags: [authz]
+      operationId: authzExplain
+      summary: A decision with its explain trace (SPEC 11.6)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, action, resource]
+              properties:
+                subject: { type: string }
+                action: { type: string }
+                resource: { $ref: 'schema/authz/resource.schema.json' }
+                context: { type: object }
+      responses:
+        '200':
+          description: The decision
+          content:
+            application/json:
+              schema: { $ref: 'schema/authz/decision.schema.json' }
+  /authz/audit:
+    get:
+      tags: [authz]
+      operationId: authzAudit
+      summary: The authz audit chain and its check (SPEC 11.10)
+      responses:
+        '200': { description: The entries and the chain result }
+  /authz/approvals:
+    get:
+      tags: [authz]
+      operationId: listAuthzApprovals
+      summary: Authz approval requests
+      parameters:
+        - { name: state, in: query, schema: { enum: [pending, rejected, applied] } }
+      responses:
+        '200': { description: The requests }
+  /authz/approvals/{id}/{decision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: decision, in: path, required: true, schema: { enum: [approve, reject] } }
+    post:
+      tags: [authz]
+      operationId: decideAuthzApproval
+      summary: Approve or reject an authz change
+      description: The person who made the request cannot decide it (`403`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The request after the decision }
+        '409': { $ref: '#/components/responses/Problem' }
+  /authz/me:
+    get:
+      tags: [authz]
+      operationId: authzMe
+      summary: The dashboard permissions of the signed-in user, for each environment
+      responses:
+        '200': { description: The permissions for each environment }
+  /authz/users:
+    get:
+      tags: [authz]
+      operationId: listAuthzUsers
+      summary: The users
+      description: >-
+        With a directory adapter, the users of the IdP (`q` and `cursor` go to the IdP). With no
+        directory adapter, the subjects of the grants.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: The users, and the cursor of the next page }
+  /authz/users/invite:
+    post:
+      tags: [authz]
+      operationId: inviteAuthzUser
+      summary: Invite a user through the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, reason]
+              properties:
+                email: { type: string }
+                name: { type: string }
+                tenant: { type: string }
+                roles: { type: array, items: { type: string } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201': { description: The id of the new user, when the IdP gives it }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [authz]
+      operationId: getAuthzUser
+      summary: A user of the IdP directory
+      responses:
+        '200': { description: The user }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [authz]
+      operationId: removeAuthzUser
+      summary: Remove a user from the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: Removed }
+  /authz/users/{id}/{change}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: change, in: path, required: true, schema: { enum: [block, unblock] } }
+    post:
+      tags: [authz]
+      operationId: blockAuthzUser
+      summary: Block or unblock a user in the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The id of the user }
+  /authz/users/{id}/idp-roles:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [authz]
+      operationId: setAuthzUserIdpRoles
+      summary: Set the roles that the IdP gives to a user
+      description: Clerk and WorkOS roles are organization roles, so they need a tenant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles, reason]
+              properties:
+                roles: { type: array, items: { type: string } }
+                tenant: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The id and the roles }
 components:
   parameters:
     env:
@@ -1144,6 +1424,8 @@ components:
       description: A version tag for optimistic writes
       schema: { type: string }
   responses:
+    AuthzApprovalPending:
+      description: Authz changes need an approval. The change waits for a second person.
     Problem:
       description: An error (RFC 9457)
       content:
@@ -1155,6 +1437,20 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Approval' }
   schemas:
+    AuthzRoles:
+      type: object
+      additionalProperties:
+        type: object
+        required: [permissions]
+        properties:
+          permissions: { type: array, items: { type: string } }
+          description: { type: string }
+    AuthzGrantChange:
+      type: object
+      required: [grant, reason]
+      properties:
+        grant: { $ref: 'schema/authz/grant.schema.json' }
+        reason: { $ref: '#/components/schemas/Reason' }
     Reason:
       type: string
       minLength: 1
