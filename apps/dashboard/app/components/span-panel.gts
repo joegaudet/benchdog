@@ -62,6 +62,11 @@ export default class SpanPanel extends Component<Signature> {
     return this.args.node.span
   }
 
+  /** The search of "Related traces": the service and the name of the span (FR-10). */
+  get relatedQuery(): string {
+    return `service:${this.args.node.service} ${this.args.node.name}`
+  }
+
   get summary(): string {
     const n = this.args.node
     return [
@@ -160,7 +165,7 @@ export default class SpanPanel extends Component<Signature> {
           {{#if @replayId}}
             <LinkTo @route="replay" @model={{@replayId}} @query={{hash at=this.span.timestamp row=this.span.spanId t=null tab=null}} data-test-watch-at-span-panel>Watch the replay at this span</LinkTo>
           {{/if}}
-          <LinkTo @route="traces" @query={{hash service=@node.service name=@node.name}} data-test-related-traces>Related traces</LinkTo>
+          <LinkTo @route="traces" @query={{hash q=this.relatedQuery}} data-test-related-traces>Related traces</LinkTo>
         </p>
       </header>
       <div class="bd-span-tabs" role="tablist" aria-label="Span details" {{on "keydown" this.key}}>

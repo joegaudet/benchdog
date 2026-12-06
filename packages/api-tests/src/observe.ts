@@ -774,6 +774,45 @@ export class ObserveApiHarness extends ComponentHarness {
     )
   }
 
+  /**
+   * The traces list (FR-10 of the code links PRD): each trace as `<trace id 4 chars> <root>
+   * <spans> s<services> <service:ms,...>`, then the facets as `facets <service:count,...>
+   * ok<n> error<n> <release:count,...> d<durations> p<p50>/<p95>/<p99>`. A problem gives
+   * `<status> <code>: <title>`.
+   */
+  async traceList(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/traces?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}: ${String(body.title)}`]
+    const counts = (map: Record<string, number>) =>
+      Object.entries(map)
+        .map(([key, n]) => `${key}:${n}`)
+        .sort()
+        .join(',')
+    const traces = body.traces as {
+      traceId: string
+      rootName: string
+      spanCount: number
+      serviceCount: number
+      services: Record<string, number>
+    }[]
+    const f = body.facets as {
+      services: Record<string, number>
+      status: { ok: number; error: number }
+      releases: Record<string, number>
+      durationsMs: number[]
+      p50Ms: number
+      p95Ms: number
+      p99Ms: number
+    }
+    return [
+      ...traces.map(
+        t =>
+          `${t.traceId.slice(0, 4)} ${t.rootName} ${t.spanCount} s${t.serviceCount} ${counts(t.services)}`,
+      ),
+      `facets ${counts(f.services)} ok${f.status.ok} error${f.status.error} ${counts(f.releases)} d${f.durationsMs.join(',')} p${f.p50Ms}/${f.p95Ms}/${f.p99Ms}`,
+    ]
+  }
+
   /** A `POST` with a JSON body: `<status>`, or `<status> <code>: <title>` for a problem. */
   async postJson(path: string, body: unknown): Promise<string> {
     const { status, body: answer } = await this.get(path, 'POST', body)
@@ -1545,6 +1584,56 @@ export function observeApiContract(
         await api.traces(`${query}&limit=0`).should.eql(['422 INVALID'])
         await api.traces(`${query}&minDurationMs=-1`).should.eql(['422 INVALID'])
         await api.traces(`environment=development&${RANGE}`).should.eql([])
+      }),
+    )
+
+    it(
+      'gives the traces list with the time by service and the facets of the same search',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const query = `environment=production&${RANGE}`
+        await api
+          .traceList(`${query}&limit=1`)
+          .should.eql([
+            '4af7 chat gpt-4o 1 s1 shop:400',
+            'facets shop:2 ok1 error1  d250,400 p250/400/400',
+          ])
+        await api
+          .traceList(`${query}&maxDurationMs=300`)
+          .should.eql([
+            '0af7 POST /checkout 1 s1 shop:250',
+            'facets shop:1 ok0 error1  d250 p250/250/250',
+          ])
+        await api
+          .traceList(`${query}&minDurationMs=250&maxDurationMs=250`)
+          .should.eql([
+            '0af7 POST /checkout 1 s1 shop:250',
+            'facets shop:1 ok0 error1  d250 p250/250/250',
+          ])
+        const code = `environment=production&from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z`
+        const orders = [
+          '7bf9 POST /orders 3 s2 shop-api:1300,shop-web:900',
+          'facets shop-api:1,shop-web:1 ok0 error1 1.1:1,1.2:1 d900 p900/900/900',
+        ]
+        await api.traceList(code).should.eql(orders)
+        // The release of a span of the trace: the browser span of shop-web is 1.1.
+        await api.traceList(`${code}&release=1.1&service=shop-api`).should.eql(orders)
+        await api.traceList(`${code}&release=1.0`).should.eql(['facets  ok0 error0  d p0/0/0'])
+        await api
+          .traceList(`${query}&maxDurationMs=-1`)
+          .should.eql(['422 INVALID: "maxDurationMs" must be a number of 0 or more'])
+        await api
+          .traceList(`${query}&maxDurationMs=soon`)
+          .should.eql(['422 INVALID: "maxDurationMs" must be a number of 0 or more'])
+        await api
+          .traceList(`${query}&minDurationMs=500&maxDurationMs=100`)
+          .should.eql(['422 INVALID: "minDurationMs" must not be more than "maxDurationMs"'])
+        await api
+          .traceList(`${query}&release=`)
+          .should.eql(['422 INVALID: "release" must have 1 to 200 characters'])
+        await api
+          .traceList(`${query}&release=${'9'.repeat(201)}`)
+          .should.eql(['422 INVALID: "release" must have 1 to 200 characters'])
       }),
     )
 

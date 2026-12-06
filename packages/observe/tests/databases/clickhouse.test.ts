@@ -219,13 +219,24 @@ observeStoreContract('ClickHouseObserveStore, through the Collector', async () =
         a => a.key === 'deployment.environment.name',
       )!.value!.stringValue!
       // The exporter flushes in 5 seconds. Tail sampling decides a trace after 10 seconds.
-      // Each trace of the data, with its environment and its number of spans.
-      const expected = traces.resourceSpans.map(r => ({
-        environment: r.resource!.attributes!.find(a => a.key === 'deployment.environment.name')!
-          .value!.stringValue!,
-        traceId: r.scopeSpans![0]!.spans![0]!.traceId,
-        count: r.scopeSpans![0]!.spans!.length,
-      }))
+      // Each trace of the data, with its environment and its number of spans. A trace can have
+      // spans of more than one service, so count the spans of all the resources.
+      const byTrace = new Map<string, { environment: string; traceId: string; count: number }>()
+      for (const r of traces.resourceSpans) {
+        const environment = r.resource!.attributes!.find(
+          a => a.key === 'deployment.environment.name',
+        )!.value!.stringValue!
+        for (const span of r.scopeSpans!.flatMap(s => s.spans!)) {
+          const trace = byTrace.get(span.traceId) ?? {
+            environment,
+            traceId: span.traceId,
+            count: 0,
+          }
+          trace.count += 1
+          byTrace.set(span.traceId, trace)
+        }
+      }
+      const expected = [...byTrace.values()]
       for (let i = 0; i < 120; i++) {
         const day = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000)
         const range = { from: day.toISOString(), to: new Date(+day + 86_400_000).toISOString() }

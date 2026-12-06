@@ -132,7 +132,11 @@ export interface IssueEventQuery extends TimeRange {
   limit: number
 }
 
-/** The query of {@link ObserveStore.searchTraces}. A trace matches when one of its spans does. */
+/**
+ * The query of {@link ObserveStore.searchTraces}. A trace matches when one of its spans matches
+ * `service`, `name`, `errors` and `minDurationNs`, and the trace matches `release` and
+ * `maxDurationNs`.
+ */
 export interface TraceQuery extends TimeRange {
   /** `service.name` of the span. */
   service?: string
@@ -142,6 +146,13 @@ export interface TraceQuery extends TimeRange {
   errors?: boolean
   /** Only spans of this duration or longer, in nanoseconds. */
   minDurationNs?: number
+  /**
+   * Only traces with a span of this release (`service.version`). The span can be another span
+   * than the span that matches the other filters.
+   */
+  release?: string
+  /** Only traces of this duration or shorter ({@link TraceSummary.durationNs}), in nanoseconds. */
+  maxDurationNs?: number
   /** 1 through 200. */
   limit: number
 }
@@ -158,6 +169,13 @@ export interface TraceSummary {
   rootService: string
   spanCount: number
   errorCount: number
+  /** The number of services with a span in the trace. */
+  serviceCount: number
+  /**
+   * For each service of the trace, the sum of the durations of its spans in ms. A child span
+   * that overlaps its parent counts twice, so the sum is not the exec time of the service.
+   */
+  services: Record<string, number>
 }
 
 /**

@@ -950,6 +950,67 @@ paths:
                         approval: { type: boolean }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /observe/traces:
+    get:
+      tags: [observe]
+      operationId: searchTraces
+      summary: The traces of a search, newest first, and the facets of the same search
+      description: >-
+        A trace matches when one of its spans matches `service`, `name`, `errors` and
+        `minDurationMs`, and the trace matches `release` and `maxDurationMs`. The facets count all
+        the traces of the search, not only the first `limit` traces (FR-10 of the code links PRD).
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: service
+          in: query
+          description: The `service.name` of the span.
+          schema: { type: string }
+        - name: name
+          in: query
+          description: Text that the span name contains, in any letter case.
+          schema: { type: string }
+        - name: errors
+          in: query
+          description: With `true`, only spans with the status `Error`.
+          schema: { type: boolean }
+        - name: minDurationMs
+          in: query
+          description: Only spans of this duration or longer, in ms.
+          schema: { type: number, minimum: 0 }
+        - name: maxDurationMs
+          in: query
+          description: >-
+            Only traces of this duration or shorter, in ms. It must not be less than
+            `minDurationMs`.
+          schema: { type: number, minimum: 0 }
+        - name: release
+          in: query
+          description: >-
+            Only traces with a span of this release (`service.version`). The span can be another
+            span than the span that matches the other filters.
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: The traces and the facets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [traces, facets]
+                properties:
+                  traces:
+                    type: array
+                    items: { $ref: '#/components/schemas/TraceSummary' }
+                  facets: { $ref: '#/components/schemas/TraceFacets' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /observe/traces/{traceId}:
     get:
       tags: [observe]
@@ -1536,6 +1597,63 @@ components:
         name: { type: string }
         bucket: { type: string, format: date-time, description: The start of the bucket }
         count: { type: integer, minimum: 1 }
+    TraceSummary:
+      type: object
+      required:
+        [
+          traceId,
+          start,
+          durationNs,
+          rootName,
+          rootService,
+          spanCount,
+          errorCount,
+          serviceCount,
+          services,
+        ]
+      properties:
+        traceId: { type: string }
+        start: { type: string, format: date-time, description: The start of the first span }
+        durationNs:
+          type: integer
+          description: From the start of the first span to the end of the last span.
+        rootName: { type: string, description: The span with no parent, else the first span }
+        rootService: { type: string }
+        spanCount: { type: integer }
+        errorCount: { type: integer }
+        serviceCount: { type: integer, description: The services with a span in the trace }
+        services:
+          type: object
+          description: >-
+            For each service of the trace, the sum of the durations of its spans in ms. A child
+            span that overlaps its parent counts twice, so the sum is not the exec time.
+          additionalProperties: { type: number }
+    TraceFacets:
+      type: object
+      required: [services, status, releases, durationsMs, p50Ms, p95Ms, p99Ms]
+      properties:
+        services:
+          type: object
+          description: For each service, the traces with a span of it.
+          additionalProperties: { type: integer }
+        status:
+          type: object
+          description: The traces with no error span, and with one or more.
+          required: [ok, error]
+          properties:
+            ok: { type: integer }
+            error: { type: integer }
+        releases:
+          type: object
+          description: For each release (`service.version`), the traces with a span of it.
+          additionalProperties: { type: integer }
+        durationsMs:
+          type: array
+          description: The durations of the traces in ms, for the histogram, at most 1,000 (a sample).
+          items: { type: number }
+        p50Ms: { type: number, description: The nearest-rank p50, or 0 with no trace }
+        p95Ms: { type: number }
+        p99Ms: { type: number }
     Span:
       type: object
       required:
