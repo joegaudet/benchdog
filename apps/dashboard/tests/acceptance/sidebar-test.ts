@@ -58,7 +58,7 @@ const ALL_GROUPS = [
   'RELEASE: Flags, Segments, Audience, Approvals',
   'PRODUCT: Events, Experiments',
   'OBSERVE: Issues, Replays, Traces, Logs, Alerts',
-  'TRUST: Privacy, Consent, Data requests, Audit log',
+  'TRUST: Privacy, Consent, Data requests, Audit log, Access',
 ]
 
 // Phase 31c, WI-17: the sidebar has groups by job, an icon rail and count badges (FR-20).
@@ -79,7 +79,7 @@ module('Acceptance | sidebar', function (hooks) {
     await visit('/')
     await shell()
       .groups()
-      .should.eql(['RELEASE: Flags, Segments, Audience, Approvals', 'TRUST: Audit log'])
+      .should.eql(['RELEASE: Flags, Segments, Audience, Approvals', 'TRUST: Audit log, Access'])
   })
 
   test('the trigger collapses the sidebar to a rail of icons with tooltips', async function (assert) {
@@ -195,6 +195,7 @@ module('Acceptance | sidebar', function (hooks) {
         'Consent',
         'Data requests',
         'Audit log',
+        'Access',
         'Environment',
       ])
     await auditA11y(assert)

@@ -1,12 +1,12 @@
 # Lifecycle
 
-A flag has a life: a schedule turns it on, a second person approves a change, and at the end you
-remove it from the code.
+A flag has a lifecycle. A schedule turns the flag on. A second person approves a change. At the end,
+you remove the flag from the code.
 
 ## Schedules
 
-A flag can have a `schedule`: steps with a time (`at`) and the parts to set. The evaluator
-applies each due step when it reads the flag, so a step starts on time with no worker.
+A flag can have a `schedule`: steps with a time (`at`) and the parts to set. The evaluator applies
+each due step when it reads the flag. Thus a step starts on time with no worker.
 
 ```json
 {
@@ -27,7 +27,7 @@ import { startScheduler } from '@benchdog-ts/core'
 const stop = startScheduler({ store, environments: ['staging', 'production'] })
 ```
 
-On a serverless host, set `cronSecret` on the admin API, and call `POST /cron/schedules` from a
+On a serverless host, set `cronSecret` on the admin API. Then call `POST /cron/schedules` from a
 cron job with `Authorization: Bearer <secret>`.
 
 ## Approvals
@@ -72,13 +72,14 @@ const flagsClient = createBenchdog({
 benchdog({ store, environments, authenticate, roleFor, usage, staleDays: 30 })
 ```
 
-A flag is stale when it gives every actor the same value and did not change for `staleDays`, or
-when no one evaluated it for `staleDays`. Call `flushUsage()` before the process stops.
+A flag is stale when it gives every actor the same value and did not change for `staleDays`. A flag
+is also stale when no one evaluated it for `staleDays`. Call `flushUsage()` before the process
+stops.
 
 ## The CLI
 
-`benchdog refs` finds each flag key in your code. With `--check`, it fails when a flag is not
-used.
+`benchdog refs` finds each flag key in your code. With `--check`, it fails when your code does not
+use a flag.
 
 ```bash
 npx benchdog refs --flags flags.json --dir . --check

@@ -2,7 +2,7 @@
   "name": "test-django",
   "version": "0.0.0",
   "private": true,
-  "description": "The HTTP contract against the Python admin API handler and the Django app. scripts/python-check.sh runs it.",
+  "description": "The HTTP contracts against the Python hosts: the admin API (the Python handler and Django) and the authz host contract (Django, Django REST framework, FastAPI and Flask). scripts/python-check.sh runs them.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,6 +10,8 @@
   },
   "devDependencies": {
     "@benchdog-ts/api-tests": "workspace:*",
+    "@benchdog-ts/authz": "workspace:*",
+    "@benchdog-ts/authz-tests": "workspace:*",
     "@benchdog-ts/core": "workspace:*",
     "vitest": "^5.0.4"
   }
