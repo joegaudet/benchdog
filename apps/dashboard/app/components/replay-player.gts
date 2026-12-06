@@ -152,6 +152,8 @@ export default class ReplayPlayer extends Component<{
         })
         if (gone) return
         this.fit()
+        this.clock.frame = replayer.iframe
+        this.clock.frameVersion++
         this.ready = true
         const loop = () => {
           this.clock.tick()
@@ -164,6 +166,7 @@ export default class ReplayPlayer extends Component<{
       gone = true
       cancelAnimationFrame(frame)
       this.clock.driver = null
+      this.clock.frame = null
       this.replayer?.destroy()
       this.replayer = undefined
     }
