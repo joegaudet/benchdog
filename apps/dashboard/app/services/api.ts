@@ -26,6 +26,7 @@ import type {
   AlertChannel,
   AlertRule,
   AlertsConfig,
+  ReplayMeta,
   ReplaySummary,
   TraceSummary,
 } from '@benchdog-ts/core'
@@ -165,6 +166,20 @@ const defaultBase = (): string => {
 }
 
 /** The Benchdog admin API (`spec/openapi.yaml`). Every write records the dashboard as its source. */
+/** `GET /observe/replays/:id`: the events of a replay and its metadata. */
+export interface ReplayData {
+  replayId: string
+  chunks: number
+  meta: ReplayMeta | null
+  /** The `seq` numbers with no chunk. */
+  missing: number[]
+  /** The time spans (ms since the epoch) with no data. */
+  gaps: { from: number; to: number }[]
+  /** The events pass 20 MB, so the page has only the first 20 MB. */
+  truncated: boolean
+  events: unknown[]
+}
+
 export default class ApiService extends Service {
   base = defaultBase()
   fetch: Fetch = (url, init) => globalThis.fetch(url, init)
@@ -655,15 +670,11 @@ export default class ApiService extends Service {
     return (await this.#call<{ replays: ReplaySummary[] }>('GET', `/observe/replays?${q}`)).data
       .replays
   }
-  /** The rrweb events of a replay, in order. */
-  async replay(env: string, id: string) {
+  /** The rrweb events of a replay, in order, with its metadata and the gaps in its data. */
+  async replay(env: string, id: string): Promise<ReplayData> {
     const q = new URLSearchParams({ environment: env })
-    return (
-      await this.#call<{ replayId: string; chunks: number; events: unknown[] }>(
-        'GET',
-        `/observe/replays/${encodeURIComponent(id)}?${q}`,
-      )
-    ).data
+    return (await this.#call<ReplayData>('GET', `/observe/replays/${encodeURIComponent(id)}?${q}`))
+      .data
   }
   /** The releases with source maps, or `null` when the backend keeps no source maps (`404`). */
   async sourceMapReleases(env: string): Promise<SourceMapRelease[] | null> {

@@ -766,6 +766,21 @@ Done in `feature/joe/observe-31c-wi3-sdk-capture` (WI-3, 2026-12-04):
 - The replay entry grows by 5.7 kB gzip (budget 6 kB), measured on top of the RUM core with
   rrweb and the console plugin.
 
+Done in `feature/joe/observe-31c-wi5-player` (WI-5, 2026-12-04):
+
+- `ReplayIndex` (`apps/dashboard/app/replay-index.ts`) reads the events one time: the rows of
+  each tab, the markers, the inactive periods, the hidden tab, the data gaps, the URL and the
+  viewport at each time. `ReplayClock` is the one clock of the page: it drives the rrweb
+  Replayer with `play(t)` and `pause(t)`, skips inactivity itself, and keeps the speed and the
+  skip choice in the browser.
+- `ReplayPlayer` (the stage, the URL bar and the keys), `ReplayTimeline` (a slider with
+  `aria-valuetext` in words, markers with text names, merged above 200) and `ReplayControls`.
+- The route takes `t`, `tab`, `row` and `at`. "Watch the replay" of an issue event and of a trace
+  give `at`, and the page opens 5 s before it. `GET /observe/replays/:id` also gives `gaps`.
+- `demo-replay.ts` has the hero session (3 page loads) and a 10-minute fixture. The NFR-1 test
+  opens the 10-minute replay 20 times (first frame under 2 s at p95) and seeks to 09:00 in under
+  300 ms.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

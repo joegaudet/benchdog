@@ -10,6 +10,7 @@ import {
 } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { GridHarness } from '@ember-lattice/test-support'
+import { currentURL, settled, visit } from '@ember/test-helpers'
 
 // The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
 configure({ testIdAttribute: 'data-test-*' })
@@ -212,6 +213,35 @@ export class DashboardPageHarness extends GridHostHarness {
     return this.childHarness(AlertConditionsHarness)
   }
 
+  /** The facts of a replay ("About this replay"), one for each item. */
+  async replayFacts(): Promise<string[]> {
+    return this.childHarness(ReplayFactsHarness).items()
+  }
+
+  /** The URL of the app now (the route and its query params). */
+  async url(): Promise<string> {
+    await settled()
+    return currentURL()
+  }
+
+  /**
+   * Opens a replay `runs` times, and gives the 95th percentile of the time to the first frame
+   * (the play button is on when rrweb has built it), in ms (NFR-1).
+   */
+  async firstFrameP95(url: string, runs: number): Promise<number> {
+    const times: number[] = []
+    for (let run = 0; run < runs; run++) {
+      // Another page between the runs, so each run builds the player again.
+      await visit('/replays')
+      const t0 = performance.now()
+      await visit(url)
+      await this.player().ready()
+      times.push(performance.now() - t0)
+    }
+    times.sort((a, b) => a - b)
+    return times[Math.ceil(0.95 * times.length) - 1]!
+  }
+
   player(): ReplayPlayerHarness {
     return this.childHarness(ReplayPlayerHarness)
   }
@@ -385,24 +415,146 @@ export class AiUsageHarness extends GridHostHarness {
 }
 host(role('region', { name: 'AI models' }))(AiUsageHarness)
 
-/** `<ReplayPlayer>`: a region named "Replay player". */
-export class ReplayPlayerHarness extends ComponentHarness {
-  /** `<events> events · <duration>`. */
-  async meta(): Promise<string> {
-    return (await this.elementBy(testId('replay-meta')).text()).trim()
+/** The facts of the replay page: a list named "About this replay". */
+export class ReplayFactsHarness extends ComponentHarness {
+  async items(): Promise<string[]> {
+    return this.elementBy(role('listitem')).map(async i => squash(await i.text()))
   }
+}
+host(role('list', { name: 'About this replay' }))(ReplayFactsHarness)
 
-  /** The play or pause button is ready when the replay is loaded. */
+/** `<ReplayPlayer>`: a region named "Replay player" (FR-1 to FR-4). */
+export class ReplayPlayerHarness extends ComponentHarness {
+  private play = this.elementBy(testId('play'))
+  private thumb = this.elementBy(role('slider', { name: 'Seek' }))
+
+  /** The play button is on when the replay is loaded. */
   async ready(): Promise<boolean> {
-    return this.elementBy(role('button', { name: /Play|Pause/ })).isEnabled()
+    return this.play.isEnabled()
   }
 
   async toggle(): Promise<void> {
-    await this.elementBy(role('button', { name: /Play|Pause/ })).click()
+    await this.play.click()
   }
 
+  /** `Play` or `Pause`. */
   async button(): Promise<string> {
-    return (await this.elementBy(role('button', { name: /Play|Pause/ })).text()).trim()
+    return (await this.play.text()).trim()
+  }
+
+  /** `mm:ss.s / mm:ss.s`. */
+  async time(): Promise<string> {
+    return (await this.elementBy(testId('replay-time')).text()).trim()
+  }
+
+  /** The URL bar: the URL at the playhead. */
+  async url(): Promise<string> {
+    return (await this.elementBy(testId('replay-url')).text()).trim()
+  }
+
+  /** `<width> × <height> · <scale>%`. */
+  async scale(): Promise<string> {
+    return (await this.elementBy(testId('replay-scale')).text()).trim()
+  }
+
+  /** The message on the stage, or `''`. */
+  async stageMessage(): Promise<string> {
+    const message = this.elementBy(testId('stage-message'))
+    return (await message.count()) ? (await message.text()).trim() : ''
+  }
+
+  /** The text of the seek slider for a screen reader. */
+  async sliderText(): Promise<string> {
+    return (await this.thumb.attribute('aria-valuetext')) ?? ''
+  }
+
+  /** Presses a key with the focus on the timeline (FR-4). */
+  async pressOnTimeline(key: string): Promise<void> {
+    await this.thumb.focus()
+    await this.thumb.press(key)
+  }
+
+  /** Clicks the timeline at a share (0 to 1) of its width. */
+  async clickTimelineAt(share: number): Promise<void> {
+    const track = document.querySelector<HTMLElement>('[data-test-timeline-track]')!
+    const box = track.getBoundingClientRect()
+    const init: PointerEventInit = {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      clientX: box.left + box.width * share,
+      clientY: box.top + box.height / 2,
+    }
+    track.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }))
+    await this.thumb.waitFor('visible')
+  }
+
+  /** The ms that a click of the timeline at a share of its width takes to show the frame. */
+  async seekMs(share: number): Promise<number> {
+    const t0 = performance.now()
+    await this.clickTimelineAt(share)
+    await settled()
+    return performance.now() - t0
+  }
+
+  /** The name of each marker of a kind (or of all kinds): `mm:ss.s · <summary>`. */
+  async markers(kind?: string): Promise<string[]> {
+    const marks = await this.elementBy(testId('marker')).map(async m => ({
+      kind: await m.attribute('data-kind'),
+      label: (await m.attribute('aria-label')) ?? '',
+    }))
+    return marks.filter(m => !kind || m.kind === kind).map(m => m.label)
+  }
+
+  /** Hovers the first marker of a kind: the text of its tooltip. */
+  async hoverMarker(kind: string): Promise<string> {
+    const marks = this.elementBy(testId('marker'))
+    const kinds = await marks.map(async m => m.attribute('data-kind'))
+    await marks.nth(kinds.indexOf(kind)).hover()
+    return (await this.elementBy(testId('marker-tip')).text()).trim()
+  }
+
+  /** The title of each shaded part of the timeline. */
+  async shades(): Promise<string[]> {
+    return this.elementBy(testId('shade')).map(async s => (await s.attribute('title')) ?? '')
+  }
+
+  /** The note at the end of the timeline, or `''`. */
+  async endNote(): Promise<string> {
+    const note = this.elementBy(testId('timeline-end'))
+    return (await note.count()) ? (await note.text()).trim() : ''
+  }
+
+  async setSpeed(label: string): Promise<void> {
+    await this.elementBy(role('button', { name: label })).click()
+  }
+
+  /** The pressed speed, for example `1×`. */
+  async speed(): Promise<string> {
+    for (const name of ['0.5×', '1×', '2×', '4×', '8×']) {
+      const option = this.elementBy(role('button', { name, exact: true }))
+      if ((await option.attribute('aria-pressed')) === 'true') return name
+    }
+    return ''
+  }
+
+  async skipInactivity(): Promise<boolean> {
+    return this.elementBy(role('switch')).isChecked()
+  }
+
+  async nextSignal(): Promise<void> {
+    await this.elementBy(testId('next-signal')).click()
+  }
+
+  /** Opens the help dialog of the keys: its text. Then closes it. */
+  async keys(): Promise<string> {
+    await this.elementBy(testId('keys')).click()
+    const text = squash(await this.elementBy(testId('keys-dialog')).text())
+    await this.elementBy(role('button', { name: 'Close' })).click()
+    return text
   }
 
   /** The replayed page, in the iframe of rrweb. */
