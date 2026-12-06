@@ -1,0 +1,16 @@
+{
+  "name": "@benchdog-ts/authz-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The shared vectors (spec/vectors/authz) that every Benchdog policy engine adapter must pass.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./admin": "./src/admin.ts"
+  },
+  "peerDependencies": {
+    "@benchdog-ts/authz": "workspace:*",
+    "vitest": "*"
+  }
+}

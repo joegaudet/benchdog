@@ -1,7 +1,6 @@
 # Redis
 
-With more than one process, put Redis in front of the store and use its pub/sub as the change
-feed.
+With more than one process, put Redis in front of the store. Use its pub/sub as the change feed.
 
 ```ts
 import { Redis } from 'ioredis'

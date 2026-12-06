@@ -3,12 +3,17 @@ name: pages
 # Publishes the site to GitHub Pages at joegaudet.com/benchdog/: docs/site (the landing page), the
 # guide (built from docs-app into docs/site/guide, with docs/site/404.html so the deep links of the
 # guide load), the built dashboard in demo mode at /benchdog/demo/, and the Jig stories (built
-# from test-apps/ember) at /benchdog/stories/.
+# from test-apps/ember) at /benchdog/stories/. `skillsaw publish tree` then writes the skillsaw
+# knowledge base (the plan and the spec) to /benchdog/docs/ as one bundle.
 on:
   push:
     branches: [main]
     paths:
       - 'docs/site/**'
+      - 'docs/prd/**'
+      - 'docs/index.html'
+      - 'docs/tree.json'
+      - '.skillsaw/config.json'
       - 'apps/dashboard/**'
       - 'docs-app/**'
       - 'test-apps/ember/tests/stories/**'
@@ -44,6 +49,9 @@ jobs:
       - run: pnpm guide:build
       - run: pnpm stories:build
       - run: pnpm site:build
+      # The skillsaw knowledge base as one bundle: the viewer, each page at its old address and the
+      # Markdown map for agents. An old page address opens the page in the viewer.
+      - run: npx -y @skillsaw/cli@0.5 publish tree --assets files --out _site/docs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -54,7 +62,15 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
+      # Pages can refuse a deployment for a short time ("Deployment failed, try again later").
+      # Wait, then try one more time, so that a push publishes with no re-run by hand.
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
