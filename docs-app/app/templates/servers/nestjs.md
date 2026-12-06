@@ -11,7 +11,8 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule)
 useBenchdog(app, '/benchdog/api', { store, environments, authenticate, roleFor })
 ```
 
-A route guard needs legacy decorators, and the packages use none. It waits for a request from a Nest user.
+A route guard needs legacy decorators, and the packages use none. Thus there is no route guard until
+a Nest user asks for one.
 
 The options are the same on each host:
 

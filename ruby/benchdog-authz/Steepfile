@@ -1,0 +1,7 @@
+# frozen_string_literal: true
+
+target :lib do
+  signature "sig", "../benchdog/sig"
+  check "lib"
+  library "json", "digest", "time", "zlib", "securerandom", "uri", "pathname", "net-http", "logger"
+end
