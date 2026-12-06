@@ -477,7 +477,8 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
 
   async replays(environment: string, query: ReplayQuery): Promise<ReplayList> {
     const all = this.replaySummaries(environment, row => inRange(row.nanos, query))
-    return { replays: all.filter(r => replayMatches(r, query)), total: all.length }
+    const sessions = new Set(all.map(r => r.sessionId || `replay:${r.replayId}`)).size
+    return { replays: all.filter(r => replayMatches(r, query)), total: all.length, sessions }
   }
 
   async replayMeta(environment: string, replayId: string): Promise<ReplayMeta | null> {

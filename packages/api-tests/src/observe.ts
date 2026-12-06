@@ -626,7 +626,7 @@ export class ObserveApiHarness extends ComponentHarness {
       consoleErrors: number
     }[]
     return [
-      `${String(body.matched)} of ${String(body.total)}`,
+      `${String(body.matched)} of ${String(body.total)} (${String(body.sessions)} sessions)`,
       ...rows.map(
         r =>
           `${r.replayId} p${r.pageLoad} ${r.entryUrl} ${r.device} e${r.errors} f${r.failedRequests} r${r.rageClicks} d${r.deadClicks} c${r.consoleErrors}`,
@@ -947,27 +947,29 @@ export function observeApiContract(
         await api
           .replayList(range)
           .should.eql([
-            '2 of 2',
+            '2 of 2 (1 sessions)',
             'replay-checkout p2 https://shop.example/checkout Chrome 131 · macOS e1 f1 r0 d0 c2',
             'replay-product p1 https://shop.example/products/oak-desk Chrome 131 · macOS e0 f0 r0 d0 c0',
           ])
         await api
           .replayList(`${range}&signal=error`)
           .should.eql([
-            '1 of 2',
+            '1 of 2 (1 sessions)',
             'replay-checkout p2 https://shop.example/checkout Chrome 131 · macOS e1 f1 r0 d0 c2',
           ])
-        await api.replayList(`${range}&signal=error&signal=rage`).should.eql(['0 of 2'])
+        await api
+          .replayList(`${range}&signal=error&signal=rage`)
+          .should.eql(['0 of 2 (1 sessions)'])
         await api
           .replayList(`${range}&q=OAK-DESK`)
           .should.eql([
-            '1 of 2',
+            '1 of 2 (1 sessions)',
             'replay-product p1 https://shop.example/products/oak-desk Chrome 131 · macOS e0 f0 r0 d0 c0',
           ])
         await api
           .replayList(`${range}&minDurationMs=10000`)
           .should.eql([
-            '1 of 2',
+            '1 of 2 (1 sessions)',
             'replay-checkout p2 https://shop.example/checkout Chrome 131 · macOS e1 f1 r0 d0 c2',
           ])
         await api.status('/observe/replays?environment=development&days=30').should.equal('200')

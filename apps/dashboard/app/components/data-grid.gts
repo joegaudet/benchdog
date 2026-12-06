@@ -8,8 +8,10 @@ import type { ComponentLike } from '@glint/template'
 import {
   columnSizingFeature,
   constructTable,
+  createExpandedRowModel,
   createSortedRowModel,
   emberReactivityBindings,
+  rowExpandingFeature,
   rowSortingFeature,
   sortFn_basic,
   tableFeatures,
@@ -65,6 +67,11 @@ interface Signature<T extends object> {
     followIndex?: number | null
     /** Called when the user scrolls the grid. A scroll of `followIndex` does not call it. */
     onUserScroll?: () => void
+    /**
+     * The rows under a row (a tree). A row with rows under it gets a toggle in its first cell, and
+     * opens to show them. Sorting sorts the top rows.
+     */
+    subRows?: (row: T) => readonly T[] | undefined
   }
 }
 
@@ -76,6 +83,17 @@ const features = tableFeatures({
   columnSizingFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
+  sortFns: { basic: sortFn_basic },
+})
+
+/** The features of a grid with rows under rows (`@subRows`). */
+const treeFeatures = tableFeatures({
+  coreReactivityFeature: emberReactivityBindings(),
+  columnSizingFeature,
+  rowSortingFeature,
+  rowExpandingFeature,
+  sortedRowModel: createSortedRowModel(),
+  expandedRowModel: createExpandedRowModel(),
   sortFns: { basic: sortFn_basic },
 })
 
@@ -127,8 +145,11 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
   /** A new table when the rows change, for example after a search or a refresh of the route. */
   @cached
   get table() {
+    const subRows = this.args.subRows
     return constructTable({
-      features,
+      // The tree features only for a tree: they give each row of the grid an `aria-level`.
+      features: (subRows ? treeFeatures : features) as typeof features,
+      ...(subRows ? { getSubRows: (row: T) => subRows(row) } : {}),
       data: [...this.args.rows],
       getRowId: (row: T, index: number) => this.args.rowId?.(row, index) ?? String(index),
       columns: this.args.columns.map(c => ({
