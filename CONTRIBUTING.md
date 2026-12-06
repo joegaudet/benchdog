@@ -14,7 +14,7 @@ pnpm format:check
 pnpm build
 pnpm lint
 pnpm typecheck
-pnpm test            # Vitest for the packages, node:test for scripts/ (site and publish)
+pnpm test            # Vitest for the packages, node:test for scripts/ (site, spec and release kit)
 pnpm test:ember      # QUnit in headless Chrome: test-apps/ember, the dashboard and docs-app
 pnpm ruby:check      # RuboCop, Steep, RSpec in ruby/benchdog (run bundle install first)
 pnpm python:check    # Ruff, mypy, pytest in python/benchdog
@@ -93,6 +93,10 @@ computer:
 python3 -m http.server 8791 --directory docs/site   # http://localhost:8791/
 ```
 
+The code blocks of the page have their colours in the HTML, so the page loads no highlighter.
+Each `<pre>` names its language in `data-lang`. After you change a code block, run
+`pnpm site:highlight`. `scripts/site.test.mjs` fails when a block has no colour.
+
 ## Releasing
 
 A tag starts a release. A merge does not publish anything.
@@ -104,18 +108,24 @@ A tag starts a release. A merge does not publish anything.
    publishes what CI cannot.
 
 `release.yml` publishes with OIDC trusted publishing and provenance, through
-`scripts/publish.mjs`. A new package name publishes once through `bootstrap-publish.yml` (its
-header has the steps). After that, set `joegaudet/benchdog` / `release.yml` as the package's
-trusted publisher on npmjs.com.
+`scripts/release-kit/publish.mjs`. An optional `NPM_TOKEN` secret publishes a package that has no trust setting yet. The script skips each version that
+is on npm, so a second run after a failure publishes only what is left.
 
-The same tag publishes the gems to RubyGems.org and the Python packages to PyPI, also with OIDC
-trusted publishing. The gems share `Benchdog::VERSION`, and the two Python packages share one
-version. Each language has its own version, separate from the npm packages. To release a gem or
-a Python package, change its version by hand. The `native` job of `release.yml` builds only the
-versions that the registry does not list yet. A tag that changes only npm packages publishes no
-gem and no Python package.
+`release.yml` and `scripts/release-kit/` come from the Ember Workbench release kit. Do not edit
+them. Change `release-kit.json`, then run `node scripts/release-kit/release-kit.mjs`. The test
+`scripts/release-kit.test.mjs` fails when they are not current. `scripts/release-kit/README.md`
+has the details.
 
-Each gem and each PyPI project names `joegaudet/benchdog`, `release.yml` and an environment as
-its trusted publisher: `rubygems` on RubyGems.org, `pypi` on PyPI.
-`ember-workbench/_release/trust-publishers.mjs` in joegaudet.github.io sets the npm trusted
-publishers and prints the RubyGems.org and PyPI steps.
+**A new npm package** cannot publish through OIDC until its name is on npm. Before the version
+PR that adds the package merges, claim the name from your laptop with
+`node scripts/release-kit/claim.mjs <name> --yes`. The script publishes a deprecated 0.0.0 stub
+with 2FA, then sets `joegaudet/benchdog` / `release.yml` as the trusted publisher. The tag
+release then publishes the first real version through OIDC.
+
+**The gems and the Python packages** have their own versions: the `v*` tag does not set them.
+`release.yml` runs `pnpm prepack:native` to copy the dashboard, then builds each gem and each
+Python package. It publishes only a version that RubyGems.org or PyPI does not have. With no new
+version, the publish jobs do not run. They publish through OIDC, in the GitHub environment
+`release`. Each gem and each PyPI project must name `joegaudet/benchdog`, `release.yml` and the
+environment `release` as its trusted publisher. `node scripts/release-kit/trust.mjs` prints the
+values for each site.

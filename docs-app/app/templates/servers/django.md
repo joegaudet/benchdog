@@ -87,7 +87,7 @@ again only when the version changes.
 
 The tag needs the `request` context processor.
 
-```django
+```jinja
 {% load benchdog %}
 {% flag_enabled "new-checkout" as on %}
 {% if on %}...{% endif %}
