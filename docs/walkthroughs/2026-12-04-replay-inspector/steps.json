@@ -1,0 +1,116 @@
+{
+  "audience": "both",
+  "phone": false,
+  "allowOrigins": [],
+  "steps": [
+    {
+      "id": "sessions-with-errors",
+      "title": "Find the sessions with an error",
+      "actions": [
+        { "goto": "#/replays" },
+        { "waitFor": { "role": "treegrid", "name": "Replays" } }
+      ],
+      "highlight": { "role": "button", "name": "With errors" },
+      "after": [{ "click": { "role": "button", "name": "With errors" } }],
+      "expected": "The Replays page lists the sessions of the last 7 days, with their signals.",
+      "expectedAfter": "The list shows only the session of user:1042, and \"1 of 1 sessions match\".",
+      "help": "Open Replays. Select \"With errors\" to see only the sessions in which an error happened."
+    },
+    {
+      "id": "issue",
+      "title": "Open the replay from the issue",
+      "actions": [
+        { "goto": "#/issues/f1c9a7e5d3b1f9e7c5a3b1d9f7e5c3a1b9d7f5e3c1a9b7d5f3e1c9a7b5d3f1e9" },
+        { "waitFor": { "role": "link", "name": "Watch the replay" } }
+      ],
+      "highlight": { "role": "link", "name": "Watch the replay" },
+      "after": [{ "click": { "role": "link", "name": "Watch the replay" } }],
+      "expected": "The issue \"CardError: Your card was declined.\" shows its event, with \"Watch the replay\".",
+      "expectedAfter": "The replay page opens.",
+      "help": "On the page of an issue, select \"Watch the replay\" next to the event."
+    },
+    {
+      "id": "replay-at-error",
+      "title": "The replay opens 5 seconds before the error",
+      "actions": [
+        { "waitFor": { "role": "button", "name": "Play", "exact": true } },
+        { "waitFor": { "text": "00:51.4 / 01:42.0" } }
+      ],
+      "highlight": { "role": "region", "name": "Inspector" },
+      "expected": "The player is paused at 00:51.4, and the inspector shows the Errors tab with the card error.",
+      "help": "The player opens 5 seconds before the error, and does not start by itself. The timeline marks the error in red and the failed request in amber. The inspector at the side shows the error."
+    },
+    {
+      "id": "failed-request",
+      "title": "Select the failed request",
+      "actions": [
+        { "click": { "role": "tab", "name": "Network 7" } },
+        { "waitFor": { "role": "grid", "name": "Network" } }
+      ],
+      "highlight": { "text": "402", "exact": true },
+      "after": [{ "click": { "text": "402", "exact": true } }],
+      "expected": "The Network tab lists the requests of the page. POST /orders is red, with the status 402.",
+      "expectedAfter": "The player goes to 00:55.1, and the details of POST /orders show under the list.",
+      "help": "Open the Network tab, and select the red request. A failed request is red."
+    },
+    {
+      "id": "request-trace",
+      "title": "Read the backend trace of the request",
+      "actions": [
+        { "click": { "role": "tab", "name": "Trace" } },
+        { "waitFor": { "role": "region", "name": "Trace of the request" } }
+      ],
+      "highlight": { "role": "region", "name": "Trace of the request" },
+      "expected": "The Trace tab shows the spans POST /orders, OrdersController#create and Stripe charge, and the log Stripe::CardError: Your card was declined.",
+      "help": "Select Trace. It shows what the backend did for this request: the spans, the logs and the flag checks."
+    },
+    {
+      "id": "open-trace",
+      "title": "Open the trace at the span",
+      "actions": [],
+      "highlight": { "role": "link", "name": "Open the trace" },
+      "after": [
+        { "click": { "role": "link", "name": "Open the trace" } },
+        { "waitFor": { "role": "region", "name": "Trace waterfall" } }
+      ],
+      "expected": "The Trace tab has the link \"Open the trace\".",
+      "expectedAfter": "The trace page opens, and the span POST /orders is selected and in view.",
+      "help": "Select \"Open the trace\" to see the full trace in the trace viewer, at this request."
+    },
+    {
+      "id": "trace-page",
+      "title": "Go back to the replay at the span",
+      "actions": [{ "waitFor": { "role": "link", "name": "Watch the replay" } }],
+      "highlight": { "role": "link", "name": "Watch the replay" },
+      "after": [
+        { "click": { "role": "link", "name": "Watch the replay" } },
+        { "waitFor": { "text": "00:50.1 / 01:42.0" } }
+      ],
+      "expected": "The trace page outlines the span POST /orders. The link \"Watch the replay\" is above the waterfall.",
+      "expectedAfter": "The replay opens at 00:50.1, with the Network tab and POST /orders selected.",
+      "help": "On the trace page, select \"Watch the replay\". The replay opens 5 seconds before the selected span."
+    },
+    {
+      "id": "error-code",
+      "title": "See the error and its code",
+      "actions": [
+        { "click": { "role": "tab", "name": "Errors 1" } },
+        { "click": { "text": "CardError: Your card was declined.", "exact": true } },
+        { "waitFor": { "css": "[data-test-code]" } }
+      ],
+      "highlight": { "css": "[data-test-error-detail]" },
+      "expected": "The Errors tab shows the stack with the source maps of release 1.2, and lines 85 to 89 of app/checkout/checkout.ts, with line 88 marked.",
+      "help": "Open the Errors tab and select the error. It shows the stack and the line of code that threw."
+    },
+    {
+      "id": "copy-link",
+      "title": "Copy a link at this time",
+      "actions": [],
+      "highlight": { "css": "[data-test-copy-link]" },
+      "after": [{ "click": { "css": "[data-test-copy-link]" } }],
+      "expected": "The button says \"Copy link at 00:56\".",
+      "expectedAfter": "The page copies a link to the replay at this time, with the open tab.",
+      "help": "Select \"Copy link at\" to share the replay at this time with your team. The link opens the same tab."
+    }
+  ]
+}

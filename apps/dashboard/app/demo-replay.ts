@@ -5,6 +5,9 @@
  * and the Benchdog events of OBSERVE.md section 8.2, as the RUM SDK writes them.
  */
 
+import { replayChunkSummary } from '@benchdog-ts/core'
+import type { ReplayEvent } from '@benchdog-ts/core'
+
 /** The start of the hero replay. Its error is at 00:56.4 (15:20:27.4). */
 export const HERO_START = Date.parse('2026-12-04T15:19:31.000Z')
 export const HERO_TRACE = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -169,11 +172,29 @@ const opening = (t: number, href: string, pageLoad: number, snapshot: Node) => [
   }),
 ]
 
+/** The trace ids of the hero replay: the failed order, and an order that works after it. */
+export interface HeroTraces {
+  /** The trace of the click on "Place order" at 00:53.0 and of the failed POST /orders. */
+  trace: string
+  clickSpan: string
+  orderSpan: string
+  /** The trace of a second order at 01:28.0 that works (the demo has it). */
+  success?: { trace: string; clickSpan: string; orderSpan: string }
+}
+
 /** The rrweb and Benchdog events of the hero replay: 1 minute 42 seconds. */
-export function heroReplayEvents(start = HERO_START): unknown[] {
+export function heroReplayEvents(
+  start = HERO_START,
+  traces: HeroTraces = {
+    trace: HERO_TRACE,
+    clickSpan: HERO_CLICK_SPAN,
+    orderSpan: HERO_ORDER_SPAN,
+  },
+): unknown[] {
   const n = heroPage()
   const s = (seconds: number) => start + Math.round(seconds * 1000)
-  const order = { traceId: HERO_TRACE, spanId: HERO_ORDER_SPAN }
+  const order = { traceId: traces.trace, spanId: traces.orderSpan }
+  const ok = traces.success
   const events: unknown[] = [
     ...opening(s(0), 'https://shop.example/checkout', 2, n.snapshot),
     request(s(0), 'GET', 'https://shop.example/checkout', 200, 184, 'document'),
@@ -236,8 +257,8 @@ export function heroReplayEvents(start = HERO_START): unknown[] {
       kind: 'interaction',
       action: 'click',
       selector: '[data-test-place-order]',
-      traceId: HERO_TRACE,
-      spanId: HERO_CLICK_SPAN,
+      traceId: traces.trace,
+      spanId: traces.clickSpan,
     }),
     consoleRecord(
       s(53.1),
@@ -246,7 +267,7 @@ export function heroReplayEvents(start = HERO_START): unknown[] {
       ['https://shop.example/assets/app-3f9a2c1d.js:1:22107'],
     ),
     request(s(55.0), 'POST', 'https://api.stripe.com/v1/tokens', 200, 320, 'xhr', {
-      traceId: HERO_TRACE,
+      traceId: traces.trace,
       spanId: '00f067aa0ba90202',
     }),
     request(s(55.1), 'POST', 'https://shop.example/orders', 402, 1290, 'fetch', order),
@@ -307,6 +328,23 @@ export function heroReplayEvents(start = HERO_START): unknown[] {
       ['https://shop.example/assets/app-3f9a2c1d.js:1:22930'],
     ),
     move(s(80), 600, 120, n.editCard),
+    ...(ok
+      ? [
+          move(s(86), 330, 470, n.placeOrder),
+          ...click(s(88.0), n.placeOrder, 346, 478),
+          bd(s(88.0), {
+            kind: 'interaction',
+            action: 'click',
+            selector: '[data-test-place-order]',
+            traceId: ok.trace,
+            spanId: ok.clickSpan,
+          }),
+          request(s(88.018), 'POST', 'https://shop.example/orders', 201, 1290, 'fetch', {
+            traceId: ok.trace,
+            spanId: ok.orderSpan,
+          }),
+        ]
+      : []),
     move(s(90), 640, 90, n.editCard),
     bd(s(95.0), { kind: 'navigation', url: 'https://shop.example/account/orders' }),
     {
@@ -388,4 +426,72 @@ export function longReplayEvents(start: number, minutes = 10, megabytes = 5): un
     })
   }
   return events
+}
+
+/** The attributes of the chunks of a replay, besides its id, its seq and its counts. */
+export interface ChunkAttributes {
+  session: string
+  user?: string
+  anonymousId?: string
+  page: number
+  userAgent?: string
+}
+
+/**
+ * The OTLP log records of a replay, as the SDK sends them: one chunk for each 5 s with events,
+ * with the summary attributes of OBSERVE.md section 8.2. `skip` leaves out chunks (a data gap).
+ */
+export function replayRecords(
+  replayId: string,
+  events: unknown[],
+  attrs: ChunkAttributes,
+  skip: number[] = [],
+): {
+  timeUnixNano: string
+  eventName: string
+  body: { stringValue: string }
+  attributes: { key: string; value: { stringValue: string } }[]
+}[] {
+  const list = events as ReplayEvent[]
+  const start = list[0]?.timestamp ?? 0
+  const windows: ReplayEvent[][] = []
+  for (const e of list) (windows[Math.floor((e.timestamp - start) / 5000)] ??= []).push(e)
+  // The SDK sends no empty chunk, so the seq numbers count the windows with events.
+  return windows
+    .filter(Boolean)
+    .map((chunk, seq) => ({ chunk, seq }))
+    .filter(c => !skip.includes(c.seq))
+    .map(({ chunk, seq }) => {
+      const sum = replayChunkSummary(chunk)
+      const href = (chunk.find(e => e.type === 4)?.data as { href?: string } | undefined)?.href
+      const attributes: Record<string, string> = {
+        'benchdog.replay.id': replayId,
+        'benchdog.replay.seq': String(seq),
+        'session.id': attrs.session,
+        ...(attrs.user ? { 'user.id': attrs.user } : {}),
+        ...(attrs.anonymousId ? { 'benchdog.anonymous_id': attrs.anonymousId } : {}),
+        'benchdog.replay.page': String(attrs.page),
+        'benchdog.replay.errors': String(sum.errors),
+        'benchdog.replay.failed_requests': String(sum.failedRequests),
+        'benchdog.replay.rage_clicks': String(sum.rageClicks),
+        'benchdog.replay.dead_clicks': String(sum.deadClicks),
+        'benchdog.replay.console_errors': String(sum.consoleErrors),
+        'benchdog.replay.active_ms': String(sum.activeMs),
+        ...(seq === 0
+          ? {
+              'benchdog.replay.url': href ?? '',
+              'user_agent.original': attrs.userAgent ?? HERO_USER_AGENT,
+            }
+          : {}),
+      }
+      return {
+        timeUnixNano: `${BigInt(chunk.at(-1)!.timestamp) * 1_000_000n}`,
+        eventName: 'benchdog.replay',
+        body: { stringValue: JSON.stringify(chunk) },
+        attributes: Object.entries(attributes).map(([key, value]) => ({
+          key,
+          value: { stringValue: value },
+        })),
+      }
+    })
 }

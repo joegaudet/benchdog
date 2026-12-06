@@ -22,6 +22,9 @@
     },
     "prd/2026-12-04-replay-inspector": {
       "group": "observe"
+    },
+    "walkthrough/2026-12-04-replay-inspector": {
+      "parent": "prd/2026-12-04-replay-inspector"
     }
   },
   "published": {
