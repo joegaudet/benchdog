@@ -3088,3 +3088,46 @@ h3.bd-eyebrow {
 .bd-release-code > p {
   margin: 0;
 }
+
+/* The Access pages (Authz, A8). */
+.bd-tabs {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.bd-tabs a.active {
+  font-weight: 600;
+  text-decoration: underline;
+}
+.bd-access-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+  margin-top: 1rem;
+}
+.bd-access-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+.bd-access-form input:not([type='checkbox']) {
+  padding: 0.4rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+.bd-grants,
+.bd-users {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.bd-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

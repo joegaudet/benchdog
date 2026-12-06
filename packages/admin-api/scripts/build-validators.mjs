@@ -18,7 +18,8 @@ const ajv = new Ajv2020({
   code: { source: true, esm: true },
 })
 addFormats(ajv)
-for (const file of readdirSync(spec))
+// The flag schemas only. The authz schemas are in their own folder (spec/schema/authz/).
+for (const file of readdirSync(spec).filter(f => f.endsWith('.json')))
   ajv.addSchema(JSON.parse(readFileSync(new URL(file, spec), 'utf8')))
 
 const base = 'https://joegaudet.com/benchdog/schema/'

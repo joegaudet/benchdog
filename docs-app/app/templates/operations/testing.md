@@ -13,11 +13,11 @@ const flagsClient = createBenchdog({ store, environment: 'test', flags })
 
 ## Ember
 
-`setupBenchdog` gives each test a Benchdog with these values and no network. `setFlag` changes
-one value in a test, and the templates render again.
+`setupBenchdog` gives each test a Benchdog with the values that you give it, and no network.
+`setFlag` changes one value in a test, and the templates render again.
 
 The tests use [Harnessed](https://joegaudet.com/harnessed/guide/) harnesses and the
-`@harnessed-ts/should` checks. Install them, then import the checks one time in
+`@harnessed-ts/should` checks. Install them. Then import the checks one time in
 `tests/test-helper.ts`:
 
 ```bash
@@ -30,14 +30,15 @@ pnpm add -D @harnessed-ts/core @harnessed-ts/ember @harnessed-ts/page @harnessed
 import '@harnessed-ts/should/register'
 ```
 
-A `.should` check throws when it fails. It does not count as a QUnit assertion, so a test with
+A `.should` check throws when it fails. It does not count as a QUnit assertion. Thus a test with
 only `.should` checks must accept zero QUnit assertions. The
 [test helper](https://github.com/joegaudet/benchdog/blob/main/test-apps/ember/tests/test-helper.ts)
 of the Benchdog test app shows one way to do this.
 
 ### A page harness
 
-A page harness is one test object for each screen of your app. This is the checkout page:
+A page harness is one test object for each screen of your app. The example below defines the
+checkout page and the home page:
 
 ```ts
 // tests/pages.ts
