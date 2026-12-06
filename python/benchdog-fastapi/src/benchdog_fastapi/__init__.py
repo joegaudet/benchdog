@@ -1,5 +1,8 @@
 """Benchdog Authz for FastAPI: dependencies for the principal and the checks.
 
+The flags are in ``benchdog_fastapi.flags``, the SQLAlchemy store in ``benchdog_fastapi.store``
+and the SQLAlchemy filter of a query plan in ``benchdog_fastapi.query``.
+
 ```python
 app = FastAPI()
 setup_authz(app, authz, principal=lambda request: principal_from_token(request))
@@ -155,8 +158,8 @@ def require_can(action: str, resource: ResourceFunction) -> Callable[..., Awaita
 def scope(action: str, kind: str) -> Callable[..., Awaitable[QueryPlan]]:
     """A dependency: the plan of the resources of ``kind`` that the principal can ``action``.
 
-    With no principal, the response is 401. Give the plan to an ORM filter (for example
-    ``build_filter`` of ``benchdog_authz``).
+    With no principal, the response is 401. Give the plan to an ORM filter, for example
+    ``benchdog_fastapi.query.sql_filter``.
     """
 
     async def dependency(
