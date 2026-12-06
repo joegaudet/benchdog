@@ -1,12 +1,13 @@
 # Introduction
 
 Benchdog is a feature flag system for Ember, Rails, Django and Node. You turn a feature on for one
-actor, a group or a percentage of users. Each change goes in an audit log, and one dashboard
-controls all of it.
+actor, a group or a percentage of users. Each change goes in an audit log. One dashboard controls
+all the flags.
 
-This guide covers the TypeScript packages, the Ember addon, the Rails engine, the Django app,
-the Flipper backend and the dashboard. All of them follow the same spec. The TypeScript packages
-are on npm, the gems are on RubyGems and the Python packages are on PyPI. The versions are below 1.0, so an API can change before 1.0.
+This guide covers the TypeScript packages, the Ember addon, the Rails engine and the Django app. It
+also covers the Flipper backend and the dashboard. All of them follow the same spec. The TypeScript
+packages are on npm, the gems are on RubyGems and the Python packages are on PyPI. The versions are
+below 1.0, so an API can change before 1.0.
 
 ## How it works
 
