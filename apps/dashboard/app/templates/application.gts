@@ -27,6 +27,7 @@ export default class Application extends Component {
   get groups() {
     return navGroups({
       observe: this.session.observe,
+      authz: this.session.authz,
       current: this.router.currentRouteName ?? 'index',
       counts: this.navCounts.counts,
     })

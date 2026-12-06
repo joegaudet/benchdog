@@ -106,6 +106,97 @@ python manage.py benchdog_schedules
 The evaluator applies due schedule steps at read time. The command writes them into the flags,
 with an audit entry.
 
+## Authz
+
+`benchdog_django.authz` gives Benchdog Authz (RBAC and ABAC) to Django. Only a host that
+imports it needs `benchdog-authz`:
+
+```bash
+pip install "benchdog-django[authz]"   # Or "benchdog-django[drf]" for Django REST framework.
+```
+
+```python
+BENCHDOG_AUTHZ = {
+    "authz": "myapp.authz.AUTHZ",  # A benchdog_authz.Authz. Necessary.
+    "principal": "myapp.authz.principal",  # (request) -> Principal or None
+    "user_principal": "myapp.authz.user_principal",  # (user) -> Principal or None, for has_perm
+    "context": "myapp.authz.context",  # (request) -> Context
+    "resource": "myapp.authz.resource",  # (kind, obj) -> Resource, for has_perm with an object
+}
+```
+
+Only `authz` is necessary. The default `principal` is the `user_principal` of `request.user`.
+The default `user_principal` gives a signed-in, active user with the primary key as its id and
+no claim roles. Then the roles come from the grant store.
+
+### View decorators
+
+```python
+from benchdog_django.authz import authz_required, principal_of, principal_required, q_filter, scope
+
+
+@authz_required("read", lambda request, id: invoice_resource(id))
+def show(request, id): ...
+
+
+@principal_required
+def index(request):
+    plan = scope(request, "read", "invoice")
+    fields = {"resource.id": "pk", "resource.attributes.ownerId": "owner_id"}
+    invoices = Invoice.objects.filter(q_filter(plan, fields))
+```
+
+A response of 401 has the body `{"error": "unauthenticated"}`. A response of 403 has
+`{"error": "forbidden", "reason": ..., "policy": ...}`. A failed check gives 403 with the reason
+`ERROR`. An error never allows. `decision_of(request)` gives the decision in the view.
+
+`q_filter` turns a query plan into a `Q`. It keeps the null rules of SPEC 11.3: a comparison
+with a NULL column is false, also `ne` and `not in`. A plan that it cannot turn into a filter
+raises `UnsupportedPlanError`. Then check each record.
+
+### The auth backend
+
+```python
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "benchdog_django.authz.backend.AuthzBackend",
+]
+```
+
+`user.has_perm("invoice.read", invoice)` asks Authz for the action `read` on the kind
+`invoice`. The object becomes the resource: an object with an `authz_resource()` method gives
+its own resource, and any other model gives its primary key as the id. The backend needs
+`django.contrib.auth`. Django allows a permission when one backend allows it. Thus a deny rule
+and a failed check raise `PermissionDenied`, and Django does not ask the other backends.
+
+### Django REST framework
+
+```python
+from benchdog_django.authz.drf import AuthzPermission
+
+
+class InvoiceViewSet(ModelViewSet):
+    permission_classes = (AuthzPermission,)
+    authz_kind = "invoice"
+```
+
+`has_object_permission` checks the object of the view. A view with
+`get_authz_resource(request)` gets its check in `has_permission`. The action is
+`view.authz_action`, else the action of the viewset or of the HTTP method (`read`, `create`,
+`update`, `delete`). `principal_of(request)` and `scope(request, action, kind)` of
+`benchdog_django.authz.drf` read the DRF request.
+
+### Sign-in libraries
+
+Benchdog does not do the login flow. These functions read the data of the sign-in library and
+give it to a claim mapper of `benchdog_authz.claims`. They do not import the libraries.
+
+- `django-allauth`: `allauth_principal(SocialAccount.objects.filter(user=request.user),
+  provider="auth0", mapper=map_auth0_claims)`. `allauth_claims(account)` reads `extra_data`.
+- `mozilla-django-oidc`: set `OIDC_STORE_ID_TOKEN = True`. Then
+  `mozilla_oidc_principal(request.session)` reads the ID token that the library checked and
+  keeps in the session.
+
 ## Checks
 
 ```bash
@@ -116,4 +207,6 @@ uv run pytest
 ```
 
 `test-apps/django` is a small Django project with this app. The HTTP contract suite
-(`packages/api-tests`) runs against it from `pnpm python:check`.
+(`packages/api-tests`) runs against it from `pnpm python:check`. The authz host contract
+(`packages/authz-tests`) runs against its Django views and its Django REST framework views
+(`project/authz.py`).
