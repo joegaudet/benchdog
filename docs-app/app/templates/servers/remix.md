@@ -1,6 +1,7 @@
 # Remix
 
-A loader and an action for the admin API, for Remix and React Router. Put them in a splat route, and give the mount path as `basePath`.
+A loader and an action for the admin API, for Remix and React Router. Put them in a splat route.
+Give the mount path as `basePath`.
 
 ```ts
 import { benchdog } from '@benchdog-ts/remix'

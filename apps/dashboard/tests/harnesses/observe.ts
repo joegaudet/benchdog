@@ -874,7 +874,6 @@ export class ReplayInspectorHarness extends GridHostHarness {
     await g.cell(at, column).press(key)
   }
 
-  /** Scrolls a grid to its last row, as a user does. */
   /**
    * Scrolls the rows of a grid as a user does: a wheel in the grid, then a scroll to its end, or
    * to its start when it is at its end already.

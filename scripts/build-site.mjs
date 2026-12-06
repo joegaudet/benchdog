@@ -1,8 +1,9 @@
 // Puts the website together in _site/: docs/site (the landing page, and the guide that
 // `pnpm guide:build` writes into docs/site/guide), the built dashboard in demo mode at
-// _site/demo/, and the Jig stories at _site/stories/. In demo mode the dashboard runs the real
+// _site/demo/ and the Jig stories at _site/stories/. In demo mode the dashboard runs the real
 // admin API on a store in memory in the browser. Run `pnpm build`, `pnpm guide:build` and
-// `pnpm stories:build` first.
+// `pnpm stories:build` first. pages.yml then writes the skillsaw knowledge base (the plan and the
+// spec) to _site/docs/ as one bundle, with `skillsaw publish tree`.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
