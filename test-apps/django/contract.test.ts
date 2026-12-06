@@ -64,3 +64,22 @@ adminApiContract('Django', async () => {
     },
   }
 })
+
+const fastapi = python('python/benchdog-fastapi')
+adminApiContract('FastAPI', async () => {
+  // Each host has a new SQLite database, so each host has an empty store.
+  const dir = mkdtempSync(join(tmpdir(), 'benchdog-fastapi-'))
+  const host = await serve(
+    fastapi,
+    [`${root}python/benchdog-fastapi/tests/admin_api_server.py`],
+    '/benchdog/api',
+    { BENCHDOG_TEST_DB: join(dir, 'db.sqlite3') },
+  )
+  return {
+    ...host,
+    close: async () => {
+      await host.close()
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+})

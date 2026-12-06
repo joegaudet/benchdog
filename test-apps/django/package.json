@@ -2,7 +2,7 @@
   "name": "test-django",
   "version": "0.0.0",
   "private": true,
-  "description": "The HTTP contracts against the Python hosts: the admin API (the Python handler and Django) and the authz host contract (Django, Django REST framework, FastAPI and Flask). scripts/python-check.sh runs them.",
+  "description": "The HTTP contracts against the Python hosts: the admin API (the Python handler, Django and FastAPI) and the authz host contract (Django, Django REST framework, FastAPI and Flask). scripts/python-check.sh runs them.",
   "license": "MIT",
   "type": "module",
   "scripts": {
