@@ -983,7 +983,12 @@ set.</li>
 <li>Versions: the gems share <code>Benchdog::VERSION</code>, and the two Python packages share one version. Each
 language has its own version, separate from the npm packages. To release, change the version by
 hand. The first release is <code>0.1.0</code>. <code>benchdog-django</code> pins <code>benchdog</code> to the same version.</li>
-<li>Still open: trusted publishing for RubyGems and PyPI in <code>release.yml</code>.</li>
+<li>Trusted publishing, added on 2026-12-05 by the Ember Workbench release kit (#100): the <code>v*</code> tag also starts the
+<code>pypi-build</code>, <code>pypi</code>, <code>rubygems-build</code> and <code>rubygems</code> jobs of <code>release.yml</code>. The build jobs run
+<code>pnpm prepack:native</code> and keep only the versions that the registry does not list yet. The other two jobs
+publish them with OIDC, in the GitHub environment <code>release</code>. Each gem and each PyPI project names
+<code>joegaudet/benchdog</code>, <code>release.yml</code> and the environment <code>release</code> as its trusted publisher.
+<code>node scripts/release-kit/trust.mjs</code> prints the values for each site.</li>
 </ul>
 <p>Done in <code>feature/joe/ruby-python-cores</code> (2026-12-01), the first part of Phases 11 and 12:</p>
 <ul>
@@ -1304,6 +1309,7 @@ See the risks in <code>BENCHDOG_OBSERVE_PLAN.md</code>.</li>
 <tr><td class="num">2026-12-03</td><td>Joe Gaudet</td><td>Commit 2881a79: test: toolbar harnesses, should checks and Jig stories (#33)</td></tr>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Converted from BENCHDOG_PLAN.md to this page. The text is the text of the Markdown file.</td></tr>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Building: the packages are at version 0.4.0 (packages/core/package.json), and the last phase (Phase 18, 0.x to 1.0) is not done. The Markdown file has no status line.</td></tr>
+<tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>Phase 10: the release kit (#100) publishes the gems and the Python packages with trusted publishing. This closes the open item.</td></tr>
 <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>BENCHDOG_PLAN.md</code> came to this page. These are the 30 Observe decisions (in Alternatives considered), the Observe packages in the layout, Phases 19 to 33, and the Observe risk. The Observe design is in <code>BENCHDOG_OBSERVE_PLAN.md</code>, and the Authz plan is in <code>AUTHZ_PLAN.md</code>.</td></tr>
 <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Marketing site and guide: the landing page and the guide introduction show the four products. They are feature flags, experiments, Observe and Authz. Joe Gaudet asked for the change.</td></tr></tbody>
   </table></div>
