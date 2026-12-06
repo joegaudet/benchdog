@@ -1,12 +1,64 @@
 {
-  "title": "Knowledge base",
-  "owner": "skillsaw",
-  "groups": [],
-  "place": {},
+  "title": "Benchdog knowledge base",
+  "owner": "Joe Gaudet",
+  "groups": [
+    {
+      "id": "plan",
+      "title": "Plan",
+      "summary": "The plan of Benchdog, and the specification of flag data and flag evaluation."
+    },
+    {
+      "id": "observe",
+      "title": "Observe",
+      "summary": "The PRDs of Benchdog Observe: session replay, traces and code links."
+    }
+  ],
+  "place": {
+    "prd/2026-12-01-benchdog-plan": {
+      "group": "plan"
+    },
+    "prd/2026-12-01-benchdog-spec": {
+      "parent": "prd/2026-12-01-benchdog-plan"
+    },
+    "prd/2026-12-04-replay-inspector": {
+      "group": "observe"
+    },
+    "walkthrough/2026-12-04-replay-inspector": {
+      "parent": "prd/2026-12-04-replay-inspector"
+    },
+    "prd/2026-12-05-trace-code-links": {
+      "group": "observe"
+    },
+    "walkthrough/2026-12-05-trace-code-links": {
+      "parent": "prd/2026-12-05-trace-code-links"
+    }
+  },
   "published": {
+    "tree": {
+      "url": "https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC",
+      "hash": "473a50888d3b68e55676dc6f86bfb040e1dcf079516cc16cfb8e7b22a732f6fe",
+      "pages": {
+        "prd/2026-12-01-benchdog-plan": "27c6e709e5d849c59f94da55a48225ff20f7a1a1946ad93398f80a348dbc1f43",
+        "prd/2026-12-01-benchdog-spec": "2bbc002749ebc0d86b5d4273f73d33330c7bd6d980a653415f1318c36eaa55d2",
+        "prd/index": "4742e2f9478749d166723afebfa87bd0f6df8add742c3b4f1f0594d057d6700b",
+        "tree": "3299cf5352163e4d30b24a0ac2f2b2378818a91d31ffee514e994b7bc47cd08e"
+      },
+      "assets": [
+        "bd4931f09796.js",
+        "c283cf60b06a-mermaid.LICENSE.txt",
+        "e8b888d9e96e.css"
+      ],
+      "root": "63479f05f6f8d43892ca69758c9bd17f2b4c598f2725ee2a6d2447d22b5f1817",
+      "cli": "0.5.0",
+      "mode": "cdn"
+    },
     "prd/2026-12-05-trace-code-links": {
       "url": "https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d",
       "hash": "f17808f1a183ab76fbe771187acf5b7ac4a22518b082e4b581cc850d4b33348d"
     }
+  },
+  "up": {
+    "title": "Ember Workbench",
+    "url": "https://ember-workbench.dev/knowledge-base/"
   }
 }

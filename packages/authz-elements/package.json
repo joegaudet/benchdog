@@ -1,0 +1,71 @@
+{
+  "name": "@benchdog-ts/authz-elements",
+  "version": "0.4.0",
+  "description": "Embeddable Benchdog Authz components for the admin area of a host app: a member list and a role picker (React; Ember in @benchdog-ts/ember/authz).",
+  "keywords": [
+    "authorization",
+    "rbac",
+    "members",
+    "react",
+    "ember"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/benchdog.git",
+    "directory": "packages/authz-elements"
+  },
+  "homepage": "https://joegaudet.com/benchdog/",
+  "bugs": "https://github.com/joegaudet/benchdog/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@benchdog-ts/admin-api": "workspace:^",
+    "@benchdog-ts/api-tests": "workspace:*",
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-tests": "workspace:*",
+    "@benchdog-ts/core": "workspace:^",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}

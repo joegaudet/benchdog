@@ -221,6 +221,75 @@ export interface AdminApiOptions {
    * gives 404.
    */
   references?: References | (() => Promise<References>)
+  /**
+   * The Benchdog Authz admin routes under `/authz` (roles, grants, effective permissions,
+   * explain, audit, approvals). Make it with `authzAdmin()` from `@benchdog-ts/admin-api/authz`.
+   */
+  authz?: AuthzAdminHandler
+}
+
+/** The context that `createAdminApi` gives to the authz routes. */
+export interface AuthzAdminContext {
+  user: User | null
+  environments: EnvironmentConfig[]
+  roleFor(user: User, environment: string): Promise<Role | null> | Role | null
+}
+
+/** The handler of the `/authz` routes (`@benchdog-ts/admin-api/authz`). */
+export interface AuthzAdminHandler {
+  handle(request: Request, path: string, url: URL, context: AuthzAdminContext): Promise<Response>
+  /** The dogfood: is the dashboard permission allowed in the environment (ADR 0105)? */
+  allows?(
+    user: User,
+    permission: DashboardPermission,
+    environment: string,
+    context: AuthzAdminContext,
+  ): Promise<boolean>
+}
+
+/** The permissions of the dashboard and the admin API (ADR 0105). */
+export const DASHBOARD_PERMISSIONS = [
+  'flag.read',
+  'flag.write',
+  'flag.kill',
+  'flag.promote',
+  'approval.approve',
+  'audit.read',
+  'segment.write',
+  'authz.role.write',
+  'authz.grant.write',
+  'authz.user.manage',
+  'observe.read',
+  'observe.write',
+  'observe.admin',
+] as const
+
+export type DashboardPermission = (typeof DASHBOARD_PERMISSIONS)[number]
+
+const VIEWER: DashboardPermission[] = ['flag.read', 'audit.read', 'observe.read']
+const EDITOR: DashboardPermission[] = [
+  ...VIEWER,
+  'flag.write',
+  'flag.kill',
+  'flag.promote',
+  'segment.write',
+  'observe.write',
+]
+
+/** The Observe permission for each role that an Observe route needs. */
+const OBSERVE_PERMISSION: Record<Role, DashboardPermission> = {
+  viewer: 'observe.read',
+  editor: 'observe.write',
+  approver: 'observe.write',
+  admin: 'observe.admin',
+}
+
+/** The four built-in roles and their permissions. Each role has the permissions of the roles below it. */
+export const DASHBOARD_ROLES: Record<Role, DashboardPermission[]> = {
+  viewer: VIEWER,
+  editor: EDITOR,
+  approver: [...EDITOR, 'approval.approve'],
+  admin: [...DASHBOARD_PERMISSIONS],
 }
 
 type Code =
@@ -622,13 +691,29 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     return name
   }
 
+  const authzContext = (user: User | null): AuthzAdminContext => ({
+    user,
+    environments,
+    roleFor: options.roleFor,
+  })
+
   const signedIn = async (request: Request): Promise<User> => {
     const user = await options.authenticate(request)
     if (!user) throw new Problem(401, 'UNAUTHENTICATED', 'Sign in first')
     return user
   }
 
-  const need = async (user: User, env: string, role: Role) => {
+  /**
+   * The check of a route. With Authz (`options.authz.allows`), the admin API checks the
+   * dashboard permission with Authz (ADR 0105). Else the role of `roleFor` must have it.
+   */
+  const need = async (user: User, env: string, role: Role, permission: DashboardPermission) => {
+    const authz = options.authz
+    if (authz?.allows) {
+      if (!(await authz.allows(user, permission, env, authzContext(user))))
+        throw new Problem(403, 'FORBIDDEN', `This needs ${permission} in ${env}`)
+      return
+    }
     const actual = await options.roleFor(user, env)
     if (!actual || RANK[actual] < RANK[role]) {
       throw new Problem(403, 'FORBIDDEN', `This needs the ${role} role in ${env}`)
@@ -654,7 +739,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     const { observe } = options
     if (!observe) throw new Problem(404, 'NOT_FOUND', 'Observe is not configured')
     const env = queryEnvironment(url)
-    await need(user, env, 'viewer')
+    await need(user, env, 'viewer', 'observe.read')
     return { observe, env }
   }
 
@@ -664,7 +749,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     const config = options.observeConfig
     if (!config) throw new Problem(404, 'NOT_FOUND', 'The Observe config is not configured')
     environment(env)
-    await need(user, env, role)
+    await need(user, env, role, OBSERVE_PERMISSION[role])
     return { config, user }
   }
 
@@ -1086,7 +1171,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         return json(await store.load(env), 200, { etag: await etag(env) })
       },
     ],
@@ -1096,7 +1181,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         return json(await flagIn(env, key!), 200, { etag: await etag(env) })
       },
     ],
@@ -1106,7 +1191,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'flag.write')
         const body = await readBody(request)
         const reason = readReason(body.reason)
         if (!validateFlag(body.flag)) {
@@ -1132,7 +1217,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'flag.write')
         const reason = readReason(url.searchParams.get('reason'))
         await checkIfMatch(request, env)
         await flagIn(env, key!)
@@ -1160,7 +1245,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         for (const target of targets) {
           const flag = (await store.load(target)).flags[key!]
           if (!flag) continue
-          await need(user, target, 'editor')
+          await need(user, target, 'editor', 'flag.kill')
           found.push([target, flag])
         }
         for (const [target, flag] of found) {
@@ -1179,12 +1264,12 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const body = await readBody(request)
         const reason = readReason(body.reason)
         if (typeof body.to !== 'string' || !known.has(body.to))
           throw invalid('"to" must be an environment')
-        await need(user, body.to, 'editor')
+        await need(user, body.to, 'editor', 'flag.promote')
         const flag = await flagIn(env, key!)
         return change(
           request,
@@ -1203,7 +1288,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, segment]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'segment.write')
         const body = await readBody(request)
         const reason = readReason(body.reason)
         if (!('expression' in body) || !validateExpression(body.expression))
@@ -1224,7 +1309,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, segment], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'segment.write')
         const reason = readReason(url.searchParams.get('reason'))
         const users = segmentUsers(await store.load(env), segment!)
         if (users.length > 0)
@@ -1245,7 +1330,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'audit.read')
         const q = url.searchParams
         const limit = Math.min(Math.max(Number(q.get('limit') ?? 50) || 50, 1), 500)
         const before = q.has('before') ? Number(q.get('before')) : Infinity
@@ -1264,7 +1349,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'audit.read')
         const entries = await store.auditLog(env)
         const format = url.searchParams.get('format') ?? 'json'
         if (format === 'csv') {
@@ -1287,7 +1372,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'audit.read')
         return json(await verifyAuditChain(await store.auditLog(env)))
       },
     ],
@@ -1297,7 +1382,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         return json({ approvals: await approvals.list(env, 'pending') })
       },
     ],
@@ -1307,7 +1392,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, id, decision]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'approver')
+        await need(user, env, 'approver', 'approval.approve')
         const reason = readReason((await readBody(request)).reason)
         const approval = await approvals.get(env, id!)
         if (!approval) throw new Problem(404, 'NOT_FOUND', `No approval "${id}"`)
@@ -1341,7 +1426,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const [set, log, usage] = await Promise.all([
           store.load(env),
           store.auditLog(env),
@@ -1398,7 +1483,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, _params, url) => {
         const user = await signedIn(request)
         const env = queryEnvironment(url)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const { audience = {}, groups: registry = {} } = options
         const descriptions = new Map((audience.groups ?? []).map(g => [g.key, g.description]))
         const flags = new Map<string, string[]>()
@@ -1450,7 +1535,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [key], url) => {
         const user = await signedIn(request)
         const env = queryEnvironment(url)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const id = url.searchParams.get('actor')
         if (!id) throw invalid('"actor" is required')
         const set = await store.load(env)
@@ -1529,7 +1614,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const user = await signedIn(request)
         const privacy = privacyStore()
         const env = queryEnvironment(url)
-        await need(user, env, 'admin')
+        await need(user, env, 'admin', 'observe.admin')
         return json(await privacy.exportSubject(env, subject!), 200, {
           'content-disposition': `attachment; filename="benchdog-subject.json"`,
         })
@@ -1542,7 +1627,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const user = await signedIn(request)
         const privacy = privacyStore()
         const env = queryEnvironment(url)
-        await need(user, env, 'admin')
+        await need(user, env, 'admin', 'observe.admin')
         const reason = readReason(url.searchParams.get('reason'))
         await privacy.deleteSubject(env, subject!)
         await options.observeConfig?.write(
@@ -1747,7 +1832,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const user = await signedIn(request)
         const maps = sourceMapStore()
         const env = queryEnvironment(url)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'observe.read')
         return json({ releases: await maps.sourceMapReleases(env) })
       },
     ],
@@ -2366,6 +2451,14 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     if (!url.pathname.startsWith(basePath))
       return problem(new Problem(404, 'NOT_FOUND', 'Not found'))
     const path = url.pathname.slice(basePath.length) || '/'
+    if (options.authz && (path === '/authz' || path.startsWith('/authz/'))) {
+      return options.authz.handle(
+        request,
+        path.slice('/authz'.length) || '/',
+        url,
+        authzContext(await options.authenticate(request)),
+      )
+    }
     try {
       for (const [method, pattern, handler] of routes) {
         const match = pattern.exec(path)

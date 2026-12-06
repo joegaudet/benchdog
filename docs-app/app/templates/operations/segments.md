@@ -1,13 +1,13 @@
 # Segments
 
 A segment is a named expression in one environment. A user makes it on the _Segments_ page of the
-dashboard, and each save goes in the [audit log](/operations/audit-log.md). The dashboard has two
-kinds of segment.
+dashboard. Each save goes in the [audit log](/operations/audit-log.md). The dashboard has two kinds
+of segment.
 
-| Kind       | An actor is in the segment when                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| Conditions | The attributes of the actor match, for example the plan is `pro` and the account has 10 seats or more. |
-| Actor list | The actor id is in a list that the user keeps in the dashboard.                                        |
+| Kind       | An actor is in the segment when                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| Conditions | The attributes of the actor match. For example, the plan is `pro` and the account has 10 seats or more. |
+| Actor list | The actor id is in a list that the user keeps in the dashboard.                                         |
 
 An actor list is not a new type of data. The dashboard stores it as an expression on `flipper_id`,
 which is always the actor id. Thus the TypeScript, Ruby and Python cores evaluate an actor list
