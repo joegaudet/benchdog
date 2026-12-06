@@ -724,6 +724,14 @@ Done in `feature/joe/observe-31c-wi1-capture-spec` (WI-1, 2026-12-04):
 - `PUT /observe/rules` refuses a denied header, a URL pattern outside the subset and an unknown
   console level, with a 422 as for the other rule errors (the PRD said 400).
 
+Done in `feature/joe/observe-31c-wi2-rrweb-scoped` (WI-2, 2026-12-04):
+
+- `@benchdog-ts/rum/replay` loads `@rrweb/record` 2.3.1 (an optional peer dependency), and the
+  dashboard player loads `@rrweb/replay` 2.3.1. The deprecated `rrweb` 2.2.2 is gone from the
+  manifests. `@rrweb/record` and `@rrweb/replay` still depend on `rrweb` 2.3.1 inside, so the
+  record and the replay code are the same as before.
+- No behaviour change: the replay tests and the jsdom mask test pass with no other change.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

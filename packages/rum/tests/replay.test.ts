@@ -4,7 +4,7 @@ import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { createConsent } from '@benchdog-ts/client'
 import type { Consent } from '@benchdog-ts/client'
-import { record } from 'rrweb'
+import { record } from '@rrweb/record'
 import { afterEach, describe, it } from 'vitest'
 
 import { createRum } from '../src/index.js'

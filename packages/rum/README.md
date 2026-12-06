@@ -36,8 +36,9 @@ https://shop.example`.
 
 ## Session replay
 
-Replay is a second entry, `@benchdog-ts/rum/replay`, with `rrweb` as an optional peer
-dependency. It is not in the 15 kB budget: it loads only when a page records.
+Replay is a second entry, `@benchdog-ts/rum/replay`, with `@rrweb/record` 2.3 as an optional
+peer dependency. Install it with `npm install @rrweb/record` (the old `rrweb` package is
+deprecated). It is not in the 15 kB budget: it loads only when a page records.
 
 ```ts
 import { startReplay } from '@benchdog-ts/rum/replay'
