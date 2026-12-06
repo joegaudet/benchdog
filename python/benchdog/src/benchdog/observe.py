@@ -10,7 +10,7 @@ from typing import Any, Final
 
 from .audit import canonical_json
 
-OBSERVE_VERSION: Final = "0.4"
+OBSERVE_VERSION: Final = "0.5"
 """The version of spec/OBSERVE_VERSION that this package follows."""
 
 MASK: Final = "[REDACTED]"
