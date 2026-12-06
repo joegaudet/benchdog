@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/nestjs",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Benchdog for NestJS: mount the admin API on a Nest app.",
   "keywords": [
     "feature-flags",
@@ -23,6 +23,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./authz": {
+      "types": "./dist/authz.d.ts",
+      "default": "./dist/authz.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -43,11 +47,16 @@
   },
   "peerDependencies": {
     "@benchdog-ts/admin-api": "workspace:^",
-    "@benchdog-ts/core": "workspace:^"
+    "@benchdog-ts/core": "workspace:^",
+    "@benchdog-ts/authz": "workspace:^",
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12"
   },
   "devDependencies": {
     "@benchdog-ts/admin-api": "workspace:^",
     "@benchdog-ts/api-tests": "workspace:*",
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-tests": "workspace:*",
     "@benchdog-ts/core": "workspace:^",
     "@benchdog-ts/express": "workspace:^",
     "@nestjs/common": "^11.2.12",
@@ -55,5 +64,16 @@
     "@nestjs/platform-express": "^11.2.12",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
+  },
+  "peerDependenciesMeta": {
+    "@benchdog-ts/authz": {
+      "optional": true
+    },
+    "@nestjs/common": {
+      "optional": true
+    },
+    "@nestjs/core": {
+      "optional": true
+    }
   }
 }
