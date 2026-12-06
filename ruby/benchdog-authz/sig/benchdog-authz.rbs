@@ -1,0 +1,148 @@
+module Benchdog
+  module Authz
+    type json = untyped
+    type json_hash = Hash[String, json]
+    type plan = String | json_hash
+
+    AUTHZ_SPEC_VERSION: String
+    ERROR: json_hash
+    CODE_AUDIT: json_hash
+
+    class UnsupportedPlanError < StandardError
+    end
+
+    def self?.pattern_matches?: (String pattern, String permission) -> bool
+    def self?.any_matches?: (Array[String] patterns, String permission) -> bool
+    def self?.decision_rows: (json_hash policy, json_hash principal, String permission) -> Array[json_hash]
+    def self?.rule_rows: (json_hash policy, String effect, String permission) -> Array[json_hash]
+    def self?.role_rows: (json_hash policy, json_hash principal, String permission) -> Array[json_hash]
+    def self?.permission_rows: (json_hash principal, String permission) -> Array[json_hash]
+    def self?.decision_for: (json_hash? row) -> json_hash
+    def self?.decide: (json_hash policy, json_hash principal, String action, json_hash resource, ?json_hash context, ?explain: bool) -> json_hash
+    def self?.plan_from_rows: (Array[json_hash] rows, json_hash principal, ?json_hash context) -> plan
+    def self?.to_plan: (json condition) -> plan
+    def self?.plan: (json_hash policy, json_hash principal, String action, String kind, ?json_hash context) -> plan
+    def self?.evaluate_plan: (plan plan, json_hash resource) -> bool
+    def self?.in_scope?: (json_hash grant, json_hash target) -> bool
+    def self?.claim_grants: (json_hash principal, Array[String] roles) -> Array[json_hash]
+    def self?.effective_roles: (json_hash principal, Array[String] claim_roles, Array[json_hash] grants, json_hash target) -> Array[String]
+    def self?.create: (engine: untyped, ?grants: untyped, ?on_decision: (^(json_hash) -> void)?) -> Facade
+    def self?.grant_record: (json_hash grant) -> json_hash
+    def self?.resource_record: (json_hash? resource) -> json_hash
+    def self?.role_record: (String name, json_hash role) -> json_hash
+    def self?.same_grant?: (json_hash left, json_hash right) -> bool
+    def self?.next_audit_entry: (json_hash? last, String action, json_hash? before, json_hash? after, json_hash input, Integer now) -> json_hash
+
+    module Condition
+      UNKNOWN: Object
+      COMPARISONS: Array[String]
+
+      def self?.ref?: (json operand) -> bool
+      def self?.read: (json_hash scope, String path) -> json
+      def self?.value: (json operand, json_hash scope) -> json
+      def self?.boolean?: (json value) -> bool
+      def self?.number?: (json value) -> bool
+      def self?.json_equal: (json left, json right) -> bool
+      def self?.list_equal: (json left, json right) -> bool
+      def self?.object_equal: (json_hash left, json_hash right) -> bool
+      def self?.compare: (String operator, json left, json right) -> bool
+      def self?.numeric?: (String operator, json left, json right) -> bool
+      def self?.evaluate: (json condition, json_hash scope) -> bool
+      def self?.partial: (json condition, json_hash scope) -> json
+      def self?.partial_compare: (String operator, Array[json] operands, json_hash scope) -> json
+      def self?.combine: (String operator, Array[json] parts) -> json
+      def self?.negate: (json condition) -> json
+    end
+
+    module Claims
+      COMMON: Array[String]
+
+      def self?.read_path: (json_hash claims, String path) -> json
+      def self?.strings: (json value) -> Array[String]
+      def self?.colon_to_dot: (String text) -> String
+      def self?.scope_permissions: (json scope) -> Array[String]
+      def self?.common_attributes: (json_hash claims) -> json_hash
+      def self?.service?: (json_hash claims) -> bool
+      def self?.principal: (json_hash claims, tenant: json, roles: Array[String], permissions: Array[String], attributes: json_hash) -> json_hash
+      def self?.map: (String idp, json_hash claims, ?json_hash config) -> json_hash
+      def self?.map_oidc: (json_hash claims, json_hash config) -> json_hash
+      def self?.map_auth0: (json_hash claims, json_hash config) -> json_hash
+      def self?.map_clerk: (json_hash claims, json_hash config) -> json_hash
+      def self?.map_workos: (json_hash claims, json_hash config) -> json_hash
+      def self?.map_supabase: (json_hash claims, json_hash config) -> json_hash
+      def self?.map_firebase: (json_hash claims, json_hash config) -> json_hash
+    end
+
+    class MemoryEngine
+      @policy: json_hash
+      @explain: bool
+
+      def initialize: (json_hash policy, ?explain: bool) -> void
+      def check: (json_hash principal, String action, json_hash resource, ?json_hash context) -> json_hash
+      def check_many: (json_hash principal, Array[json_hash] checks, ?json_hash context) -> Array[json_hash]
+      def plan: (json_hash principal, String action, String kind, ?json_hash context) -> plan
+    end
+
+    class Facade
+      TENANT: json_hash
+      @engine: untyped
+      @store: untyped
+      @on_decision: (^(json_hash) -> void)?
+
+      def initialize: (engine: untyped, ?grants: untyped, ?on_decision: (^(json_hash) -> void)?) -> void
+      def can: (json_hash principal, String action, json_hash resource, ?json_hash context) -> json_hash
+      def can_many: (json_hash principal, Array[json_hash] checks, ?json_hash context) -> Array[json_hash]
+      def principal_for: (json_hash principal, json_hash target) -> json_hash
+      def scope: (json_hash principal, String action, String kind, ?json_hash context) -> plan
+
+      private
+
+      def grants_of: (json_hash principal) -> Array[json_hash]
+      def with_roles: (json_hash principal, Array[json_hash] grants, json_hash target) -> json_hash
+      def target_of: (json_hash principal, json_hash resource) -> json_hash
+      def report: (json_hash principal, String action, json_hash resource, json_hash context, json_hash decision) -> json_hash
+      def plan_with: (json_hash principal, Array[json_hash] grants, String action, String kind, json_hash context, json_hash target) -> json
+      def in_tenant: (json_hash principal, String? tenant) -> json
+      def by_tenant: (json_hash principal, Array[json_hash] grants, String action, String kind, json_hash context, json_hash? resource) -> json
+    end
+
+    class MemoryGrantStore
+      @grants: Array[json_hash]
+      @roles: json_hash
+      @log: Array[json_hash]
+      @clock: ^() -> Integer
+      @lock: Thread::Mutex
+
+      def initialize: (?clock: ^() -> Integer) -> void
+      def grants_for: (String subject) -> Array[json_hash]
+      def list: () -> Array[json_hash]
+      def grant: (json_hash grant, ?json_hash? audit) -> void
+      def revoke: (json_hash grant, ?json_hash? audit) -> void
+      def roles: () -> json_hash
+      def put_role: (String name, json_hash role, ?json_hash? audit) -> void
+      def delete_role: (String name, ?json_hash? audit) -> void
+      def audit_log: () -> Array[json_hash]
+
+      private
+
+      def write: (String action, json_hash? before, json_hash? after, json_hash? audit) -> void
+    end
+
+    module Filter
+      FLIP: Hash[String, String]
+      NEGATE: Hash[String, String]
+
+      def self?.build: (plan plan, untyped fields, untyped builder) -> untyped
+      def self?.walk: (json condition, bool positive, untyped fields, untyped builder) -> untyped
+      def self?.all: (Array[untyped] parts, untyped builder) -> untyped
+      def self?.any: (Array[untyped] parts, untyped builder) -> untyped
+      def self?.column: (untyped fields, String ref) -> untyped
+      def self?.atom: (String operator, json left, json right, bool positive, untyped fields, untyped builder) -> untyped
+      def self?.equal_atom: (untyped field, String operator, json value, bool positive, untyped builder) -> untyped
+      def self?.order_atom: (untyped field, String operator, json value, bool positive, untyped builder) -> untyped
+      def self?.in_atom: (json left, json right, bool positive, untyped fields, untyped builder) -> untyped
+      def self?.in_list: (untyped field, Array[json] values, bool has_null, untyped builder) -> untyped
+      def self?.not_in_list: (untyped field, Array[json] values, bool has_null, untyped builder) -> untyped
+    end
+  end
+end
