@@ -182,6 +182,8 @@ export type BenchdogEvent =
       userAgent: string
       release?: string
       viewport?: { width: number; height: number }
+      /** The OS version of the client hints (`15.1.0`): the user agent freezes it. */
+      platformVersion?: string
     }
   | {
       kind: 'request'
