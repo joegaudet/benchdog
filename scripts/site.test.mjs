@@ -131,6 +131,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'nestjs',
       'rails',
       'django',
+      'fastapi',
       'prisma',
       'redis',
     ],

@@ -53,6 +53,21 @@ def show(id: str, decision: Annotated[Decision, Depends(require_can("read", invo
 
 `invoice` is a dependency too: FastAPI gives it the path parameters by name.
 
+```python
+from benchdog_fastapi.query import model_resource, sql_filter
+
+
+@app.get("/invoices")
+def index(plan: Annotated[QueryPlan, Depends(scope("read", "invoice"))], db: Db):
+    columns = {"resource.id": Invoice.id, "resource.attributes.ownerId": Invoice.owner_id}
+    return db.scalars(select(Invoice).where(sql_filter(plan, columns))).all()
+```
+
+- `sql_filter` turns a query plan into a SQLAlchemy `WHERE` clause, with the null rules of SPEC
+  11.3. Install `benchdog-fastapi[sqlalchemy]`.
+- `model_resource(kind, row)` gives the resource of a row, for the resource dependency of
+  `require_can`.
+
 ## Flask
 
 ```python

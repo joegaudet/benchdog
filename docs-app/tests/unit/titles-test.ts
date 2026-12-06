@@ -10,6 +10,7 @@ module('Unit | title', function () {
 
   test('some names keep their own spelling', function (assert) {
     assert.strictEqual(title('next.md'), 'Next.js')
+    assert.strictEqual(title('fastapi.md'), 'FastAPI')
     assert.strictEqual(title('nestjs'), 'NestJS')
     assert.strictEqual(title('openfeature'), 'OpenFeature')
     assert.strictEqual(title('admin-api'), 'Admin API')

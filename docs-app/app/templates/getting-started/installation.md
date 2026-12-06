@@ -30,6 +30,14 @@ pip install benchdog-django
 
 The Python packages need Python 3.11 or later. See [Django](/servers/django.md).
 
+## A FastAPI app
+
+```bash
+pip install "benchdog-fastapi[sqlalchemy]"
+```
+
+See [FastAPI](/servers/fastapi.md).
+
 ## More than one process
 
 ```bash

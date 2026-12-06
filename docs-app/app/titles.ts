@@ -8,6 +8,7 @@ const ACRONYMS: Record<string, string> = {
 
 /** Names with a spelling of their own. */
 const NAMES: Record<string, string> = {
+  fastapi: 'FastAPI',
   next: 'Next.js',
   nestjs: 'NestJS',
   openfeature: 'OpenFeature',
