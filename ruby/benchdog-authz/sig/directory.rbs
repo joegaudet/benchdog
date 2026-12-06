@@ -1,0 +1,180 @@
+module Benchdog
+  module Authz
+    module Directory
+      # A callable that sends one request and gives the status and the body.
+      interface _Transport
+        def call: (String method, String url, Hash[String, String] headers, String? body) -> [Integer, String?]
+      end
+
+      # A callable that sends the invite link.
+      interface _SendInvite
+        def call: (String email, String link) -> void
+      end
+
+      # The grant store methods that the webhook calls.
+      interface _Store
+        def grant: (json_hash grant, ?json_hash? audit) -> void
+        def revoke: (json_hash grant, ?json_hash? audit) -> void
+        def grants_for: (String subject) -> Array[json_hash]
+      end
+
+      type list_result = Hash[String, untyped]
+
+      class Error < StandardError
+      end
+
+      NET_HTTP: ^(String method, String url, Hash[String, String] headers, String? body) -> [Integer, String?]
+
+      def self?.segment: (String text) -> String
+      def self?.query: (Hash[String, untyped] params) -> String
+      def self?.given?: (String? text) -> bool
+      def self?.present: (Hash[String, untyped] hash) -> Hash[String, untyped]
+
+      class Api
+        @name: String
+        @base: String
+        @transport: _Transport
+        @headers: ^() -> Hash[String, String]
+
+        def initialize: (String name, String base, _Transport transport, ^() -> Hash[String, String] headers) -> void
+        def call: (String method, String path, ?json body) -> json
+      end
+
+      class Auth0
+        @base: String
+        @credentials: Hash[String, String]
+        @connection: String
+        @send_invite: _SendInvite?
+        @transport: _Transport
+        @token: [String, Float]?
+        @api: Api
+
+        def initialize: (domain: String, client_id: String, client_secret: String, connection: String,
+                         ?send_invite: _SendInvite?, ?transport: _Transport) -> void
+        def list: (?query: String?, ?limit: Integer?, ?cursor: String?) -> list_result
+        def get: (String id) -> json_hash?
+        def invite: (email: String, ?name: String?, ?tenant: String?, ?roles: Array[String]?) -> json_hash
+        def block: (String id) -> nil
+        def unblock: (String id) -> nil
+        def remove: (String id) -> nil
+        def set_idp_roles: (String id, Array[String] roles, ?String? tenant) -> nil
+
+        private
+
+        def role_ids: (Array[String] names) -> Array[String]
+        def bearer: () -> String
+        def user_path: (String id) -> String
+        def to_user: (json_hash user) -> json_hash
+      end
+
+      class Clerk
+        @api: Api
+
+        def self.role_key: (String role) -> String
+        def initialize: (secret_key: String, ?transport: _Transport) -> void
+        def list: (?query: String?, ?limit: Integer?, ?cursor: String?) -> list_result
+        def get: (String id) -> json_hash?
+        def invite: (email: String, ?name: String?, ?tenant: String?, ?roles: Array[String]?) -> json_hash
+        def block: (String id) -> nil
+        def unblock: (String id) -> nil
+        def remove: (String id) -> nil
+        def set_idp_roles: (String id, Array[String] roles, ?String? tenant) -> nil
+
+        private
+
+        def to_user: (json_hash user) -> json_hash
+      end
+
+      class Workos
+        @api: Api
+
+        def initialize: (api_key: String, ?transport: _Transport) -> void
+        def list: (?query: String?, ?limit: Integer?, ?cursor: String?) -> list_result
+        def get: (String id) -> json_hash?
+        def invite: (email: String, ?name: String?, ?tenant: String?, ?roles: Array[String]?) -> json_hash
+        def block: (String id) -> nil
+        def unblock: (String id) -> nil
+        def remove: (String id) -> nil
+        def set_idp_roles: (String id, Array[String] roles, ?String? tenant) -> nil
+
+        private
+
+        def memberships: (String id, ?String? organization) -> Array[json_hash]
+        def each_membership: (String id, String verb) -> nil
+        def to_user: (json_hash user) -> json_hash
+      end
+
+      class Supabase
+        @api: Api
+
+        def initialize: (url: String, service_role_key: String, ?transport: _Transport) -> void
+        def list: (?query: String?, ?limit: Integer?, ?cursor: String?) -> list_result
+        def get: (String id) -> json_hash?
+        def invite: (email: String, ?name: String?, ?tenant: String?, ?roles: Array[String]?) -> json_hash
+        def block: (String id) -> nil
+        def unblock: (String id) -> nil
+        def remove: (String id) -> nil
+        def set_idp_roles: (String id, Array[String] roles, ?String? tenant) -> nil
+
+        private
+
+        def update: (String id, json_hash body) -> nil
+        def to_user: (json_hash user) -> json_hash
+      end
+
+      class Firebase
+        BASE: String
+
+        @project: String
+        @headers: ^() -> Hash[String, String]
+        @transport: _Transport
+        @tenants: bool
+        @send_invite: _SendInvite?
+        @api: Api
+
+        def initialize: (project_id: String, access_token: ^() -> String, ?tenant_id: String?, ?tenants: bool,
+                         ?send_invite: _SendInvite?, ?transport: _Transport) -> void
+        def list: (?query: String?, ?limit: Integer?, ?cursor: String?) -> list_result
+        def get: (String id) -> json_hash?
+        def invite: (email: String, ?name: String?, ?tenant: String?, ?roles: Array[String]?) -> json_hash
+        def block: (String id) -> nil
+        def unblock: (String id) -> nil
+        def remove: (String id) -> nil
+        def set_idp_roles: (String id, Array[String] roles, ?String? tenant) -> nil
+
+        private
+
+        def api_for: (String? tenant) -> Api
+        def api_of: (String? tenant) -> Api
+        def lookup: (Api api, String id) -> json_hash?
+        def update: (Api api, String id, json_hash body) -> nil
+        def claims: (json_hash? user) -> json_hash
+        def to_user: (json_hash user) -> json_hash
+      end
+
+      class WorkosWebhook
+        AUDIT: json_hash
+        JSON_HEADERS: Hash[String, String]
+
+        @webhooks: ::WorkOS::Webhooks
+        @secret: String
+        @store: _Store
+        @group_roles: Hash[String, String]
+        @subject_of: ^(json_hash user) -> String
+
+        def self.load_gem: () -> void
+        def initialize: (secret: String, store: _Store, group_roles: Hash[String, String],
+                         ?subject_of: (^(json_hash user) -> String)?, ?workos: ::WorkOS::Client?) -> void
+        def call: (Hash[String, untyped] env) -> [Integer, Hash[String, String], Array[String]]
+        def handle: (String payload, String? signature) -> [Integer, json_hash]
+
+        private
+
+        def apply: (json_hash event) -> void
+        def member_change: (String? name, json_hash data, String? tenant) -> void
+        def revoke_all: (String subject, String? tenant) -> void
+        def grant: (String subject, String role, String? tenant) -> json_hash
+      end
+    end
+  end
+end
