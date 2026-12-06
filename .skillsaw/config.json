@@ -2,7 +2,11 @@
   "livery": {
     "name": "Benchdog",
     "logo": "docs/site/logo.svg",
-    "accent": "#15803d"
+    "accent": "#15803d",
+    "accentDark": "#4ade80"
+  },
+  "tracker": {
+    "pagesUrl": "https://joegaudet.com/benchdog"
   },
   "design": {
     "system": "Benchdog dashboard (Joinery + app.css)",
