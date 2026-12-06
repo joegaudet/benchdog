@@ -1,8 +1,8 @@
 # Rails
 
-The `benchdog-rails` gem keeps the flags in your database with ActiveRecord. A Rails engine
-serves the admin API and the dashboard, and a controller concern gives the actor of each request
-to Benchdog. The engine passes the same HTTP contract as the Node hosts.
+The `benchdog-rails` gem keeps the flags in your database with ActiveRecord. A Rails engine serves
+the admin API and the dashboard. A controller concern gives the actor of each request to Benchdog.
+The engine passes the same HTTP contract as the Node hosts.
 
 ## Install
 
@@ -39,11 +39,13 @@ Benchdog::Rails.configure do |config|
 end
 ```
 
-The options are the options of the [Express](/servers/express.md) host, in snake case:
-`actor_for`, `cron_secret`, `references` and `audience` are also available. `authenticate` and
-`actor_for` get the Rack env. `config.environment` is the environment of the app's own client.
-It must be one of `config.environments`. The default is `Rails.env`, so set it when your
-environment names are not the Rails environment names. A protected environment needs an approval for a change.
+The options are the options of the [Express](/servers/express.md) host, in snake case. `actor_for`,
+`cron_secret`, `references` and `audience` are also available. `authenticate` and `actor_for` get
+the Rack env.
+
+`config.environment` is the environment of the app's own client. It must be one of
+`config.environments`. The default is `Rails.env`, so set it when your environment names are not the
+Rails environment names. A protected environment needs an approval for a change.
 
 The gem includes the dashboard. To serve another build, set `config.dashboard_dir` to its folder.
 
@@ -75,10 +77,9 @@ end
 <%= benchdog_payload_tag %>
 ```
 
-Each request loads one snapshot, at the first use. Evaluation does no I/O.
-`benchdog_payload_tag` writes the flags with the `client` tag for the actor, for
-`readPayload()` of the [browser client](/front-ends/browser-client.md) and the
-[Ember addon](/front-ends/ember.md).
+Each request loads one snapshot, at the first use. Evaluation does no I/O. `benchdog_payload_tag`
+writes the flags with the `client` tag for the actor. The tag is for `readPayload()` of the
+[browser client](/front-ends/browser-client.md) and the [Ember addon](/front-ends/ember.md).
 
 ## Without Rails
 
@@ -95,5 +96,5 @@ To keep the flags in Flipper, to copy them from Flipper, or to serve Flipper cli
 
 - The approvals and the change feed of the dashboard stream are in the memory of each process.
   With more than one process, a pending approval shows only in the process that made it.
-- The usage counts on the flag page are not recorded yet.
+- Nothing records the usage counts on the flag page yet.
 - There is no ActiveJob worker for schedules yet. The evaluator applies due steps at read time.

@@ -1,4 +1,10 @@
 PATH
+  remote: ../../ruby/benchdog-authz
+  specs:
+    benchdog-authz (0.1.0)
+      benchdog (= 0.1.0)
+
+PATH
   remote: ../../ruby/benchdog-rails
   specs:
     benchdog-rails (0.1.0)
@@ -183,6 +189,7 @@ DEPENDENCIES
   actionpack (>= 7.1)
   activerecord (>= 7.1)
   benchdog!
+  benchdog-authz!
   benchdog-rails!
   puma (>= 6.4)
   railties (>= 7.1)

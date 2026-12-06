@@ -5,8 +5,10 @@ source "https://rubygems.org"
 gemspec
 
 gem "benchdog", path: "../benchdog"
+gem "benchdog-authz", path: "../benchdog-authz"
 
 group :development do
+  gem "activejob", ">= 7.1"
   gem "rspec", "~> 3.13"
   gem "rubocop", "~> 1.71"
   gem "rubocop-rspec", "~> 3.4"

@@ -1,6 +1,7 @@
 # Next.js
 
-Route handlers for the admin API. Put them in a catch-all route, for example `app/benchdog/api/[...path]/route.ts`, and give the mount path as `basePath`.
+Route handlers for the admin API. Put them in a catch-all route, for example
+`app/benchdog/api/[...path]/route.ts`. Give the mount path as `basePath`.
 
 ```ts
 import { benchdog } from '@benchdog-ts/next'

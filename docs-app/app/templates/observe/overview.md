@@ -15,7 +15,7 @@ wins on integration:
 
 ## The data path
 
-```
+```text
 browser (@benchdog-ts/rum)        backends (Node, Ruby, Python)
   OTLP/HTTP JSON  ───────────►  OTel Collector  ◄─────────── OTLP
                                   │ redaction (the rules from Benchdog)
