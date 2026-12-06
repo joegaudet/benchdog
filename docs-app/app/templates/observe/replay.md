@@ -1,7 +1,8 @@
 # Replay
 
-Session replay records the page with rrweb. It is a second entry of the RUM package, so it is
-not in the RUM budget. rrweb loads only when a page records.
+Session replay records the page with rrweb (`@rrweb/record` 2.3, an optional peer dependency).
+It is a second entry of the RUM package, so it is not in the RUM budget. rrweb loads only when a
+page records.
 
 ```ts
 import { startReplay } from '@benchdog-ts/rum/replay'

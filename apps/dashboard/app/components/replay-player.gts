@@ -4,10 +4,10 @@ import { on } from '@ember/modifier'
 import { waitForPromise } from '@ember/test-waiters'
 import { Button } from '@ember-joinery/ember'
 import { modifier } from 'ember-modifier'
-import type { Replayer } from 'rrweb'
+import type { Replayer } from '@rrweb/replay'
 
 /**
- * Plays a session replay with rrweb's `Replayer`, in its own sandboxed iframe. rrweb loads only
+ * Plays a session replay with the `Replayer` of `@rrweb/replay`, in its own sandboxed iframe. rrweb loads only
  * when a replay page opens. The text and the inputs are masked: the page masked them before
  * the chunks left it.
  */
@@ -23,7 +23,7 @@ export default class ReplayPlayer extends Component<{
   mount = modifier((element: HTMLElement) => {
     let gone = false
     void waitForPromise(
-      import('rrweb').then(async ({ Replayer: Player }) => {
+      import('@rrweb/replay').then(async ({ Replayer: Player }) => {
         if (gone) return
         const replayer = new Player(this.args.events as ConstructorParameters<typeof Player>[0], {
           root: element,
