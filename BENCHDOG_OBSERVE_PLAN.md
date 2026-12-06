@@ -732,6 +732,20 @@ Done in `feature/joe/observe-31c-wi2-rrweb-scoped` (WI-2, 2026-12-04):
   record and the replay code are the same as before.
 - No behaviour change: the replay tests and the jsdom mask test pass with no other change.
 
+Done in `feature/joe/observe-31c-wi4-replay-store` (WI-4, 2026-12-04):
+
+- `packages/observe/schema/006_replay_summary.sql` adds the summary columns of `bd_replays` as
+  `MATERIALIZED` columns from the chunk attributes, and a bloom filter index on `SessionId`.
+- `ObserveStore.replays(env, query)` filters by text, signals and the minimum duration, and gives
+  the total. `replayMeta` gives the page loads of the session. `replayErrors` reads the error
+  records of a replay in a time range. The memory and the ClickHouse stores pass the same
+  contract. A ClickHouse test with 10,000 replays of 50 chunks finds the replays with errors in
+  500 ms or less, and the query log shows no read of `Body` or `LogAttributes` (NFR-5).
+- The routes: `GET /observe/replays` (`days`, `q`, `signal`, `minDurationMs`, `total`,
+  `matched`), `GET /observe/replays/:id` (`meta`, `missing`, `truncated` at 20 MB) and
+  `GET /observe/replays/:id/errors` (source-mapped frames and 5 lines of `sourcesContent`).
+- A bad query value gives 422 `INVALID`, as for the other query routes (the PRD said 400).
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

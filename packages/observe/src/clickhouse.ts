@@ -1,6 +1,12 @@
 import { readFileSync, readdirSync } from 'node:fs'
 
-import { FINGERPRINT_ATTRIBUTE, applyObserveChange, observeAuditEntry } from '@benchdog-ts/core'
+import {
+  FINGERPRINT_ATTRIBUTE,
+  REPLAY_ID_ATTRIBUTE,
+  applyObserveChange,
+  deviceName,
+  observeAuditEntry,
+} from '@benchdog-ts/core'
 import type {
   AuditInput,
   EventCount,
@@ -21,6 +27,10 @@ import type {
   AiModelUsage,
   AlertMetric,
   ReplayChunk,
+  ReplayErrorQuery,
+  ReplayList,
+  ReplayMeta,
+  ReplayQuery,
   ReplaySummary,
   TraceQuery,
   TraceSummary,
@@ -212,6 +222,74 @@ const chTime = (iso: string) => iso.replace('T', ' ').replace(/Z$/, '')
 /** A ClickHouse `DateTime64(3)` text in UTC as ISO 8601. */
 const isoTime = (text: string) => `${text.replace(' ', 'T')}Z`
 /** A list of strings as a ClickHouse `Array(String)` parameter. */
+/** The column of the summary of a replay for each signal filter. */
+const REPLAY_SIGNAL_COLUMNS = {
+  error: 'errors',
+  failed: 'failed',
+  rage: 'rage',
+  dead: 'dead',
+} as const
+
+/** The summary of each replay: one row for each `ReplayId`, from the summary columns only. */
+const REPLAY_SUMMARY = `ReplayId,
+  toString(min(toUnixTimestamp64Nano(Timestamp))) AS start,
+  toString(max(toUnixTimestamp64Nano(Timestamp))) AS end,
+  count() AS chunks,
+  argMin(SessionId, Timestamp) AS session,
+  argMin(UserId, Timestamp) AS user,
+  argMin(AnonymousId, Timestamp) AS anonymous,
+  argMin(Release, Timestamp) AS release,
+  max(PageLoad) AS page,
+  argMinIf(EntryUrl, Timestamp, EntryUrl != '') AS entry,
+  argMinIf(UserAgent, Timestamp, UserAgent != '') AS agent,
+  sum(ActiveMs) AS active,
+  sum(Errors) AS errors,
+  sum(FailedRequests) AS failed,
+  sum(RageClicks) AS rage,
+  sum(DeadClicks) AS dead,
+  sum(ConsoleErrors) AS console`
+
+interface ReplayRow {
+  ReplayId: string
+  start: string
+  end: string
+  chunks: string
+  session: string
+  user: string
+  anonymous: string
+  release: string
+  page: string
+  entry: string
+  agent: string
+  active: string
+  errors: string
+  failed: string
+  rage: string
+  dead: string
+  console: string
+}
+
+const replaySummary = (r: ReplayRow): ReplaySummary => ({
+  replayId: r.ReplayId,
+  start: nanosToIso(r.start),
+  end: nanosToIso(r.end),
+  chunks: Number(r.chunks),
+  sessionId: r.session,
+  userId: r.user,
+  anonymousId: r.anonymous,
+  pageLoad: Number(r.page),
+  entryUrl: r.entry,
+  device: deviceName(r.agent),
+  userAgent: r.agent,
+  release: r.release,
+  activeMs: Number(r.active),
+  errors: Number(r.errors),
+  failedRequests: Number(r.failed),
+  rageClicks: Number(r.rage),
+  deadClicks: Number(r.dead),
+  consoleErrors: Number(r.console),
+})
+
 const chArray = (items: string[]) =>
   `[${items.map(i => `'${i.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`).join(',')}]`
 
@@ -655,38 +733,88 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
     }))
   }
 
-  async replays(environment: string, range: TimeRange): Promise<ReplaySummary[]> {
-    const rows = await this.client.query<{
-      ReplayId: string
-      start: string
-      end: string
-      chunks: string
-      session: string
-      user: string
-      anonymous: string
-    }>(
-      `SELECT ReplayId,
-              toString(min(toUnixTimestamp64Nano(Timestamp))) AS start,
-              toString(max(toUnixTimestamp64Nano(Timestamp))) AS end,
-              count() AS chunks,
-              argMin(LogAttributes['session.id'], Timestamp) AS session,
-              argMin(LogAttributes['user.id'], Timestamp) AS user,
-              argMin(LogAttributes['benchdog.anonymous_id'], Timestamp) AS anonymous
+  async replays(environment: string, query: ReplayQuery): Promise<ReplayList> {
+    const params = {
+      env: environment,
+      ...rangeParams(query),
+      q: query.q ?? '',
+      min: query.minDurationMs ?? 0,
+    }
+    // Only the summary columns: no Body and no LogAttributes (NFR-5 of the replay PRD).
+    const having = [
+      query.q
+        ? `(positionCaseInsensitiveUTF8(ReplayId, {q:String}) > 0 OR positionCaseInsensitiveUTF8(user, {q:String}) > 0
+            OR positionCaseInsensitiveUTF8(anonymous, {q:String}) > 0 OR positionCaseInsensitiveUTF8(entry, {q:String}) > 0)`
+        : '',
+      ...(query.signals ?? []).map(signal => `${REPLAY_SIGNAL_COLUMNS[signal]} > 0`),
+      query.minDurationMs === undefined
+        ? ''
+        : `(max(Timestamp) - min(Timestamp)) * 1000 >= {min:UInt64}`,
+    ].filter(Boolean)
+    const rows = await this.client.query<ReplayRow>(
+      `SELECT ${REPLAY_SUMMARY}
        FROM ${this.db}.bd_replays
        WHERE Environment = {env:String} AND ${RANGE}
        GROUP BY ReplayId
+       ${having.length ? `HAVING ${having.join(' AND ')}` : ''}
        ORDER BY min(Timestamp) DESC`,
-      { env: environment, ...rangeParams(range) },
+      params,
     )
-    return rows.map(r => ({
-      replayId: r.ReplayId,
-      start: nanosToIso(r.start),
-      end: nanosToIso(r.end),
-      chunks: Number(r.chunks),
-      sessionId: r.session,
-      userId: r.user,
-      anonymousId: r.anonymous,
-    }))
+    const [count] = await this.client.query<{ n: string }>(
+      `SELECT uniqExact(ReplayId) AS n FROM ${this.db}.bd_replays
+       WHERE Environment = {env:String} AND ${RANGE}`,
+      params,
+    )
+    return { replays: rows.map(replaySummary), total: Number(count?.n ?? 0) }
+  }
+
+  async replayMeta(environment: string, replayId: string): Promise<ReplayMeta | null> {
+    const [row] = await this.client.query<ReplayRow>(
+      `SELECT ${REPLAY_SUMMARY} FROM ${this.db}.bd_replays
+       WHERE Environment = {env:String} AND ReplayId = {replay:String}
+       GROUP BY ReplayId`,
+      { env: environment, replay: replayId },
+    )
+    if (!row) return null
+    const replay = replaySummary(row)
+    const loads = replay.sessionId
+      ? await this.client.query<{ ReplayId: string; page: string; entry: string }>(
+          `SELECT ReplayId, max(PageLoad) AS page, argMinIf(EntryUrl, Timestamp, EntryUrl != '') AS entry
+           FROM ${this.db}.bd_replays
+           WHERE Environment = {env:String} AND SessionId = {session:String}
+           GROUP BY ReplayId
+           ORDER BY page, ReplayId`,
+          { env: environment, session: replay.sessionId },
+        )
+      : []
+    return {
+      sessionId: replay.sessionId,
+      pageLoad: replay.pageLoad,
+      pageLoads: loads.map(l => ({
+        replayId: l.ReplayId,
+        pageLoad: Number(l.page),
+        entryUrl: l.entry,
+      })),
+      userId: replay.userId,
+      anonymousId: replay.anonymousId,
+      device: replay.device,
+      userAgent: replay.userAgent,
+      release: replay.release,
+    }
+  }
+
+  async replayErrors(environment: string, query: ReplayErrorQuery): Promise<LogRecord[]> {
+    const rows = await this.client.query<LogRow>(
+      `SELECT toString(toUnixTimestamp64Nano(Timestamp)) AS nanos, TraceId, SpanId, SeverityText,
+              SeverityNumber, ServiceName, Body, EventName, LogAttributes, ResourceAttributes
+       FROM ${this.db}.otel_logs
+       WHERE Environment = {env:String} AND ${RANGE} AND EventName = ''
+         AND LogAttributes['${REPLAY_ID_ATTRIBUTE}'] = {replay:String}
+         AND LogAttributes['${FINGERPRINT_ATTRIBUTE}'] != ''
+       ORDER BY Timestamp`,
+      { env: environment, ...rangeParams(query), replay: query.replayId },
+    )
+    return rows.map(logRecord)
   }
 
   async replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]> {
