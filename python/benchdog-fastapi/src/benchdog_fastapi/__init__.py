@@ -1,7 +1,8 @@
 """Benchdog Authz for FastAPI: dependencies for the principal and the checks.
 
 The flags are in ``benchdog_fastapi.flags``, the SQLAlchemy store in ``benchdog_fastapi.store``
-and the SQLAlchemy filter of a query plan in ``benchdog_fastapi.query``.
+and the SQLAlchemy filter of a query plan in ``benchdog_fastapi.query``. Authz for the JSON:API
+routes of millwork-fastapi is in ``benchdog_fastapi.jsonapi``.
 
 ```python
 app = FastAPI()

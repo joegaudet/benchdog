@@ -8,11 +8,13 @@
 - The `flag_enabled` function for Jinja templates.
 - The `benchdog_fastapi.schedules` command, for cron.
 - Authz: dependencies for the principal, a check and `scope`, and a SQLAlchemy filter.
+- Authz on the JSON:API routes of millwork-fastapi, for Ember WarpDrive.
 
 ## Install
 
 ```bash
 pip install "benchdog-fastapi[sqlalchemy]"   # Add "jinja" for the template function.
+pip install "benchdog-fastapi[jsonapi]"      # Authz on the JSON:API routes.
 ```
 
 The tables are on `benchdog_fastapi.models.metadata`. Make them with
@@ -237,6 +239,162 @@ mapped attribute, a table column or a column of the select. It keeps the null ru
 11.3: a comparison with a NULL column is false, also `ne` and `not in`. A plan that it cannot
 turn into a filter raises `UnsupportedPlanError`. Then check each record.
 
+### JSON:API routes
+
+`benchdog_fastapi.jsonapi` puts Authz on the JSON:API routes of
+[millwork-fastapi](https://github.com/joegaudet/millwork/tree/main/python/millwork-fastapi).
+millwork-fastapi is a thin layer on fastapi-jsonapi, for Ember WarpDrive. fastapi-jsonapi does
+the routes, the filters, the sort, `include`, the sparse fieldsets and the pages. `AuthzView`
+is the FastAPI form of `AuthzPermission` of Django REST framework.
+
+Install `benchdog-fastapi[jsonapi]` and an async database driver, such as `asyncpg` or
+`aiosqlite`. Until millwork-fastapi is on PyPI, install it from Git:
+
+```toml
+[tool.uv.sources]
+millwork-fastapi = { git = "https://github.com/joegaudet/millwork", subdirectory = "python/millwork-fastapi", rev = "728bc90de793dc0d662295adc1a4649f7bc22476" }
+```
+
+`benchdog_fastapi.jsonapi` imports `millwork_fastapi`. Import one of them before anything
+imports `fastapi_jsonapi`.
+
+```python
+from benchdog_fastapi.jsonapi import AuthzView  # first: it imports millwork_fastapi
+
+# isort: split
+
+from typing import Any, ClassVar
+
+from fastapi import Depends, FastAPI
+from millwork_fastapi import ApplicationBuilder, BaseModel, Operation, OperationConfig, View
+from pydantic import ConfigDict
+from sqlalchemy import null, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from benchdog_fastapi import setup_authz
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Invoice(Base):
+    __tablename__ = "invoices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str]
+    owner_id: Mapped[str]
+    paid: Mapped[bool] = mapped_column(default=False)
+
+    def authz_resource(self):
+        return {
+            "kind": "invoice",
+            "id": str(self.id),
+            "attributes": {"ownerId": self.owner_id, "paid": self.paid},
+        }
+
+
+class InvoiceSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    number: str
+    owner_id: str
+    paid: bool = False
+
+
+class Dependencies(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    session: AsyncSession = Depends(get_session)  # Your dependency that gives a session.
+
+
+def data_layer_kwargs(view: View, dto: Dependencies) -> dict[str, Any]:
+    # The base query. Add the filters of your app here. Authz adds its filter to it.
+    return {"session": dto.session, "query": select(view.model)}
+
+
+class InvoiceView(AuthzView):
+    # The column of each reference of a plan. Give the values of authz_resource().
+    authz_columns = {
+        "resource.tenant": null(),  # The table has no tenant column.
+        "resource.attributes.ownerId": Invoice.owner_id,
+        "resource.attributes.paid": Invoice.paid,
+    }
+    # For POST: each attribute of the resource, and the field of the body that gives it.
+    authz_attributes = {"ownerId": "owner_id"}
+    operation_dependencies: ClassVar[dict[Operation, OperationConfig]] = {
+        Operation.ALL: OperationConfig(
+            dependencies=Dependencies, prepare_data_layer_kwargs=data_layer_kwargs
+        ),
+    }
+
+
+app = FastAPI()
+setup_authz(app, authz, principal=principal)  # Necessary: the view uses it.
+builder = ApplicationBuilder(app)
+builder.add_resource(
+    path="/invoices",
+    tags=["invoices"],
+    resource_type="invoice",
+    view=InvoiceView,
+    model=Invoice,
+    schema=InvoiceSchema,
+)
+builder.initialize()
+```
+
+The view checks each operation. The action of an operation is in `OPERATION_ACTIONS`.
+
+| Request                       | What the view does                                                                                                                 | Django REST framework                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `GET /invoices`               | Adds the `WHERE` clause of `scope(principal, "read", kind)` to the base query. The filters, the sort and the pages apply after it. | `scope` and `q_filter` in `get_queryset`.              |
+| `GET /invoices/1`             | A row out of the scope is a 404. Then a check of `read` on the row: a denial is a 403.                                             | A 404 from the queryset, then `has_object_permission`. |
+| `PATCH`, `DELETE /invoices/1` | The same 404. Then a check of `update` or `delete` on the row, before the change.                                                  | The same.                                              |
+| `DELETE /invoices`            | A check of `delete` on each row. One denial is a 403, and the view deletes nothing.                                                | No bulk delete.                                        |
+| `POST /invoices`              | A check of `create` on the resource of the body.                                                                                   | `get_authz_resource(request)` in `has_permission`.     |
+| No principal                  | 401.                                                                                                                               | 401.                                                   |
+
+`meta.total` and the pagination links count only the rows that the principal can read. A row
+that the principal cannot read gives the same 404 as a row that is not there. The atomic
+operations (`POST /operations`) use the same view, so they get the same checks.
+
+For `POST`, the kind is `authz_kind`, or else the resource type. The view reads the body that
+fastapi-jsonapi validated. `authz_attributes` gives the attributes of the resource: the value of
+an attribute of the body, or the id of a related resource (a string). A body with another
+`data.type` is a 409. To make the resource yourself, override `authz_create_resource(data)`. To
+change the resource of a row, override `authz_resource(row)`.
+
+`authz_columns` must give a column for each reference of the plan. A plan always reads
+`resource.tenant`: with no tenant column, give `null()`. When a reference has no column, or the
+engine cannot make a plan, the plan cannot be a filter (`UnsupportedPlanError`). Then the view
+checks each row with `authz.can`, as on Django:
+
+- A list loads each row of the base query and checks `read` on each. It keeps the rows that the
+  principal can read (`WHERE id IN (...)`), so the filters, the sort and the pages still work.
+  This is slow on a big table. Give a column for each reference.
+- A detail loads the row and checks `read`. A row that the principal cannot read is a 404.
+
+A failure of `scope`, for example when the grant store is down, is a 403 with the reason
+`ERROR`, the same as a failed check.
+
+The 401 and the 403 have the bodies of the other Benchdog routes: `{"error": "unauthenticated"}`
+and `{"error": "forbidden", "reason": ..., "policy": ...}`, as `application/json`. They are not
+JSON:API error documents. millwork-fastapi makes an `HTTPException` into a JSON:API error, and
+keeps only a text `detail`, so the reason and the policy would go. Thus the view raises
+`AuthzDenied`, and the handler of `setup_authz` writes the body. The WarpDrive handler
+`authzRequestHandler` of `@benchdog-ts/ember/authz` reads only the status. WarpDrive puts the
+body in `error.content`.
+
+Limits of the JSON:API routes:
+
+- `include` adds the related resources of the allowed rows. The view does not check them.
+  Nested serializers of Django REST framework do the same.
+- A relationship route (`/invoices/1/relationships/customer`) uses the view of the related
+  kind. It does not check the parent row.
+- The view does not check the ids of related resources in a `POST` or a `PATCH` body.
+- FastAPI reads the body before the view gets the principal. Thus a body that is not valid gives
+  a 422 before the 401.
+
 ## Checks
 
 ```bash
@@ -246,7 +404,8 @@ uv run mypy
 uv run pytest
 ```
 
-The store and filter tests also run on PostgreSQL when `BENCHDOG_TEST_POSTGRES_URL` is set.
+The store, filter and JSON:API tests also run on PostgreSQL when `BENCHDOG_TEST_POSTGRES_URL`
+is set.
 `test-apps/django` runs the HTTP contract suite (`packages/api-tests`) against
 `tests/admin_api_server.py`, and the authz host contract (`packages/authz-tests`) against
 `tests/contract_server.py`, from `pnpm python:check`.
