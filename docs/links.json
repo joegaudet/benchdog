@@ -1,0 +1,22 @@
+{
+  "issues": {},
+  "items": {},
+  "pages": {
+    "prd/2026-12-01-benchdog-plan": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-01-benchdog-plan/index.html",
+      "title": "Benchdog: plan",
+      "tracker": null
+    },
+    "prd/2026-12-01-benchdog-spec": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-01-benchdog-spec/index.html",
+      "title": "Benchdog specification",
+      "tracker": null
+    }
+  },
+  "tracker": null,
+  "version": 1
+}
