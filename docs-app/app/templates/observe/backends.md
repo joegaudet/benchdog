@@ -51,6 +51,35 @@ flags = benchdog.Client(store, "production", on_evaluation=benchdog_otel.flag_ch
 logging.getLogger().addFilter(benchdog_otel.TraceFilter())
 ```
 
+The wheel links spans, log records and exceptions to the code. Server spans of views, job spans
+and `traced` spans get the function, the file and the line. `TraceFilter` adds the caller of
+each record at warning and above, with no stack capture. An exception on a span also gives an
+error record with its frames and 5 redacted context lines, and Benchdog groups it into an issue.
+
+```python
+otel = benchdog_otel.configure(
+    service="shop-api",
+    environment="production",
+    code_origin=True,  # False turns off the code origin of spans.
+    log_code_origin="warn",  # "all", or False.
+    context_lines=True,  # False sends no source lines.
+)
+
+with benchdog_otel.traced("PaymentService.charge"):
+    charge(order)
+
+# settings.py: after the middleware of the Django instrumentation.
+MIDDLEWARE = [
+    ...,
+    "benchdog_otel.django.ServerTimingMiddleware",
+    "benchdog_otel.django.CodeOriginMiddleware",
+]
+```
+
+The resource gets the repository and the commit from `BENCHDOG_REPOSITORY_URL` and
+`BENCHDOG_COMMIT`, or from the CI variables. For Flask, use `benchdog_otel.flask.code_origin(app)`
+and `benchdog_otel.server_timing(app.wsgi_app)`.
+
 ## Go, Java and .NET
 
 There is no Benchdog package. Use the official OTel SDK, and set these names:
