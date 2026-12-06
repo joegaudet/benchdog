@@ -56,6 +56,41 @@ export type {
   ReplayElement,
 } from './observe.js'
 export { DETECTORS, MASK, redact } from './redact.js'
+export {
+  BENCHDOG_EVENT_TAG,
+  CAPTURE_LIMITS,
+  CONSOLE_LEVELS,
+  CONSOLE_PLUGIN,
+  CUT_MARK,
+  DENIED_HEADERS,
+  INACTIVITY_MS,
+  SIGNAL_LIMITS,
+  benchdogEvent,
+  captureErrors,
+  captureHeaders,
+  captureRules,
+  consoleLevel,
+  cutText,
+  failedStatus,
+  frustrationSignals,
+  isUserInput,
+  networkAllowed,
+  replayChunkSummary,
+  replaySampled,
+  urlPatternValid,
+} from './capture.js'
+export type {
+  BenchdogEvent,
+  BenchdogEventKind,
+  CaptureRules,
+  ConsoleLevel,
+  FrustrationSignal,
+  ReplayChunkSummary,
+  ReplayEvent,
+  RequestInitiator,
+  ResolvedCaptureRules,
+  SignalInput,
+} from './capture.js'
 export { EXPOSURE_EVENT, createExposureLogger, createTracker, otlpHttpSender } from './track.js'
 export {
   MemoryObserveConfigStore,
