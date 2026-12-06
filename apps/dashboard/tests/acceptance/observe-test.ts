@@ -600,6 +600,8 @@ module('Acceptance | Observe', function (hooks) {
 
   test('shows a summary for a RUM record that has no body', async function () {
     const kind = (name: string) => ({ key: 'benchdog.kind', value: { stringValue: name } })
+    // One time for both records: two calls to now() can be 1 ms apart, and that changes the order.
+    const at = now()
     backend().observe.ingestLogs({
       resourceLogs: [
         {
@@ -608,14 +610,14 @@ module('Acceptance | Observe', function (hooks) {
             {
               logRecords: [
                 {
-                  timeUnixNano: now(),
+                  timeUnixNano: at,
                   attributes: [
                     kind('page_view'),
                     { key: 'url.path', value: { stringValue: '/checkout' } },
                   ],
                 },
                 {
-                  timeUnixNano: now(),
+                  timeUnixNano: at,
                   attributes: [
                     kind('web_vital'),
                     { key: 'web_vital.name', value: { stringValue: 'LCP' } },
