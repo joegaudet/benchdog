@@ -269,7 +269,72 @@ export function demoTraceSpans(traceId = DEMO_TRACE_ID, start = DEMO_TRACE_START
 /** The span id of a span of the demo trace by its short id (`a9` is PaymentService.charge). */
 export const demoSpanId = spanId
 
-/** The 5 log records of the demo trace: 2 of PaymentService.charge. */
+const frame = (
+  fn: string,
+  file: string,
+  line: number,
+  inApp: boolean,
+  context?: [number, string[]],
+) => ({
+  function: fn,
+  file,
+  line,
+  inApp,
+  ...(context ? { context: { start: context[0], hit: line, lines: context[1] } } : {}),
+})
+
+/** The frames of the browser error (OBSERVE.md section 11.3): 2 in app, 9 in node_modules. */
+export const CARD_ERROR_FRAMES = [
+  frame('placeOrder', 'src/checkout/checkout.ts', 88, true, [
+    85,
+    [
+      '  const res = await postOrder(cart)',
+      '  if (res.status === 402) {',
+      '    const body = await res.json()',
+      '    throw new CardError(body.message)',
+      '  }',
+    ],
+  ]),
+  frame('onPlaceOrder', 'src/checkout/checkout.ts', 71, true),
+  ...Array.from({ length: 9 }, (_, i) =>
+    frame(
+      i < 5 ? 'invokeHelper' : 'runTask',
+      `node_modules/${i < 5 ? 'ember-source' : '@glimmer/runtime'}/dist/index.js`,
+      100 + i,
+      false,
+    ),
+  ),
+]
+
+/** The frames of the backend error: 2 in app, 23 in gems. */
+export const PAYMENT_DECLINED_FRAMES = [
+  frame('PaymentService#charge', 'app/services/payment_service.rb', 27, true, [
+    24,
+    [
+      '      amount: order.total_cents, currency: order.currency,',
+      '      payment_method: order.payment_method_id, confirm: true)',
+      '  rescue Stripe::CardError => e',
+      '    raise PaymentDeclined.new(order, e.code)',
+      '  end',
+    ],
+  ]),
+  frame('OrdersController#create', 'app/controllers/orders_controller.rb', 48, true),
+  ...Array.from({ length: 23 }, (_, i) =>
+    frame(
+      i < 15 ? 'process_action' : 'request',
+      `/usr/local/bundle/gems/${i < 15 ? 'actionpack-8.1.0/lib/action_controller/metal.rb' : 'stripe-12.0.0/lib/stripe/api_requestor.rb'}`,
+      200 + i,
+      false,
+    ),
+  ),
+]
+
+/** The fingerprints of the two issues of the demo trace. */
+export const CARD_ERROR_ISSUE = 'f1c9a7e5b3d1f9e7c5a3b1d9f7e5c3a1b9d7f5e3c1a9b7d5f3e1c9a7b5d3f1e9'
+export const PAYMENT_DECLINED_ISSUE =
+  'e3c1a7f0b2d4c6e8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5'
+
+/** The 6 log records of the demo trace: 2 of PaymentService.charge, and the browser error. */
 export function demoTraceLogs(traceId = DEMO_TRACE_ID, start = DEMO_TRACE_START): LogRecord[] {
   const log = (
     span: string,
@@ -304,10 +369,25 @@ export function demoTraceLogs(traceId = DEMO_TRACE_ID, start = DEMO_TRACE_START)
     log('a9', 858, 'shop-api', 'ERROR', '', {
       'exception.type': 'PaymentDeclined',
       'exception.message': 'card_declined',
-      'benchdog.fingerprint': 'e3c1a7f0b2d4c6e8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5',
+      'exception.stacktrace':
+        'PaymentDeclined: card_declined\n  app/services/payment_service.rb:27:in `charge`',
+      'benchdog.fingerprint': PAYMENT_DECLINED_ISSUE,
+      'benchdog.frames': JSON.stringify(PAYMENT_DECLINED_FRAMES),
       'code.function.name': 'PaymentService#charge',
       'code.file.path': 'app/services/payment_service.rb',
       'code.line.number': '27',
+    }),
+    log('a2', 902, 'shop-web', 'ERROR', '', {
+      'benchdog.kind': 'error',
+      'exception.type': 'CardError',
+      'exception.message': 'Your card was declined.',
+      'exception.stacktrace':
+        'CardError: Your card was declined.\n    at placeOrder (src/checkout/checkout.ts:88:11)',
+      'benchdog.fingerprint': CARD_ERROR_ISSUE,
+      'benchdog.frames': JSON.stringify(CARD_ERROR_FRAMES),
+      'benchdog.replay.id': 'replay-checkout',
+      'user.id': 'user:1042',
+      'url.path': '/checkout',
     }),
     log('ad', 1000, 'shop-worker', 'INFO', 'PaymentFailedJob: email queued for order 10481'),
     log('af', 1020, 'shop-notify', 'INFO', 'Email sent: payment_failed'),

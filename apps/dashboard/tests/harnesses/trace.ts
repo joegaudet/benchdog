@@ -10,6 +10,119 @@ const host = (selector: Selector) => (Class: HarnessClass) =>
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/** `<StackView>`: the frames of an error, with code links and the backend causes (FR-16). */
+export class StackViewHarness extends ComponentHarness {
+  // No `settled()` in the reads: a Jig play waits for itself in `settled()`. The tests read after
+  // `visit` and `click`, which settle.
+  #root(): Element {
+    const roots = document.querySelectorAll('[data-test-stack-view]')
+    const root = roots[0]
+    if (!root) throw new Error('No stack view')
+    return root
+  }
+
+  /** The pressed mode: `In app`, `All frames` or `Raw`. */
+  async mode(): Promise<string> {
+    return squash(
+      this.#root().querySelector('[data-test-stack-modes] [aria-pressed="true"]')?.textContent ??
+        '',
+    )
+  }
+
+  async setMode(mode: string): Promise<void> {
+    const button = [
+      ...this.#root().querySelectorAll<HTMLElement>('[data-test-stack-modes] button'),
+    ].find(b => squash(b.textContent ?? '') === mode)
+    if (!button) throw new Error(`No mode ${mode}`)
+    await click(button)
+  }
+
+  #frames(scope: Element): string[] {
+    return [...scope.querySelectorAll('[data-test-frame]')].map(f =>
+      f.hasAttribute('data-library')
+        ? squash(f.querySelector('[data-test-frame-summary]')?.textContent ?? '')
+        : squash(
+            [
+              f.querySelector('[data-test-frame-function]')?.textContent,
+              f.querySelector('[data-test-code-path]')?.textContent,
+              f.querySelector('[data-test-in-app]') ? 'in app' : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+          ),
+    )
+  }
+
+  /** The frames of the error: `<function> <path>:<line> in app`, or `N frames in <libraries>`. */
+  async frames(): Promise<string[]> {
+    return this.#frames(this.#root().querySelector('[data-test-stack-frames]') ?? this.#root())
+  }
+
+  /** The line numbers of the open context lines, with `hit` on the line of the frame. */
+  async context(): Promise<string[]> {
+    return [
+      ...this.#root().querySelectorAll('[data-test-stack-frames] [data-test-context-line]'),
+    ].map(l => `${l.getAttribute('data-line')}${l.hasAttribute('data-hit') ? ' hit' : ''}`)
+  }
+
+  /** The titles of the backend causes. */
+  async causeTitles(): Promise<string[]> {
+    return [...this.#root().querySelectorAll('[data-test-cause-title]')].map(c =>
+      squash(c.textContent ?? ''),
+    )
+  }
+
+  /** The frames of the first cause. */
+  async causeFrames(): Promise<string[]> {
+    const cause = this.#root().querySelector('[data-test-cause]')
+    return cause ? this.#frames(cause) : []
+  }
+
+  #frameOf(fn: string): Element {
+    const frame = [...this.#root().querySelectorAll('[data-test-frame]')].find(
+      f => squash(f.querySelector('[data-test-frame-function]')?.textContent ?? '') === fn,
+    )
+    if (!frame) throw new Error(`No frame ${fn}`)
+    return frame
+  }
+
+  /** The repository host link of the first frame of the function, or `''`. */
+  async hostLink(fn: string): Promise<string> {
+    return this.#frameOf(fn).querySelector('[data-test-host-link]')?.getAttribute('href') ?? ''
+  }
+
+  /** The editor link of the first frame of the function, or `''`. */
+  async editorLink(fn: string): Promise<string> {
+    return this.#frameOf(fn).querySelector('[data-test-editor-link]')?.getAttribute('href') ?? ''
+  }
+
+  /** The text of the Raw mode. */
+  async raw(): Promise<string> {
+    return this.#root().querySelector('[data-test-stack-raw]')?.textContent ?? ''
+  }
+}
+host(role('region', { name: 'Stack trace' }))(StackViewHarness)
+
+/** The issue page: the stack view of the newest event, and the Code links box (FR-15, FR-16). */
+export class IssuePageHarness extends ComponentHarness {
+  stack(): StackViewHarness {
+    return this.childHarness(StackViewHarness)
+  }
+
+  /** The lines of the Code links box: `Repository github.com/alder/shop`, … */
+  async codeLinks(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll('[data-test-code-links] [data-test-code-fact]')].map(f =>
+      squash(f.textContent ?? ''),
+    )
+  }
+
+  async setEditorFolder(folder: string): Promise<void> {
+    await this.elementBy(label('Editor folder')).fill(folder)
+  }
+}
+host(role('main'))(IssuePageHarness)
+
 /** `<SpanPanel>`: the selected span, with the tabs Overview, Attributes, Errors and Logs (FR-5). */
 export class SpanPanelHarness extends ComponentHarness {
   async name(): Promise<string> {
@@ -39,6 +152,20 @@ export class SpanPanelHarness extends ComponentHarness {
   async origin(): Promise<string> {
     const origin = this.elementBy(testId('span-origin'))
     return (await origin.count()) ? squash(await origin.text()) : ''
+  }
+
+  /** The host link of the code origin, or `''`. */
+  async originLink(): Promise<string> {
+    await settled()
+    return (
+      document
+        .querySelector('[data-test-span-origin] [data-test-host-link]')
+        ?.getAttribute('href') ?? ''
+    )
+  }
+
+  stack(): StackViewHarness {
+    return this.childHarness(StackViewHarness)
   }
 
   /** The exception: `<type>: <message>`, or `''`. */
