@@ -49,19 +49,24 @@
   "devDependencies": {
     "@harnessed-ts/core": "^0.10.0",
     "@harnessed-ts/should": "^0.10.0",
+    "@rrweb/record": "2.3.1",
+    "@rrweb/rrweb-plugin-console-record": "2.3.1",
     "esbuild": "^0.27.7",
-    "jsdom": "^29.1.1",
-    "@rrweb/record": "2.3.1"
+    "jsdom": "^29.1.1"
   },
   "dependencies": {
     "@benchdog-ts/client": "workspace:^",
     "@benchdog-ts/core": "workspace:^"
   },
   "peerDependencies": {
-    "@rrweb/record": "^2.3.1"
+    "@rrweb/record": "^2.3.1",
+    "@rrweb/rrweb-plugin-console-record": "^2.3.1"
   },
   "peerDependenciesMeta": {
     "@rrweb/record": {
+      "optional": true
+    },
+    "@rrweb/rrweb-plugin-console-record": {
       "optional": true
     }
   }

@@ -1145,6 +1145,9 @@ importers:
       '@rrweb/record':
         specifier: 2.3.1
         version: 2.3.1
+      '@rrweb/rrweb-plugin-console-record':
+        specifier: 2.3.1
+        version: 2.3.1(@rrweb/utils@2.3.1)(rrweb@2.3.1)
       esbuild:
         specifier: ^0.27.7
         version: 0.27.7
@@ -3962,6 +3965,12 @@ packages:
 
   '@rrweb/replay@2.3.1':
     resolution: {integrity: sha512-4EnJxaoE0Fl6IdhYlPATpCSQ4AgfaNUPv/Nm5g+lSLAuySwKJgZBNLuHPg5jkULd1Na7ZPEpkQXDyeSfXllQBw==}
+
+  '@rrweb/rrweb-plugin-console-record@2.3.1':
+    resolution: {integrity: sha512-+v+kosXpZMaBKGX+AjnuVRKPURGYfmjVpJ+QhFjsZ59W2eLVlCvGg2azi/nX4zh1bMxzMrbExuGMZt9EG9/c/A==}
+    peerDependencies:
+      '@rrweb/utils': ^2.1.1
+      rrweb: ^2.1.1
 
   '@rrweb/types@2.3.1':
     resolution: {integrity: sha512-vgDUX6CTYxIqoohTC7HPNz+PonGxoajlinqt0NrltvZRtZ2lmRPPDDe8mj6V6KqpwnNuMIXCRFsG1kTwxKLwMQ==}
@@ -12707,6 +12716,11 @@ snapshots:
   '@rrweb/replay@2.3.1':
     dependencies:
       '@rrweb/types': 2.3.1
+      rrweb: 2.3.1
+
+  '@rrweb/rrweb-plugin-console-record@2.3.1(@rrweb/utils@2.3.1)(rrweb@2.3.1)':
+    dependencies:
+      '@rrweb/utils': 2.3.1
       rrweb: 2.3.1
 
   '@rrweb/types@2.3.1': {}
