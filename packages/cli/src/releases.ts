@@ -1,0 +1,78 @@
+import { execFileSync } from 'node:child_process'
+
+import { httpsRemote } from '@benchdog-ts/core'
+import type { PathMap } from '@benchdog-ts/core'
+
+/** Options for {@link setReleaseCode}. */
+export interface ReleaseSetOptions {
+  /** The admin API URL, for example `https://shop.example/benchdog/api`. */
+  api: string
+  environment: string
+  /** The release: `service.version`. */
+  release: string
+  service: string
+  /** The repository URL. Default: `git remote get-url origin`, as https. */
+  repositoryUrl?: string
+  /** The commit. Default: `git rev-parse HEAD`. */
+  commit?: string
+  pathMaps: PathMap[]
+  token?: string
+  /** The audit reason. */
+  reason: string
+  /** Runs git with the arguments, and gives its output. Default: the git of the system. */
+  git?: (args: string[]) => string
+  fetch?: typeof globalThis.fetch
+}
+
+const systemGit = (args: string[]) =>
+  execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+
+/** A `--path-map` value (`from=to`) as a path map, or `null`. */
+export function parsePathMap(text: string): PathMap | null {
+  const at = text.indexOf('=')
+  if (at <= 0) return null
+  return { from: text.slice(0, at), to: text.slice(at + 1) }
+}
+
+/**
+ * Sets the code metadata of a service in a release with `PUT /observe/releases/<release>`. With
+ * no repository or commit, it reads them from git. Gives the line that the command prints.
+ */
+export async function setReleaseCode(options: ReleaseSetOptions): Promise<string> {
+  const git = options.git ?? systemGit
+  const read = (args: string[]) => {
+    try {
+      return git(args).trim()
+    } catch {
+      return ''
+    }
+  }
+  const repositoryUrl =
+    options.repositoryUrl ?? (httpsRemote(read(['remote', 'get-url', 'origin'])) || undefined)
+  const commit = options.commit ?? (read(['rev-parse', 'HEAD']) || undefined)
+  const send = options.fetch ?? globalThis.fetch
+  const base = options.api.replace(/\/$/, '')
+  const response = await send(`${base}/observe/releases/${encodeURIComponent(options.release)}`, {
+    method: 'PUT',
+    headers: {
+      'content-type': 'application/json',
+      ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+    },
+    body: JSON.stringify({
+      environment: options.environment,
+      service: options.service,
+      ...(repositoryUrl ? { repositoryUrl } : {}),
+      ...(commit ? { commit } : {}),
+      pathMaps: options.pathMaps,
+      reason: options.reason,
+    }),
+  })
+  const where = `${options.service} ${options.release}`
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => ({}))) as { title?: string }
+    throw new Error(`${where}: the API answered ${response.status} ${problem.title ?? ''}`.trim())
+  }
+  const saved = (await response.json()) as { repositoryUrl?: string; commit?: string }
+  const maps = options.pathMaps.length
+  return `${where} → ${saved.repositoryUrl ?? '(no repository)'} @ ${(saved.commit ?? '-').slice(0, 7)} (${maps} path map${maps === 1 ? '' : 's'})`
+}

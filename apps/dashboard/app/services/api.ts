@@ -21,6 +21,9 @@ import type {
   IssueStatus,
   LogRecord,
   SourceMapRelease,
+  CodeHostKind,
+  PathMap,
+  ReleaseCodeRecord,
   SpanRecord,
   AiModelUsage,
   AlertChannel,
@@ -747,6 +750,37 @@ export default class ApiService extends Service {
       throw e
     }
   }
+  /** The code metadata of all releases, or `null` when the backend keeps no Observe config. */
+  async releaseCodes(
+    env: string,
+  ): Promise<{ releases: ReleaseCodeRecord[]; codeHosts: Record<string, CodeHostKind> } | null> {
+    try {
+      return (
+        await this.#call<{
+          releases: ReleaseCodeRecord[]
+          codeHosts: Record<string, CodeHostKind>
+        }>('GET', `/observe/code/releases?environment=${env}`)
+      ).data
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+
+  /** Sets the code metadata of a service in a release (FR-11). */
+  async putReleaseCode(
+    env: string,
+    release: string,
+    code: { service: string; repositoryUrl?: string; commit?: string; pathMaps: PathMap[] },
+    reason: string,
+  ) {
+    await this.#call('PUT', `/observe/releases/${encodeURIComponent(release)}`, {
+      environment: env,
+      ...code,
+      reason,
+    })
+  }
+
   async putSourceMap(env: string, release: string, file: string, map: string, reason: string) {
     await this.#call('PUT', `/observe/releases/${encodeURIComponent(release)}/sourcemaps`, {
       environment: env,

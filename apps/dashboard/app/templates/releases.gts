@@ -4,9 +4,10 @@ import { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
 import { Form } from '@ember-formwright/ember'
 import { Alert } from '@ember-joinery/ember'
-import type { SourceMapRelease } from '@benchdog-ts/core'
+import type { CodeHostKind, ReleaseCodeRecord, SourceMapRelease } from '@benchdog-ts/core'
 
 import DataGrid from '../components/data-grid.gts'
+import ReleaseCode from '../components/release-code.gts'
 import { SourceMapDraft, validateSourceMap } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
@@ -15,7 +16,12 @@ const files = (r: SourceMapRelease) => r.files.join(', ')
 const uploaded = (r: SourceMapRelease) => r.uploadedAt
 const releaseId = (r: SourceMapRelease) => r.release
 
-export default class ReleasesPage extends Component<{ Args: { model: { releases: SourceMapRelease[] | null } } }> {
+interface Model {
+  releases: SourceMapRelease[] | null
+  code: { releases: ReleaseCodeRecord[]; codeHosts: Record<string, CodeHostKind> } | null
+}
+
+export default class ReleasesPage extends Component<{ Args: { model: Model } }> {
   @service declare api: ApiService
   @service declare session: SessionService
   @service declare router: RouterService
@@ -42,7 +48,7 @@ export default class ReleasesPage extends Component<{ Args: { model: { releases:
     <div class="bd-page-header">
       <div>
         <h1>Releases</h1>
-        <p class="bd-subtitle">The source maps of each release in {{this.session.environment}}. The issue pages show the original files, lines and names. In CI, use benchdog sourcemaps upload.</p>
+        <p class="bd-subtitle">The source maps of each release in {{this.session.environment}}. The issue pages show the original files, lines and names. In CI, use benchdog sourcemaps upload. The code links of each release are under the source maps.</p>
       </div>
     </div>
     {{#if this.error}}
@@ -64,8 +70,8 @@ export default class ReleasesPage extends Component<{ Args: { model: { releases:
       {{else}}
         <p class="bd-muted" data-test-no-releases>No source maps yet.</p>
       {{/if}}
-      <section class="bd-card bd-card-padded bd-narrow">
-        <h2>Upload a source map</h2>
+      <section class="bd-card bd-card-padded bd-narrow" aria-labelledby="bd-upload-map-title">
+        <h2 id="bd-upload-map-title">Upload a source map</h2>
         <Form @model={{this.model}} @name="source-map" @validator={{validateSourceMap}} @onSubmit={{this.upload}} as |f|>
           <f.Field @for="release" @label="Release" @placeholder="1.4.2" @hint="The release that the RUM sends (service.version)." />
           <f.Field @for="file" @label="File" @placeholder="assets/app-3f9a2c1d.js" @hint="The path of the minified file on the site, with no host." />
@@ -79,6 +85,9 @@ export default class ReleasesPage extends Component<{ Args: { model: { releases:
         <a.Title>This backend does not keep source maps</a.Title>
         <a.Description>Give createAdminApi a sourceMaps store (see the guide, Observe).</a.Description>
       </Alert>
+    {{/if}}
+    {{#if @model.code}}
+      <ReleaseCode @code={{@model.code}} />
     {{/if}}
   </template>
 }

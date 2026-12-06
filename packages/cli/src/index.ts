@@ -72,5 +72,7 @@ export async function flagKeys(path: string): Promise<string[]> {
 
 export { eventsCodegen } from './codegen.js'
 export type { CodegenLanguage } from './codegen.js'
+export { parsePathMap, setReleaseCode } from './releases.js'
+export type { ReleaseSetOptions } from './releases.js'
 export { uploadSourceMaps } from './sourcemaps.js'
 export type { UploadOptions } from './sourcemaps.js'

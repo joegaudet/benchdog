@@ -407,6 +407,53 @@ export const validateSourceMap = (m: SourceMapDraft): Record<string, string[]> =
   return errors
 }
 
+/** The form that sets the code links of a service in a release (FR-11). */
+export class ReleaseCodeDraft {
+  @tracked release = ''
+  @tracked service = ''
+  @tracked repositoryUrl = ''
+  @tracked commit = ''
+  /** One path map on each line, as `from=to` (the `--path-map` of `benchdog releases set`). */
+  @tracked pathMaps = ''
+  @tracked reason = ''
+}
+
+/** The path maps of the text: one `from=to` on each line. `null` when a line is not a map. */
+export function pathMapLines(text: string): { from: string; to: string }[] | null {
+  const lines = text
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean)
+  const maps = lines.map(line => {
+    const at = line.indexOf('=')
+    return at > 0 ? { from: line.slice(0, at), to: line.slice(at + 1) } : null
+  })
+  return maps.every(Boolean) && maps.length <= 20 ? (maps as { from: string; to: string }[]) : null
+}
+
+export const validateReleaseCode = (m: ReleaseCodeDraft): Record<string, string[]> => {
+  const errors: Record<string, string[]> = {}
+  if (!m.release.trim())
+    errors.release = ['Type the release, as the SDK sends it (for example 1.2).']
+  if (!m.service.trim())
+    errors.service = [
+      'Type the service, as the SDK sends it in service.name (for example shop-api).',
+    ]
+  const repository = m.repositoryUrl.trim()
+  if (repository && !/^https:\/\/[^/\s]+/.test(repository))
+    errors.repositoryUrl = [
+      'Type the https URL of the repository (for example https://github.com/alder/shop).',
+    ]
+  const commit = m.commit.trim()
+  if (commit && !/^[0-9a-fA-F]{7,40}$/.test(commit))
+    errors.commit = ['Type the commit: 7 to 40 hex digits.']
+  if (pathMapLines(m.pathMaps) === null)
+    errors.pathMaps = ['Type one map on each line, as from=to (for example /app/=api/).']
+  if (!m.reason.trim())
+    errors.reason = ['Say why you set the code links. It goes in the audit log.']
+  return errors
+}
+
 /** The trace search form. A search is not a write, so it has no reason. */
 export class TraceSearch {
   @tracked name: string

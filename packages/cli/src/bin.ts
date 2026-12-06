@@ -7,7 +7,14 @@ import { parseArgs } from 'node:util'
 import { collectorYaml } from '@benchdog-ts/observe'
 import type { EventsFile, ObserveRules } from '@benchdog-ts/core'
 
-import { eventsCodegen, findReferences, flagKeys, uploadSourceMaps } from './index.js'
+import {
+  eventsCodegen,
+  findReferences,
+  flagKeys,
+  parsePathMap,
+  setReleaseCode,
+  uploadSourceMaps,
+} from './index.js'
 import type { CodegenLanguage } from './index.js'
 
 const HELP = `benchdog: the Benchdog command line
@@ -30,6 +37,13 @@ const HELP = `benchdog: the Benchdog command line
       Uploads each .js.map file under --dir for the release (the release of the RUM). The file
       of a map is --prefix and its path under --dir, with no .map (--prefix assets/ gives
       assets/app-3f9a2c1d.js). The server applies the maps to the stack traces of the issues.
+
+  benchdog releases set <release> --api <url> --env <name> --service <name> --reason <text>
+      [--repo <url>] [--commit <sha>] [--path-map <from>=<to>]... [--token <token>]
+      Sets the repository, the commit and the path maps of a service in a release, for the code
+      links of the dashboard. With no --repo or --commit, it reads git remote get-url origin and
+      git rev-parse HEAD. An SSH remote becomes its https URL. --path-map /app/=api/ changes the
+      path /app/x.rb of a stack frame into api/x.rb in the repository.
 
   benchdog collector-config [--config <config.json>] [--rules <rules.json>]
       [--clickhouse <tcp://host:9000>]
@@ -223,10 +237,52 @@ async function sourcemaps(argv: string[]) {
   }
 }
 
+async function releases(argv: string[]) {
+  const [sub, release, ...args] = argv
+  if (sub !== 'set' || !release || release.startsWith('--')) fail('releases needs: set <release>')
+  const { values } = parseArgs({
+    args,
+    options: {
+      api: { type: 'string' },
+      env: { type: 'string' },
+      service: { type: 'string' },
+      repo: { type: 'string' },
+      commit: { type: 'string' },
+      'path-map': { type: 'string', multiple: true },
+      token: { type: 'string' },
+      reason: { type: 'string' },
+    },
+  })
+  if (!values.api || !values.env || !values.service || !values.reason) {
+    fail('releases set needs --api <url>, --env <name>, --service <name> and --reason <text>')
+  }
+  const pathMaps = (values['path-map'] ?? []).map(text => {
+    const map = parsePathMap(text)
+    return map ?? fail(`--path-map ${text} must be <from>=<to>`)
+  })
+  try {
+    const line = await setReleaseCode({
+      api: values.api!,
+      environment: values.env!,
+      release: release!,
+      service: values.service!,
+      pathMaps,
+      reason: values.reason!,
+      ...(values.repo ? { repositoryUrl: values.repo } : {}),
+      ...(values.commit ? { commit: values.commit } : {}),
+      ...(values.token ? { token: values.token } : {}),
+    })
+    process.stdout.write(`${line}\n`)
+  } catch (e) {
+    fail((e as Error).message)
+  }
+}
+
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'refs') await refs(rest)
 else if (command === 'audit-verify') await auditVerify(rest)
 else if (command === 'collector-config') collectorConfigCommand(rest)
 else if (command === 'events') events(rest)
 else if (command === 'sourcemaps') await sourcemaps(rest)
+else if (command === 'releases') await releases(rest)
 else process.stdout.write(HELP)

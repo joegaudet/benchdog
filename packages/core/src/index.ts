@@ -115,6 +115,7 @@ export type {
   ObserveConfig,
   ObserveConfigChange,
   ObserveConfigStore,
+  ReleaseCodeRecord,
 } from './observe-config.js'
 export type { EventIdentity, OtlpHttpSenderOptions, Tracker, TrackerOptions } from './track.js'
 export type { Detector, ObserveRules, RedactRule } from './redact.js'
