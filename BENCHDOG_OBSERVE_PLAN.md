@@ -1160,6 +1160,16 @@ Done in `feature/joe/observe-31d-wi9-flame-graph` (WI-9, 2026-12-05):
   (NFR-1). The minimap draws after the render.
 - The old tests that use the waterfall of the trace page switch to it through the harness.
 
+Done in `feature/joe/observe-31d-wi10-waterfall-list` (WI-10, 2026-12-05):
+
+- `TraceWaterfall` now builds its rows from `TraceModel`: the service colour, an error mark, the
+  service of an external call, a collapse control ("3 hidden"), "Collapse all" and "Expand all",
+  a time axis, and the outline of the critical path. Above 200 rows only the rows in view are in
+  the DOM (NFR-1). The replay panel and the Network tab use the same component.
+- `SpanList` is a Lattice grid in the template form: one row for each service and span name,
+  with the count, the mean, the exec time and its percent, and an error count badge. A click
+  selects the slowest span of the row.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

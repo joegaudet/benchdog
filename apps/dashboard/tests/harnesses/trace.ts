@@ -2,6 +2,7 @@
 import { ComponentHarness, Harness, label, role, testId } from '@harnessed-ts/core'
 import { click, doubleClick, focus, settled, triggerKeyEvent } from '@ember/test-helpers'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { GridHarness } from '@ember-lattice/test-support'
 
 type HarnessClass = abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown
 const host = (selector: Selector) => (Class: HarnessClass) =>
@@ -139,6 +140,82 @@ export class FlameGraphHarness extends ComponentHarness {
 }
 host(role('group', { name: 'Flame graph' }))(FlameGraphHarness)
 
+/** The waterfall of the trace page (FR-3): the rows of the spans in tree order. */
+export class WaterfallViewHarness extends ComponentHarness {
+  /** The names of the rows in view, in order. */
+  async names(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll('.bd-waterfall-row')].map(r =>
+      squash(r.querySelector('.bd-waterfall-pick, .bd-waterfall-name .bd-mono')?.textContent ?? ''),
+    )
+  }
+
+  /** The names of the rows on the critical path. */
+  async critical(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll('.bd-waterfall-row')]
+      .filter(r => r.querySelector('[data-crit]'))
+      .map(r => squash(r.querySelector('.bd-waterfall-pick')?.textContent ?? ''))
+  }
+
+  async axis(): Promise<string> {
+    return squash(await this.elementBy(testId('waterfall-axis')).text())
+  }
+
+  /** Collapses or expands the first span with the name. */
+  async toggle(name: string): Promise<void> {
+    const button = document.querySelector<HTMLElement>(`[data-test-toggle-span="${name}"]`)
+    if (!button) throw new Error(`No toggle for "${name}"`)
+    await click(button)
+  }
+
+  /** `3 hidden` for each collapsed row. */
+  async hiddenCounts(): Promise<string[]> {
+    return (await this.elementBy(testId('hidden-count')).texts()).map(t =>
+      squash(t).replace(/^· /, ''),
+    )
+  }
+
+  async collapseAll(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Collapse all' })).click()
+  }
+
+  async expandAll(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Expand all' })).click()
+  }
+}
+host(role('region', { name: 'Trace waterfall' }))(WaterfallViewHarness)
+
+/** The span list of the trace page (FR-4): a Lattice grid. */
+export class SpanListHarness extends GridHarness {
+  /** The text of each row, the cells joined by a space. */
+  async rowTexts(): Promise<string[]> {
+    await settled()
+    return [
+      ...document.querySelectorAll('[role=grid][aria-label="Span list"] [role=row][data-row-id]'),
+    ].map(r =>
+      squash([...r.querySelectorAll('[role=gridcell]')].map(c => c.textContent ?? '').join(' ')),
+    )
+  }
+
+  /** Clicks the row whose text starts with `text`. */
+  async clickRow(text: string): Promise<void> {
+    await settled()
+    const row = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[role=grid][aria-label="Span list"] [role=row][data-row-id]',
+      ),
+    ].find(r =>
+      squash(
+        [...r.querySelectorAll('[role=gridcell]')].map(c => c.textContent ?? '').join(' '),
+      ).startsWith(text),
+    )
+    if (!row) throw new Error(`No span list row "${text}"`)
+    await click(row.querySelector<HTMLElement>('[role=gridcell]')!)
+  }
+}
+host(role('grid', { name: 'Span list' }))(SpanListHarness)
+
 /** The trace page: the header, the legend, the view and the span panel (FR-1 to FR-5). */
 export class TraceViewHarness extends ComponentHarness {
   async title(): Promise<string> {
@@ -181,6 +258,14 @@ export class TraceViewHarness extends ComponentHarness {
 
   panel(): SpanPanelHarness {
     return this.childHarness(SpanPanelHarness)
+  }
+
+  waterfall(): WaterfallViewHarness {
+    return this.childHarness(WaterfallViewHarness)
+  }
+
+  spanList(): SpanListHarness {
+    return this.childHarness(SpanListHarness)
   }
 
   flame(): FlameGraphHarness {

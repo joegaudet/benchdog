@@ -177,4 +177,64 @@ module('Acceptance | trace view', function (hooks) {
     await flame.press('Enter')
     await view().panel().name().should.equal('POST /orders')
   })
+
+  // WI-10: the waterfall and the span list (FR-3, FR-4).
+  test('the waterfall: tree order, a time axis and the critical path (FR-3)', async function (assert) {
+    await visit(`/traces/${DEMO_TRACE_ID}?view=waterfall`)
+    await view().waterfall().axis().should.equal('0 ms – 1.05 s')
+    await view()
+      .waterfall()
+      .names()
+      .should.eql([
+        'click [data-test-place-order]',
+        'POST /orders',
+        'POST /orders',
+        'SELECT products',
+        'GET /recs',
+        'GET /recs',
+        'redis GET',
+        'SELECT similar_items',
+        'PaymentService.charge',
+        'POST /v1/payment_intents',
+        'INSERT audit_log',
+        'PaymentFailedJob send',
+        'PaymentFailedJob process',
+        'POST /email',
+        'POST /email',
+      ])
+    await view().criticalPath()
+    await view()
+      .waterfall()
+      .critical()
+      .should.eql([
+        'click [data-test-place-order]',
+        'POST /orders',
+        'POST /orders',
+        'PaymentService.charge',
+        'POST /v1/payment_intents',
+      ])
+    await auditA11y(assert)
+  })
+
+  test('the waterfall: collapse a span, collapse all and expand all (FR-3)', async function () {
+    await visit(`/traces/${DEMO_TRACE_ID}?view=waterfall`)
+    await view().waterfall().toggle('GET /recs')
+    await view().waterfall().names().should.have.length(12)
+    await view().waterfall().hiddenCounts().should.eql(['3 hidden'])
+    await view().waterfall().collapseAll()
+    await view().waterfall().names().should.eql(['click [data-test-place-order]'])
+    await view().waterfall().expandAll()
+    await view().waterfall().names().should.have.length(15)
+  })
+
+  test('the span list: one row for each service and name, most exec time first (FR-4)', async function (assert) {
+    await visit(`/traces/${DEMO_TRACE_ID}?view=list`)
+    const rows = await view().spanList().rowTexts()
+    assert.strictEqual(rows[0], 'api.stripe.com POST /v1/payment_intents 1 1 690 ms 690 ms 63%')
+    assert.true(rows.includes('shop-worker POST /email 1 70 ms 10 ms 1%'), rows.join(' | '))
+    assert.true(rows.includes('shop-notify POST /email 1 60 ms 60 ms 6%'), rows.join(' | '))
+    await view().spanList().clickRow('api.stripe.com POST /v1/payment_intents')
+    await view().panel().name().should.equal('POST /v1/payment_intents')
+    await auditA11y(assert)
+  })
 })
