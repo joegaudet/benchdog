@@ -83,3 +83,40 @@ bundle exec rubocop
 bundle exec steep check
 bundle exec rspec
 ```
+
+## Authz
+
+Add `benchdog-authz` to your Gemfile, then `require "benchdog/rails/authz"` in an initializer. A
+flag-only app loads none of this.
+
+```ruby
+Benchdog::Rails::Authz.configure do |config|
+  config.authz = Benchdog::Authz.create(engine: ..., grants: ...)
+  config.principal = ->(controller) do
+    Benchdog::Rails::Authz::Readers.devise(controller.current_user, roles: ->(user) { user.roles })
+  end
+end
+
+class InvoicesController < ApplicationController
+  include Benchdog::Rails::Authorization
+
+  def show
+    invoice = Invoice.find(params[:id])
+    authorize!("read", { "kind" => "invoice", "id" => invoice.id.to_s, "attributes" => { "ownerId" => invoice.owner_id } })
+  end
+
+  def index
+    @invoices = Benchdog::Rails::Authz.where(Invoice.all, authz_plan("read", "invoice"),
+                                             { "resource.id" => "id", "resource.attributes.ownerId" => "owner_id" })
+  end
+end
+```
+
+- `authorize!` answers 401 with no principal and 403 when the decision does not allow, with the
+  same JSON body as the other Benchdog hosts. `can?` is also a view helper.
+- `Benchdog::Rails::Authz.where(relation, plan, fields)` filters a relation with the plan, and
+  keeps the null rules of SPEC 11.3 in SQL.
+- Readers: `Readers.omniauth(request.env["omniauth.auth"])` (claims for
+  `Benchdog::Authz::Claims.map`), `Readers.devise(user, roles:)` and `Readers.rodauth(rodauth, roles:)`.
+- ActiveJob: `include Benchdog::Rails::Authz::JobPrincipal` in `ApplicationJob`. A job keeps the
+  principal of the request, and runs with it in `Benchdog::Rails::Authz::Current.principal`.

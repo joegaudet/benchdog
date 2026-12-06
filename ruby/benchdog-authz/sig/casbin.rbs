@@ -1,0 +1,26 @@
+# The parts of casbin-ruby 1.1 that the Casbin engine uses. The gem has no signatures.
+module Casbin
+  type json = ::Benchdog::Authz::json
+
+  module Config
+    def self.logger: () -> ::Logger
+    def self.logger=: (::Logger logger) -> ::Logger
+  end
+
+  module Model
+    class Model
+    end
+  end
+
+  class CoreEnforcer
+    def self.new_model: (String path, String text) -> Model::Model
+    def enforce_ex: (*json rvals) -> [bool, Array[String]]
+  end
+
+  class Enforcer < CoreEnforcer
+    def initialize: (Model::Model model) -> void
+    def add_function: (String name, ^(json, json, json) -> bool | ^(json, json, json, json) -> bool) -> void
+    def add_policies: (Array[Array[String]] rules) -> bool
+    def get_policy: () -> Array[Array[String]]
+  end
+end
