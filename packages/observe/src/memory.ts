@@ -3,10 +3,20 @@ import {
   FINGERPRINT_ATTRIBUTE,
   REJECT_ATTRIBUTE,
   REPLAY_EVENT,
+  FRAMES_ATTRIBUTE,
+  MAX_CODE_FILES,
+  MAX_CODE_LINES,
   REPLAY_ID_ATTRIBUTE,
+  codeOrigin,
   deviceName,
+  recordCode,
 } from '@benchdog-ts/core'
 import type {
+  CodeFile,
+  CodeLine,
+  CodeOrigin,
+  CodeQuery,
+  TraceFacets,
   EventCount,
   EventCountQuery,
   LogQuery,
@@ -48,6 +58,7 @@ import {
   otlpString,
 } from './otlp.js'
 import type { OtlpLogsRequest, OtlpTracesRequest } from './otlp.js'
+import { byErrorsAndSpans, durationSample, fileMatches, lineContext } from './code.js'
 
 interface Row<T> {
   environment: string
@@ -81,6 +92,27 @@ const nearestRank = (values: number[], q: number): number | null => {
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
+
+/** `true` when the code has the file (as {@link fileMatches}) and the line, when they are given. */
+const codeIs = (code: CodeOrigin | null, file?: string, line?: number): boolean =>
+  (file === undefined || (code !== null && fileMatches(code.file, file))) &&
+  (line === undefined || code?.line === line)
+
+const byNanos = <T>(a: Row<T>, b: Row<T>) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0)
+
+/** One line of a file while {@link MemoryObserveStore.codeLines} adds its records. */
+interface LineTotals {
+  durationsMs: number[]
+  errors: number
+  issues: Map<string, number>
+  logs: Record<string, number>
+  newest: bigint
+  function: string
+  service: string
+  trace?: { nanos: bigint; id: string }
+  replay?: { nanos: bigint; id: string }
+  error?: { nanos: bigint; frames: string | undefined; file: string }
+}
 
 /**
  * An {@link ObserveStore} in memory, for tests, demos and the guide. It takes OTLP JSON, as the
@@ -210,7 +242,9 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
           !record.eventName &&
           inRange(nanos, query) &&
           (text === undefined || record.body.toLowerCase().includes(text)) &&
-          (query.traceId === undefined || record.traceId === query.traceId),
+          (query.traceId === undefined || record.traceId === query.traceId) &&
+          (query.spanId === undefined || record.spanId === query.spanId) &&
+          codeIs(recordCode(record.attributes), query.codeFile, query.codeLine),
       )
       .sort((a, b) => (a.nanos > b.nanos ? -1 : a.nanos < b.nanos ? 1 : 0))
       .slice(0, query.limit)
@@ -399,7 +433,8 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
     return [...releases.values()].sort((a, b) => (a.uploadedAt > b.uploadedAt ? -1 : 1))
   }
 
-  async searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]> {
+  /** The spans in the range of each trace with a span that matches the search, sorted. */
+  private matchedTraces(environment: string, query: TraceQuery): Map<string, Row<SpanRecord>[]> {
     const name = query.name?.toLowerCase()
     const matches = (span: SpanRecord) =>
       (query.service === undefined || span.serviceName === query.service) &&
@@ -409,30 +444,184 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
     const traces = new Map<string, Row<SpanRecord>[]>()
     for (const row of this.spans) {
       if (row.environment !== environment || !inRange(row.nanos, query)) continue
-      traces.set(row.record.traceId, [...(traces.get(row.record.traceId) ?? []), row])
+      const rows = traces.get(row.record.traceId)
+      if (rows) rows.push(row)
+      else traces.set(row.record.traceId, [row])
     }
-    const found: (TraceSummary & { nanos: bigint })[] = []
     for (const [traceId, rows] of traces) {
-      if (!rows.some(row => matches(row.record))) continue
-      const sorted = [...rows].sort((a, b) => (a.nanos < b.nanos ? -1 : a.nanos > b.nanos ? 1 : 0))
-      const first = sorted[0]!
-      const end = sorted.reduce(
-        (max, row) =>
-          row.nanos + BigInt(row.record.durationNs) > max
-            ? row.nanos + BigInt(row.record.durationNs)
-            : max,
-        0n,
+      if (rows.some(row => matches(row.record))) rows.sort(byNanos)
+      else traces.delete(traceId)
+    }
+    return traces
+  }
+
+  /** From the start of the first span to the end of the last span, in nanoseconds. */
+  private static traceDuration(sorted: Row<SpanRecord>[]): bigint {
+    const end = sorted.reduce(
+      (max, row) =>
+        row.nanos + BigInt(row.record.durationNs) > max
+          ? row.nanos + BigInt(row.record.durationNs)
+          : max,
+      0n,
+    )
+    return end - sorted[0]!.nanos
+  }
+
+  async traceFacets(environment: string, query: TraceQuery): Promise<TraceFacets> {
+    const facets: TraceFacets = {
+      services: {},
+      status: { ok: 0, error: 0 },
+      releases: {},
+      durationsMs: [],
+      p50Ms: 0,
+      p95Ms: 0,
+      p99Ms: 0,
+    }
+    const durations: number[] = []
+    for (const rows of this.matchedTraces(environment, query).values()) {
+      const add = (map: Record<string, number>, keys: string[]) => {
+        for (const key of new Set(keys)) map[key] = (map[key] ?? 0) + 1
+      }
+      add(
+        facets.services,
+        rows.map(row => row.record.serviceName),
       )
+      add(
+        facets.releases,
+        rows.map(row => row.record.resource['service.version'] ?? '').filter(Boolean),
+      )
+      if (rows.some(row => row.record.statusCode === 'Error')) facets.status.error += 1
+      else facets.status.ok += 1
+      durations.push(Number(MemoryObserveStore.traceDuration(rows)) / 1e6)
+    }
+    durations.sort((a, b) => a - b)
+    facets.durationsMs = durationSample(durations)
+    facets.p50Ms = nearestRank(durations, 0.5) ?? 0
+    facets.p95Ms = nearestRank(durations, 0.95) ?? 0
+    facets.p99Ms = nearestRank(durations, 0.99) ?? 0
+    return facets
+  }
+
+  /** The spans and the log records (not events) of the code query, each with its code. */
+  private coded(environment: string, query: CodeQuery) {
+    const keep = (row: Row<SpanRecord | LogRecord>, code: CodeOrigin | null): code is CodeOrigin =>
+      code !== null &&
+      row.environment === environment &&
+      inRange(row.nanos, query) &&
+      (query.release === undefined || row.record.resource['service.version'] === query.release) &&
+      (query.service === undefined || row.record.serviceName === query.service) &&
+      (query.file === undefined || fileMatches(code.file, query.file))
+    const spans = this.spans.flatMap(row => {
+      const code = codeOrigin(row.record.attributes)
+      return keep(row, code) ? [{ row, code }] : []
+    })
+    const logs = this.logRecords.flatMap(row => {
+      const code = row.record.eventName ? null : recordCode(row.record.attributes)
+      return keep(row, code) ? [{ row, code }] : []
+    })
+    return { spans, logs }
+  }
+
+  async codeFiles(environment: string, query: CodeQuery): Promise<CodeFile[]> {
+    const files = new Map<string, CodeFile>()
+    const fileOf = (code: CodeOrigin, service: string) => {
+      const key = `${code.file}\n${service}`
+      const file = files.get(key) ?? { file: code.file, service, spans: 0, errors: 0, logs: 0 }
+      files.set(key, file)
+      return file
+    }
+    const { spans, logs } = this.coded(environment, query)
+    for (const { row, code } of spans) fileOf(code, row.record.serviceName).spans += 1
+    for (const { row, code } of logs) {
+      const file = fileOf(code, row.record.serviceName)
+      if (row.record.attributes[FINGERPRINT_ATTRIBUTE]) file.errors += 1
+      else file.logs += 1
+    }
+    return [...files.values()].sort(byErrorsAndSpans).slice(0, MAX_CODE_FILES)
+  }
+
+  async codeLines(environment: string, query: CodeQuery & { file: string }): Promise<CodeLine[]> {
+    const lines = new Map<number, LineTotals>()
+    const lineOf = (row: Row<SpanRecord | LogRecord>, code: CodeOrigin): LineTotals => {
+      const line = lines.get(code.line!) ?? {
+        durationsMs: [],
+        errors: 0,
+        issues: new Map<string, number>(),
+        logs: {},
+        newest: -1n,
+        function: '',
+        service: '',
+      }
+      lines.set(code.line!, line)
+      const { record, nanos } = row
+      if (nanos > line.newest) {
+        line.newest = nanos
+        line.function = code.function ?? ''
+        line.service = record.serviceName
+      }
+      if (record.traceId && (!line.trace || nanos > line.trace.nanos)) {
+        line.trace = { nanos, id: record.traceId }
+      }
+      const replay = record.attributes[REPLAY_ID_ATTRIBUTE]
+      if (replay && (!line.replay || nanos > line.replay.nanos)) line.replay = { nanos, id: replay }
+      return line
+    }
+    const { spans, logs } = this.coded(environment, query)
+    for (const { row, code } of spans) {
+      if (code.line) lineOf(row, code).durationsMs.push(row.record.durationNs / 1e6)
+    }
+    for (const { row, code } of logs) {
+      if (!code.line) continue
+      const line = lineOf(row, code)
+      const { attributes, severityText } = row.record
+      const print = attributes[FINGERPRINT_ATTRIBUTE]
+      if (!print) {
+        line.logs[severityText] = (line.logs[severityText] ?? 0) + 1
+        continue
+      }
+      line.errors += 1
+      line.issues.set(print, (line.issues.get(print) ?? 0) + 1)
+      if (!line.error || row.nanos > line.error.nanos) {
+        line.error = { nanos: row.nanos, frames: attributes[FRAMES_ATTRIBUTE], file: code.file }
+      }
+    }
+    return [...lines.entries()]
+      .sort(([a], [b]) => a - b)
+      .slice(0, MAX_CODE_LINES)
+      .map(([number, line]) => {
+        const context = line.error && lineContext(line.error.frames, line.error.file, number)
+        return {
+          line: number,
+          function: line.function,
+          service: line.service,
+          spans: line.durationsMs.length,
+          p95Ms: nearestRank(line.durationsMs, 0.95) ?? 0,
+          errors: line.errors,
+          issues: [...line.issues.entries()]
+            .sort(([a, n], [b, m]) => m - n || (a < b ? -1 : 1))
+            .map(([print]) => print),
+          logs: line.logs,
+          ...(line.trace ? { newestTraceId: line.trace.id } : {}),
+          ...(line.replay ? { newestReplayId: line.replay.id } : {}),
+          ...(context ? { context } : {}),
+        }
+      })
+  }
+
+  async searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]> {
+    const found: (TraceSummary & { nanos: bigint })[] = []
+    for (const [traceId, sorted] of this.matchedTraces(environment, query)) {
+      const first = sorted[0]!
       const root = sorted.find(row => !row.record.parentSpanId) ?? first
       found.push({
         traceId,
         nanos: first.nanos,
         start: first.record.timestamp,
-        durationNs: Number(end - first.nanos),
+        durationNs: Number(MemoryObserveStore.traceDuration(sorted)),
         rootName: root.record.name,
         rootService: root.record.serviceName,
-        spanCount: rows.length,
-        errorCount: rows.filter(row => row.record.statusCode === 'Error').length,
+        spanCount: sorted.length,
+        errorCount: sorted.filter(row => row.record.statusCode === 'Error').length,
       })
     }
     return found

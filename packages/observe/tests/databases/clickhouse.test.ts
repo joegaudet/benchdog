@@ -52,6 +52,33 @@ class ClickHouseSchemaHarness extends ComponentHarness {
     return /TTL (.*)\n/.exec(row?.statement ?? '')?.[1] ?? ''
   }
 
+  /**
+   * Inserts one row for each attribute map in a table, and gives the code columns of each row as
+   * `<CodeFile> <CodeLine> <CodeFunction>` (`-` for empty), in the order of the maps.
+   */
+  async codeColumns(
+    table: string,
+    column: string,
+    attributes: Record<string, string>[],
+  ): Promise<string[]> {
+    const db = this.client.database
+    await this.client.exec(`TRUNCATE TABLE ${db}.${table}`)
+    await this.client.insert(
+      table,
+      attributes.map((map, i) => ({
+        Timestamp: `2026-12-05 10:00:0${i}`,
+        ServiceName: 'shop',
+        [column]: map,
+      })),
+    )
+    const rows = await this.client.query<{
+      CodeFile: string
+      CodeLine: number
+      CodeFunction: string
+    }>(`SELECT CodeFile, CodeLine, CodeFunction FROM ${db}.${table} ORDER BY Timestamp`)
+    return rows.map(r => `${r.CodeFile || '-'} ${r.CodeLine} ${r.CodeFunction || '-'}`)
+  }
+
   /** Writes the rules and then the events file, and gives the config and the audit log. */
   async configRoundTrip() {
     const config = new ClickHouseObserveConfigStore(this.client)
@@ -106,6 +133,29 @@ describe('migrate', () => {
         'otel_traces_trace_id_ts',
         'otel_traces_trace_id_ts_mv',
       ])
+  })
+
+  it('computes the code columns of spans and log records (schema 007)', async () => {
+    const frames = JSON.stringify([
+      { function: 'call', file: '/gems/stripe/x.rb', line: 9, inApp: false },
+      { function: 'PaymentService#charge', file: 'app/p.rb', line: 27, inApp: true },
+    ])
+    await schema
+      .codeColumns('otel_traces', 'SpanAttributes', [
+        { 'code.file.path': 'app/a.rb', 'code.line.number': '12', 'code.function.name': 'a' },
+        { 'code.filepath': 'app/b.rb', 'code.lineno': '7', 'code.function': 'b' },
+        { 'code.file.path': 'app/c.rb', 'code.line.number': 'x' },
+        { 'benchdog.frames': frames },
+      ])
+      .should.eql(['app/a.rb 12 a', 'app/b.rb 7 b', 'app/c.rb 0 -', '- 0 -'])
+    await schema
+      .codeColumns('otel_logs', 'LogAttributes', [
+        { 'code.file.path': 'app/a.rb', 'code.line.number': '12', 'benchdog.frames': frames },
+        { 'code.filepath': 'app/b.rb', 'code.lineno': '7', 'code.function': 'b' },
+        { 'benchdog.frames': frames },
+        { 'benchdog.frames': 'not json' },
+      ])
+      .should.eql(['app/a.rb 12 -', 'app/b.rb 7 b', 'app/p.rb 27 PaymentService#charge', '- 0 -'])
   })
 
   it('keeps the Observe config of each environment, with an audit log', async () => {

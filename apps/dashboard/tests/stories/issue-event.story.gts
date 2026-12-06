@@ -22,6 +22,10 @@ const event: IssueEventDetail = {
   ].join('\n'),
   breadcrumbs: ['navigate /cart', 'click [data-test-pay]', 'POST /api/checkout 500'],
   replayId: '',
+  code: null,
+  frames: [],
+  releaseCode: null,
+  causes: [],
   spans: [
     {
       timestamp: '2026-12-03T10:15:01.900000000Z',

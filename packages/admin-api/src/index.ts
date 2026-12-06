@@ -13,10 +13,13 @@ import {
   publicChannel,
   staleFlags,
   verifyAuditChain,
+  codeOrigin,
 } from '@benchdog-ts/core'
 import { analyzeMetric, sampleRatio } from '@benchdog-ts/stats'
 import type {
+  CodeFrame,
   CodeHostKind,
+  ReleaseCodeRecord,
   Actor,
   Approval,
   ApprovalStore,
@@ -53,6 +56,16 @@ import type {
 import { channelProblem, deliver, ruleProblem } from './alerts.js'
 import type { AlertEmail, AlertLine } from './alerts.js'
 import { applySourceMaps, checkSourceMap, codeContext, stackFrames } from './sourcemaps.js'
+import type { CodeContext, StackMap } from './sourcemaps.js'
+import {
+  MAX_TRACE_SPANS,
+  mapSpanOrigin,
+  mapperOf,
+  readCodeQuery,
+  recordFrames,
+  releaseCodeInfo,
+} from './code.js'
+import type { ReleaseCodeInfo } from './code.js'
 import { releaseCodeProblem, releaseCodeRecord } from './release-code.js'
 import {
   validateEventsFile,
@@ -469,6 +482,30 @@ export interface IssueEvent {
   breadcrumbs: string[]
   /** The session replay of the error (`benchdog.replay.id`), or `''`. */
   replayId: string
+  /** The 5 lines of original code at the first mapped frame of the stack, or `null`. */
+  code: CodeContext | null
+  /**
+   * The frames: `benchdog.frames` of a backend SDK, else the frames of the mapped stack. The
+   * frame of `code` has its context lines.
+   */
+  frames: CodeFrame[]
+  /**
+   * The code metadata of the service and release of the event, or `null`. `release` stays the
+   * name of the release, for old clients.
+   */
+  releaseCode: ReleaseCodeInfo | null
+  /** The exception records of other services in the same trace, oldest first. */
+  causes: IssueCause[]
+}
+
+/** An exception record of another service in the trace of an issue event. */
+export interface IssueCause {
+  service: string
+  type: string
+  message: string
+  spanId: string
+  fingerprint: string
+  frames: CodeFrame[]
 }
 
 const ISSUE_STATES: readonly IssueState[] = ['open', 'resolved', 'ignored']
@@ -718,25 +755,107 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     return options.sourceMaps
   }
 
-  /** An error record with the source maps of its release applied. */
-  const issueEvent = async (env: string, record: LogRecord): Promise<IssueEvent> => {
+  /** The source maps of each release of an environment, each read once (for one request). */
+  const sourceMapsOf = (env: string): ((release: string) => Promise<StackMap[]>) => {
+    const read = new Map<string, Promise<StackMap[]>>()
+    return release => {
+      if (!release || !options.sourceMaps) return Promise.resolve([])
+      if (!read.has(release)) read.set(release, options.sourceMaps.sourceMaps(env, release))
+      return read.get(release)!
+    }
+  }
+
+  /** The code metadata of each release and service. With no config store, there is none. */
+  const releaseCodes = async (env: string): Promise<ReleaseCodeRecord[]> =>
+    options.observeConfig ? (await options.observeConfig.load(env)).releases : []
+
+  /** The code metadata of the service and release of a record or span, or `null`. */
+  const codeOfRelease = (
+    stored: ReleaseCodeRecord[],
+    service: string,
+    resource: Record<string, string>,
+  ): ReleaseCodeInfo | null => {
+    const release = resource['service.version'] ?? ''
+    return releaseCodeInfo(
+      stored.find(r => r.release === release && r.service === service),
+      resource,
+    )
+  }
+
+  /** The stack of an error record with the source maps applied, its code and its frames. */
+  const errorCode = async (record: LogRecord, maps: (release: string) => Promise<StackMap[]>) => {
+    const stack = record.attributes['exception.stacktrace'] ?? ''
+    const list = await maps(record.resource['service.version'] ?? '')
+    const mapped = list.length ? applySourceMaps(stack, list) : stack
+    const code = list.length ? codeContext(stack, list) : null
+    return { mapped, code, frames: recordFrames(record.attributes, mapped, code) }
+  }
+
+  /** The time of a record in ms (the store gives nanoseconds). */
+  const recordMs = (record: LogRecord) =>
+    Date.parse(record.timestamp.replace(/(\.\d{3})\d*Z$/, '$1Z'))
+
+  /**
+   * The exception records of other services in the trace of an error record, oldest first: so a
+   * browser error shows its backend cause (FR-16 of the code links PRD). A trace is short, so
+   * the search is the hour before and after the record.
+   */
+  const causesOf = async (
+    observe: ObserveStore,
+    env: string,
+    record: LogRecord,
+    maps: (release: string) => Promise<StackMap[]>,
+  ): Promise<IssueCause[]> => {
+    if (!record.traceId) return []
+    const ms = recordMs(record)
+    const others = (
+      await observe.logs(env, {
+        from: new Date(ms - 3_600_000).toISOString(),
+        to: new Date(ms + 3_600_000).toISOString(),
+        traceId: record.traceId,
+        limit: 500,
+      })
+    )
+      .filter(r => r.attributes[FINGERPRINT_ATTRIBUTE] && r.serviceName !== record.serviceName)
+      .reverse()
+    return Promise.all(
+      others.map(async r => ({
+        service: r.serviceName,
+        type: r.attributes['exception.type'] ?? '',
+        message: r.attributes['exception.message'] ?? '',
+        spanId: r.spanId,
+        fingerprint: r.attributes[FINGERPRINT_ATTRIBUTE]!,
+        frames: (await errorCode(r, maps)).frames,
+      })),
+    )
+  }
+
+  /** An error record with the source maps of its release applied, its frames and causes. */
+  const issueEvent = async (
+    observe: ObserveStore,
+    env: string,
+    record: LogRecord,
+    stored: ReleaseCodeRecord[],
+    maps: (release: string) => Promise<StackMap[]>,
+  ): Promise<IssueEvent> => {
     const a = record.attributes
-    const release = record.resource['service.version'] ?? ''
-    const stack = a['exception.stacktrace'] ?? ''
-    const maps =
-      release && options.sourceMaps ? await options.sourceMaps.sourceMaps(env, release) : []
+    const { mapped, code, frames } = await errorCode(record, maps)
     return {
       timestamp: record.timestamp,
       traceId: record.traceId,
       spanId: record.spanId,
       serviceName: record.serviceName,
-      release,
+      release: record.resource['service.version'] ?? '',
       path: a['url.path'] ?? '',
       type: a['exception.type'] ?? '',
       message: a['exception.message'] ?? '',
-      stack: maps.length ? applySourceMaps(stack, maps) : stack,
+      stack: mapped,
       breadcrumbs: readBreadcrumbs(a['benchdog.breadcrumbs']),
       replayId: a['benchdog.replay.id'] ?? '',
+      code,
+      frames,
+      releaseCode: codeOfRelease(stored, record.serviceName, record.resource),
+      causes: await causesOf(observe, env, record, maps),
     }
   }
 
@@ -1661,9 +1780,11 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           fingerprint: fingerprint!,
           limit,
         })
+        const stored = await releaseCodes(env)
+        const maps = sourceMapsOf(env)
         return json({
           issue: { ...group, state: issueState(group, status), status: status ?? null },
-          events: await Promise.all(records.map(r => issueEvent(env, r))),
+          events: await Promise.all(records.map(r => issueEvent(observe, env, r, stored, maps))),
         })
       },
     ],
@@ -2208,10 +2329,53 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const { observe, env } = await observeQuery(request, url)
         if (!/^[0-9a-f]{32}$/.test(traceId!))
           throw invalid('A trace ID is 32 lowercase hex characters')
-        const spans = await observe.trace(env, traceId!)
-        if (spans.length === 0)
-          throw new Problem(404, 'NOT_FOUND', `No trace "${traceId}" in ${env}`)
-        return json({ spans })
+        const all = await observe.trace(env, traceId!)
+        if (all.length === 0) throw new Problem(404, 'NOT_FOUND', `No trace "${traceId}" in ${env}`)
+        // The first spans by start time (NFR-1 of the code links PRD).
+        // shortcut: the store reads all spans of the trace, and the route drops the rest. Upgrade
+        // with a limit on `ObserveStore.trace` when traces of 100,000 spans are common.
+        const truncated = all.length > MAX_TRACE_SPANS
+        const stored = await releaseCodes(env)
+        const maps = sourceMapsOf(env)
+        const releases: Record<string, ReleaseCodeInfo> = {}
+        const spans = await Promise.all(
+          all.slice(0, MAX_TRACE_SPANS).map(async span => {
+            const release = span.resource['service.version'] ?? ''
+            const key = `${span.serviceName}@${release}`
+            if (release && !(key in releases)) {
+              const info = codeOfRelease(stored, span.serviceName, span.resource)
+              if (info) releases[key] = info
+            }
+            // Only a code origin in a minified file (a URL) reads the source maps.
+            const file = codeOrigin(span.attributes)?.file ?? ''
+            if (!/^https?:\/\//i.test(file)) return span
+            return mapSpanOrigin(span, mapperOf(await maps(release)))
+          }),
+        )
+        return json({ spans, releases, codeHosts: options.codeHosts ?? {}, truncated })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/code$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const read = readCodeQuery(url, readRange)
+        if ('problem' in read) throw invalid(read.problem)
+        const { query, line } = read
+        if (query.file === undefined) return json({ files: await observe.codeFiles(env, query) })
+        const lines = await observe.codeLines(env, { ...query, file: query.file })
+        // The service of the most lines, then the first by name.
+        const count = new Map<string, number>()
+        for (const l of lines) count.set(l.service, (count.get(l.service) ?? 0) + 1)
+        const [service = ''] = [...count.entries()]
+          .sort(([a, n], [b, m]) => m - n || (a < b ? -1 : 1))
+          .map(([name]) => name)
+        return json({
+          file: query.file,
+          service,
+          lines: line === undefined ? lines : lines.filter(l => l.line === line),
+        })
       },
     ],
     [
@@ -2225,12 +2389,24 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
           throw invalid('"limit" must be a whole number from 1 to 500')
         }
+        const codeLine = q.has('codeLine') ? Number(q.get('codeLine')) : undefined
+        if (
+          codeLine !== undefined &&
+          (!/^\d+$/.test(q.get('codeLine') ?? '') ||
+            !Number.isSafeInteger(codeLine) ||
+            codeLine < 1)
+        ) {
+          throw invalid('"codeLine" must be a whole number of 1 or more')
+        }
         return json({
           logs: await observe.logs(env, {
             ...range,
             limit,
             ...(q.get('q') ? { q: q.get('q')! } : {}),
             ...(q.get('traceId') ? { traceId: q.get('traceId')! } : {}),
+            ...(q.get('spanId') ? { spanId: q.get('spanId')! } : {}),
+            ...(q.get('codeFile') ? { codeFile: q.get('codeFile')! } : {}),
+            ...(codeLine === undefined ? {} : { codeLine }),
           }),
         })
       },

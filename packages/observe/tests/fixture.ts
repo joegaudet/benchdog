@@ -101,6 +101,217 @@ export function contractData(run: string, base: number) {
     ),
   })
 
+  // The code links (schema 007): spans and log records of `code` with a code origin. `PAY` is
+  // the file of the Code page tests. A frame list with no `code.*` gives the code of an error.
+  const codeResource = (name: string, release: string) => ({
+    attributes: [
+      { key: 'service.name', value: { stringValue: `${run}-${name}` } },
+      { key: 'deployment.environment.name', value: { stringValue: `${run}-code` } },
+      { key: 'service.version', value: { stringValue: release } },
+    ],
+  })
+  const values = (attributes: Record<string, string | number | boolean>) =>
+    Object.entries(attributes).map(([key, value]) => ({
+      key,
+      value:
+        typeof value === 'number'
+          ? { intValue: String(value) }
+          : typeof value === 'boolean'
+            ? { boolValue: value }
+            : { stringValue: value },
+    }))
+  const PAY = 'app/services/payment_service.rb'
+  const CODE_TRACE = '5af7651916cd43dd8448eb211c80319c'
+  const WEB_TRACE = '6af7651916cd43dd8448eb211c80319c'
+  const origin = (file: string, line: number, fn: string) => ({
+    'code.file.path': file,
+    'code.line.number': line,
+    'code.function.name': fn,
+  })
+  // The old attribute names (NFR-6 of the code links PRD).
+  const OLD_REFUND = {
+    'code.filepath': PAY,
+    'code.lineno': 41,
+    'code.function': 'PaymentService#refund',
+  }
+  const codeSpan = (
+    spanId: string,
+    name: string,
+    ms: number,
+    duration: number,
+    attributes: Record<string, string | number | boolean>,
+    traceId = CODE_TRACE,
+  ) => ({
+    traceId,
+    spanId,
+    ...(spanId.startsWith('b') && spanId !== 'b000000000000001'
+      ? { parentSpanId: 'b000000000000001' }
+      : {}),
+    name,
+    kind: 1,
+    startTimeUnixNano: ns(ms),
+    endTimeUnixNano: ns(ms + duration),
+    attributes: values(attributes),
+  })
+  const frames = (lines: string[]) =>
+    JSON.stringify([
+      {
+        function: 'call',
+        file: '/usr/lib/ruby/gems/3.3.0/gems/stripe-12/lib/x.rb',
+        line: 9,
+        inApp: false,
+      },
+      {
+        function: 'PaymentService#charge',
+        file: PAY,
+        line: 27,
+        inApp: true,
+        context: { start: 24, hit: 27, lines },
+      },
+    ])
+  const codeLog = (
+    ms: number,
+    severityText: string,
+    body: string,
+    attributes: Record<string, string | number | boolean>,
+    trace: { traceId?: string; spanId?: string } = {},
+  ) => ({
+    timeUnixNano: ns(ms),
+    severityText,
+    severityNumber: severityText === 'ERROR' ? 17 : 9,
+    body: { stringValue: body },
+    ...trace,
+    attributes: values(attributes),
+  })
+  const charge = { traceId: CODE_TRACE, spanId: 'b000000000000002' }
+  const declined = (ms: number, lines: string[], extra: Record<string, string> = {}) =>
+    codeLog(
+      ms,
+      'ERROR',
+      'PaymentDeclined: card_declined',
+      {
+        'exception.type': 'PaymentDeclined',
+        'exception.message': 'card_declined',
+        'benchdog.fingerprint': 'e'.repeat(64),
+        'benchdog.frames': frames(lines),
+        ...extra,
+      },
+      charge,
+    )
+  const codeLogs = [
+    {
+      resource: codeResource('shop', '1.2'),
+      scopeLogs: [
+        {
+          logRecords: [
+            codeLog(15, 'WARN', 'Card declined', origin(PAY, 26, 'PaymentService#charge'), charge),
+            codeLog(16, 'INFO', 'Charging', origin(PAY, 26, 'PaymentService#charge')),
+            codeLog(17, 'DEBUG', 'Refund check', { ...OLD_REFUND, 'code.lineno': 19 }),
+            declined(300, ['old']),
+            declined(350, ['new'], { 'benchdog.replay.id': 'replay-9' }),
+            // An event is not a log record: it has no code line.
+            {
+              ...codeLog(20, '', '', origin(PAY, 26, 'PaymentService#charge')),
+              eventName: 'checkout.completed',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      resource: codeResource('web', '2026.12.4'),
+      scopeLogs: [
+        {
+          logRecords: [
+            codeLog(
+              1500,
+              'ERROR',
+              'CardError: declined',
+              {
+                ...origin('web/src/checkout.ts', 88, 'placeOrder'),
+                'exception.type': 'CardError',
+                'benchdog.fingerprint': '9'.repeat(64),
+              },
+              { traceId: WEB_TRACE, spanId: 'c000000000000001' },
+            ),
+          ],
+        },
+      ],
+    },
+  ]
+  const codeTraces = [
+    {
+      // The error keeps the trace in sampling.
+      resource: codeResource('shop', '1.2'),
+      scopeSpans: [
+        {
+          spans: [
+            {
+              ...codeSpan(
+                'b000000000000001',
+                'POST /orders',
+                0,
+                400,
+                origin('app/controllers/orders_controller.rb', 12, 'OrdersController#create'),
+              ),
+              status: { code: 2 },
+            },
+            codeSpan(
+              'b000000000000002',
+              'charge',
+              10,
+              100,
+              origin(PAY, 18, 'PaymentService#charge'),
+            ),
+            codeSpan(
+              'b000000000000003',
+              'charge',
+              120,
+              300,
+              origin(PAY, 18, 'PaymentService#charge'),
+            ),
+            codeSpan('b000000000000004', 'refund', 150, 50, OLD_REFUND),
+            // A path of a deploy: the file of the repository is its end.
+            codeSpan(
+              'b000000000000005',
+              'sync',
+              200,
+              20,
+              origin('/app/app/services/payment_service.rb', 48, 'PaymentService#sync'),
+            ),
+            // Not the same file: `PAY` is not after a `/`.
+            codeSpan(
+              'b000000000000006',
+              'other',
+              230,
+              10,
+              origin('myapp/services/payment_service.rb', 5, 'Other#sync'),
+            ),
+            codeSpan('b000000000000007', 'SELECT orders', 240, 5, {}),
+          ],
+        },
+      ],
+    },
+    {
+      // The replay keeps the trace in sampling.
+      resource: codeResource('web', '2026.12.4'),
+      scopeSpans: [
+        {
+          spans: [
+            codeSpan(
+              'c000000000000001',
+              'click #pay',
+              1000,
+              900,
+              { ...origin('web/src/checkout.ts', 88, 'placeOrder'), 'benchdog.replay': true },
+              WEB_TRACE,
+            ),
+          ],
+        },
+      ],
+    },
+  ]
+
   const logs: OtlpLogsRequest = {
     resourceLogs: [
       {
@@ -260,6 +471,7 @@ export function contractData(run: string, base: number) {
           },
         ],
       },
+      ...codeLogs,
     ],
   }
 
@@ -390,6 +602,7 @@ export function contractData(run: string, base: number) {
         resource: resource('ai'),
         scopeSpans: [{ spans: aiSpans }],
       },
+      ...codeTraces,
     ],
   }
 
