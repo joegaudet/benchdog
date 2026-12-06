@@ -25,6 +25,9 @@
     },
     "walkthrough/2026-12-04-replay-inspector": {
       "parent": "prd/2026-12-04-replay-inspector"
+    },
+    "prd/2026-12-05-trace-code-links": {
+      "group": "observe"
     }
   },
   "published": {
@@ -45,6 +48,10 @@
       "root": "63479f05f6f8d43892ca69758c9bd17f2b4c598f2725ee2a6d2447d22b5f1817",
       "cli": "0.5.0",
       "mode": "cdn"
+    },
+    "prd/2026-12-05-trace-code-links": {
+      "url": "https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d",
+      "hash": "f17808f1a183ab76fbe771187acf5b7ac4a22518b082e4b581cc850d4b33348d"
     }
   },
   "up": {
