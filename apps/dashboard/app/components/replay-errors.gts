@@ -7,7 +7,6 @@ import { modifier } from 'ember-modifier'
 
 import DataGrid from './data-grid.gts'
 import TraceLinkCell from './trace-link-cell.gts'
-import type { DataColumn } from './data-grid.gts'
 import { currentIndex, rowTone } from '../replay-panels.ts'
 import type { PanelArgs } from '../replay-panels.ts'
 import { clockText } from '../replay-index.ts'
@@ -19,6 +18,10 @@ import type SessionService from '../services/session.ts'
 const rowId = (r: ReplayRow) => r.id
 const eq = (a: unknown, b: unknown) => a === b
 const plus = (a: number, b: number) => a + b
+const time = (r: ReplayRow) => r.time
+const clock = (v: unknown) => clockText(Number(v))
+const text = (r: ReplayRow) => r.text
+const trace = (r: ReplayRow) => r.traceId ?? ''
 
 /**
  * The Errors tab (FR-9): the errors of the replay, from its Benchdog events and from the error
@@ -73,22 +76,10 @@ export default class ReplayErrors extends Component<{
     return rows.sort((a, b) => a.time - b.time)
   }
 
-  get columns(): DataColumn<ReplayRow>[] {
-    return [
-      { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 96, sort: false },
-      { id: 'error', header: 'Error', value: r => r.text, flex: 3, minSize: 200, sort: false },
-      {
-        id: 'issue',
-        header: 'Issue',
-        value: r => {
-          const record = this.recordOf(r)
-          return record ? `${record.issueEvents} events` : ''
-        },
-        minSize: 96,
-        sort: false,
-      },
-      { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 124, sort: false },
-    ]
+  /** The events of the issue of a row, from the error record of the API. */
+  issueText = (r: ReplayRow) => {
+    const record = this.recordOf(r)
+    return record ? `${record.issueEvents} events` : ''
   }
 
   get tone() {
@@ -118,7 +109,6 @@ export default class ReplayErrors extends Component<{
       <DataGrid
         @label="Errors"
         @rows={{this.rows}}
-        @columns={{this.columns}}
         @rowId={{rowId}}
         @maxRows={{8}}
         @fill={{true}}
@@ -126,7 +116,17 @@ export default class ReplayErrors extends Component<{
         @followIndex={{this.follow}}
         @onRowActivate={{this.activate}}
         @onUserScroll={{@onUserScroll}}
-      />
+        as |g|
+      >
+        <g.Column @id="time" @label="Time" @value={{time}} @format={{clock}} @minSize={{96}} @cellKind="cheap">
+          <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+        </g.Column>
+        <g.Column @id="error" @label="Error" @value={{text}} @flex={{3}} @minSize={{200}} />
+        <g.Column @id="issue" @label="Issue" @value={{this.issueText}} @minSize={{96}} />
+        <g.Column @id="trace" @label="Trace" @value={{trace}} @minSize={{124}}>
+          <:cell as |c|><TraceLinkCell @row={{c.data}} /></:cell>
+        </g.Column>
+      </DataGrid>
     {{else}}
       <p class="bd-inspector-note" data-test-empty>No errors in this replay.</p>
     {{/if}}

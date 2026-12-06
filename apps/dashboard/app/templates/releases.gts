@@ -7,16 +7,12 @@ import { Alert } from '@ember-joinery/ember'
 import type { SourceMapRelease } from '@benchdog-ts/core'
 
 import DataGrid from '../components/data-grid.gts'
-import type { DataColumn } from '../components/data-grid.gts'
 import { SourceMapDraft, validateSourceMap } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
-const columns: DataColumn<SourceMapRelease>[] = [
-  { id: 'release', header: 'Release', value: r => r.release, mono: true, minSize: 112 },
-  { id: 'files', header: 'Files', value: r => r.files.join(', '), mono: true, flex: 4, minSize: 240 },
-  { id: 'uploaded', header: 'Uploaded', value: r => r.uploadedAt, flex: 2, minSize: 208 },
-]
+const files = (r: SourceMapRelease) => r.files.join(', ')
+const uploaded = (r: SourceMapRelease) => r.uploadedAt
 const releaseId = (r: SourceMapRelease) => r.release
 
 export default class ReleasesPage extends Component<{ Args: { model: { releases: SourceMapRelease[] | null } } }> {
@@ -55,7 +51,15 @@ export default class ReleasesPage extends Component<{ Args: { model: { releases:
     {{#if this.hasStore}}
       {{#if @model.releases.length}}
         <section class="bd-card">
-          <DataGrid @label="Releases" @rows={{@model.releases}} @columns={{columns}} @rowId={{releaseId}} />
+          <DataGrid @label="Releases" @rows={{@model.releases}} @rowId={{releaseId}} as |g|>
+            <g.Column @id="release" @label="Release" @value={{releaseId}} @sortable={{true}} @minSize={{112}} @cellKind="cheap">
+              <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+            </g.Column>
+            <g.Column @id="files" @label="Files" @value={{files}} @sortable={{true}} @flex={{4}} @minSize={{240}} @cellKind="cheap">
+              <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+            </g.Column>
+            <g.Column @id="uploaded" @label="Uploaded" @value={{uploaded}} @sortable={{true}} @flex={{2}} @minSize={{208}} />
+          </DataGrid>
         </section>
       {{else}}
         <p class="bd-muted" data-test-no-releases>No source maps yet.</p>

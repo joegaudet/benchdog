@@ -5,7 +5,6 @@ import { Input } from '@ember-joinery/ember'
 
 import DataGrid from './data-grid.gts'
 import TraceLinkCell from './trace-link-cell.gts'
-import type { DataColumn } from './data-grid.gts'
 import Segmented from './segmented.gts'
 import { currentIndex, rowTone } from '../replay-panels.ts'
 import type { PanelArgs } from '../replay-panels.ts'
@@ -28,11 +27,10 @@ const KIND_OF: Record<string, (r: ReplayRow) => boolean> = {
   flags: r => r.kind === 'flag',
 }
 
-export const activityColumns: DataColumn<ReplayRow>[] = [
-  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 96, sort: false },
-  { id: 'event', header: 'Event', value: r => r.text, flex: 4, minSize: 200, sort: false },
-  { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 124, sort: false },
-]
+const time = (r: ReplayRow) => r.time
+const clock = (v: unknown) => clockText(Number(v))
+const text = (r: ReplayRow) => r.text
+const trace = (r: ReplayRow) => r.traceId ?? ''
 
 const rowId = (r: ReplayRow) => r.id
 
@@ -73,7 +71,6 @@ export default class ReplayActivity extends Component<{ Args: PanelArgs }> {
       <DataGrid
         @label="Activity"
         @rows={{this.rows}}
-        @columns={{activityColumns}}
         @rowId={{rowId}}
         @maxRows={{14}}
         @fill={{true}}
@@ -81,7 +78,16 @@ export default class ReplayActivity extends Component<{ Args: PanelArgs }> {
         @followIndex={{this.follow}}
         @onRowActivate={{this.activate}}
         @onUserScroll={{@onUserScroll}}
-      />
+        as |g|
+      >
+        <g.Column @id="time" @label="Time" @value={{time}} @format={{clock}} @minSize={{96}} @cellKind="cheap">
+          <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+        </g.Column>
+        <g.Column @id="event" @label="Event" @value={{text}} @flex={{4}} @minSize={{200}} />
+        <g.Column @id="trace" @label="Trace" @value={{trace}} @minSize={{124}}>
+          <:cell as |c|><TraceLinkCell @row={{c.data}} /></:cell>
+        </g.Column>
+      </DataGrid>
     {{else}}
       <p class="bd-inspector-note" data-test-empty>No activity matches.</p>
     {{/if}}

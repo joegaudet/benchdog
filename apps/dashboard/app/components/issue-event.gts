@@ -6,8 +6,7 @@ import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
 
 import type { IssueEventDetail } from '../services/api.ts'
 import DataGrid from './data-grid.gts'
-import { levelColumn } from './log-level.gts'
-import type { DataColumn } from './data-grid.gts'
+import LevelColumn from './log-level.gts'
 
 const ms = (ns: unknown) => `${(Number(ns) / 1e6).toFixed(1)} ms`
 const time = (iso: unknown) => String(iso).slice(11, 23)
@@ -16,18 +15,11 @@ const logText = (l: LogRecord) =>
   l.body ||
   [l.attributes['exception.type'], l.attributes['exception.message']].filter(Boolean).join(': ')
 
-const spanColumns: DataColumn<SpanRecord>[] = [
-  { id: 'span', header: 'Span', value: s => s.name, mono: true, flex: 3, minSize: 176 },
-  { id: 'service', header: 'Service', value: s => s.serviceName, flex: 2, minSize: 120 },
-  { id: 'duration', header: 'Duration', value: s => s.durationNs, format: ms, align: 'end', minSize: 104 },
-  { id: 'status', header: 'Status', value: s => s.statusCode },
-]
-
-const logColumns: DataColumn<LogRecord>[] = [
-  { id: 'time', header: 'Time', value: l => l.timestamp, format: time, minSize: 136 },
-  levelColumn,
-  { id: 'message', header: 'Message', value: logText, flex: 4, minSize: 240 },
-]
+const spanName = (s: SpanRecord) => s.name
+const service = (s: SpanRecord) => s.serviceName
+const duration = (s: SpanRecord) => s.durationNs
+const status = (s: SpanRecord) => s.statusCode
+const timestamp = (l: LogRecord) => l.timestamp
 
 /**
  * One error event of an issue: where and when, the stack trace (with the source maps applied),
@@ -57,13 +49,24 @@ const IssueEventView: TOC<{ Element: HTMLElement; Args: { event: IssueEventDetai
     {{/if}}
     <h3>Trace <span class="bd-mono">{{@event.traceId}}</span></h3>
     {{#if @event.spans.length}}
-      <DataGrid @label="Trace" @rows={{@event.spans}} @columns={{spanColumns}} />
+      <DataGrid @label="Trace" @rows={{@event.spans}} as |g|>
+        <g.Column @id="span" @label="Span" @value={{spanName}} @sortable={{true}} @flex={{3}} @minSize={{176}} @cellKind="cheap">
+          <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+        </g.Column>
+        <g.Column @id="service" @label="Service" @value={{service}} @sortable={{true}} @flex={{2}} @minSize={{120}} />
+        <g.Column @id="duration" @label="Duration" @value={{duration}} @format={{ms}} @sortable={{true}} @align="end" @minSize={{104}} />
+        <g.Column @id="status" @label="Status" @value={{status}} @sortable={{true}} />
+      </DataGrid>
     {{else}}
       <p class="bd-muted" data-test-no-trace>The trace is not kept (sampling or retention).</p>
     {{/if}}
     <h3>Logs</h3>
     {{#if @event.logs.length}}
-      <DataGrid @label="Logs" @rows={{@event.logs}} @columns={{logColumns}} />
+      <DataGrid @label="Logs" @rows={{@event.logs}} as |g|>
+        <g.Column @id="time" @label="Time" @value={{timestamp}} @format={{time}} @sortable={{true}} @minSize={{136}} />
+        <LevelColumn @g={{g}} />
+        <g.Column @id="message" @label="Message" @value={{logText}} @sortable={{true}} @flex={{4}} @minSize={{240}} />
+      </DataGrid>
     {{else}}
       <p class="bd-muted">No logs in this trace.</p>
     {{/if}}

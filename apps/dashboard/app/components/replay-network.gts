@@ -8,12 +8,9 @@ import { service } from '@ember/service'
 import { waitForPromise } from '@ember/test-waiters'
 import { Input } from '@ember-joinery/ember'
 import type { BenchdogEvent, LogRecord, SpanRecord } from '@benchdog-ts/core'
-import type { LatticeCellSignature } from '@ember-lattice/ember'
-import type { TOC } from '@ember/component/template-only'
 
 import DataGrid from './data-grid.gts'
 import TraceLinkCell from './trace-link-cell.gts'
-import type { DataColumn } from './data-grid.gts'
 import Segmented from './segmented.gts'
 import TraceWaterfall from './trace-waterfall.gts'
 import { currentIndex, rowTone } from '../replay-panels.ts'
@@ -77,30 +74,13 @@ export function networkFilter(text: string): (r: ReplayRow) => boolean {
   }
 }
 
-/** The waterfall bar of a request: its start and its duration in the replay. */
-const Waterfall: TOC<LatticeCellSignature> = <template>
-  <span class="bd-wf" aria-hidden="true"><i style={{barStyle @row}}></i></span>
-</template>
-
-// shortcut: the bars use the duration of the replay that the Network tab shows now. The page
-// shows one replay at a time. Upgrade to a column option when a page shows two replays.
-let totalMs = 1
-const barStyle = (gridRow: { original: unknown }) => {
-  const r = gridRow.original as ReplayRow
-  return htmlSafe(
-    `left:${Math.min(100, (r.time / totalMs) * 100).toFixed(2)}%;width:${Math.max(1, (request(r).duration / totalMs) * 100).toFixed(2)}%`,
-  )
-}
-
-const columns: DataColumn<ReplayRow>[] = [
-  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 96, sort: false },
-  { id: 'name', header: 'Name', value: nameOf, mono: true, flex: 3, minSize: 120, sort: false },
-  { id: 'status', header: 'Status', value: r => request(r).status || 'failed', minSize: 60, sort: false },
-  { id: 'type', header: 'Type', value: r => request(r).initiator, minSize: 64, sort: false },
-  { id: 'duration', header: 'Duration', value: r => duration(request(r).duration), align: 'end', minSize: 76, sort: false },
-  { id: 'waterfall', header: 'Waterfall', value: () => '', cell: Waterfall, minSize: 80, sort: false },
-  { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 124, sort: false },
-]
+const time = (r: ReplayRow) => r.time
+const clock = (v: unknown) => clockText(Number(v))
+const status = (r: ReplayRow) => request(r).status || 'failed'
+const initiator = (r: ReplayRow) => request(r).initiator
+const durationText = (r: ReplayRow) => duration(request(r).duration)
+const none = () => ''
+const trace = (r: ReplayRow) => r.traceId ?? ''
 
 const rowId = (r: ReplayRow) => r.id
 
@@ -126,8 +106,15 @@ export default class ReplayNetwork extends Component<{ Args: PanelArgs }> {
   @tracked trace: { spans: SpanRecord[]; logs: LogRecord[]; for: string } | null = null
 
   get all() {
-    totalMs = Math.max(1, this.args.clock.duration)
     return this.args.clock.index.network
+  }
+
+  /** The waterfall bar of a request: its start and its duration in the replay. */
+  barStyle = (r: ReplayRow) => {
+    const totalMs = Math.max(1, this.args.clock.duration)
+    return htmlSafe(
+      `left:${Math.min(100, (r.time / totalMs) * 100).toFixed(2)}%;width:${Math.max(1, (request(r).duration / totalMs) * 100).toFixed(2)}%`,
+    )
   }
 
   get rows(): ReplayRow[] {
@@ -219,7 +206,6 @@ export default class ReplayNetwork extends Component<{ Args: PanelArgs }> {
           @label="Network"
           class="bd-network-grid"
           @rows={{this.rows}}
-          @columns={{columns}}
           @rowId={{rowId}}
           @maxRows={{10}}
           @fill={{true}}
@@ -227,7 +213,24 @@ export default class ReplayNetwork extends Component<{ Args: PanelArgs }> {
           @followIndex={{this.follow}}
           @onRowActivate={{this.activate}}
           @onUserScroll={{@onUserScroll}}
-        />
+          as |g|
+        >
+          <g.Column @id="time" @label="Time" @value={{time}} @format={{clock}} @minSize={{96}} @cellKind="cheap">
+            <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+          </g.Column>
+          <g.Column @id="name" @label="Name" @value={{nameOf}} @flex={{3}} @minSize={{120}} @cellKind="cheap">
+            <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+          </g.Column>
+          <g.Column @id="status" @label="Status" @value={{status}} @minSize={{60}} />
+          <g.Column @id="type" @label="Type" @value={{initiator}} @minSize={{64}} />
+          <g.Column @id="duration" @label="Duration" @value={{durationText}} @align="end" @minSize={{76}} />
+          <g.Column @id="waterfall" @label="Waterfall" @value={{none}} @minSize={{80}}>
+            <:cell as |c|><span class="bd-wf" aria-hidden="true"><i style={{this.barStyle c.data}}></i></span></:cell>
+          </g.Column>
+          <g.Column @id="trace" @label="Trace" @value={{trace}} @minSize={{124}}>
+            <:cell as |c|><TraceLinkCell @row={{c.data}} /></:cell>
+          </g.Column>
+        </DataGrid>
       {{else}}
         <p class="bd-inspector-note" data-test-empty>No request matches.</p>
       {{/if}}
