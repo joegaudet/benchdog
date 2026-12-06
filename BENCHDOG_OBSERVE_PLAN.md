@@ -838,6 +838,16 @@ Done in `feature/joe/observe-31c-wi11-trace-links` (WI-11, 2026-12-04):
   (its span id). The replay page opens the tab of that row. Each browser span with
   `benchdog.replay.id` has "Watch at this span".
 
+Done in `feature/joe/observe-31c-wi10-demo-walkthrough` (WI-10, 2026-12-04):
+
+- The demo hero session `s-81c2` has three page loads. Page load 2 has console lines, a rage
+  click, the failed `POST /orders` with trace `7bf92f35…4736`, and a `CardError` at 00:56.4 whose
+  issue links to the replay. The demo source map gives the error its source code.
+- The Replay guide page covers the capture rules, the Replays page, the replay page and its tabs,
+  the links between replays and traces, and a test of the sample rule.
+- The walkthrough `docs/walkthroughs/2026-12-04-replay-inspector/` has nine screenshots of the
+  demo (`npx @skillsaw/cli walkthrough capture`), and the PRD links to it.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

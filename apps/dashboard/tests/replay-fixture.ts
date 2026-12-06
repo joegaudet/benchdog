@@ -1,5 +1,3 @@
-import { replayChunkSummary } from '@benchdog-ts/core'
-import type { ReplayEvent } from '@benchdog-ts/core'
 import type { MemoryObserveStore } from '@benchdog-ts/observe'
 
 import {
@@ -7,9 +5,9 @@ import {
   HERO_ORDER_SPAN,
   HERO_SESSION,
   HERO_TRACE,
-  HERO_USER_AGENT,
   heroReplayEvents,
   pageLoadEvents,
+  replayRecords,
 } from 'benchdog-dashboard/demo-replay'
 
 const resource = (environment: string) => ({
@@ -41,50 +39,16 @@ export function ingestReplay(
   events: unknown[],
   options: ReplayOptions = {},
 ): void {
-  const list = events as ReplayEvent[]
-  const start = list[0]?.timestamp ?? 0
-  const chunks: ReplayEvent[][] = []
-  for (const e of list) {
-    const at = Math.floor((e.timestamp - start) / 5000)
-    ;(chunks[at] ??= []).push(e)
-  }
-  // The SDK sends no empty chunk, so the seq numbers count the windows with events.
-  const records = chunks
-    .filter(Boolean)
-    .map((chunk, seq) => ({ chunk, seq }))
-    .filter(c => !(options.skip ?? []).includes(c.seq))
-    .map(({ chunk, seq }) => {
-      const sum = replayChunkSummary(chunk)
-      const attributes: Record<string, string> = {
-        'benchdog.replay.id': replayId,
-        'benchdog.replay.seq': String(seq),
-        'session.id': options.session ?? HERO_SESSION,
-        'user.id': options.user ?? 'user:1042',
-        'benchdog.replay.page': String(options.page ?? 1),
-        'benchdog.replay.errors': String(sum.errors),
-        'benchdog.replay.failed_requests': String(sum.failedRequests),
-        'benchdog.replay.rage_clicks': String(sum.rageClicks),
-        'benchdog.replay.dead_clicks': String(sum.deadClicks),
-        'benchdog.replay.console_errors': String(sum.consoleErrors),
-        'benchdog.replay.active_ms': String(sum.activeMs),
-        ...(seq === 0
-          ? {
-              'benchdog.replay.url':
-                ((chunk.find(e => e.type === 4)?.data as { href?: string }) ?? {}).href ?? '',
-              'user_agent.original': HERO_USER_AGENT,
-            }
-          : {}),
-      }
-      return {
-        timeUnixNano: ns(chunk.at(-1)!.timestamp),
-        eventName: 'benchdog.replay',
-        body: { stringValue: JSON.stringify(chunk) },
-        attributes: Object.entries(attributes).map(([key, value]) => ({
-          key,
-          value: { stringValue: value },
-        })),
-      }
-    })
+  const records = replayRecords(
+    replayId,
+    events,
+    {
+      session: options.session ?? HERO_SESSION,
+      user: options.user ?? 'user:1042',
+      page: options.page ?? 1,
+    },
+    options.skip ?? [],
+  )
   store.ingestLogs({
     resourceLogs: [
       {

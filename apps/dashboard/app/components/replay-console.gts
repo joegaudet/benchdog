@@ -22,7 +22,7 @@ export const consoleSource = (r: ReplayRow) => {
 }
 
 const columns: DataColumn<ReplayRow>[] = [
-  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 80, sort: false },
+  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 84, sort: false },
   { id: 'level', header: 'Level', value: r => record(r).level, minSize: 64, sort: false },
   { id: 'message', header: 'Message', value: r => r.text, mono: true, flex: 4, minSize: 200, sort: false },
   { id: 'source', header: 'Source', value: consoleSource, minSize: 120, sort: false },

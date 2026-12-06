@@ -93,12 +93,12 @@ const barStyle = (gridRow: { original: unknown }) => {
 }
 
 const columns: DataColumn<ReplayRow>[] = [
-  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 80, sort: false },
-  { id: 'name', header: 'Name', value: nameOf, mono: true, flex: 3, minSize: 140, sort: false },
-  { id: 'status', header: 'Status', value: r => request(r).status || 'failed', minSize: 64, sort: false },
-  { id: 'type', header: 'Type', value: r => request(r).initiator, minSize: 72, sort: false },
-  { id: 'duration', header: 'Duration', value: r => duration(request(r).duration), align: 'end', minSize: 80, sort: false },
-  { id: 'waterfall', header: 'Waterfall', value: () => '', cell: Waterfall, minSize: 96, sort: false },
+  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 84, sort: false },
+  { id: 'name', header: 'Name', value: nameOf, mono: true, flex: 3, minSize: 120, sort: false },
+  { id: 'status', header: 'Status', value: r => request(r).status || 'failed', minSize: 60, sort: false },
+  { id: 'type', header: 'Type', value: r => request(r).initiator, minSize: 64, sort: false },
+  { id: 'duration', header: 'Duration', value: r => duration(request(r).duration), align: 'end', minSize: 76, sort: false },
+  { id: 'waterfall', header: 'Waterfall', value: () => '', cell: Waterfall, minSize: 80, sort: false },
   { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 104, sort: false },
 ]
 
