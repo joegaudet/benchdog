@@ -116,7 +116,7 @@
     "@benchdog-ts/authz": "workspace:^",
     "@benchdog-ts/authz-elements": "workspace:^",
     "@benchdog-ts/core": "workspace:^",
-    "@ember-joinery/ember": "^1.0.1",
+    "@ember-joinery/ember": "^1.1.0",
     "@ember/library-tsconfig": "^3.0.0",
     "@harnessed-ts/core": "0.10.0",
     "@ember/test-helpers": "^5.8.1",
