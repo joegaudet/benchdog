@@ -129,6 +129,66 @@ const click = (t: number, id: number, x: number, y: number) => [
   { type: 3, timestamp: t - 20, data: { source: 2, type: 5, id, x, y } },
   { type: 3, timestamp: t, data: { source: 2, type: 2, id, x, y } },
 ]
+/** The time of the mouse path before a click or an input, and the time between its points. */
+const PATH_MS = 1000
+const STEP_MS = 50
+
+/**
+ * Adds a smooth mouse path (FR-4): in the second before each click and input, a mouse position
+ * each 50 ms (20 Hz). The path goes from the position of a second before, through the positions
+ * that the replay has in that second, to the click (eased), or stays on the input. Out of that
+ * second the mouse does not move, so the inactive time stays inactive.
+ */
+export function withMousePaths(events: unknown[]): unknown[] {
+  type E = { type: number; timestamp: number; data: Record<string, unknown> }
+  type Point = { t: number; x: number; y: number; id: number }
+  const list = events as E[]
+  const sorted = [...list].sort((a, b) => a.timestamp - b.timestamp)
+  const points: Point[] = []
+  for (const e of sorted) {
+    if (e.type !== 3 || e.data.source !== 1) continue
+    for (const p of e.data.positions as { x: number; y: number; id: number; timeOffset: number }[])
+      points.push({ t: e.timestamp + p.timeOffset, x: p.x, y: p.y, id: p.id })
+  }
+  points.sort((a, b) => a.t - b.t)
+  const last = (t: number) => points.filter(p => p.t <= t).at(-1)
+  const ease = (share: number) => (share < 0.5 ? 2 * share * share : 1 - (-2 * share + 2) ** 2 / 2)
+  const added: unknown[] = []
+  for (const e of sorted) {
+    const d = e.data as { source?: number; type?: number; x?: number; y?: number; id?: number }
+    const isClick = e.type === 3 && d.source === 2 && d.type === 2
+    const isInput = e.type === 3 && d.source === 5
+    if (!isClick && !isInput) continue
+    const t = e.timestamp
+    const start = t - PATH_MS
+    const before = last(start)
+    const inside = points.filter(p => p.t > start && p.t < t)
+    const end = isClick ? { t, x: d.x!, y: d.y!, id: d.id! } : last(t)
+    if (!end) continue
+    const way: Point[] = [...(before ? [{ ...before, t: start }] : []), ...inside, { ...end, t }]
+    if (way.length < 2) continue
+    for (let at = start + STEP_MS; at <= t; at += STEP_MS) {
+      if (points.some(p => Math.abs(p.t - at) < STEP_MS / 2)) continue
+      const i = way.findIndex(p => p.t >= at)
+      const to = way[i]!
+      const from = way[Math.max(0, i - 1)]!
+      const share = to.t === from.t ? 1 : ease((at - from.t) / (to.t - from.t))
+      const point = {
+        t: at,
+        x: Math.round(from.x + (to.x - from.x) * share),
+        y: Math.round(from.y + (to.y - from.y) * share),
+        id: to.id,
+      }
+      added.push(move(at, point.x, point.y, point.id))
+      points.push(point)
+    }
+    points.sort((a, b) => a.t - b.t)
+  }
+  return [...list, ...added].sort(
+    (a, b) => (a as { timestamp: number }).timestamp - (b as { timestamp: number }).timestamp,
+  )
+}
+
 const consoleRecord = (t: number, level: string, payload: string[], trace: string[] = []) => ({
   type: 6,
   timestamp: t,
@@ -377,9 +437,7 @@ export function heroReplayEvents(
     move(s(101.9), 660, 80, n.editCard),
     bd(s(102.0), { kind: 'stop', reason: 'stop' }),
   ]
-  return events.sort(
-    (a, b) => (a as { timestamp: number }).timestamp - (b as { timestamp: number }).timestamp,
-  )
+  return withMousePaths(events)
 }
 
 /** A short page load of the session: a product page or the orders page. */
