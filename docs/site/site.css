@@ -876,3 +876,32 @@ body .site-nav :focus-visible {
   color: var(--pico-muted-color);
   font-size: 0.85rem;
 }
+
+/* Real screenshots of the dashboard: code links, the trace page and the Code page. */
+.observe-shots {
+  margin: 2rem 0;
+}
+
+.observe-shots figure {
+  margin: 1rem 0;
+}
+
+.observe-shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--pico-muted-border-color, #d4d4d8);
+  border-radius: 0.5rem;
+}
+
+.observe-shots figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.observe-shots-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}

@@ -160,6 +160,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'backends',
       'errors',
       'traces-and-logs',
+      'code-links',
       'replay',
       'alerts',
       'testing',
