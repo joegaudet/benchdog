@@ -10,6 +10,7 @@ import { Button } from '@ember-joinery/ember'
 
 import ReplayInspector from '../components/replay-inspector.gts'
 import ReplayPlayer from '../components/replay-player.gts'
+import ReplaySplit from '../components/replay-split.gts'
 import { clockText } from '../replay-index.ts'
 import type ReplayController from '../controllers/replay.ts'
 import { playNextOnOpen } from '../routes/replay.ts'
@@ -21,7 +22,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
  * The replay page: the facts of the replay, the buttons for the page loads of its session, a
- * link at the current time, and the player.
+ * link at the current time, and the split view of the player and the inspector (FR-17).
  */
 class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayController } }> {
   @service declare router: RouterService
@@ -149,13 +150,14 @@ class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayCo
           <span class="bd-muted" role="status" data-test-copied>{{this.copied}}</span>
         </div>
       </div>
-      <div class="bd-replay-body">
-        <div class="bd-replay-main">
+      <ReplaySplit class="bd-replay-body">
+        <:player>
           <ReplayPlayer
             @events={{@model.events}}
             @gaps={{@model.gaps}}
             @clock={{this.clock}}
             @truncated={{@model.truncated}}
+            @fitHeight={{true}}
             @onSelect={{@controller.select}}
           />
           {{#if this.atEnd}}
@@ -163,16 +165,18 @@ class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayCo
               <p class="bd-replay-next"><Button @variant="default" data-test-play-next {{on "click" this.playNext}}>Play the next page load</Button></p>
             {{/if}}
           {{/if}}
-        </div>
-        <ReplayInspector
-          @clock={{this.clock}}
-          @replayId={{@model.replayId}}
-          @meta={{@model.meta}}
-          @tab={{@controller.tab}}
-          @row={{@controller.row}}
-          @onSelect={{@controller.select}}
-        />
-      </div>
+        </:player>
+        <:inspector>
+          <ReplayInspector
+            @clock={{this.clock}}
+            @replayId={{@model.replayId}}
+            @meta={{@model.meta}}
+            @tab={{@controller.tab}}
+            @row={{@controller.row}}
+            @onSelect={{@controller.select}}
+          />
+        </:inspector>
+      </ReplaySplit>
     </div>
   </template>
 }
