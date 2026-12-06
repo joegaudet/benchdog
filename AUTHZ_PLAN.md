@@ -13,7 +13,7 @@ conformance vectors.
 
 - Repo: `joegaudet/benchdog`, in the same monorepo as the flags. Authz packages are siblings of
   the flag packages. They are not flags (decision 6).
-- Base plan: [BENCHDOG_PLAN.md](BENCHDOG_PLAN.md). The baselines, repo template, release tools and
+- Base plan: [the plan page](docs/prd/2026-12-01-benchdog-plan/index.html). The baselines, repo template, release tools and
   site rules in that plan apply here too.
 - Execution: a remote Claude Code session (cloud) builds the phases. See "Remote execution".
 
@@ -193,7 +193,7 @@ grant scoped to the environment. The 23 admin API contract tests must pass with 
 ### Package layout
 
 ```
-spec/                     SPEC.md section "Authz", schema/authz/*.json, vectors/authz/{decide,plan,claims,merge}
+spec/                     SPEC section 11 "Authz", schema/authz/*.json, vectors/authz/{decide,plan,claims,merge}
 packages/
   authz                   core: Principal, merge, can/scope, engine and identity ports, explain, memory grant store
   authz-casbin            authz-cerbos  authz-opa  authz-openfga
@@ -409,7 +409,7 @@ so all context must be in the repo.
 
 **Rules for the remote session**
 
-- Read `CLAUDE.md`, `CONTRIBUTING.md`, `BENCHDOG_PLAN.md` and this file first.
+- Read `CLAUDE.md`, `CONTRIBUTING.md`, `docs/prd/2026-12-01-benchdog-plan/index.html` and this file first.
 - The token push command in `CLAUDE.md` is for Joe's machine only. In the cloud, push with the
   GitHub access of the session.
 - One phase is one draft PR, stacked on the PR before it. Branch names:
@@ -424,7 +424,7 @@ so all context must be in the repo.
 **Launch brief** (paste into the remote session)
 
 > In `joegaudet/benchdog`, check out `feature/joe/authz-plan`. Read `CLAUDE.md`,
-> `CONTRIBUTING.md`, `BENCHDOG_PLAN.md` and `AUTHZ_PLAN.md`. Do phases A0 to A14 of
+> `CONTRIBUTING.md`, `docs/prd/2026-12-01-benchdog-plan/index.html` and `AUTHZ_PLAN.md`. Do phases A0 to A14 of
 > `AUTHZ_PLAN.md` in order, with no check-ins. Follow its "Rules for the remote session". Each
 > phase is one stacked draft PR. When all phases are done, reply with the PR list and the release
 > command.

@@ -1,12 +1,12 @@
 # Groups and actors
 
-The `audience` option of `createAdminApi` tells the dashboard which groups and actor types exist.
-It also gives the dashboard a way to find an actor by name. The option does not change how a flag
-is evaluated.
+The `audience` option of `createAdminApi` tells the dashboard which groups and actor types exist. It
+also gives the dashboard a way to find an actor by name. The option does not change how Benchdog
+evaluates a flag.
 
-With the option, the flag page shows a name lookup for actors, a list of the known groups with
-their meaning, and a panel that says in plain words who gets the flag. An _Audience_ page lists the
-groups, the actor lists and the actor types. The groups and the actor types are read-only there.
+With the option, the flag page shows a name lookup for actors. It also lists the known groups with
+their meaning. A panel on the page says in plain words who gets the flag. An _Audience_ page lists
+the groups, the actor lists and the actor types. The groups and the actor types are read-only there.
 
 A group is still a function that your app registers in code, in `groups`. The `audience.groups`
 list only gives each group a description for the dashboard. A group name that only a flag uses
@@ -39,17 +39,17 @@ In the example, `usersByActorId` and `searchUsers` are your own functions. Each 
 is optional. Without `lookupActors`, the dashboard shows that actors take ids only.
 
 The function gets the query and the signed-in user. The query has `q` (a text search) or `ids`
-(exact actor ids), and never both. If a request has both, `ids` wins. The query also has an
-optional `type` and a `limit` from 1 to 50. The function returns objects with an `id` (a full actor
-id, for example `user:42`) and an optional `name` and `note`.
+(exact actor ids), and never both. If a request has both, `ids` has priority. The query also has an
+optional `type` and a `limit` from 1 to 50. The function returns objects. Each object has an `id` (a
+full actor id, for example `user:42`) and an optional `name` and `note`.
 
 ## The actor check
 
-The actor check in the dashboard answers one question: is the flag on for this actor, and which
-step decided? It has two limits:
+The actor check in the dashboard answers one question: is the flag on for this actor? It also shows
+the step that decided. The check has two limits:
 
-- The check knows only the id of the actor. A gate that reads an attribute, such as an expression
-  or a group function, can give a different answer than in production.
+- The check knows only the id of the actor. An expression or a group function can read an attribute
+  of the actor. Such a gate can give a different answer than in production.
 - The percentage-of-time gate is random, so the answer can change on the next check.
 
 ## Groups and segments
