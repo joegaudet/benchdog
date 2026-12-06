@@ -7,6 +7,9 @@ import {
 import { MemoryObserveStore } from '@benchdog-ts/observe'
 import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
 import { createAdminApi } from '@benchdog-ts/admin-api'
+import { authzAdmin } from '@benchdog-ts/admin-api/authz'
+import { MemoryGrantStore } from '@benchdog-ts/authz'
+import type { Policy } from '@benchdog-ts/authz'
 import type { AudienceOptions, References, Role } from '@benchdog-ts/admin-api'
 import { fillIn, triggerKeyEvent } from '@ember/test-helpers'
 import type { TestContext } from '@ember/test-helpers'
@@ -37,8 +40,25 @@ export interface Backend {
   noObserve?: boolean
   /** The alerts that the API sent: `<url> <body>` for Slack and webhooks, `<to> <subject>` for email. */
   alertsSent: string[]
+  /** The authz store of the `/authz` routes (A8). */
+  authzStore: MemoryGrantStore
+  /** Set it before `visit` for a backend that does not have Authz. */
+  noAuthz?: boolean
   seed(env: string, flag: Flag): Promise<void>
   seedSegment(env: string, name: string, expression: Expression): Promise<void>
+}
+
+/** The code policy of the host app in the tests of the Access pages. */
+export const ACCESS_POLICY: Policy = {
+  roles: { viewer: { permissions: ['invoice.read'] }, accountant: { permissions: ['invoice.*'] } },
+  rules: [
+    {
+      name: 'freeze',
+      effect: 'deny',
+      permissions: ['invoice.approve'],
+      when: { eq: [{ ref: 'context.freeze' }, true] },
+    },
+  ],
 }
 
 /** Points the dashboard at the real admin API handler, with a store in memory. */
@@ -76,6 +96,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       observe: new MemoryObserveStore(),
       observeConfig: new MemoryObserveConfigStore(),
       alertsSent: [],
+      authzStore: new MemoryGrantStore(),
       seed: async (env, flag) => {
         await store.write(
           env,
@@ -105,6 +126,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       basePath: '/api',
       groups: backend.groups,
       audience: backend.audience,
+      authz: authzAdmin({ store: backend.authzStore, policy: ACCESS_POLICY }),
     }
     const handle = createAdminApi(options)
     const withObserve = createAdminApi({
@@ -128,6 +150,8 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
     api.use(async (url, init) => {
       const path = new URL(url).pathname
       if (backend.noAudience && /\/(audience|actors|check)$/.test(path))
+        return new Response(null, { status: 404 })
+      if (backend.noAuthz && path.includes('/api/authz/'))
         return new Response(null, { status: 404 })
       const response = await (
         backend.references && path.endsWith('/references')
