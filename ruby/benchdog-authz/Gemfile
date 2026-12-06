@@ -1,0 +1,21 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+gemspec
+
+gem "benchdog", path: "../benchdog"
+
+# The Casbin engine needs casbin-ruby. The gem does not depend on it: a host that uses the
+# Casbin engine adds it to its own Gemfile.
+gem "casbin-ruby", "~> 1.1", require: false
+
+group :development do
+  gem "rspec", "~> 3.13"
+  gem "rubocop", "~> 1.71"
+  gem "rubocop-rspec", "~> 3.4"
+  gem "steep", "~> 1.9"
+  # The WorkOS Directory Sync webhook checks the signature with the workos gem. benchdog-authz does
+  # not depend on it: a host that uses the webhook adds it to its own Gemfile.
+  gem "workos", "~> 10.7", require: false
+end

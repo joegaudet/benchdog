@@ -966,6 +966,8 @@ evaluates it on the server. <code>schema/client-payload.schema.json</code> is th
   &quot;flags&quot;: { &quot;new-checkout&quot;: { &quot;value&quot;: true, &quot;variation&quot;: &quot;on&quot; } }
 }
 </code></pre>
+<p>The optional field <code>rules</code> holds the Observe rules (redaction and replay masks). <code>OBSERVE.md</code>
+section 7 defines it. A payload with no rules has no <code>rules</code> field.</p>
 </section>
 
 <section id="ui">
@@ -986,6 +988,7 @@ MUST still pass its cases.</li>
 <li><code>vectors/audit.json</code>: audit entries with their canonical JSON and hashes, and chains with the
 expected result of a verification.</li>
 </ul>
+<p>The Observe vectors are in <code>vectors/observe/</code>. <code>OBSERVE.md</code> section 8 lists them.</p>
 <p><code>tools/flipper-oracle.rb</code> computes the Flipper-compatible expected results with the real Flipper
 gem. Thus the vectors test Benchdog against Flipper, not against itself.</p>
 </section>
@@ -997,7 +1000,172 @@ gem. Thus the vectors test Benchdog against Flipper, not against itself.</p>
 
 <section id="security">
   <h2>Security and permissions</h2>
-<p>Not recorded in the original plan.</p>
+<h3 id="md-11-authz">11. Authz</h3>
+<p>This section defines host-app authorization (Authz). It has its own version in <code>AUTHZ_VERSION</code>.
+Each authz core has an <code>AUTHZ_SPEC_VERSION</code> constant, and a test checks it against that file. A
+change to this section that changes a result needs a new authz version and new vectors in
+<code>vectors/authz/</code>. The same PR also changes all authz cores and engine adapters. The flag
+version in <code>VERSION</code> does not change for Authz.</p>
+<h4 id="md-111-terms">11.1 Terms</h4>
+<ul>
+<li><strong>Principal</strong>: who asks. It has <code>id</code> (a string), <code>kind</code> (<code>user</code> or <code>service</code>), an optional
+<code>tenant</code>, <code>roles</code> (strings), optional <code>permissions</code> (strings) and <code>attributes</code> (a JSON
+object). An identity adapter makes it from the claims of the host&#39;s signed-in user or from a
+bearer token.</li>
+<li><strong>Resource</strong>: what the principal acts on. It has <code>kind</code>, an optional <code>id</code>, an optional
+<code>tenant</code> and <code>attributes</code> (a JSON object).</li>
+<li><strong>Context</strong>: a JSON object with facts about the request, for example <code>{ &quot;freeze&quot;: true }</code> or
+<code>{ &quot;hour&quot;: 14 }</code>. The host makes it.</li>
+<li><strong>Permission</strong>: <code>&lt;kind&gt;.&lt;action&gt;</code>, for example <code>invoice.read</code>. The permission of a check is
+the resource kind, a dot, and the action.</li>
+<li><strong>Permission pattern</strong>: a permission, <code>&lt;kind&gt;.*</code> (all actions on a kind), or <code>*</code> (all). A
+pattern matches a permission when it is equal to it, or when it is <code>*</code>. It also matches when it ends in <code>.*</code>
+and the permission starts with the pattern without its last <code>*</code>.</li>
+<li><strong>Role</strong>: a name and a list of permission patterns.</li>
+<li><strong>Grant</strong>: a role for a subject in a scope (section 11.4).</li>
+<li><strong>Policy</strong>: the roles and the rules (section 11.2). The host declares the base policy in
+code. The dashboard can add roles.</li>
+</ul>
+<h4 id="md-112-policy-document">11.2 Policy document</h4>
+<p>A policy is a JSON object (<code>schema/authz/policy.schema.json</code>):</p>
+<ul>
+<li><code>roles</code>: an object. Each key is a role name. Each value has <code>permissions</code>, a list of
+permission patterns.</li>
+<li><code>rules</code>: a list. Each rule has a unique <code>name</code>, an <code>effect</code> (<code>allow</code> or <code>deny</code>),
+<code>permissions</code> (a list of permission patterns) and <code>when</code> (a condition, section 11.3).</li>
+</ul>
+<h4 id="md-113-conditions">11.3 Conditions</h4>
+<p>A condition is a JSON value:</p>
+<ul>
+<li><code>true</code> or <code>false</code>.</li>
+<li><code>{ &quot;and&quot;: [c, ...] }</code>, <code>{ &quot;or&quot;: [c, ...] }</code>: one or more conditions.</li>
+<li><code>{ &quot;not&quot;: c }</code>.</li>
+<li><code>{ &quot;eq&quot;: [a, b] }</code>, <code>{ &quot;ne&quot;: [a, b] }</code>: equality of two operands (section 11.3.1).</li>
+<li><code>{ &quot;in&quot;: [a, b] }</code>: true when <code>b</code> is a list and one item of <code>b</code> is equal to <code>a</code>.</li>
+<li><code>{ &quot;lt&quot;: [a, b] }</code>, <code>{ &quot;lte&quot;: [a, b] }</code>, <code>{ &quot;gt&quot;: [a, b] }</code>, <code>{ &quot;gte&quot;: [a, b] }</code>: true when
+both operands are numbers and the comparison is true. Otherwise false.</li>
+</ul>
+<p>An operand is a literal (a string, a number, a boolean, <code>null</code>, or a list of these), or a
+reference <code>{ &quot;ref&quot;: &quot;&lt;path&gt;&quot; }</code>. A path is one of:</p>
+<ul>
+<li><code>principal.id</code>, <code>principal.tenant</code>, <code>principal.attributes.&lt;key&gt;</code></li>
+<li><code>resource.id</code>, <code>resource.tenant</code>, <code>resource.attributes.&lt;key&gt;</code></li>
+<li><code>context.&lt;key&gt;</code></li>
+</ul>
+<p>A key has no dots. A reference to a value that is not there is <code>null</code>.</p>
+<h5 id="md-1131-equality">11.3.1 Equality</h5>
+<p>Two operands are equal when they have the same JSON type and the same value. Numbers are equal
+when their values are equal (<code>1</code> and <code>1.0</code>). Lists are equal when they have the same length and
+equal items in the same order. <code>null</code> is equal only to <code>null</code>. <code>ne</code> is the negation of <code>eq</code>.</p>
+<h4 id="md-114-grants-and-the-merge">11.4 Grants and the merge</h4>
+<p>A grant has <code>subject</code>, <code>role</code>, <code>effect</code> (<code>allow</code> or <code>deny</code>, default <code>allow</code>), an optional
+<code>tenant</code> and an optional <code>resource</code> (<code>kind</code> and <code>id</code>). The scope of a grant is:</p>
+<ul>
+<li><strong>global</strong>: no <code>tenant</code> and no <code>resource</code>.</li>
+<li><strong>tenant</strong>: a <code>tenant</code> and no <code>resource</code>.</li>
+<li><strong>resource</strong>: a <code>resource</code>. A <code>tenant</code> with it MUST also match.</li>
+</ul>
+<p>The roles from the IdP claims become grants with the effect <code>allow</code>, the tenant of the
+principal, and no resource.</p>
+<p>For a target (a tenant, and optionally a resource), a grant is <strong>in scope</strong> when:</p>
+<ol>
+<li>Its scope is global, or</li>
+<li>its <code>tenant</code> is equal to the target tenant, and it has no resource, or</li>
+<li>its <code>resource</code> has the kind and the id of the target resource, and it has no tenant or the
+target tenant.</li>
+</ol>
+<p>The <strong>effective roles</strong> for a target are the roles of the grants in scope with the effect
+<code>allow</code>. Remove from them the roles of the grants in scope with the effect <code>deny</code>. Deny wins. The order of
+the grants and of the sources does not change the result. The result is a set. Vectors list it
+in sorted order.</p>
+<p>For a check, the target tenant is the <code>tenant</code> of the resource. When the resource has no
+<code>tenant</code>, it is the <code>tenant</code> of the principal. The core gives the engine the principal with the
+effective roles for the target.</p>
+<h4 id="md-115-decision">11.5 Decision</h4>
+<p>The input is a policy, a principal (with its effective roles), an action, a resource and a
+context. The permission <code>P</code> is <code>&lt;resource.kind&gt;.&lt;action&gt;</code>. The steps are in order:</p>
+<ol>
+<li>If one or more rules with the effect <code>deny</code> have a pattern that matches <code>P</code> and a <code>when</code>
+that is true: the result is <code>DENY</code>. <code>policy</code> is <code>rule:&lt;name&gt;</code>, with the first name in sorted
+order.</li>
+<li>If one or more roles of the principal are in the policy and have a pattern that matches <code>P</code>:
+the result is <code>ALLOW</code>. <code>policy</code> is <code>role:&lt;name&gt;</code>, with the first name in sorted order.</li>
+<li>If one or more patterns in the principal&#39;s <code>permissions</code> match <code>P</code>: the result is <code>ALLOW</code>.
+<code>policy</code> is <code>permission:&lt;pattern&gt;</code>, with the first pattern in sorted order.</li>
+<li>If one or more rules with the effect <code>allow</code> have a pattern that matches <code>P</code> and a <code>when</code>
+that is true: the result is <code>ALLOW</code>. <code>policy</code> is <code>rule:&lt;name&gt;</code>, with the first name in
+sorted order.</li>
+<li>Otherwise the result is <code>NO_MATCH</code>, with no <code>policy</code>.</li>
+</ol>
+<p>The decision is <code>{ &quot;allow&quot;: &lt;true for ALLOW&gt;, &quot;reason&quot;: &quot;...&quot;, &quot;policy&quot;: &quot;...&quot; }</code>. Sorted order
+is by Unicode code points.</p>
+<p>When the engine fails, the result is <code>{ &quot;allow&quot;: false, &quot;reason&quot;: &quot;ERROR&quot; }</code>. A failure never
+gives <code>allow: true</code>.</p>
+<p>An engine that cannot report the deciding rule MAY leave out <code>policy</code>. Its adapter declares it.</p>
+<h4 id="md-116-explain">11.6 Explain</h4>
+<p>When explain is on, the decision has <code>trace</code>, a list of steps. Each step has <code>step</code> (<code>deny</code>,
+<code>role</code>, <code>permission</code> or <code>allow</code>, after the steps of section 11.5), <code>name</code>, and <code>matched</code> (a
+boolean). The trace is for people. Vectors do not test it.</p>
+<h4 id="md-117-query-plans">11.7 Query plans</h4>
+<p><code>plan(principal, action, kind, context)</code> answers: which resources of this kind does a check
+allow? The result is a query plan:</p>
+<ul>
+<li><code>&quot;always&quot;</code>: all resources.</li>
+<li><code>&quot;never&quot;</code>: no resource.</li>
+<li><code>{ &quot;condition&quot;: c }</code>: the resources for which <code>c</code> is true. <code>c</code> uses the grammar of section
+11.3, with references to <code>resource.*</code> only.</li>
+</ul>
+<p>A plan MUST agree with section 11.5. Take a resource of the kind, and the same principal, action
+and context. The plan is true for that resource exactly when its decision is <code>ALLOW</code>.
+An adapter MAY write the condition in any form. The vectors test the plan on sample resources.</p>
+<p>When an engine cannot express the plan in this grammar, the adapter MUST throw an
+&quot;unsupported plan&quot; error. It MUST NOT return a plan that is wrong.</p>
+<h4 id="md-118-claims">11.8 Claims</h4>
+<p>An identity adapter maps the claims of a token to a principal. The rules for each IdP are in
+<code>vectors/authz/claims.json</code>, with the docs URL and date of the vendor token shape. A mapper:</p>
+<ul>
+<li>takes <code>id</code> from <code>sub</code>.</li>
+<li>sets <code>kind</code> to <code>service</code> for a client-credentials token, and to <code>user</code> otherwise.</li>
+<li>for a <code>service</code> principal, maps the token scopes to <code>permissions</code> (a scope <code>invoice:read</code> is
+the permission <code>invoice.read</code>).</li>
+<li>takes <code>tenant</code>, <code>roles</code>, <code>permissions</code> and <code>attributes</code> from the claims that the vector file
+names for that IdP.</li>
+</ul>
+<h4 id="md-119-authz-vectors">11.9 Authz vectors</h4>
+<ul>
+<li><code>vectors/authz/decide.json</code>: a policy and cases. Each case has a principal, an action, a
+resource, a context and the expected decision. A case can have <code>unsupported</code>, a list of
+engines that MUST throw an &quot;unsupported&quot; error for it.</li>
+<li><code>vectors/authz/plan.json</code>: a policy and cases. Each case has a principal, an action, a kind,
+a context and sample resources. It also has the expected plan kind (<code>always</code>, <code>never</code> or
+<code>condition</code>) and the ids of the sample resources that the plan matches. A case can have <code>unsupported</code>, as in
+<code>decide.json</code>. For example, OpenFGA <code>ListObjects</code> gives only object ids, so an OpenFGA plan
+cannot hold a condition on resource attributes.</li>
+<li><code>vectors/authz/merge.json</code>: claim roles, grants and a target, and the effective roles.</li>
+<li><code>vectors/authz/claims.json</code>: raw token claims for each IdP, and the principal.</li>
+<li><code>vectors/authz/audit.json</code>: authz audit entries with their canonical JSON and hashes, and
+chains to verify (section 11.10).</li>
+</ul>
+<p><code>tools/authz-oracle.rego</code> is an independent statement of sections 11.4, 11.5 and 11.7 in Rego.
+<code>tools/authz-oracle.sh</code> runs it with OPA and checks the expected results of <code>decide</code>, <code>plan</code>
+and <code>merge</code>. So the vectors do not come from a Benchdog core.</p>
+<h4 id="md-1110-roles-grants-and-their-audit">11.10 Roles, grants and their audit</h4>
+<p>A host declares its base roles in code (section 11.2). An authz store also keeps the roles that
+the dashboard adds, and the grants (section 11.4). A role from the store with the name of a code
+role takes its place.</p>
+<p>Each change to a store role or a grant writes one audit entry. The entries use the format, the
+canonical JSON and the hash chain of section 8, in one chain for all the authz data
+(<code>schema/authz/audit-entry.schema.json</code>). The differences:</p>
+<ul>
+<li><code>environment</code> is <code>authz</code>. There is no <code>flag</code> and no <code>segment</code>.</li>
+<li><code>action</code> is one of <code>authz.role.create</code>, <code>authz.role.update</code>, <code>authz.role.delete</code>,
+<code>authz.grant.create</code>, <code>authz.grant.delete</code>.</li>
+<li><code>before</code> and <code>after</code> are the role (<code>{ &quot;name&quot;: ..., &quot;permissions&quot;: [...] }</code>) or the grant
+(section 11.4, with <code>effect</code>), or <code>null</code>.</li>
+</ul>
+<p>A grant that the store has already gives no new entry. A revoke of a grant that the store does
+not have gives no entry. <code>vectors/authz/audit.json</code> (from <code>tools/audit-vectors.py</code>) has a chain
+of authz entries.</p>
 </section>
 
 <section id="observability">
@@ -1052,7 +1220,8 @@ gem. Thus the vectors test Benchdog against Flipper, not against itself.</p>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody><tr><td class="num">2026-12-01</td><td>Joe Gaudet</td><td>Commit ef2e4d9: Release 0.1: the TypeScript slice (#1 to #15) (#16)</td></tr>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Converted from spec/SPEC.md to this page. The text is the text of the Markdown file.</td></tr>
-<tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Shipped: spec/VERSION is 1, and the TypeScript, Ruby and Python cores that follow it are on npm, RubyGems and PyPI (README.md). The Markdown file has no status line.</td></tr></tbody>
+<tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Shipped: spec/VERSION is 1, and the TypeScript, Ruby and Python cores that follow it are on npm, RubyGems and PyPI (README.md). The Markdown file has no status line.</td></tr>
+<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>spec/SPEC.md</code> came to this page. Section 11 (Authz) is in Security and permissions. Section 9 has the <code>rules</code> field, and section 10 names the Observe vectors. <code>spec/OBSERVE.md</code> is the Observe spec.</td></tr></tbody>
   </table></div>
 </section>
 

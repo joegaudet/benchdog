@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://joegaudet.com/benchdog/schema/observe-rules.schema.json",
+  "title": "Benchdog Observe rules",
+  "description": "Redaction rules, the replay unmask list and the consent settings (OBSERVE.md sections 3.3, 4, 5 and 7).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "salt": { "type": "string", "minLength": 1 },
+    "redact": { "type": "array", "items": { "$ref": "#/$defs/rule" } },
+    "unmask": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "consent": {
+      "type": "object",
+      "required": ["mode", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["opt-in", "opt-out"] },
+        "version": { "type": "string", "minLength": 1 },
+        "policyUrl": { "type": "string", "format": "uri" }
+      }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "required": ["id", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "action": { "enum": ["drop", "mask", "hash"] },
+        "keys": true,
+        "detect": true,
+        "pattern": true
+      },
+      "oneOf": [
+        {
+          "required": ["keys"],
+          "properties": {
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "required": ["detect"],
+          "properties": {
+            "detect": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "enum": ["email", "jwt", "api_key", "card", "ipv6", "ipv4", "phone"] }
+            }
+          }
+        },
+        {
+          "required": ["pattern"],
+          "properties": { "pattern": { "type": "string", "minLength": 1 } }
+        }
+      ]
+    }
+  }
+}

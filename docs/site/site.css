@@ -517,3 +517,362 @@ body .site-nav :focus-visible {
     center / cover no-repeat;
   opacity: 0.12;
 }
+
+/* Observe showcase: the section right under the hero. */
+.observe {
+  padding-top: var(--space-section);
+}
+
+.observe-lede {
+  max-width: var(--measure);
+  font-size: 1.125rem;
+  color: var(--pico-muted-color);
+}
+
+/* The trace drawing is dark in both themes, like the flag in the hero, so colours are fixed. */
+.trace {
+  margin: 2rem 0 2.5rem;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.9rem;
+  background: #0f172a;
+  box-shadow: 0 24px 60px -24px rgb(21 128 61 / 0.45);
+  color: #e2e8f0;
+  font-size: 0.88rem;
+}
+
+.trace code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+.trace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  color: #94a3b8;
+}
+
+.trace-head code {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.trace-flag {
+  margin-left: auto;
+  padding: 0.1rem 0.65rem;
+  border-radius: 999px;
+  background: rgb(74 222 128 / 0.15);
+  color: var(--brand-green-light);
+  font-family: var(--pico-font-family-monospace);
+  font-size: 0.8rem;
+}
+
+.trace-spans {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace-spans li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1.2fr) minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+  list-style: none;
+}
+
+.trace .svc {
+  justify-self: start;
+  padding: 0.05rem 0.5rem;
+  border-radius: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.svc.web {
+  background: rgb(74 222 128 / 0.14);
+  color: #86efac;
+}
+
+.svc.api {
+  background: rgb(96 165 250 / 0.15);
+  color: #93c5fd;
+}
+
+.svc.job {
+  background: rgb(251 191 36 / 0.15);
+  color: #fcd34d;
+}
+
+.trace .name {
+  padding-left: calc(var(--d) * 1rem);
+  color: #e2e8f0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trace .bar {
+  position: relative;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.05);
+}
+
+.trace .bar i {
+  position: absolute;
+  inset-block: 0;
+  left: var(--l);
+  width: var(--w);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand-green), var(--brand-green-light));
+}
+
+.trace .bar i.ai {
+  background: linear-gradient(90deg, #7c3aed, #c4b5fd);
+}
+
+.trace .bar i.job {
+  background: linear-gradient(90deg, #d97706, #fcd34d);
+}
+
+/* A breadcrumb is a point in time, not a span. */
+.trace .bar b {
+  position: absolute;
+  top: 50%;
+  left: var(--l);
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: #f8fafc;
+  transform: translate(-50%, -50%);
+}
+
+.trace .crumb .name {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.trace .ms {
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.trace-log {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.04);
+  font-family: var(--pico-font-family-monospace);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.trace-log {
+  color: #e2e8f0;
+}
+
+.trace-log span {
+  margin-right: 0.5rem;
+  color: #93c5fd;
+}
+
+.trace-log code {
+  margin-left: 0.75rem;
+  color: #64748b;
+}
+
+.trace figcaption {
+  margin-top: 0.75rem;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+/* At phone width the names take the full row and the bars go under them. */
+@media (max-width: 575px) {
+  .trace-spans li {
+    grid-template-columns: 4.75rem minmax(0, 1fr) 3.5rem;
+  }
+
+  .trace .bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .trace .name {
+    padding-left: calc(var(--d) * 0.4rem);
+  }
+}
+
+.observe-features {
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  padding-bottom: 0;
+  margin-bottom: 2rem;
+}
+
+.observe-code {
+  display: grid;
+  gap: 0 2rem;
+}
+
+/* Lets each code block scroll inside its column instead of widening the page. */
+.observe-code > * {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .observe-code {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.observe-code h3 {
+  font-size: 1rem;
+}
+
+/* The experiment under the flag in the hero picture. */
+.flag-exp {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+}
+
+.flag-exp p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.flag-exp b {
+  color: #f8fafc;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.flag-exp span {
+  color: #94a3b8;
+  font-size: 0.82rem;
+}
+
+.flag-exp .flag-on {
+  margin-left: auto;
+  color: var(--brand-green-light);
+}
+
+.flag-exp .flag-exp-note {
+  margin-top: 0.35rem;
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+/* Comparison matrices: marks, not words, and the Benchdog column picked out. */
+.matrix {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.95rem;
+}
+
+.matrix th,
+.matrix td {
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+  background: none;
+  vertical-align: middle;
+}
+
+.matrix thead th {
+  border-bottom-width: 2px;
+  color: var(--pico-muted-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.matrix tbody th {
+  min-width: 13rem;
+  font-weight: 500;
+}
+
+.matrix td {
+  text-align: center;
+  color: var(--pico-muted-color);
+  white-space: nowrap;
+}
+
+.matrix tbody tr:hover > * {
+  background: rgb(127 127 127 / 0.06);
+}
+
+/* The Benchdog column: a tinted band from the header to the last row. */
+.matrix .us,
+.matrix td:nth-child(2) {
+  background: rgb(22 163 74 / 0.08);
+}
+
+.matrix thead .us {
+  border-radius: 0.6rem 0.6rem 0 0;
+  color: var(--brand-green);
+}
+
+.matrix tbody tr:last-child td:nth-child(2) {
+  border-radius: 0 0 0.6rem 0.6rem;
+}
+
+/* The word stays for screen readers; the eye gets a mark. */
+.matrix :is(.yes, .no, .partly) span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.matrix :is(.yes, .no, .partly)::before {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.matrix .yes::before {
+  content: '✓';
+  background: rgb(22 163 74 / 0.15);
+  color: var(--brand-green);
+}
+
+.matrix .no::before {
+  content: '–';
+  color: var(--pico-muted-border-color);
+}
+
+.matrix .partly::before {
+  content: '◐';
+  background: rgb(217 119 6 / 0.15);
+  color: #d97706;
+}
+
+.matrix + p,
+.overflow-auto + p {
+  color: var(--pico-muted-color);
+  font-size: 0.85rem;
+}

@@ -1,1 +1,12 @@
-{ "order": ["getting-started", "concepts", "servers", "front-ends", "operations", "more"] }
+{
+  "order": [
+    "getting-started",
+    "concepts",
+    "servers",
+    "front-ends",
+    "authz",
+    "operations",
+    "observe",
+    "more"
+  ]
+}

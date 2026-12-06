@@ -5,6 +5,63 @@
       "path": "./packages/core"
     },
     {
+      "path": "./packages/authz"
+    },
+    {
+      "path": "./packages/authz-casbin"
+    },
+    {
+      "path": "./packages/authz-opa"
+    },
+    {
+      "path": "./packages/authz-cerbos"
+    },
+    {
+      "path": "./packages/authz-openfga"
+    },
+    {
+      "path": "./packages/authz-prisma"
+    },
+    {
+      "path": "./packages/authz-drizzle"
+    },
+    {
+      "path": "./packages/authz-elements"
+    },
+    {
+      "path": "./packages/identity-oidc"
+    },
+    {
+      "path": "./packages/directory-firebase"
+    },
+    {
+      "path": "./packages/directory-supabase"
+    },
+    {
+      "path": "./packages/directory-workos"
+    },
+    {
+      "path": "./packages/directory-clerk"
+    },
+    {
+      "path": "./packages/directory-auth0"
+    },
+    {
+      "path": "./packages/identity-firebase"
+    },
+    {
+      "path": "./packages/identity-supabase"
+    },
+    {
+      "path": "./packages/identity-workos"
+    },
+    {
+      "path": "./packages/identity-clerk"
+    },
+    {
+      "path": "./packages/identity-auth0"
+    },
+    {
       "path": "./packages/client"
     },
     {
@@ -14,7 +71,19 @@
       "path": "./packages/redis"
     },
     {
+      "path": "./packages/stats"
+    },
+    {
       "path": "./packages/admin-api"
+    },
+    {
+      "path": "./packages/observe"
+    },
+    {
+      "path": "./packages/rum"
+    },
+    {
+      "path": "./packages/otel"
     },
     {
       "path": "./packages/express"

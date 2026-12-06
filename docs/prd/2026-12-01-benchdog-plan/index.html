@@ -651,10 +651,15 @@ for SSE updates. The Ember, React, Vue and Svelte packages use the vanilla clien
     cli                      import, export, code references, audit verify, scheduler run
     server                   standalone server (Hono on Node, Docker image), OIDC, API tokens
     skills                   Claude skills, as in the siblings
+    rum                      browser RUM core (Observe), 15 kB gzip budget
+    replay                   rrweb recorder, lazy-loaded (Observe)
+    otel                     OTel SDK layer for the Node hosts and BullMQ (Observe)
+    stats                    experiment statistics (Observe, server only)
   ruby/                      gems: benchdog, benchdog-rails, benchdog-sidekiq, benchdog-redis,
-                             benchdog-flipper
+                             benchdog-flipper, benchdog-otel (Observe)
   python/                    packages: benchdog, benchdog-django, benchdog-fastapi, benchdog-flask,
-                             benchdog-celery, benchdog-redis, benchdog-waffle
+                             benchdog-celery, benchdog-redis, benchdog-waffle, benchdog-otel
+  collector/                 OTel Collector config, ClickHouse schema, docker compose (Observe)
   docs/site/                 marketing site (static, as the siblings)
   docs-app/                  the guide (Ember), with a live dashboard on an in-browser memory store
   test-apps/                 ember, rails, django, express, next, ... (each runs the contract suite)
@@ -1107,6 +1112,12 @@ Each one declares its capabilities.</li>
 <ul>
 <li>Freeze the spec, the schema and the admin API. Publish a stability policy.</li>
 </ul>
+<h4 id="md-phases-19-to-33-benchdog-observe">Phases 19 to 33: Benchdog Observe</h4>
+<ul>
+<li>Analytics, experiments, consent, RUM, tracing, logs, errors, replay and alerts. See
+<code>BENCHDOG_OBSERVE_PLAN.md</code>. Changes to the flag spec and the admin
+API in these phases are additive under the 1.0 stability policy.</li>
+</ul>
 </section>
 
 <section id="future-work">
@@ -1180,6 +1191,52 @@ API tokens.</li>
 <li>Repo: one polyglot monorepo. It publishes to npm, RubyGems and PyPI. One CI runs every
 conformance suite.</li>
 </ol>
+<h3 id="md-decisions-from-the-30-question-intake-2026-12-03">Decisions (from the 30-question intake, 2026-12-03)</h3>
+<p>These are for Benchdog Observe: analytics, experiments, consent, logs, traces, RUM, errors,
+replay and alerts. The design and the phases are in
+<code>BENCHDOG_OBSERVE_PLAN.md</code>.</p>
+<ol>
+<li>Storage: Benchdog&#39;s own ClickHouse schema, based on the OTel Collector ClickHouse exporter.
+Compare it with the SigNoz and HyperDX schemas before the schema is final.</li>
+<li>Wire protocol: OTLP only, through an OTel Collector.</li>
+<li>Hosting: self-host first (<code>docker compose</code>). A hosted service comes later.</li>
+<li>Packages: in this repo, in the existing scopes (<code>@benchdog-ts/*</code>, <code>benchdog-*</code> gems and
+wheels). Q4 said <code>@benchdog/*</code>; that means the existing scope.</li>
+<li>Event types: a JSON Schema file in the app repo. The CLI generates TS, Ruby and Python types.
+The ingest rejects unknown events.</li>
+<li>Statistics: sequential tests (mSPRT) with CUPED.</li>
+<li>Exposure: automatic on each variant evaluation, with one exposure for each actor, flag and
+session.</li>
+<li>Metrics: a UI builder over events. SQL metrics come later.</li>
+<li>Consent: a headless API and an optional Joinery banner.</li>
+<li>Privacy rules: GDPR and UK GDPR, CCPA and CPRA, Google Consent Mode v2, IAB TCF v2.2 (late
+phase, after Joe registers as a CMP).</li>
+<li>Before consent: cookieless aggregate data only.</li>
+<li>Identity: an alias on <code>identify()</code>. The same actor ID that flags bucket on.</li>
+<li>RUM core budget: 15 kB gzip or less. Replay is lazy and not in the budget.</li>
+<li>Replay: rrweb, lazy-loaded.</li>
+<li>Front ends: Ember, vanilla JS, React and Next, Vue, Svelte.</li>
+<li>Errors: issues with fingerprints, source-map upload, releases, and issue states.</li>
+<li>Log redaction: in the SDKs and again in the Collector, from one rule spec with vectors.</li>
+<li>Replay mask: all text and inputs. Harnessed selectors or <code>data-benchdog-unmask</code> unmask.</li>
+<li>Rules: managed in the dashboard and pushed to the SDKs with the flag payload. Audited.</li>
+<li>Detectors: a key denylist, value patterns, custom regex, and hash instead of drop.</li>
+<li>Backends: a thin layer on the official OTel SDKs.</li>
+<li>Hosts: Rails, Django, the Node hosts, FastAPI, Flask. Go, Java and .NET get a guide page.</li>
+<li>Jobs: Sidekiq, ActiveJob, Celery, RQ, BullMQ, GoodJob, Solid Queue.</li>
+<li>Logs: bridges for the loggers that apps already use.</li>
+<li>Click to backend: an <code>interaction</code> span is the root. Its name comes from the Harnessed
+selector.</li>
+<li>Propagation: same origin plus an allowlist of origins.</li>
+<li>AI spans: the OTel GenAI conventions. Content is opt-in.</li>
+<li>Alerts: new and regressed issues, metric thresholds, experiment guardrails. Slack, email and
+webhook.</li>
+<li>Sampling: tail sampling in the Collector. TTLs for each data type, with project settings.</li>
+<li>Order: analytics and experiments first.</li>
+</ol>
+<p>Also decided 2026-12-03: each part has a Harnessed harness, and each test uses <code>should</code>
+matchers. Each UI part has a Jig story. Each dashboard form follows the Formwright pattern of
+<code>apps/dashboard/app/templates/new-flag.gts</code>.</p>
 </section>
 
 <section id="risks">
@@ -1199,6 +1256,8 @@ Those backends are read-only in Benchdog, and the dashboard shows them as read-o
 batches, and make it optional.</li>
 <li><strong>Release tools.</strong> <code>oss-release</code> is npm only today. Phase 10 must finish before the first gem
 or wheel release.</li>
+<li><strong>Observe.</strong> TCF needs IAB CMP registration (Joe). The Collector needs a way to reload rules.
+See the risks in <code>BENCHDOG_OBSERVE_PLAN.md</code>.</li>
 </ul>
 </section>
 
@@ -1231,7 +1290,8 @@ or wheel release.</li>
 <tr><td class="num">2026-12-02</td><td>Joe Gaudet</td><td>Commit d83a8f9: feat: Rails, Django and Flipper backends, bundled dashboard, first gem and PyPI release (Phases 10 to 12) (#31)</td></tr>
 <tr><td class="num">2026-12-03</td><td>Joe Gaudet</td><td>Commit 2881a79: test: toolbar harnesses, should checks and Jig stories (#33)</td></tr>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Converted from BENCHDOG_PLAN.md to this page. The text is the text of the Markdown file.</td></tr>
-<tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Building: the packages are at version 0.4.0 (packages/core/package.json), and the last phase (Phase 18, 0.x to 1.0) is not done. The Markdown file has no status line.</td></tr></tbody>
+<tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Building: the packages are at version 0.4.0 (packages/core/package.json), and the last phase (Phase 18, 0.x to 1.0) is not done. The Markdown file has no status line.</td></tr>
+<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>BENCHDOG_PLAN.md</code> came to this page. These are the 30 Observe decisions (in Alternatives considered), the Observe packages in the layout, Phases 19 to 33, and the Observe risk. The Observe design is in <code>BENCHDOG_OBSERVE_PLAN.md</code>, and the Authz plan is in <code>AUTHZ_PLAN.md</code>.</td></tr></tbody>
   </table></div>
 </section>
 

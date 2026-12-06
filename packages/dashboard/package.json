@@ -39,5 +39,9 @@
   },
   "scripts": {
     "build": "pnpm --filter benchdog-dashboard build"
+  },
+  "devDependencies": {
+    "@benchdog-ts/admin-api": "workspace:^",
+    "@benchdog-ts/core": "workspace:^"
   }
 }

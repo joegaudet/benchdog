@@ -8,8 +8,28 @@ import type {
   Flag,
   FlagSet,
   FlagUsage,
+  EventCount,
+  EventsFile,
+  ObserveAuditEntry,
+  ObserveConfig,
+  ObserveRules,
+  RejectCount,
+  SubjectExport,
+  Experiment,
+  IssueGroup,
+  IssueState,
+  IssueStatus,
+  LogRecord,
+  SourceMapRelease,
+  SpanRecord,
+  AiModelUsage,
+  AlertChannel,
+  AlertRule,
+  AlertsConfig,
+  ReplaySummary,
+  TraceSummary,
 } from '@benchdog-ts/core'
-import type { References } from '@benchdog-ts/admin-api'
+import type { IssueEvent, References } from '@benchdog-ts/admin-api'
 
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
 
@@ -49,6 +69,76 @@ export interface ActorMatch {
   id: string
   name?: string
   note?: string
+}
+
+/** One comparison of a treatment with the control (`GET /observe/experiments/:key/results`). */
+export interface ResultComparison {
+  variant: string
+  control: { n: number; mean: number }
+  treatment: { n: number; mean: number }
+  ready: boolean
+  effect: number
+  interval: [number, number]
+  p: number
+  significant: boolean
+  harmful: boolean
+}
+
+/** The results of an experiment. */
+export interface ExperimentResults {
+  key: string
+  status: string
+  from: string
+  to: string
+  arms: Record<string, number>
+  srm: { p: number; mismatch: boolean }
+  metrics: { id: string; role: 'primary' | 'guardrail'; comparisons: ResultComparison[] }[]
+}
+
+/** An issue, as `GET /observe/issues` gives it: the group, its state and its status. */
+export interface Issue extends IssueGroup {
+  state: IssueState | 'regressed'
+  status: IssueStatus | null
+}
+
+/** An error event of an issue, with the spans and the logs of its trace. */
+export interface IssueEventDetail extends IssueEvent {
+  spans: SpanRecord[]
+  logs: LogRecord[]
+}
+
+/** `GET /observe/alerts`: the rules, the channels, the signals that fire, and email support. */
+export interface AlertsView extends AlertsConfig {
+  email: boolean
+}
+
+/** A role of the host app (SPEC 11.2). */
+export interface AuthzRole {
+  permissions: string[]
+  description?: string
+}
+
+export interface AuthzRoles {
+  code: Record<string, AuthzRole>
+  store: Record<string, AuthzRole>
+  roles: Record<string, AuthzRole>
+}
+
+/** A grant (SPEC 11.4). */
+export interface AuthzGrant {
+  subject: string
+  role: string
+  effect?: 'allow' | 'deny'
+  tenant?: string
+  resource?: { kind: string; id: string }
+}
+
+/** A decision with its explain trace (SPEC 11.5, 11.6). */
+export interface AuthzDecision {
+  allow: boolean
+  reason: string
+  policy?: string
+  trace?: { step: string; name: string; matched: boolean }[]
 }
 
 /** An error from the API (RFC 9457 problem). */
@@ -147,16 +237,78 @@ export default class ApiService extends Service {
   async me() {
     return (await this.#call<Me>('GET', '/me')).data
   }
+
+  // Authz (the Access pages, A8). A host with no Authz gives 404 on these routes.
+
+  /** The dashboard permissions of the user in each environment, or null with no Authz. */
+  async authzMe(): Promise<Record<string, string[]> | null> {
+    try {
+      return (await this.#call<{ permissions: Record<string, string[]> }>('GET', '/authz/me')).data
+        .permissions
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async authzRoles() {
+    return (await this.#call<AuthzRoles>('GET', '/authz/roles')).data
+  }
+  async putAuthzRole(name: string, role: AuthzRole, reason: string) {
+    return (
+      await this.#call<unknown>('PUT', `/authz/roles/${encodeURIComponent(name)}`, {
+        ...role,
+        reason,
+      })
+    ).status
+  }
+  async deleteAuthzRole(name: string, reason: string) {
+    return (
+      await this.#call<unknown>('DELETE', `/authz/roles/${encodeURIComponent(name)}`, { reason })
+    ).status
+  }
+  async authzGrants(subject?: string) {
+    const q = subject ? `?subject=${encodeURIComponent(subject)}` : ''
+    return (await this.#call<{ grants: AuthzGrant[] }>('GET', `/authz/grants${q}`)).data.grants
+  }
+  async addGrant(grant: AuthzGrant, reason: string) {
+    return (await this.#call<unknown>('POST', '/authz/grants', { grant, reason })).status
+  }
+  async revokeGrant(grant: AuthzGrant, reason: string) {
+    return (await this.#call<unknown>('POST', '/authz/grants/revoke', { grant, reason })).status
+  }
+  async authzUsers() {
+    return (await this.#call<{ users: { id: string; name?: string }[] }>('GET', '/authz/users'))
+      .data.users
+  }
+  async effective(subject: string, tenant?: string) {
+    const q = tenant ? `?tenant=${encodeURIComponent(tenant)}` : ''
+    return (
+      await this.#call<{ roles: string[]; permissions: string[] }>(
+        'GET',
+        `/authz/subjects/${encodeURIComponent(subject)}/effective${q}`,
+      )
+    ).data
+  }
+  async explain(input: {
+    subject: string
+    action: string
+    resource: { kind: string; id?: string; tenant?: string; attributes: Record<string, unknown> }
+    context: Record<string, unknown>
+  }) {
+    return (await this.#call<AuthzDecision>('POST', '/authz/explain', input)).data
+  }
   async environments() {
     return (await this.#call<{ environments: Environment[] }>('GET', '/environments')).data
       .environments
   }
   async capabilities() {
     return (
-      await this.#call<{ backend: string; capabilities: string[]; audience?: boolean }>(
-        'GET',
-        '/capabilities',
-      )
+      await this.#call<{
+        backend: string
+        capabilities: string[]
+        audience?: boolean
+        observe?: boolean
+      }>('GET', '/capabilities')
     ).data
   }
   async audience(env: string) {
@@ -284,6 +436,265 @@ export default class ApiService extends Service {
   }
   async verify(env: string) {
     return (await this.#call<ChainResult>('GET', `/environments/${env}/audit/verify`)).data
+  }
+
+  // ---- Observe ----
+
+  async eventCounts(env: string, from: string, to: string, interval: 'hour' | 'day' = 'day') {
+    const q = new URLSearchParams({ environment: env, from, to, interval })
+    return (await this.#call<{ counts: EventCount[] }>('GET', `/observe/events?${q}`)).data.counts
+  }
+  async rejectCounts(env: string, from: string, to: string) {
+    const q = new URLSearchParams({ environment: env, from, to })
+    return (await this.#call<{ rejects: RejectCount[] }>('GET', `/observe/events/rejects?${q}`))
+      .data.rejects
+  }
+  /** The Observe config, or `null` when the host has no config store (`404`). */
+  async observeConfig(env: string): Promise<ObserveConfig | null> {
+    try {
+      return (await this.#call<ObserveConfig>('GET', `/observe/config?environment=${env}`)).data
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async observeAudit(env: string) {
+    return (
+      await this.#call<{ entries: ObserveAuditEntry[] }>(
+        'GET',
+        `/observe/config/audit?environment=${env}`,
+      )
+    ).data.entries
+  }
+  async putObserveRules(env: string, rules: ObserveRules, reason: string) {
+    return (
+      await this.#call<ObserveConfig>('PUT', '/observe/rules', { environment: env, rules, reason })
+    ).data
+  }
+  async experiments(env: string) {
+    return (
+      await this.#call<{ experiments: Experiment[] }>(
+        'GET',
+        `/observe/experiments?environment=${env}`,
+      )
+    ).data.experiments
+  }
+  async putExperiment(env: string, experiment: Experiment, reason: string) {
+    return (
+      await this.#call<Experiment>(
+        'PUT',
+        `/observe/experiments/${encodeURIComponent(experiment.key)}`,
+        {
+          environment: env,
+          experiment,
+          reason,
+        },
+      )
+    ).data
+  }
+  async experimentResults(env: string, key: string) {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<ExperimentResults>(
+        'GET',
+        `/observe/experiments/${encodeURIComponent(key)}/results?${q}`,
+      )
+    ).data
+  }
+  async exportSubject(env: string, subject: string) {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<SubjectExport>(
+        'GET',
+        `/observe/subjects/${encodeURIComponent(subject)}?${q}`,
+      )
+    ).data
+  }
+  async deleteSubject(env: string, subject: string, reason: string) {
+    const q = new URLSearchParams({ environment: env, reason })
+    await this.#call('DELETE', `/observe/subjects/${encodeURIComponent(subject)}?${q}`)
+  }
+  async issues(env: string, state?: string) {
+    const q = new URLSearchParams({ environment: env, ...(state ? { state } : {}) })
+    return (await this.#call<{ issues: Issue[] }>('GET', `/observe/issues?${q}`)).data.issues
+  }
+  async issue(env: string, fingerprint: string, limit = 10) {
+    const q = new URLSearchParams({ environment: env, limit: String(limit) })
+    return (
+      await this.#call<{ issue: Issue; events: IssueEvent[] }>(
+        'GET',
+        `/observe/issues/${encodeURIComponent(fingerprint)}?${q}`,
+      )
+    ).data
+  }
+  async putIssueState(
+    env: string,
+    fingerprint: string,
+    state: IssueState,
+    release: string,
+    reason: string,
+  ) {
+    return (
+      await this.#call<IssueStatus>('PUT', `/observe/issues/${encodeURIComponent(fingerprint)}`, {
+        environment: env,
+        state,
+        ...(release ? { release } : {}),
+        reason,
+      })
+    ).data
+  }
+  /** The spans of a trace, or `[]` when the trace is not kept (sampling, retention). */
+  async trace(env: string, traceId: string): Promise<SpanRecord[]> {
+    try {
+      const q = new URLSearchParams({ environment: env })
+      return (await this.#call<{ spans: SpanRecord[] }>('GET', `/observe/traces/${traceId}?${q}`))
+        .data.spans
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return []
+      throw e
+    }
+  }
+  /** The log records of a trace, in the day around a time, newest first. */
+  async traceLogs(env: string, traceId: string, around: string) {
+    const at = Date.parse(around)
+    const q = new URLSearchParams({
+      environment: env,
+      traceId,
+      from: new Date(at - 43_200_000).toISOString(),
+      to: new Date(at + 43_200_000).toISOString(),
+      limit: '50',
+    })
+    return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
+  }
+  /** The traces of the last `days` days with a span that matches, newest first. */
+  async searchTraces(
+    env: string,
+    search: { service?: string; name?: string; errors?: boolean; minDurationMs?: number },
+    days = 7,
+  ) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+      ...(search.service ? { service: search.service } : {}),
+      ...(search.name ? { name: search.name } : {}),
+      ...(search.errors ? { errors: 'true' } : {}),
+      ...(search.minDurationMs === undefined
+        ? {}
+        : { minDurationMs: String(search.minDurationMs) }),
+    })
+    return (await this.#call<{ traces: TraceSummary[] }>('GET', `/observe/traces?${q}`)).data.traces
+  }
+  /** The AI spans of the last `days` days, for each provider and model. */
+  async aiUsage(env: string, days = 7) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+    })
+    return (await this.#call<{ models: AiModelUsage[] }>('GET', `/observe/ai?${q}`)).data.models
+  }
+  /** The log records of the last `days` days, newest first, with text in the body. */
+  async searchLogs(env: string, text: string, days = 7) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+      limit: '100',
+      ...(text ? { q: text } : {}),
+    })
+    return (await this.#call<{ logs: LogRecord[] }>('GET', `/observe/logs?${q}`)).data.logs
+  }
+  /** The alerts of an environment, or `null` when the host has no config store (`404`). */
+  async alerts(env: string): Promise<AlertsView | null> {
+    try {
+      return (await this.#call<AlertsView>('GET', `/observe/alerts?environment=${env}`)).data
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async putAlertRule(env: string, rule: AlertRule, reason: string) {
+    return (
+      await this.#call<AlertRule>('PUT', `/observe/alerts/rules/${encodeURIComponent(rule.id)}`, {
+        environment: env,
+        rule,
+        reason,
+      })
+    ).data
+  }
+  async putAlertChannel(
+    env: string,
+    id: string,
+    channel: Omit<AlertChannel, 'id' | 'secret'>,
+    reason: string,
+  ) {
+    return (
+      await this.#call<AlertChannel>('PUT', `/observe/alerts/channels/${encodeURIComponent(id)}`, {
+        environment: env,
+        channel,
+        reason,
+      })
+    ).data
+  }
+  /** Sends a test alert to a channel that is not saved yet. */
+  async testAlert(env: string, channel: Omit<AlertChannel, 'id' | 'secret'>) {
+    await this.#call('POST', '/observe/alerts/test', { environment: env, channel })
+  }
+  /** The session replays of the last `days` days, newest first. */
+  async replays(env: string, days = 7) {
+    const to = Date.now()
+    const q = new URLSearchParams({
+      environment: env,
+      from: new Date(to - days * 86_400_000).toISOString(),
+      to: new Date(to + 1).toISOString(),
+    })
+    return (await this.#call<{ replays: ReplaySummary[] }>('GET', `/observe/replays?${q}`)).data
+      .replays
+  }
+  /** The rrweb events of a replay, in order. */
+  async replay(env: string, id: string) {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<{ replayId: string; chunks: number; events: unknown[] }>(
+        'GET',
+        `/observe/replays/${encodeURIComponent(id)}?${q}`,
+      )
+    ).data
+  }
+  /** The releases with source maps, or `null` when the backend keeps no source maps (`404`). */
+  async sourceMapReleases(env: string): Promise<SourceMapRelease[] | null> {
+    try {
+      return (
+        await this.#call<{ releases: SourceMapRelease[] }>(
+          'GET',
+          `/observe/releases?environment=${env}`,
+        )
+      ).data.releases
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async putSourceMap(env: string, release: string, file: string, map: string, reason: string) {
+    await this.#call('PUT', `/observe/releases/${encodeURIComponent(release)}/sourcemaps`, {
+      environment: env,
+      file,
+      map,
+      reason,
+    })
+  }
+  async putEventsSchema(env: string, events: EventsFile, reason: string) {
+    return (
+      await this.#call<ObserveConfig>('PUT', '/observe/events-schema', {
+        environment: env,
+        events,
+        reason,
+      })
+    ).data
   }
 }
 

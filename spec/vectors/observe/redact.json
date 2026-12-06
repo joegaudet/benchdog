@@ -1,0 +1,504 @@
+{
+  "description": "redact(attributes, rules) (OBSERVE.md section 4). The hashes are HMAC-SHA256 hex with the rule set's salt.",
+  "cases": [
+    {
+      "name": "a key denylist drops keys, in any case and after a dot",
+      "rules": {
+        "redact": [
+          {
+            "id": "k",
+            "keys": [
+              "password",
+              "Token"
+            ],
+            "action": "drop"
+          }
+        ]
+      },
+      "input": {
+        "user": "joe",
+        "password": "hunter2",
+        "TOKEN": "abc",
+        "user.password": "x",
+        "password_hint": "pet"
+      },
+      "output": {
+        "user": "joe",
+        "password_hint": "pet"
+      }
+    },
+    {
+      "name": "a key mask replaces a value of any type",
+      "rules": {
+        "redact": [
+          {
+            "id": "k",
+            "keys": [
+              "card"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "card": {
+          "number": 1
+        },
+        "list": [
+          1
+        ]
+      },
+      "output": {
+        "card": "[REDACTED]",
+        "list": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "a key hash uses the string, or else the canonical JSON",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "k",
+            "keys": [
+              "user.id",
+              "amount"
+            ],
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "user.id": "u:42",
+        "amount": 1.0,
+        "nested": {
+          "user.id": 7
+        }
+      },
+      "output": {
+        "user.id": "d0c6bfd9d6f9889f7a34aca1f5bd994c744adb8a4242ee22de5a4ee35b660027",
+        "amount": "c4ab428b41967eb3a71f98b9ce3d5774599dd304aa2be4b882668adfe486fdea",
+        "nested": {
+          "user.id": "f915ee12a38620754f99a33609612aeb709db7d03ff7b855b8d025be8a062269"
+        }
+      }
+    },
+    {
+      "name": "key rules apply inside nested objects and arrays",
+      "rules": {
+        "redact": [
+          {
+            "id": "k",
+            "keys": [
+              "secret"
+            ],
+            "action": "drop"
+          }
+        ]
+      },
+      "input": {
+        "a": {
+          "secret": 1,
+          "b": [
+            {
+              "secret": 2,
+              "c": 3
+            }
+          ]
+        }
+      },
+      "output": {
+        "a": {
+          "b": [
+            {
+              "c": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "email mask replaces each match only",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "email"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "msg": "Mail joe@example.com or ann.lee+x@mail.example.co.uk now",
+        "n": 5,
+        "ok": true,
+        "none": null
+      },
+      "output": {
+        "msg": "Mail [REDACTED] or [REDACTED] now",
+        "n": 5,
+        "ok": true,
+        "none": null
+      }
+    },
+    {
+      "name": "email hash uses the matched text as it is",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "email"
+            ],
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "to": "To: Joe@Example.com"
+      },
+      "output": {
+        "to": "To: 634f172a50828c36a414d4fe19cd1a3e81f8f06b33f03de564532afe38716401"
+      }
+    },
+    {
+      "name": "a value drop removes the key or the array item",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "email"
+            ],
+            "action": "drop"
+          }
+        ]
+      },
+      "input": {
+        "to": "joe@example.com",
+        "list": [
+          "a",
+          "b@example.com",
+          "c"
+        ],
+        "k": "no"
+      },
+      "output": {
+        "list": [
+          "a",
+          "c"
+        ],
+        "k": "no"
+      }
+    },
+    {
+      "name": "card numbers must pass the Luhn check",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "card"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "a": "pay 4111 1111 1111 1111 ok",
+        "b": "4111-1111-1111-1112",
+        "c": "378282246310005",
+        "d": "order 12345678901234567890",
+        "e": "5555555555554444"
+      },
+      "output": {
+        "a": "pay [REDACTED] ok",
+        "b": "4111-1111-1111-1112",
+        "c": "[REDACTED]",
+        "d": "order 12345678901234567890",
+        "e": "[REDACTED]"
+      }
+    },
+    {
+      "name": "jwt",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "jwt"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+        "other": "eyJ.eyJ"
+      },
+      "output": {
+        "authorization": "Bearer [REDACTED]",
+        "other": "eyJ.eyJ"
+      }
+    },
+    {
+      "name": "api key shapes",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "api_key"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "stripe": "key sk_live_abcdefghijklmnop1234 end",
+        "aws": "AKIAABCDEFGHIJKLMNOP",
+        "github": "ghp_0123456789abcdefghijklmnopqrstuvwxyz",
+        "anthropic": "sk-ant-api03-abcdefghijklmnopqrstu",
+        "short": "sk_live_short",
+        "longer": "AKIAABCDEFGHIJKLMNOPQ"
+      },
+      "output": {
+        "stripe": "key [REDACTED] end",
+        "aws": "[REDACTED]",
+        "github": "[REDACTED]",
+        "anthropic": "[REDACTED]",
+        "short": "sk_live_short",
+        "longer": "AKIAABCDEFGHIJKLMNOPQ"
+      }
+    },
+    {
+      "name": "ipv4",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "ipv4"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "msg": "from 10.0.0.1, not 256.1.1.1 or 1.2.3.4.5, at 192.168.1.255."
+      },
+      "output": {
+        "msg": "from [REDACTED], not 256.1.1.1 or 1.2.3.4.5, at [REDACTED]."
+      }
+    },
+    {
+      "name": "ipv6",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "ipv6"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "msg": "a 2001:db8:85a3:0:0:8a2e:370:7334 b fe80::1 c Foo::Bar d ::1"
+      },
+      "output": {
+        "msg": "a [REDACTED] b [REDACTED] c Foo::Bar d ::1"
+      }
+    },
+    {
+      "name": "phone",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "phone"
+            ],
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "msg": "call +1 (555) 123-4567 or 555.123.4567 or +442079460958, on 2026-12-03 at 10:30"
+      },
+      "output": {
+        "msg": "call [REDACTED] or [REDACTED] or [REDACTED], on 2026-12-03 at 10:30"
+      }
+    },
+    {
+      "name": "detectors run in the table order, so a card is not a phone",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "r",
+            "detect": [
+              "phone",
+              "card"
+            ],
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "a": "card 4111 1111 1111 1111",
+        "b": "id 1234 5678 9012 3456"
+      },
+      "output": {
+        "a": "card f185f57f6799ce0a5aced24032c2b2adf8ec5da6f83ffa312b43b84e46cf88d3",
+        "b": "id 7a06fbf11631431397ac346cf4012fddbe23b843a140b0565522bf954aae2ae7 3456"
+      }
+    },
+    {
+      "name": "a custom pattern",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "p",
+            "pattern": "ORD-[0-9]{6}",
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "msg": "orders ORD-123456 and ORD-654321"
+      },
+      "output": {
+        "msg": "orders c643d29e24cd657a14948e1da89d539458c9f63e7bfe2f50d628c74c573776e5 and 529dbf5a13628c6be714beffd07e735a8887080e43be5fdf2db0e4efc84fe5f2"
+      }
+    },
+    {
+      "name": "a custom pattern with an escape",
+      "rules": {
+        "redact": [
+          {
+            "id": "p",
+            "pattern": "ID\\([0-9]+\\)",
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "msg": "see ID(42) and ID() and ID(7)"
+      },
+      "output": {
+        "msg": "see [REDACTED] and ID() and [REDACTED]"
+      }
+    },
+    {
+      "name": "a key rule wins over an earlier value rule",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "v",
+            "detect": [
+              "email"
+            ],
+            "action": "mask"
+          },
+          {
+            "id": "k",
+            "keys": [
+              "email"
+            ],
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "email": "joe@example.com",
+        "note": "joe@example.com"
+      },
+      "output": {
+        "email": "2ccb85bc4cd001bd97cc788979b691ce8a7fd583b6b8fc9f35cda49f9f22994d",
+        "note": "[REDACTED]"
+      }
+    },
+    {
+      "name": "a later value rule sees the result of an earlier one",
+      "rules": {
+        "salt": "s3cret",
+        "redact": [
+          {
+            "id": "v",
+            "detect": [
+              "email"
+            ],
+            "action": "hash"
+          },
+          {
+            "id": "p",
+            "pattern": "[0-9a-f]{64}",
+            "action": "mask"
+          }
+        ]
+      },
+      "input": {
+        "to": "to joe@example.com"
+      },
+      "output": {
+        "to": "to [REDACTED]"
+      }
+    },
+    {
+      "name": "a salt changes the hash",
+      "rules": {
+        "salt": "other",
+        "redact": [
+          {
+            "id": "k",
+            "keys": [
+              "id"
+            ],
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "id": "u:42"
+      },
+      "output": {
+        "id": "00257102dd7d48faea0c8d9e4dbb795a07f568561973a6b1e22165262bf5cf1d"
+      }
+    },
+    {
+      "name": "a hash rule with no salt is an error",
+      "rules": {
+        "redact": [
+          {
+            "id": "k",
+            "keys": [
+              "id"
+            ],
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "id": "u:42"
+      },
+      "error": true
+    }
+  ]
+}

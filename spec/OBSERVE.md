@@ -1,0 +1,624 @@
+# Benchdog Observe specification
+
+Version 0.4. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
+constant, and a test checks it against that file.
+
+This file is the source of truth for the rules of Benchdog Observe that more than one language
+must apply in the same way. The TypeScript, Ruby and Python cores must agree with it. The shared
+vectors in `vectors/observe/` are the test of that agreement.
+
+This spec stays at 0.x until Observe 1.0. Before 1.0, a change can change a result. Each change
+needs a new version, new vectors, and a change to all three cores in the same PR.
+
+The words MUST, MUST NOT and MAY have the meanings in RFC 2119. The spec page
+`docs/prd/2026-12-01-benchdog-spec/index.html` (SPEC) is the flag spec. This
+file uses its terms (actor, flag, variation) and its canonical JSON (SPEC section 8).
+
+## 1. Typed events
+
+An analytics event has a name and a JSON object of properties. The app declares its events in
+one file, `benchdog.events.json`, in the app repo. `schema/events.schema.json` is the JSON Schema
+of that file.
+
+```json
+{
+  "events": {
+    "checkout.completed": {
+      "description": "The user paid for an order.",
+      "properties": {
+        "order_id": { "type": "string" },
+        "total": { "type": "number" },
+        "items": { "type": "array", "items": { "type": "integer" } },
+        "plan": { "enum": ["free", "pro"] },
+        "coupon": { "type": ["string", "null"] }
+      },
+      "required": ["order_id", "total"],
+      "additionalProperties": false
+    }
+  }
+}
+```
+
+### 1.1 The schema subset
+
+Each event is a schema for its properties object. A schema is a subset of JSON Schema 2020-12.
+It can have only these keywords:
+
+| Keyword                | Value                                            | Meaning                                            |
+| ---------------------- | ------------------------------------------------ | -------------------------------------------------- |
+| `type`                 | a type name, or an array of type names           | The value MUST have one of these types.            |
+| `enum`                 | an array of strings, numbers, booleans and nulls | The value MUST be equal to one of the items.       |
+| `properties`           | an object of schemas                             | The schema for each named property of an object.   |
+| `required`             | an array of strings                              | These properties MUST be in the object.            |
+| `additionalProperties` | a boolean                                        | `false`: an object MUST NOT have other properties. |
+| `items`                | a schema                                         | The schema for each item of an array.              |
+| `description`          | a string                                         | Text for people. It has no effect on validation.   |
+
+The type names are `string`, `number`, `integer`, `boolean`, `null`, `array` and `object`.
+
+- `number` is a JSON number. `integer` is a number with no fraction part, so `1.0` is an
+  integer. A boolean is never a number.
+- `enum` uses JSON equality: the same JSON type and the same value. Numbers are equal when their
+  values are equal (`1` and `1.0`).
+- `additionalProperties` is `true` when it is not there, as in JSON Schema.
+- An event schema is always an object schema. It does not need `"type": "object"`.
+
+Each result of this subset is the same as the result of a full JSON Schema validator.
+
+### 1.2 Validation
+
+`validateEvent(schema, name, properties)` checks one event against the events file. The result is
+`{ "valid": true }`, or `{ "valid": false, "errors": [...] }`. Each error is
+`{ "path": <JSON Pointer>, "code": <code> }`.
+
+1. If `events` has no key `name`, the result has one error, `{ "path": "", "code":
+"UNKNOWN_EVENT" }`. Stop.
+2. Check `properties` against the event schema at path `""`.
+
+To check a value against a schema at a path:
+
+1. If the schema has `type`, and the value has none of its types, add a `TYPE` error at the path.
+   Stop.
+2. If the schema has `enum`, and no item is equal to the value, add an `ENUM` error at the path.
+   Stop.
+3. If the value is an object (or the schema is an event schema and the value is not an object,
+   which step 1 gives as a `TYPE` error at `""`):
+   - For each name in `required` that the object does not have, add a `REQUIRED` error at
+     `path + "/" + name`.
+   - For each property of the object: if `properties` has its name, check the property value
+     against that schema at `path + "/" + name`. Else, if `additionalProperties` is `false`, add
+     an `ADDITIONAL` error at `path + "/" + name`.
+4. If the value is an array and the schema has `items`, check each item at `path + "/" + index`
+   (from 0).
+
+A name in a path is escaped as RFC 6901 says: `~` becomes `~0`, and `/` becomes `~1`.
+
+The `errors` array is sorted by `path`, then by `code`, in UTF-16 code unit order (as for the keys
+of canonical JSON).
+
+The ingest refuses an event that is not valid, and counts it as a reject (Phase 21).
+
+## 2. Exposure dedupe
+
+An exposure records that an actor saw a variation of a flag. Each SDK logs an exposure on a flag
+evaluation. To keep the counts correct, it logs one exposure for each actor, flag and session.
+
+An evaluation, for this rule, is `{ "actor": <id or null>, "flag": <key>, "session": <id or
+null>, "variation": <key or null> }`.
+
+- `session` is the session ID of the browser SDK. A backend has no session, so it gives `null`.
+- The dedupe key is the canonical JSON of `[actor, flag, session]`. A plain join with `:` is not
+  correct, because actor IDs contain `:`.
+
+`shouldExpose(seen, evaluation)` returns a boolean. `seen` is a set of keys. It starts empty.
+
+1. If `actor` is `null`, return `false`. With no actor there is no exposure. In the cookieless
+   mode (section 3) there is no actor.
+2. If `variation` is `null`, return `false`. An evaluation that gave an error has no variation.
+3. If `seen` has the key, return `false`.
+4. Add the key to `seen`, and return `true`.
+
+A second evaluation for the same actor, flag and session does not log again, also when its
+variation is different. The experiment analysis finds an actor with two variations from the
+exposure data of each session.
+
+### 2.1 The exposure event
+
+An exposure goes out as an event record (section 8) with the name `feature_flag.evaluation` and
+the properties `feature_flag.key` (the flag) and `feature_flag.result.variant` (the variation).
+These are the names of the OTel semantic conventions for feature flags. The unit of an
+experiment (section 10) is `user.id`, else `benchdog.anonymous_id`.
+
+shortcut: `seen` is in memory and has no size limit. An SDK MAY forget keys to limit memory. Then
+it logs a key again, and the ingest removes the copy with the same key. Upgrade to a bounded set
+when the RUM core (Phase 24) has a memory budget.
+
+## 3. Consent
+
+The front-end SDKs have a headless consent service. It holds the choice of the user for four
+categories:
+
+| Category    | Default before a choice | Meaning                                                     |
+| ----------- | ----------------------- | ----------------------------------------------------------- |
+| `necessary` | granted                 | Data that the app needs to work. The user cannot refuse it. |
+| `analytics` | refused                 | Product analytics, experiments, traces and logs.            |
+| `replay`    | refused                 | Session replay.                                             |
+| `marketing` | refused                 | Data for advertisement (Google Consent Mode `ad_*`).        |
+
+The consent state is `{ "choice": null | { "analytics": bool, "replay": bool, "marketing": bool },
+"gpc": bool }`.
+
+- `choice` is `null` until the user makes a choice. A category that is not in `choice` is
+  refused.
+- `gpc` is `true` when the browser sends Global Privacy Control (`Sec-GPC: 1` or
+  `navigator.globalPrivacyControl`). GPC refuses `marketing`, whatever the choice is (CCPA and
+  CPRA "do not sell or share").
+
+### 3.1 What each category lets through
+
+`consentDecision(state, kind)` gives `full`, `anonymous` or `drop` for one kind of record.
+
+| Kind                                           | Needs                     | Else        |
+| ---------------------------------------------- | ------------------------- | ----------- |
+| `consent` (the consent log record)             | nothing (`necessary`)     |             |
+| `page_view`, `web_vital`, `error`              | `analytics`               | `anonymous` |
+| `event`, `exposure`, `identify`, `span`, `log` | `analytics`               | `drop`      |
+| `replay`                                       | `analytics` and `replay`  | `drop`      |
+| `marketing`                                    | `marketing` and not `gpc` | `drop`      |
+| any other kind                                 | (not known)               | `drop`      |
+
+The result is `full` when the record has what it needs. Else it is the value in the last column.
+
+### 3.2 The cookieless mode
+
+Before a choice, and when `analytics` is refused, the SDK is in the cookieless mode:
+
+- It MUST NOT store an ID (no cookie, no `localStorage`, no `sessionStorage`).
+- An `anonymous` record goes out with no `anonymous_id`, no actor ID, no session ID and no
+  `user.*` attributes. The ingest uses it only for counts of pages, web vitals and errors.
+- A `drop` record does not go out.
+
+When the user grants `analytics`, full data starts from that time. The SDK does not send the
+records from before the choice again.
+
+### 3.3 Opt-in and opt-out
+
+The rules (section 7) can have `consent: { "mode": "opt-in" | "opt-out", "version": <text>,
+"policyUrl": <url> }`. With no `consent` field, the mode is `opt-in`.
+
+`initialConsent(mode, gpc)` gives the state before the user makes a choice:
+
+- `opt-in` (GDPR and UK GDPR): `{ "choice": null, "gpc": gpc }`. Nothing but `necessary` until
+  the user grants a category.
+- `opt-out` (CCPA and CPRA): `{ "choice": { "analytics": true, "replay": false, "marketing":
+not gpc }, "gpc": gpc }`. Analytics goes out until the user refuses it. Replay stays off.
+  GPC refuses `marketing` ("do not sell or share").
+
+The SDK keeps the choice of the user with the `version` of the consent settings. The choice is
+`necessary` data, so the SDK can keep it before a choice. When the `version` changes, the SDK
+asks again: the state goes back to `initialConsent`.
+
+### 3.4 Google Consent Mode v2
+
+`consentMode(state)` maps a state to the four keys of Google Consent Mode v2, for
+`gtag("consent", "update", ...)`. Each value is `granted` or `denied`:
+
+| Key                  | `granted` when                                  |
+| -------------------- | ----------------------------------------------- |
+| `ad_personalization` | `consentDecision(state, "marketing")` is `full` |
+| `ad_storage`         | `consentDecision(state, "marketing")` is `full` |
+| `ad_user_data`       | `consentDecision(state, "marketing")` is `full` |
+| `analytics_storage`  | `analytics` is `true` in the choice             |
+
+The keys are in this order (code unit order).
+
+## 4. Redaction
+
+Redaction removes personal data and secrets from attributes before they leave the process. The
+SDKs apply the rules. The OTel Collector applies the same rules again (Phase 20).
+
+### 4.1 Rules
+
+The rules are part of the Observe rules object (section 7):
+
+```json
+{
+  "salt": "a-project-salt",
+  "redact": [
+    { "id": "secrets", "keys": ["password", "token", "authorization"], "action": "drop" },
+    { "id": "people", "detect": ["email", "phone"], "action": "hash" },
+    { "id": "orders", "pattern": "ORD-[0-9]{6}", "action": "mask" }
+  ]
+}
+```
+
+Each rule has an `id`, an `action`, and one of these three matchers:
+
+- `keys`: a key denylist (an array of strings).
+- `detect`: an array of value detector names (section 4.3).
+- `pattern`: a custom regular expression (section 4.4).
+
+The actions are:
+
+| Action | On a key rule                    | On a value rule (`detect`, `pattern`)  |
+| ------ | -------------------------------- | -------------------------------------- |
+| `drop` | Remove the attribute.            | Remove the attribute that has a match. |
+| `mask` | Replace the value with the mask. | Replace each match with the mask.      |
+| `hash` | Replace the value with its hash. | Replace each match with its hash.      |
+
+The mask is the string `[REDACTED]`.
+
+### 4.2 The hash
+
+`hash(text)` is the lowercase hex (all 64 characters) of
+`HMAC-SHA256(key = UTF-8(salt), message = UTF-8(text))`.
+
+This is the `hmac-sha256` hash function of the OTel Collector contrib `redaction` processor,
+with the salt as its `hmac_key`. Thus the Collector (Phase 20) can apply the same rule. OTTL
+has no HMAC function, so the Collector cannot use a `transform` statement for a hash.
+
+- For a key rule, `text` is the value when the value is a string. Else it is the canonical JSON of
+  the value (SPEC section 8), so `1.0` and `1` give the same hash in each language.
+- For a value rule, `text` is the matched text.
+- A rule set with a `hash` rule MUST have a `salt`. A core refuses to apply it with no salt.
+
+The same value gives the same hash in each SDK, so joins on a hashed value still work.
+
+**The salt is not a secret.** The client payload sends it to the browser. A hash with a known
+salt stops a casual read, but an attacker with a list of candidate values can find the value. Use
+`drop` or `mask` for data that must not come back.
+
+### 4.3 Value detectors
+
+A detector is a regular expression. Each pattern below is exact. It uses only ASCII character
+classes, so `[0-9]` and not `\d`, and no `\b`. These have the same meaning in JavaScript (with
+the `u` flag), Ruby and Python.
+
+| Name      | Pattern                                                                  |
+| --------- | ------------------------------------------------------------------------ |
+| `email`   | `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`      |
+| `jwt`     | `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*` |
+| `api_key` | see below                                                                |
+| `card`    | `(?<![0-9])[0-9](?:[ -]?[0-9]){12,18}(?![0-9])`, and the Luhn check      |
+| `ipv6`    | see below                                                                |
+| `ipv4`    | see below                                                                |
+| `phone`   | see below                                                                |
+
+`api_key` finds key shapes with a known prefix (Stripe, GitHub, AWS, Slack, Google, OpenAI and
+Anthropic):
+
+```
+(?<![A-Za-z0-9_-])(?:(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,})(?![A-Za-z0-9_-])
+```
+
+`card` finds 13 to 19 digits, with an optional space or `-` between digits. A match counts only
+when its digits (with the spaces and `-` removed) pass the Luhn check.
+
+`ipv6` finds the full form and the forms with `::`. The address must start with a hex group.
+
+```
+(?<![0-9A-Za-z:])(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,7}:|(?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,5}(?::[0-9A-Fa-f]{1,4}){1,2}|(?:[0-9A-Fa-f]{1,4}:){1,4}(?::[0-9A-Fa-f]{1,4}){1,3}|(?:[0-9A-Fa-f]{1,4}:){1,3}(?::[0-9A-Fa-f]{1,4}){1,4}|(?:[0-9A-Fa-f]{1,4}:){1,2}(?::[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(?::[0-9A-Fa-f]{1,4}){1,6})(?![0-9A-Za-z:])
+```
+
+shortcut: `ipv6` does not find an address that starts with `::` (such as `::1`), a zone (`%eth0`)
+or an embedded IPv4 address. A pattern for these also finds `::` in code names such as
+`Foo::Bar`. Upgrade when a user reports a miss.
+
+`ipv4` finds four numbers from 0 to 255:
+
+```
+(?<![0-9.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?![0-9]|\.[0-9])
+```
+
+`phone` finds a number with separators, or `+` and 7 to 15 digits:
+
+```
+(?<![0-9A-Za-z+])(?:(?:\+[0-9]{1,3}[ .-]?)?(?:\([0-9]{1,4}\)[ .-]?|[0-9]{1,4}[ .-])[0-9]{2,4}[ .-][0-9]{3,4}|\+[0-9]{7,15})(?![0-9A-Za-z])
+```
+
+The detectors are heuristics. They can miss a value, and they can find a value that is not
+personal data. Use a key rule when the key is known.
+
+### 4.4 Custom patterns
+
+A `pattern` MUST use only this portable subset, so that it has the same meaning in each language:
+
+- Literal characters. `\` only before one of these characters: `\ . * + ? ( ) [ ] { } | / ^ $`.
+  JavaScript with the `u` flag refuses other escapes, for example `\-` outside a class.
+- Character classes with explicit ranges (`[A-Z0-9_]`, `[^,]`). In a class, `\n`, `\r`, `\t`
+  and `\-` are also permitted.
+- The quantifiers `*`, `+`, `?`, `{m}`, `{m,}`, `{m,n}`, and their lazy forms with `?`.
+- Groups `(...)` and `(?:...)`, and alternation `|`.
+
+A pattern MUST NOT use `.`. JavaScript `.` does not match `\r`, U+2028 and U+2029, but Ruby and
+Python `.` do. Use a class such as `[^\n]`. A pattern MUST NOT use anchors (`^`, `$`),
+lookaround, back references, named groups, inline flags or the classes `\d`, `\w`, `\s` and
+`\b`. A pattern MUST NOT match the empty string. The result of a pattern outside the subset is not
+defined. The dashboard form refuses it (Phase 21).
+
+### 4.5 How redaction works
+
+`redact(attributes, rules)` returns a new object. It does not change its input. The input is a
+JSON object, for example the attributes of a span, a log record or an event.
+
+To redact an object, process each key in order:
+
+1. Find the first key rule (in the order of `redact`) with an entry that matches the key. An
+   entry matches when the key, in ASCII lowercase, is equal to the entry in ASCII lowercase, or
+   ends with `.` and that entry. Thus `password` matches `Password` and `user.password`, but not
+   `password_hint`. OTel attribute keys are flat and use `.`, so this matters.
+2. If a key rule matches, apply its action to the whole value (any JSON type), and do not look
+   inside the value.
+3. Else, redact the value:
+   - An object: redact it with these same steps.
+   - An array: redact each item. Remove the items that a `drop` removes.
+   - A string: apply the value rules (below). If a `drop` removes the string, remove the key.
+   - A number, a boolean or `null`: keep it. Value rules apply only to strings.
+
+To apply the value rules to a string, take the value rules in the order of `redact`. For each
+rule, take its detectors in the order of the table in section 4.3 (not the order of `detect`), or
+its one `pattern`. For each detector or pattern:
+
+1. Find all matches in the current string, from left to right, with no overlap. Each match
+   starts after the end of the match before it. For `card`, keep only the matches that pass the
+   Luhn check.
+2. If there is no match, go to the next detector.
+3. `drop`: remove the string. Stop.
+4. `mask` or `hash`: replace each match with the mask or with the hash of the matched text. The
+   next detector sees the new string.
+
+Because of this order, a card number is found as a card before the phone detector sees it, and an
+IPv4 address is not found as a phone number.
+
+The root object is never removed. Keys are not redacted, only values.
+
+## 5. Replay masks
+
+Session replay (Phase 29) masks all text and all input values by default. The Observe rules
+object (section 7) has an `unmask` list of selectors. An element that matches a selector, or has
+the attribute `data-benchdog-unmask`, shows its text and its input values, and so do the elements
+in it.
+
+```json
+{ "unmask": ["[data-test-price]", "#cart-total", "nav.main"] }
+```
+
+### 5.1 Selectors
+
+An unmask selector is one compound CSS selector, with no combinators. It is an optional tag name,
+and then zero or more of these parts, with at least one part or a tag name in all:
+
+- `#id`: the `id` attribute is equal to `id`.
+- `.name`: the `class` attribute, split on ASCII white space, has `name`.
+- `[attr]`: the element has the attribute.
+- `[attr="value"]`: the attribute is equal to `value`. Only double quotes.
+
+A tag name compares in ASCII lowercase. An `id`, a class name and an attribute name match
+`[A-Za-z0-9_-]+`, and an attribute name can also have `:` and `.`. A selector outside this
+subset matches no element. The dashboard form refuses it. Harnessed selectors (`[data-test-*]`)
+are in the subset.
+
+### 5.2 Masked or shown
+
+`replayMasked(unmask, path)` returns `true` when the text and the value of an element must be
+masked. `path` is the list of elements from the root to the element. Each element is
+`{ "tag": <name>, "attrs": { <name>: <value> } }`.
+
+1. If the element is an `input` with `type` `password` (ASCII lowercase), return `true`. If it
+   has an `autocomplete` attribute that starts with `cc-`, return `true`. These always stay
+   masked.
+2. Look at the elements from the element up to the root. For each one:
+   - If it has the attribute `data-benchdog-mask`, return `true`.
+   - If it has the attribute `data-benchdog-unmask`, or it matches a selector in `unmask`,
+     return `false`.
+3. Return `true`.
+
+Thus the nearest marked element wins, and `data-benchdog-mask` masks a part of an unmasked
+element again.
+
+## 6. Issue fingerprints
+
+The server groups error events into issues (Phase 27). Two events with the same fingerprint are
+in the same issue.
+
+The input is a structured error. The SDKs parse stack traces in their own language, and the
+server applies source maps, before the fingerprint step.
+
+```json
+{
+  "type": "TypeError",
+  "message": "Cannot read properties of undefined (reading 'id')",
+  "frames": [
+    {
+      "function": "renderCart",
+      "file": "https://shop.example/assets/app-3f9a2c1d.js",
+      "inApp": true
+    },
+    { "function": "flush", "module": "rsvp", "inApp": false }
+  ]
+}
+```
+
+- `frames` starts with the frame that threw (the innermost frame). A Python traceback starts with
+  the outermost frame, so the Python SDK reverses it.
+- A frame has `function`, and `module` or `file`. `inApp` is `false` when it is not there.
+- Line and column numbers are not part of the fingerprint, because they change with each
+  release.
+
+`fingerprintText(error)` makes the text, and `fingerprint(error)` is the lowercase hex SHA-256 of
+its UTF-8 bytes.
+
+1. Take the frames with `inApp: true`. If there are none, take all frames. Keep the first 5.
+2. The first line of the text is `type`, or `Error` when there is no `type`.
+3. If there are frames, add one line for each frame: `<where>|<function>`. `<where>` is `module`.
+   With no `module`, it is the normal form of `file` (below). With neither, it is `?`. With no
+   `function`, `<function>` is `?`.
+4. If there are no frames, add one line: the normal form of `message` (below), or an empty line
+   when there is no `message`.
+5. Join the lines with `\n`. Do not add a `\n` after the last line.
+
+The normal form of a file:
+
+1. Remove the first `?` or `#` and all text after it.
+2. Remove a scheme and a host at the start (`https://shop.example`). Thus each origin gives the
+   same file.
+3. Remove a content hash: a `.` or `-`, and 8 or more lowercase hex digits, right before the last
+   extension (`app-3f9a2c1d.js` becomes `app.js`).
+
+The normal form of a message: replace each UUID
+(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`) with `<uuid>`.
+Then replace each run of 8 or more lowercase hex digits with `<hex>`. Then replace each run of
+digits with `<n>`.
+
+shortcut: an SDK cannot set its own fingerprint yet. Upgrade when a user asks to group by hand.
+
+## 7. The Observe rules in the client payload
+
+The client payload (SPEC section 9) has an optional field `rules`, the Observe rules object.
+`schema/observe-rules.schema.json` is its JSON Schema.
+
+```json
+{
+  "environment": "production",
+  "generatedAt": "2026-12-01T12:00:00Z",
+  "flags": { "new-checkout": { "value": true, "variation": "on" } },
+  "rules": {
+    "salt": "a-project-salt",
+    "redact": [{ "id": "secrets", "keys": ["password"], "action": "drop" }],
+    "unmask": ["[data-test-price]"]
+  }
+}
+```
+
+- `salt` and `redact` are the redaction rules (section 4).
+- `unmask` is the replay unmask list (section 5).
+- `consent` is the consent mode and version (section 3.3).
+
+A host gives the rules to the payload function as an option. When it gives none, the payload has
+no `rules` field, so an older client sees no change. The rules are the same for all actors.
+
+## 8. Event records
+
+`track(name, properties)` in each SDK sends one OTLP log record (OTLP/HTTP JSON). The record has
+the event name, the time and the properties. The Collector sends a record with an event name to
+the events table. `eventRecord(event)` makes the record. The input is:
+
+```json
+{
+  "name": "checkout.completed",
+  "properties": { "order_id": "o-1", "total": 10.5 },
+  "time": "2026-12-03T10:00:00.250Z",
+  "actor": "user:42",
+  "anonymousId": null,
+  "session": "s-1"
+}
+```
+
+`actor`, `anonymousId` and `session` can be `null`. The output is:
+
+```json
+{
+  "timeUnixNano": "1796292000250000000",
+  "eventName": "checkout.completed",
+  "attributes": [
+    { "key": "order_id", "value": { "stringValue": "o-1" } },
+    { "key": "session.id", "value": { "stringValue": "s-1" } },
+    { "key": "total", "value": { "doubleValue": 10.5 } },
+    { "key": "user.id", "value": { "stringValue": "user:42" } }
+  ]
+}
+```
+
+1. `timeUnixNano` is the time in nanoseconds since the Unix epoch, as a decimal string. `time` is
+   ISO 8601 in UTC with milliseconds at most, so the last 6 digits are `0`.
+2. Start with the properties. Then set the identity attributes: `user.id` to `actor`,
+   `benchdog.anonymous_id` to `anonymousId`, and `session.id` to `session`, when the value is not
+   `null`. An identity attribute replaces a property with the same key.
+3. Sort the attributes by key, in UTF-16 code unit order.
+4. Encode each value as an OTLP `AnyValue`:
+   - a string: `{ "stringValue": s }`.
+   - a boolean: `{ "boolValue": b }`.
+   - a number with no fraction part, from -(2^53 - 1) to 2^53 - 1: `{ "intValue": "<decimal>" }`.
+     Thus `1.0` is `{ "intValue": "1" }`, as in section 1.1.
+   - another number: `{ "doubleValue": n }`.
+   - `null`: `{}` (an empty value).
+   - an array: `{ "arrayValue": { "values": [...] } }`, with each item encoded.
+   - an object: `{ "kvlistValue": { "values": [...] } }`, with the keys sorted as in step 3.
+
+The SDK checks the event against the events file before it makes the record, when it has the
+file. It redacts the properties (section 4) before step 2, so the identity attributes are not
+redacted. Consent (section 3) decides if the record goes out at all.
+
+### 8.1 Rejects at the ingest
+
+An app with no Benchdog SDK can send event records too. So the Collector checks each record that
+has an event name against the events file of the environment. A record that fails goes to a
+rejects table, with the reason `<code> <path>`, for example `REQUIRED /total`. The dashboard
+counts the rejects.
+
+shortcut: the Collector checks only the top level: the event name, and `required`, `type` and
+`enum` of each property. It does not check `additionalProperties`, or inside objects and arrays,
+because OTTL cannot walk a map. A `null` value passes the `type` check. The SDKs check all of
+section 1. Upgrade when OTTL can walk a map.
+
+## 9. Vectors
+
+Each core MUST pass every file in `vectors/observe/`:
+
+- `events.json`: an events file and cases of `validateEvent`.
+- `exposure.json`: lists of evaluations and the result of `shouldExpose` for each one, with a new
+  `seen` set for each case.
+- `consent.json`: consent states, kinds and decisions.
+- `redact.json`: rules, attributes and the redacted attributes.
+- `replay.json`: unmask lists, element paths and the result of `replayMasked`.
+- `fingerprint.json`: errors, their fingerprint texts and their fingerprints.
+- `payload.json`: a flag set, a context, the rules, and the expected client payload.
+- `track.json`: events and the expected event records (section 8).
+- `consent-mode.json`: `initial` has modes, GPC and the result of `initialConsent`; `cases` has
+  states and the result of `consentMode` (sections 3.3 and 3.4).
+
+The files in `vectors/stats/` are for section 10. Only the TypeScript server runs them.
+
+The hashes in `redact.json` and `fingerprint.json` come from Python's `hmac` and `hashlib`
+modules in `tools/observe-vectors.py`, not from a Benchdog core.
+
+## 10. Experiment statistics
+
+An experiment is a variant flag, a primary metric, guardrail metrics and a minimum effect. The
+server computes the results in TypeScript only (`@benchdog-ts/stats`). The SDKs only log the
+exposures (section 2) and the events. `tools/stats-vectors.py` writes the vectors in
+`vectors/stats/` with Python's `math` module. A result matches when the absolute difference is
+at most `1e-9` times `max(1, |expected|)`.
+
+### 10.1 mSPRT
+
+The test is the mixture sequential probability ratio test, for the difference of two means, with
+a normal mixture of variance `tau2` over the effect. Its p-value and its interval are valid at
+each look, so a team can look at the results each day.
+
+For the control and the treatment: `n` values, the mean `m` and the sample variance `s2` (with
+`n - 1`). Then:
+
+- `effect = m_treatment - m_control`
+- `variance = s2_treatment / n_treatment + s2_control / n_control`
+- `lambda = sqrt(variance / (variance + tau2)) * exp(tau2 * effect^2 / (2 * variance * (variance + tau2)))`
+- `p = min(1, 1 / lambda)`
+- the interval at level `1 - alpha` is `effect ± sqrt(variance * (variance + tau2) / tau2 * (ln((variance + tau2) / variance) - 2 * ln(alpha)))`
+
+The result is significant when `p < alpha`. The server uses `tau2 = minimumEffect^2`, so the test
+has most power near the minimum effect that the team cares about.
+
+shortcut: the server gives the p-value of the current look, not the running minimum of all
+looks. Thus a p-value can go up after it went down. Upgrade with a stored history of looks.
+
+### 10.2 CUPED
+
+CUPED makes the variance smaller with a value of the same metric from before the exposure (`x`).
+For all units of all arms together: `theta = cov(x, y) / var(x)` (sums of products, no `n`), and
+each value becomes `y - theta * (x - mean(x))`. When `x` has no variance, `theta` is `0`.
+
+### 10.3 Sample ratio mismatch
+
+`srm(counts, weights)` is Pearson's chi-square test of the exposure counts against the planned
+weights, with `k - 1` degrees of freedom. A `p` below `0.001` is a mismatch: the results are not
+safe to read, because the assignment or the logging is broken.

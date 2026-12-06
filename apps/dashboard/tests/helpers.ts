@@ -1,6 +1,10 @@
-import { MemoryStore, MemoryUsageStore } from '@benchdog-ts/core'
+import { MemoryObserveConfigStore, MemoryStore, MemoryUsageStore } from '@benchdog-ts/core'
+import { MemoryObserveStore } from '@benchdog-ts/observe'
 import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
 import { createAdminApi } from '@benchdog-ts/admin-api'
+import { authzAdmin } from '@benchdog-ts/admin-api/authz'
+import { MemoryGrantStore } from '@benchdog-ts/authz'
+import type { Policy } from '@benchdog-ts/authz'
 import type { AudienceOptions, References, Role } from '@benchdog-ts/admin-api'
 import { fillIn, triggerKeyEvent } from '@ember/test-helpers'
 import type { TestContext } from '@ember/test-helpers'
@@ -22,8 +26,32 @@ export interface Backend {
   audience: AudienceOptions
   /** Set it before `visit` for a backend that does not have the audience API. */
   noAudience?: boolean
+  /** The Observe data. Put OTLP data in it before `visit`. */
+  observe: MemoryObserveStore
+  observeConfig: MemoryObserveConfigStore
+  /** Set it before `visit` for a backend with no Observe routes. */
+  noObserve?: boolean
+  /** The alerts that the API sent: `<url> <body>` for Slack and webhooks, `<to> <subject>` for email. */
+  alertsSent: string[]
+  /** The authz store of the `/authz` routes (A8). */
+  authzStore: MemoryGrantStore
+  /** Set it before `visit` for a backend that does not have Authz. */
+  noAuthz?: boolean
   seed(env: string, flag: Flag): Promise<void>
   seedSegment(env: string, name: string, expression: Expression): Promise<void>
+}
+
+/** The code policy of the host app in the tests of the Access pages. */
+export const ACCESS_POLICY: Policy = {
+  roles: { viewer: { permissions: ['invoice.read'] }, accountant: { permissions: ['invoice.*'] } },
+  rules: [
+    {
+      name: 'freeze',
+      effect: 'deny',
+      permissions: ['invoice.approve'],
+      when: { eq: [{ ref: 'context.freeze' }, true] },
+    },
+  ],
 }
 
 /** Points the dashboard at the real admin API handler, with a store in memory. */
@@ -44,6 +72,10 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       },
       groups: {},
       audience: {},
+      observe: new MemoryObserveStore(),
+      observeConfig: new MemoryObserveConfigStore(),
+      alertsSent: [],
+      authzStore: new MemoryGrantStore(),
       seed: async (env, flag) => {
         await store.write(
           env,
@@ -72,8 +104,22 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       basePath: '/api',
       groups: backend.groups,
       audience: backend.audience,
+      authz: authzAdmin({ store: backend.authzStore, policy: ACCESS_POLICY }),
     }
     const handle = createAdminApi(options)
+    const withObserve = createAdminApi({
+      ...options,
+      observe: backend.observe,
+      privacy: backend.observe,
+      sourceMaps: backend.observe,
+      observeConfig: backend.observeConfig,
+      alertFetch: async (url: string, init: RequestInit) => {
+        backend.alertsSent.push(`${url} ${String(init.body)}`)
+        return new Response(null, { status: 200 })
+      },
+      sendEmail: async (email: { to: string; subject: string }) =>
+        void backend.alertsSent.push(`${email.to} ${email.subject}`),
+    })
     const withReferences = createAdminApi({
       ...options,
       references: async () => backend.references!,
@@ -83,8 +129,14 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       const path = new URL(url).pathname
       if (backend.noAudience && /\/(audience|actors|check)$/.test(path))
         return new Response(null, { status: 404 })
+      if (backend.noAuthz && path.includes('/api/authz/'))
+        return new Response(null, { status: 404 })
       const response = await (
-        backend.references && path.endsWith('/references') ? withReferences : handle
+        backend.references && path.endsWith('/references')
+          ? withReferences
+          : backend.noObserve
+            ? handle
+            : withObserve
       )(new Request(url, init))
       if (!backend.noAudience || !path.endsWith('/capabilities')) return response
       const { audience: _audience, ...rest } = (await response.json()) as Record<string, unknown>

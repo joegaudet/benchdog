@@ -21,6 +21,16 @@ export default class BenchdogService extends Service {
 
   #client: BrowserClient<AppFlags> | undefined
   #unsubscribe: (() => void) | undefined
+  readonly #evaluations = new Set<(key: string, variation: string | null) => void>()
+
+  /**
+   * Calls `listener` when the app reads a flag of the payload, with its variation. RUM and the
+   * exposure logger listen here. Returns a function that removes the listener.
+   */
+  onEvaluation(listener: (key: string, variation: string | null) => void): () => void {
+    this.#evaluations.add(listener)
+    return () => this.#evaluations.delete(listener)
+  }
 
   constructor(owner: Owner) {
     super(owner)
@@ -47,7 +57,14 @@ export default class BenchdogService extends Service {
     this.#unsubscribe?.()
     this.#client?.close()
     const payload = options.payload ?? readPayload()
-    this.#client = createClient<AppFlags>({ ...options, ...(payload ? { payload } : {}) })
+    this.#client = createClient<AppFlags>({
+      ...options,
+      ...(payload ? { payload } : {}),
+      onEvaluation: (key, variation) => {
+        options.onEvaluation?.(key, variation)
+        for (const listener of this.#evaluations) listener(key, variation)
+      },
+    })
     this.#unsubscribe = this.#client.subscribe(() => this.revision++)
     this.revision++
   }

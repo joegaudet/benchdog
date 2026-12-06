@@ -23,6 +23,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./authz": {
+      "types": "./dist/authz.d.ts",
+      "default": "./dist/authz.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -42,6 +46,9 @@
     "node": ">=22.12.0"
   },
   "devDependencies": {
+    "@harnessed-ts/core": "^0.10.0",
+    "@harnessed-ts/should": "^0.10.0",
+    "@benchdog-ts/authz": "workspace:^",
     "jsdom": "^29.1.1",
     "svelte": "^5.59.2"
   },
@@ -49,6 +56,12 @@
     "@benchdog-ts/client": "workspace:^"
   },
   "peerDependencies": {
-    "svelte": ">=4"
+    "svelte": ">=4",
+    "@benchdog-ts/authz": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@benchdog-ts/authz": {
+      "optional": true
+    }
   }
 }

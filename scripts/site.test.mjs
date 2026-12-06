@@ -76,6 +76,14 @@ test('the stories build from the Ember test app, as in the siblings', () => {
   assert.match(pages, /- run: pnpm stories:build\n\s+- run: pnpm site:build/)
 })
 
+test('the landing page has an Authz section that links the Authz guide', () => {
+  const html = readFileSync(new URL('index.html', site), 'utf8')
+  assert.match(html, /<h2 id="authz-title">Authz/)
+  assert.match(html, /href="guide\/authz\/concepts\.md"/)
+  for (const engine of ['Casbin', 'OPA', 'Cerbos', 'OpenFGA'])
+    assert.match(html, new RegExp(engine))
+})
+
 test('the landing page has the sibling nav and the Ember Workbench footer', () => {
   const html = read('index.html')
   assert.match(html, /<nav class="site-nav"[^>]*>/)
@@ -106,7 +114,9 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     'concepts',
     'servers',
     'front-ends',
+    'authz',
     'operations',
+    'observe',
     'more',
   ])
   const pages = {
@@ -125,7 +135,35 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'redis',
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
+    authz: [
+      'concepts',
+      'node',
+      'rails',
+      'python',
+      'front-ends',
+      'ember-router',
+      'engines',
+      'identity',
+      'stores',
+      'admin',
+      'testing',
+      'vectors',
+    ],
     operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
+    observe: [
+      'overview',
+      'self-host',
+      'events',
+      'privacy',
+      'experiments',
+      'rum',
+      'backends',
+      'errors',
+      'traces-and-logs',
+      'replay',
+      'alerts',
+      'testing',
+    ],
     more: ['from-flipper'],
   }
   for (const [section, names] of Object.entries(pages)) {
@@ -196,6 +234,46 @@ test('the hero is the dark band of the siblings, with a picture of a rollout', (
   assert.match(css, /\.hero-band::before\s*\{[^}]*background-size:\s*48px 48px/)
 })
 
+test('the landing page shows Observe as a key feature, above the demo', () => {
+  const html = read('index.html')
+  const hero = html.slice(html.indexOf('<header class="hero-band">'), html.indexOf('</header>'))
+  assert.match(hero, /experiments/i)
+  assert.match(hero, /traces/i)
+  assert.match(html, /<li><a href="#observe-title">Observe<\/a><\/li>/)
+  const observe = html.indexOf('id="observe-title"')
+  assert.ok(
+    observe > 0 && observe < html.indexOf('id="demo-title"'),
+    'Observe comes before the demo',
+  )
+  // The trace picture: one click, through the backend, into a job.
+  assert.match(html, /<figure\s+class="trace"/)
+  for (const span of ['click', 'POST /orders', 'OrdersController#create', 'ReceiptJob'])
+    assert.ok(html.includes(span), `the trace shows ${span}`)
+  for (const feature of [
+    'Typed events',
+    'Experiments',
+    'Consent',
+    'Errors',
+    'Session replay',
+    'Logs',
+    'Alerts',
+    'AI spans',
+  ])
+    assert.match(html, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
+})
+
+test('the comparison tables are matrices with marks, and Benchdog is the first column', () => {
+  const html = read('index.html')
+  const tables = html.match(/<table class="matrix">[\s\S]*?<\/table>/g) ?? []
+  assert.equal(tables.length, 2)
+  for (const table of tables) {
+    assert.match(table, /<th scope="col" class="us">Benchdog<\/th>/)
+    // Each yes, no and partly cell is a mark that a screen reader reads as a word.
+    assert.doesNotMatch(table, /<td>(Yes|No|Partly)<\/td>/)
+    assert.match(table, /<td class="yes"><span>Yes<\/span><\/td>/)
+  }
+})
+
 test('the landing page copy avoids the slogan patterns', () => {
   const text = read('index.html').replace(/<[^>]+>/g, ' ')
   assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
@@ -238,7 +316,7 @@ const COLOUR = /color:light-dark\((#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\)/g
 
 test('the landing page highlights each code block with Shiki, for light and dark', () => {
   const blocks = codeBlocks(read('index.html'))
-  assert.equal(blocks.length, 2)
+  assert.equal(blocks.length, 5)
   for (const { attrs, body } of blocks) {
     assert.match(attrs, /^\s+data-lang="[\w-]+"\s*$/, 'each code block names its language')
     assert.match(body, /<span style="color:light-dark\(#/, textOf(body).slice(0, 40))

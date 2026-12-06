@@ -16,19 +16,26 @@ export default class SessionService extends Service {
   @tracked backend = ''
   /** Does the backend have the audience routes (`/audience`, `/actors`, `/flags/<key>/check`)? */
   @tracked audience = false
+  /** Does the backend have the Observe query routes (`/observe/...`)? */
+  @tracked observe = false
   @tracked environment = ''
+  /** The dashboard permissions in each environment (ADR 0105), or null when the host has no Authz. */
+  @tracked permissions: Record<string, string[]> | null = null
 
   async load(): Promise<void> {
-    const [me, environments, capabilities] = await Promise.all([
+    const [me, environments, capabilities, permissions] = await Promise.all([
       this.api.me(),
       this.api.environments(),
       this.api.capabilities(),
+      this.api.authzMe(),
     ])
+    this.permissions = permissions
     this.me = me
     this.environments = environments
     this.capabilities = capabilities.capabilities
     this.backend = capabilities.backend
     this.audience = capabilities.audience === true
+    this.observe = capabilities.observe === true
     if (!environments.some(e => e.name === this.environment))
       this.environment = environments[0]?.name ?? ''
   }
@@ -48,6 +55,16 @@ export default class SessionService extends Service {
   can(role: Role, env = this.environment): boolean {
     const actual = this.role(env)
     return actual !== undefined && RANK[actual] >= RANK[role]
+  }
+
+  /** Does the host have Authz (the Access pages)? */
+  get authz(): boolean {
+    return this.permissions !== null
+  }
+
+  /** Has the user this dashboard permission in one environment or more? */
+  allowed(permission: string): boolean {
+    return Object.values(this.permissions ?? {}).some(list => list.includes(permission))
   }
 
   get canWrite(): boolean {

@@ -47,7 +47,9 @@ module('Acceptance | guide pages', function (hooks) {
       'Concepts',
       'Servers',
       'Front Ends',
+      'Authz',
       'Operations',
+      'Observe',
       'More',
     ])
     assert.dom('.guide-sidebar a.active').hasText('Introduction')

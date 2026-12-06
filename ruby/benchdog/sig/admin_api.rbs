@@ -50,8 +50,9 @@ module Benchdog
     @store: _Store
     @environment: String
     @groups: Hash[String, ^(json_hash) -> untyped]
+    @on_evaluation: (^(String, String?) -> void)?
     attr_reader snapshot: json_hash
-    def initialize: (store: _Store, environment: String, ?groups: Hash[String, ^(json_hash) -> untyped]) -> void
+    def initialize: (store: _Store, environment: String, ?groups: Hash[String, ^(json_hash) -> untyped], ?on_evaluation: (^(String, String?) -> void)?) -> void
     def refresh: () -> nil
     def details: (String key, ?json_hash? actor, ?json default, ?json_hash context) -> Result
     def enabled?: (String key, ?json_hash? actor, ?json_hash context) -> bool
@@ -66,7 +67,7 @@ module Benchdog
     def self?.expression?: (json expression) -> bool
   end
 
-  def self.client_payload: (json_hash flag_set, json_hash context, ?groups: Hash[String, untyped], ?now: Time) -> json_hash
+  def self.client_payload: (json_hash flag_set, json_hash context, ?groups: Hash[String, untyped], ?now: Time, ?rules: json_hash?) -> json_hash
   def self.stale_flags: (json_hash flag_set, Hash[String, String] last_changed, ?days: Integer, ?now: Time) -> json_hash
   def self.uniform?: (json_hash flag) -> bool
   def self.targeted?: (json_hash flag, json_hash gates) -> bool
