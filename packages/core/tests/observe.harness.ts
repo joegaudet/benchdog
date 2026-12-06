@@ -7,7 +7,16 @@ import type { EnvConfig, Selector } from '@harnessed-ts/core'
 
 import {
   OBSERVE_VERSION,
+  captureErrors,
+  captureHeaders,
+  captureRules,
   clientPayload,
+  cutText,
+  frustrationSignals,
+  networkAllowed,
+  replayChunkSummary,
+  replaySampled,
+  urlPatternValid,
   consentDecision,
   consentMode,
   eventRecord,
@@ -144,8 +153,39 @@ export class ObserveCoreHarness extends ComponentHarness {
   }
 }
 
+/** The capture functions of OBSERVE.md sections 5.3, 8.2 and 8.3, by name, for `capture.json`. */
+const CAPTURE_FUNCTIONS: Record<string, (...args: never[]) => unknown> = {
+  captureRules,
+  captureHeaders,
+  captureErrors,
+  urlPatternValid,
+  networkAllowed,
+  cutText,
+  replaySampled,
+  replayChunkSummary,
+  frustrationSignals,
+}
+
+/** The capture rules of the core as a harness: one call of a capture function by its name. */
+export class CaptureCoreHarness extends ComponentHarness {
+  static create(): CaptureCoreHarness {
+    return new CaptureCoreHarness({ driver: 'none' })
+  }
+
+  /** The result of the function `name` with `args`. A JSON `null` argument is `undefined`. */
+  async call(name: string, args: unknown[]): Promise<unknown> {
+    const fn = CAPTURE_FUNCTIONS[name]
+    if (!fn) return `No capture function ${name}`
+    return (fn as (...a: unknown[]) => unknown)(...args.map(a => (a === null ? undefined : a)))
+  }
+}
+
 // The host is not used. A harness class must have one.
 const host: Selector = testId('benchdog-observe')
+Harness({ host })(
+  CaptureCoreHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
+  undefined as never,
+)
 Harness({ host })(
   ObserveCoreHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
   undefined as never,

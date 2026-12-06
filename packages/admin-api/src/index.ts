@@ -1,4 +1,5 @@
 import {
+  captureErrors,
   checkPattern,
   MemoryApprovalStore,
   MemoryChangeFeed,
@@ -457,6 +458,8 @@ function readRules(value: unknown): ObserveRules {
     )
   }
   const rules = value as ObserveRules
+  const captureProblems = captureErrors(rules.capture)
+  if (captureProblems.length > 0) throw invalid(captureProblems.join(' '))
   for (const rule of rules.redact ?? []) {
     if (rule.pattern === undefined) continue
     const errors = checkPattern(rule.pattern)

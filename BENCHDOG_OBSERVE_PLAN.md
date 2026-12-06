@@ -652,6 +652,78 @@ session does this phase. Branch `feature/joe/observe-31b-lattice`, stacked on
 - If Lattice has a bug or a missing feature that blocks a grid, do not patch around it in
   Benchdog. Note it in the PR and in this section, keep that one grid as it is, and go on.
 
+Done in `feature/joe/observe-31b-lattice` (2026-12-04):
+
+- `<DataGrid>` (`apps/dashboard/app/components/data-grid.gts`) wraps `LatticeGrid` from
+  `@ember-lattice/ember` 1.0.0 (from npm). Each column gives a value, and optionally a format, a
+  cell component, the mono font, an alignment and a minimum width. Each column sorts on a header
+  click (`rowSortingFeature`, `sortFn_basic`), on the value: a number column sorts as a number.
+  The flex columns fill the card, and on a phone the grid scrolls across.
+- The grid is as high as its rows, up to 12 rows (15 for logs, traces, replays, issues and
+  events). A longer list scrolls in the grid, and Lattice puts only the rows in view in the DOM.
+  Lattice has no auto-height mode, so `<DataGrid>` sets the height from the row count.
+- The 15 tables in the 12 files of the phase are Lattice grids. The Level column of a log shows
+  `severityText` and sorts on `severityNumber`.
+- `@ember-lattice/theme/lattice.css` loads after the Joinery CSS. `app.css` sets the Lattice
+  tokens (header, background, hover, padding) to the card colours, in light and dark.
+- Tests: `DataGridHarness` extends `GridHarness` of `@ember-lattice/test-support`. The old
+  `TableHarness` is gone, and the acceptance tests keep their expectations. New tests: the logs
+  grid virtualizes 100 rows and sorts, the traces grid sorts by duration as a number, and the
+  experiments grid links to each experiment, each with an axe audit. The Jig story "Data grid"
+  shows 500 rows, and the issue list and AI model stories sort a column.
+- The trace waterfall stays a waterfall. It is a list of spans with an indent and a bar for the
+  time of each span. A grid row has no place for the bar across the trace time.
+- Not moved: the flag list, the audit log, the Audience page and the Segments page. They use the
+  Joinery `<Table>` component, not a plain `<table>`, so the grep of this phase does not find
+  them. Their cells wrap long text, and about 50 checks in their acceptance tests use
+  `assert.dom` on row attributes (`data-test-flag`, `data-test-entry`), which a virtual grid
+  does not have. Move them in a later phase, with harness calls in place of those checks.
+- No Lattice bug blocked a grid.
+
+### Phase 31c: Replay Inspector
+
+The replay page becomes a session inspector: a fitted player with a timeline, speed and skip
+inactivity, and six tabs (Activity, Console, Network, Errors, Elements, Info) that follow the
+playhead. The replay and the trace viewer link to each other at the span. Joe approved the PRD on
+2026-12-04: [docs/prd/2026-12-04-replay-inspector/index.html](docs/prd/2026-12-04-replay-inspector/index.html).
+The PRD is the source of truth for this phase: its requirements (FR-1 to FR-16, NFR-1 to NFR-6),
+its acceptance criteria (the first tests), its decisions (DEC-1 to DEC-8) and its work items
+(WI-1 to WI-11). Open its mock-ups in `docs/prd/2026-12-04-replay-inspector/ui/` for the layout.
+
+- A remote session does this phase. The first base is `docs/joe/replay-inspector-prd`, which is
+  stacked on `feature/joe/observe-31b-lattice`.
+- Each work item is one draft PR, stacked in this order: WI-1, WI-2, WI-4, WI-3, WI-5, WI-6,
+  WI-7, WI-8, WI-9, WI-11, WI-10. Branch names: `feature/joe/observe-31c-wi<N>-<slug>` (for
+  example `feature/joe/observe-31c-wi1-capture-spec`). The PR title starts with `[WI-N]`.
+- Read the PRD sections of each work item before you write code: the requirements in its
+  `data-reqs`, the decision cards, the data model and API cards, and the edge case table.
+- Read the API of `@rrweb/record`, `@rrweb/replay` and `@rrweb/rrweb-plugin-console-record`
+  2.3.1 in their typings and docs. The Replayer has no `goto`: seek with `play(t)` or `pause(t)`.
+  Do not add `rrweb-player`.
+- Use the Lattice grids of Phase 31b (`DataGrid`, `DataGridHarness`) for the Activity, Console,
+  Network and Replays lists. Do not build a second grid.
+- Console capture is on by default for log, info, warn and error. Network headers and bodies are
+  off until an admin allow-lists a URL (DEC-2). The always-denied headers are in NFR-3.
+- If a decision of the PRD proves wrong, choose the best fix, record it in the PRD (a changelog
+  row "<owner> (agent)") and in the PR, and go on.
+- After each PR opens, add a PRD changelog row ("WI-N in review: PR #N") and the PR under
+  _Related_. When a WI-N starts, set the PRD status to Building. Run
+  `npx @skillsaw/cli prd build` and `prd check` on the PRD after each change.
+- WI-10 also makes the walkthrough of the PRD flow with real screenshots of the demo, and puts
+  its link in `a.walkthrough`.
+- Each PR passes the full gate of CONTRIBUTING.md and gives the pass and fail counts.
+
+Done in `feature/joe/observe-31c-wi1-capture-spec` (WI-1, 2026-12-04):
+
+- `spec/OBSERVE.md` 0.5 has section 5.3 (capture rules, URL patterns, denied headers, limits
+  and the session sample), section 8.2 (the Benchdog replay events and the chunk summary) and
+  section 8.3 (the frustration signals). `spec/vectors/observe/capture.json` has 70 cases.
+- `@benchdog-ts/core` has `capture.ts`, and `ObserveRules.capture`. Only the TS core runs
+  `capture.json`. The Ruby and Python cores change only `OBSERVE_VERSION`, and pass the new
+  payload vector with capture rules.
+- `PUT /observe/rules` refuses a denied header, a URL pattern outside the subset and an unknown
+  console level, with a 422 as for the other rule errors (the PRD said 400).
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
@@ -719,6 +791,14 @@ machine, so all context is in the repo. The Phase 20 research is in
 > `BENCHDOG_OBSERVE_RESEARCH.md`. Do Phases 20 to 31 of `BENCHDOG_OBSERVE_PLAN.md` in order, with
 > no check-ins. Follow its "Rules for the remote session". Each phase is one stacked draft PR.
 > When all phases are done, reply with the PR list and the release command.
+
+**Launch brief for Phase 31c** (paste into the remote session)
+
+> In `joegaudet/benchdog`, check out `docs/joe/replay-inspector-prd`. Read `CLAUDE.md`,
+> `CONTRIBUTING.md`, `BENCHDOG_OBSERVE_PLAN.md` (Phase 31c and "Rules for the remote session") and
+> the PRD `docs/prd/2026-12-04-replay-inspector/index.html`. Do the work items WI-1 to WI-11 of the
+> PRD in the order of Phase 31c, with no check-ins. Each work item is one stacked draft PR. When
+> all are done, reply with the PR list and the release command.
 
 ## Risks and open items
 

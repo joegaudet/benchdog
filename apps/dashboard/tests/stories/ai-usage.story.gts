@@ -39,6 +39,8 @@ export const story = {
         'anthropic claude-sonnet-5-5 1280 4 2350000 410000 $13.2000 1150 ms',
         'openai text-embedding-3-small 5400 0 43000 0 $0.0009 48 ms',
       ])
+    await view.grid('AI models').sortBy('Cost')
+    await view.grid('AI models').column('cost').should.eql(['$0.0009', '$13.2000'])
   },
 }
 

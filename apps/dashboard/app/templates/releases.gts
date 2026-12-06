@@ -6,11 +6,18 @@ import { Form } from '@ember-formwright/ember'
 import { Alert } from '@ember-joinery/ember'
 import type { SourceMapRelease } from '@benchdog-ts/core'
 
+import DataGrid from '../components/data-grid.gts'
+import type { DataColumn } from '../components/data-grid.gts'
 import { SourceMapDraft, validateSourceMap } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
-const files = (r: SourceMapRelease) => r.files.join(', ')
+const columns: DataColumn<SourceMapRelease>[] = [
+  { id: 'release', header: 'Release', value: r => r.release, mono: true, minSize: 112 },
+  { id: 'files', header: 'Files', value: r => r.files.join(', '), mono: true, flex: 4, minSize: 240 },
+  { id: 'uploaded', header: 'Uploaded', value: r => r.uploadedAt, flex: 2, minSize: 208 },
+]
+const releaseId = (r: SourceMapRelease) => r.release
 
 export default class ReleasesPage extends Component<{ Args: { model: { releases: SourceMapRelease[] | null } } }> {
   @service declare api: ApiService
@@ -48,18 +55,7 @@ export default class ReleasesPage extends Component<{ Args: { model: { releases:
     {{#if this.hasStore}}
       {{#if @model.releases.length}}
         <section class="bd-card">
-          <table class="bd-table" aria-label="Releases">
-            <thead><tr><th scope="col">Release</th><th scope="col">Files</th><th scope="col">Uploaded</th></tr></thead>
-            <tbody>
-              {{#each @model.releases as |r|}}
-                <tr>
-                  <td class="bd-mono">{{r.release}}</td>
-                  <td class="bd-mono">{{files r}}</td>
-                  <td>{{r.uploadedAt}}</td>
-                </tr>
-              {{/each}}
-            </tbody>
-          </table>
+          <DataGrid @label="Releases" @rows={{@model.releases}} @columns={{columns}} @rowId={{releaseId}} />
         </section>
       {{else}}
         <p class="bd-muted" data-test-no-releases>No source maps yet.</p>

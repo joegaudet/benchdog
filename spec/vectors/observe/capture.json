@@ -1,0 +1,1410 @@
+{
+  "description": "The capture rules, the replay events and the frustration signals (OBSERVE.md sections 5.3, 8.2 and 8.3). Each case calls fn with args. Only the TypeScript core runs this file: only the browser SDK captures.",
+  "cases": [
+    {
+      "name": "no capture rules give the defaults",
+      "fn": "captureRules",
+      "args": [
+        null
+      ],
+      "expect": {
+        "console": [
+          "log",
+          "info",
+          "warn",
+          "error"
+        ],
+        "networkAllow": [],
+        "headers": [],
+        "bodies": false
+      }
+    },
+    {
+      "name": "an empty console list records no console",
+      "fn": "captureRules",
+      "args": [
+        {
+          "console": []
+        }
+      ],
+      "expect": {
+        "console": [],
+        "networkAllow": [],
+        "headers": [],
+        "bodies": false
+      }
+    },
+    {
+      "name": "console levels come in the order of the levels",
+      "fn": "captureRules",
+      "args": [
+        {
+          "console": [
+            "error",
+            "debug"
+          ]
+        }
+      ],
+      "expect": {
+        "console": [
+          "debug",
+          "error"
+        ],
+        "networkAllow": [],
+        "headers": [],
+        "bodies": false
+      }
+    },
+    {
+      "name": "header names become lowercase, once each",
+      "fn": "captureRules",
+      "args": [
+        {
+          "headers": [
+            "Content-Type",
+            "content-type",
+            "X-Request-Id"
+          ],
+          "bodies": true
+        }
+      ],
+      "expect": {
+        "console": [
+          "log",
+          "info",
+          "warn",
+          "error"
+        ],
+        "networkAllow": [],
+        "headers": [
+          "content-type",
+          "x-request-id"
+        ],
+        "bodies": true
+      }
+    },
+    {
+      "name": "a denied header in an old payload is removed",
+      "fn": "captureRules",
+      "args": [
+        {
+          "headers": [
+            "content-type",
+            "cookie",
+            "Authorization"
+          ]
+        }
+      ],
+      "expect": {
+        "console": [
+          "log",
+          "info",
+          "warn",
+          "error"
+        ],
+        "networkAllow": [],
+        "headers": [
+          "content-type"
+        ],
+        "bodies": false
+      }
+    },
+    {
+      "name": "pattern: a URL prefix",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://shop.example/orders"
+      ],
+      "expect": true
+    },
+    {
+      "name": "pattern: an origin",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://shop.example"
+      ],
+      "expect": true
+    },
+    {
+      "name": "pattern: a host with a port and a trailing slash",
+      "fn": "urlPatternValid",
+      "args": [
+        "http://localhost:4200/api/"
+      ],
+      "expect": true
+    },
+    {
+      "name": "pattern: a star as a whole segment",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://api.example/v1/*/orders"
+      ],
+      "expect": true
+    },
+    {
+      "name": "pattern: a star in the host",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://*.example/orders"
+      ],
+      "expect": false
+    },
+    {
+      "name": "pattern: a star in a segment",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://shop.example/ord*"
+      ],
+      "expect": false
+    },
+    {
+      "name": "pattern: a query",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://shop.example/orders?x=1"
+      ],
+      "expect": false
+    },
+    {
+      "name": "pattern: a fragment",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://shop.example/a#b"
+      ],
+      "expect": false
+    },
+    {
+      "name": "pattern: another scheme",
+      "fn": "urlPatternValid",
+      "args": [
+        "ftp://shop.example/x"
+      ],
+      "expect": false
+    },
+    {
+      "name": "pattern: a path with no origin",
+      "fn": "urlPatternValid",
+      "args": [
+        "/orders"
+      ],
+      "expect": false
+    },
+    {
+      "name": "pattern: an empty segment",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://shop.example//orders"
+      ],
+      "expect": false
+    },
+    {
+      "name": "pattern: white space",
+      "fn": "urlPatternValid",
+      "args": [
+        "https://shop example/x"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: the same URL",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://shop.example/orders"
+      ],
+      "expect": true
+    },
+    {
+      "name": "allowed: a URL under the prefix",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://shop.example/orders/42"
+      ],
+      "expect": true
+    },
+    {
+      "name": "allowed: a query is not part of the match",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://shop.example/orders?page=2"
+      ],
+      "expect": true
+    },
+    {
+      "name": "allowed: the host compares in lowercase",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://SHOP.example/orders"
+      ],
+      "expect": true
+    },
+    {
+      "name": "allowed: the prefix ends at a segment",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://shop.example/orders-old"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: the path compares with case",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://shop.example/Orders"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: another scheme",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "http://shop.example/orders"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: a star matches one segment",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://api.example/v1/acme/items/3"
+      ],
+      "expect": true
+    },
+    {
+      "name": "allowed: a star needs a segment",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "https://api.example/v1/items"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: an origin allows each path",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "http://localhost:4200/anything/at/all"
+      ],
+      "expect": true
+    },
+    {
+      "name": "allowed: another port",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "http://localhost:4201/x"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: a text that is not a URL",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://shop.example/orders",
+          "https://api.example/v1/*/items",
+          "http://localhost:4200"
+        ],
+        "not a url"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: an empty list allows nothing",
+      "fn": "networkAllowed",
+      "args": [
+        [],
+        "https://shop.example/orders"
+      ],
+      "expect": false
+    },
+    {
+      "name": "allowed: an invalid pattern allows nothing",
+      "fn": "networkAllowed",
+      "args": [
+        [
+          "https://*.example"
+        ],
+        "https://a.example/x"
+      ],
+      "expect": false
+    },
+    {
+      "name": "headers: only listed headers, in lowercase and sorted",
+      "fn": "captureHeaders",
+      "args": [
+        {
+          "headers": [
+            "X-Request-Id",
+            "content-type"
+          ]
+        },
+        {
+          "Content-Type": "application/json",
+          "x-request-id": "r-1",
+          "Accept": "*/*"
+        }
+      ],
+      "expect": {
+        "content-type": "application/json",
+        "x-request-id": "r-1"
+      }
+    },
+    {
+      "name": "headers: a denied header never passes",
+      "fn": "captureHeaders",
+      "args": [
+        {
+          "headers": [
+            "content-type",
+            "cookie",
+            "set-cookie"
+          ]
+        },
+        {
+          "content-type": "text/html",
+          "Cookie": "sid=1",
+          "Set-Cookie": "sid=2"
+        }
+      ],
+      "expect": {
+        "content-type": "text/html"
+      }
+    },
+    {
+      "name": "headers: no capture rules record no header",
+      "fn": "captureHeaders",
+      "args": [
+        null,
+        {
+          "content-type": "text/html"
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "name": "cut: a short text stays",
+      "fn": "cutText",
+      "args": [
+        "hello",
+        5
+      ],
+      "expect": "hello"
+    },
+    {
+      "name": "cut: a long text is cut and marked",
+      "fn": "cutText",
+      "args": [
+        "abcdefgh",
+        3
+      ],
+      "expect": "abc… (cut)"
+    },
+    {
+      "name": "cut: the limit counts code points",
+      "fn": "cutText",
+      "args": [
+        "😀😀😀",
+        2
+      ],
+      "expect": "😀😀… (cut)"
+    },
+    {
+      "name": "sample: s-81c2 (bucket 62356) at 0",
+      "fn": "replaySampled",
+      "args": [
+        "s-81c2",
+        0
+      ],
+      "expect": false
+    },
+    {
+      "name": "sample: s-81c2 (bucket 62356) at 0.01",
+      "fn": "replaySampled",
+      "args": [
+        "s-81c2",
+        0.01
+      ],
+      "expect": false
+    },
+    {
+      "name": "sample: s-81c2 (bucket 62356) at 0.1",
+      "fn": "replaySampled",
+      "args": [
+        "s-81c2",
+        0.1
+      ],
+      "expect": false
+    },
+    {
+      "name": "sample: s-81c2 (bucket 62356) at 0.5",
+      "fn": "replaySampled",
+      "args": [
+        "s-81c2",
+        0.5
+      ],
+      "expect": false
+    },
+    {
+      "name": "sample: s-81c2 (bucket 62356) at 1",
+      "fn": "replaySampled",
+      "args": [
+        "s-81c2",
+        1
+      ],
+      "expect": true
+    },
+    {
+      "name": "sample: s-0014 (bucket 847) at 0",
+      "fn": "replaySampled",
+      "args": [
+        "s-0014",
+        0
+      ],
+      "expect": false
+    },
+    {
+      "name": "sample: s-0014 (bucket 847) at 0.01",
+      "fn": "replaySampled",
+      "args": [
+        "s-0014",
+        0.01
+      ],
+      "expect": true
+    },
+    {
+      "name": "sample: s-0014 (bucket 847) at 0.1",
+      "fn": "replaySampled",
+      "args": [
+        "s-0014",
+        0.1
+      ],
+      "expect": true
+    },
+    {
+      "name": "sample: s-0014 (bucket 847) at 0.5",
+      "fn": "replaySampled",
+      "args": [
+        "s-0014",
+        0.5
+      ],
+      "expect": true
+    },
+    {
+      "name": "sample: s-0014 (bucket 847) at 1",
+      "fn": "replaySampled",
+      "args": [
+        "s-0014",
+        1
+      ],
+      "expect": true
+    },
+    {
+      "name": "sample: s-000c (bucket 6425) at 0",
+      "fn": "replaySampled",
+      "args": [
+        "s-000c",
+        0
+      ],
+      "expect": false
+    },
+    {
+      "name": "sample: s-000c (bucket 6425) at 0.01",
+      "fn": "replaySampled",
+      "args": [
+        "s-000c",
+        0.01
+      ],
+      "expect": false
+    },
+    {
+      "name": "sample: s-000c (bucket 6425) at 0.1",
+      "fn": "replaySampled",
+      "args": [
+        "s-000c",
+        0.1
+      ],
+      "expect": true
+    },
+    {
+      "name": "sample: s-000c (bucket 6425) at 0.5",
+      "fn": "replaySampled",
+      "args": [
+        "s-000c",
+        0.5
+      ],
+      "expect": true
+    },
+    {
+      "name": "sample: s-000c (bucket 6425) at 1",
+      "fn": "replaySampled",
+      "args": [
+        "s-000c",
+        1
+      ],
+      "expect": true
+    },
+    {
+      "name": "summary: an empty chunk",
+      "fn": "replayChunkSummary",
+      "args": [
+        []
+      ],
+      "expect": {
+        "errors": 0,
+        "failedRequests": 0,
+        "rageClicks": 0,
+        "deadClicks": 0,
+        "consoleErrors": 0,
+        "activeMs": 0
+      }
+    },
+    {
+      "name": "summary: counts of each kind",
+      "fn": "replayChunkSummary",
+      "args": [
+        [
+          {
+            "type": 5,
+            "timestamp": 1000,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "request",
+                "method": "GET",
+                "url": "https://shop.example/a",
+                "status": 200,
+                "start": 1000,
+                "duration": 5,
+                "requestSize": 0,
+                "responseSize": 0,
+                "initiator": "fetch",
+                "detail": "not-allowed"
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1100,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "request",
+                "method": "GET",
+                "url": "https://shop.example/a",
+                "status": 402,
+                "start": 1100,
+                "duration": 5,
+                "requestSize": 0,
+                "responseSize": 0,
+                "initiator": "fetch",
+                "detail": "not-allowed"
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1200,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "request",
+                "method": "GET",
+                "url": "https://shop.example/a",
+                "status": 0,
+                "start": 1200,
+                "duration": 5,
+                "requestSize": 0,
+                "responseSize": 0,
+                "initiator": "fetch",
+                "detail": "not-allowed"
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1300,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "request",
+                "method": "GET",
+                "url": "https://shop.example/a",
+                "status": 503,
+                "start": 1300,
+                "duration": 5,
+                "requestSize": 0,
+                "responseSize": 0,
+                "initiator": "fetch",
+                "detail": "not-allowed"
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1400,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "error",
+                "type": "CardError",
+                "message": "declined"
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1500,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "signal",
+                "signal": "rage",
+                "selector": "[data-test-a]",
+                "count": 5
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1600,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "signal",
+                "signal": "dead",
+                "selector": "[data-test-b]",
+                "count": 1
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1700,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "signal",
+                "signal": "error",
+                "selector": "[data-test-a]",
+                "count": 1
+              }
+            }
+          },
+          {
+            "type": 6,
+            "timestamp": 1800,
+            "data": {
+              "plugin": "rrweb/console@1",
+              "payload": {
+                "level": "error",
+                "payload": [
+                  "x"
+                ],
+                "trace": []
+              }
+            }
+          },
+          {
+            "type": 6,
+            "timestamp": 1900,
+            "data": {
+              "plugin": "rrweb/console@1",
+              "payload": {
+                "level": "warn",
+                "payload": [
+                  "x"
+                ],
+                "trace": []
+              }
+            }
+          },
+          {
+            "type": 6,
+            "timestamp": 2000,
+            "data": {
+              "plugin": "rrweb/console@1",
+              "payload": {
+                "level": "error",
+                "payload": [
+                  "x"
+                ],
+                "trace": []
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 2100,
+            "data": {
+              "tag": "other",
+              "payload": {
+                "kind": "error"
+              }
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "errors": 1,
+        "failedRequests": 3,
+        "rageClicks": 1,
+        "deadClicks": 1,
+        "consoleErrors": 2,
+        "activeMs": 0
+      }
+    },
+    {
+      "name": "summary: active time is the input gaps of 10 s or less",
+      "fn": "replayChunkSummary",
+      "args": [
+        [
+          {
+            "type": 3,
+            "timestamp": 1000,
+            "data": {
+              "source": 2
+            }
+          },
+          {
+            "type": 3,
+            "timestamp": 4000,
+            "data": {
+              "source": 1
+            }
+          },
+          {
+            "type": 3,
+            "timestamp": 5000,
+            "data": {
+              "source": 0
+            }
+          },
+          {
+            "type": 3,
+            "timestamp": 14000,
+            "data": {
+              "source": 3
+            }
+          },
+          {
+            "type": 3,
+            "timestamp": 30000,
+            "data": {
+              "source": 5
+            }
+          },
+          {
+            "type": 3,
+            "timestamp": 30500,
+            "data": {
+              "source": 7
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "errors": 0,
+        "failedRequests": 0,
+        "rageClicks": 0,
+        "deadClicks": 0,
+        "consoleErrors": 0,
+        "activeMs": 13000
+      }
+    },
+    {
+      "name": "signals: 5 clicks in 1.4 s are one rage click",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 0,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 100
+          },
+          {
+            "kind": "click",
+            "time": 350,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 700,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 1050,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 1400,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          }
+        ],
+        20000
+      ],
+      "expect": [
+        {
+          "signal": "rage",
+          "selector": "[data-test-place-order]",
+          "time": 0,
+          "count": 5
+        }
+      ]
+    },
+    {
+      "name": "signals: 4 clicks in 2 s are not a rage click",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 0,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 10
+          },
+          {
+            "kind": "click",
+            "time": 600,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 610
+          },
+          {
+            "kind": "click",
+            "time": 1300,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 1310
+          },
+          {
+            "kind": "click",
+            "time": 2000,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 2010
+          }
+        ],
+        20000
+      ],
+      "expect": []
+    },
+    {
+      "name": "signals: 6 clicks in 2 s are one rage click of 6",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 0,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 400,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 800,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 1200,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 1600,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 2000,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 2100
+          }
+        ],
+        20000
+      ],
+      "expect": [
+        {
+          "signal": "rage",
+          "selector": "[data-test-place-order]",
+          "time": 0,
+          "count": 6
+        }
+      ]
+    },
+    {
+      "name": "signals: a click on another element breaks the run",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 0,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 200,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 400,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 500,
+            "selector": "[data-test-other]",
+            "control": false,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 600,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 800,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 900
+          }
+        ],
+        20000
+      ],
+      "expect": []
+    },
+    {
+      "name": "signals: a button that changes nothing for 7 s is a dead click",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 1000,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          }
+        ],
+        8000
+      ],
+      "expect": [
+        {
+          "signal": "dead",
+          "selector": "[data-test-place-order]",
+          "time": 1000,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "signals: a dead click needs 7 s of record after it",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 1000,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          }
+        ],
+        7999
+      ],
+      "expect": []
+    },
+    {
+      "name": "signals: a change within 7 s means no dead click",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 1000,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 8000
+          }
+        ],
+        20000
+      ],
+      "expect": []
+    },
+    {
+      "name": "signals: a click on text that is not a control is never dead",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 1000,
+            "selector": "p",
+            "control": false,
+            "ignored": false
+          }
+        ],
+        20000
+      ],
+      "expect": []
+    },
+    {
+      "name": "signals: an error within 1 s is an error click",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 1000,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 1100
+          },
+          {
+            "kind": "error",
+            "time": 1900
+          }
+        ],
+        20000
+      ],
+      "expect": [
+        {
+          "signal": "error",
+          "selector": "[data-test-place-order]",
+          "time": 1000,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "signals: an error after 1 s is not an error click",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 1000,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "change",
+            "time": 1100
+          },
+          {
+            "kind": "error",
+            "time": 2001
+          }
+        ],
+        20000
+      ],
+      "expect": []
+    },
+    {
+      "name": "signals: ignored clicks give no signal",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 0,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": true
+          },
+          {
+            "kind": "click",
+            "time": 150,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": true
+          },
+          {
+            "kind": "click",
+            "time": 300,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": true
+          },
+          {
+            "kind": "click",
+            "time": 450,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": true
+          },
+          {
+            "kind": "click",
+            "time": 600,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": true
+          },
+          {
+            "kind": "click",
+            "time": 750,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": true
+          },
+          {
+            "kind": "error",
+            "time": 800
+          }
+        ],
+        20000
+      ],
+      "expect": []
+    },
+    {
+      "name": "signals: the clicks of a rage click are not dead clicks",
+      "fn": "frustrationSignals",
+      "args": [
+        [
+          {
+            "kind": "click",
+            "time": 0,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 300,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 600,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 900,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "click",
+            "time": 1200,
+            "selector": "[data-test-place-order]",
+            "control": true,
+            "ignored": false
+          },
+          {
+            "kind": "error",
+            "time": 1500
+          }
+        ],
+        20000
+      ],
+      "expect": [
+        {
+          "signal": "rage",
+          "selector": "[data-test-place-order]",
+          "time": 0,
+          "count": 5
+        },
+        {
+          "signal": "error",
+          "selector": "[data-test-place-order]",
+          "time": 600,
+          "count": 1
+        },
+        {
+          "signal": "error",
+          "selector": "[data-test-place-order]",
+          "time": 900,
+          "count": 1
+        },
+        {
+          "signal": "error",
+          "selector": "[data-test-place-order]",
+          "time": 1200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "errors: valid rules have no error",
+      "fn": "captureErrors",
+      "args": [
+        {
+          "console": [
+            "log"
+          ],
+          "networkAllow": [
+            "https://shop.example/orders"
+          ],
+          "headers": [
+            "content-type"
+          ],
+          "bodies": true
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "errors: a denied header is refused",
+      "fn": "captureErrors",
+      "args": [
+        {
+          "headers": [
+            "Authorization"
+          ]
+        }
+      ],
+      "expect": [
+        "Authorization is never recorded"
+      ]
+    },
+    {
+      "name": "errors: a bad pattern is refused",
+      "fn": "captureErrors",
+      "args": [
+        {
+          "networkAllow": [
+            "https://*.shop.example"
+          ]
+        }
+      ],
+      "expect": [
+        "https://*.shop.example is not a URL pattern. Use an http or https URL with no query, and * only as a whole path segment."
+      ]
+    }
+  ]
+}
