@@ -220,7 +220,7 @@ requires-dist = [
     { name = "benchdog-authz", editable = "../benchdog-authz" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "jinja2", marker = "extra == 'jinja'", specifier = ">=3.1" },
-    { name = "millwork-fastapi", marker = "extra == 'jsonapi'", git = "https://github.com/joegaudet/millwork?subdirectory=python%2Fmillwork-fastapi&rev=728bc90de793dc0d662295adc1a4649f7bc22476" },
+    { name = "millwork-fastapi", marker = "extra == 'jsonapi'", git = "https://github.com/joegaudet/millwork?subdirectory=python%2Fmillwork-fastapi&rev=6638bdcf317b4564c1267cd43237d589e6009909" },
     { name = "sqlalchemy", marker = "extra == 'jsonapi'", specifier = ">=2.0.26" },
     { name = "sqlalchemy", marker = "extra == 'sqlalchemy'", specifier = ">=2.0" },
 ]
@@ -232,7 +232,7 @@ dev = [
     { name = "alembic", specifier = ">=1.13" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "jinja2", specifier = ">=3.1" },
-    { name = "millwork-fastapi", git = "https://github.com/joegaudet/millwork?subdirectory=python%2Fmillwork-fastapi&rev=728bc90de793dc0d662295adc1a4649f7bc22476" },
+    { name = "millwork-fastapi", git = "https://github.com/joegaudet/millwork?subdirectory=python%2Fmillwork-fastapi&rev=6638bdcf317b4564c1267cd43237d589e6009909" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pytest", specifier = ">=8.3" },
@@ -733,7 +733,7 @@ wheels = [
 [[package]]
 name = "millwork-fastapi"
 version = "0.1.0"
-source = { git = "https://github.com/joegaudet/millwork?subdirectory=python%2Fmillwork-fastapi&rev=728bc90de793dc0d662295adc1a4649f7bc22476#728bc90de793dc0d662295adc1a4649f7bc22476" }
+source = { git = "https://github.com/joegaudet/millwork?subdirectory=python%2Fmillwork-fastapi&rev=6638bdcf317b4564c1267cd43237d589e6009909#6638bdcf317b4564c1267cd43237d589e6009909" }
 dependencies = [
     { name = "fastapi" },
     { name = "fastapi-jsonapi" },

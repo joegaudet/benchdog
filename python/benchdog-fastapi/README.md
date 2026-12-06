@@ -252,7 +252,7 @@ Install `benchdog-fastapi[jsonapi]` and an async database driver, such as `async
 
 ```toml
 [tool.uv.sources]
-millwork-fastapi = { git = "https://github.com/joegaudet/millwork", subdirectory = "python/millwork-fastapi", rev = "728bc90de793dc0d662295adc1a4649f7bc22476" }
+millwork-fastapi = { git = "https://github.com/joegaudet/millwork", subdirectory = "python/millwork-fastapi", rev = "6638bdcf317b4564c1267cd43237d589e6009909" }
 ```
 
 `benchdog_fastapi.jsonapi` imports `millwork_fastapi`. Import one of them before anything

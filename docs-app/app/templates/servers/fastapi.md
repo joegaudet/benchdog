@@ -135,7 +135,7 @@ Install `benchdog-fastapi[jsonapi]` and an async database driver, such as `async
 
 ```bash
 pip install "benchdog-fastapi[jsonapi]" \
-  "millwork-fastapi @ git+https://github.com/joegaudet/millwork@728bc90de793dc0d662295adc1a4649f7bc22476#subdirectory=python/millwork-fastapi"
+  "millwork-fastapi @ git+https://github.com/joegaudet/millwork@6638bdcf317b4564c1267cd43237d589e6009909#subdirectory=python/millwork-fastapi"
 ```
 
 Import `benchdog_fastapi.jsonapi` (or `millwork_fastapi`) before anything imports

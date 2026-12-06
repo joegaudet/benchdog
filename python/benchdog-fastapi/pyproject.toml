@@ -36,7 +36,7 @@ artifacts = ["src/benchdog_fastapi/dashboard/**"]
 benchdog = { path = "../benchdog", editable = true }
 benchdog-authz = { path = "../benchdog-authz", editable = true }
 # Until millwork-fastapi is on PyPI.
-millwork-fastapi = { git = "https://github.com/joegaudet/millwork", subdirectory = "python/millwork-fastapi", rev = "728bc90de793dc0d662295adc1a4649f7bc22476" }
+millwork-fastapi = { git = "https://github.com/joegaudet/millwork", subdirectory = "python/millwork-fastapi", rev = "6638bdcf317b4564c1267cd43237d589e6009909" }
 
 [dependency-groups]
 dev = [
