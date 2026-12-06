@@ -172,6 +172,29 @@ const opening = (t: number, href: string, pageLoad: number, snapshot: Node) => [
   }),
 ]
 
+/**
+ * The other traces of the hero replay, by row: the cart request, the click on the address, the
+ * quote request, the Stripe token request (in the trace of the order), the 5 rage clicks and the
+ * click on "Edit card". The demo keeps all of them but the last, to show an "Open trace" that is
+ * off (FR-16).
+ */
+export const HERO_SIDE_TRACES = {
+  cart: { traceId: '5af7651916cd43dd8448eb211c80319c', spanId: '1000000000000001' },
+  address: { traceId: '6af7651916cd43dd8448eb211c80319c', spanId: '2000000000000001' },
+  quote: { traceId: '7af7651916cd43dd8448eb211c80319c', spanId: '3000000000000001' },
+  stripeSpan: '00f067aa0ba90202',
+  editCard: { traceId: '9af7651916cd43dd8448eb211c80319c', spanId: '5000000000000001' },
+} as const
+
+/** The times of the 5 rage clicks on "Place order", in seconds of the hero replay. */
+export const RAGE_CLICKS = [58.2, 58.55, 58.9, 59.25, 59.6] as const
+
+/** The trace and the span of the rage click at `t` seconds. */
+export function rageClickTrace(t: number): { traceId: string; spanId: string } {
+  const n = String(Math.round(t * 10)).slice(-2)
+  return { traceId: `8af7651916cd43dd8448eb211c8031${n}`, spanId: `40000000000000${n}` }
+}
+
 /** The trace ids of the hero replay: the failed order, and an order that works after it. */
 export interface HeroTraces {
   /** The trace of the click on "Place order" at 00:53.0 and of the failed POST /orders. */
@@ -204,10 +227,7 @@ export function heroReplayEvents(
       url: 'https://shop.example/checkout',
       route: 'checkout.index',
     }),
-    request(s(0.4), 'GET', 'https://shop.example/cart', 200, 88, 'fetch', {
-      traceId: '5af7651916cd43dd8448eb211c80319c',
-      spanId: '1000000000000001',
-    }),
+    request(s(0.4), 'GET', 'https://shop.example/cart', 200, 88, 'fetch', HERO_SIDE_TRACES.cart),
     consoleRecord(
       s(0.5),
       'info',
@@ -229,8 +249,7 @@ export function heroReplayEvents(
       kind: 'interaction',
       action: 'click',
       selector: '[data-test-address]',
-      traceId: '6af7651916cd43dd8448eb211c80319c',
-      spanId: '2000000000000001',
+      ...HERO_SIDE_TRACES.address,
     }),
     move(s(17.5), 200, 330, n.card),
     {
@@ -245,10 +264,15 @@ export function heroReplayEvents(
       ['https://js.stripe.com/v3/:1:1'],
     ),
     bd(s(21.0), { kind: 'state', machine: 'checkout', from: 'address', to: 'paying.card' }),
-    request(s(21.2), 'POST', 'https://shop.example/checkout/quote', 200, 143, 'fetch', {
-      traceId: '7af7651916cd43dd8448eb211c80319c',
-      spanId: '3000000000000001',
-    }),
+    request(
+      s(21.2),
+      'POST',
+      'https://shop.example/checkout/quote',
+      200,
+      143,
+      'fetch',
+      HERO_SIDE_TRACES.quote,
+    ),
     move(s(22), 260, 380, n.placeOrder),
     // 30 s with no user input: the player skips it.
     move(s(52), 330, 470, n.placeOrder),
@@ -268,7 +292,7 @@ export function heroReplayEvents(
     ),
     request(s(55.0), 'POST', 'https://api.stripe.com/v1/tokens', 200, 320, 'xhr', {
       traceId: traces.trace,
-      spanId: '00f067aa0ba90202',
+      spanId: HERO_SIDE_TRACES.stripeSpan,
     }),
     request(s(55.1), 'POST', 'https://shop.example/orders', 402, 1290, 'fetch', order),
     bd(s(56.4), {
@@ -295,14 +319,13 @@ export function heroReplayEvents(
         adds: [],
       },
     },
-    ...[58.2, 58.55, 58.9, 59.25, 59.6].flatMap(t => click(s(t), n.placeOrder, 346, 478)),
-    ...[58.2, 58.55, 58.9, 59.25, 59.6].map(t =>
+    ...RAGE_CLICKS.flatMap(t => click(s(t), n.placeOrder, 346, 478)),
+    ...RAGE_CLICKS.map(t =>
       bd(s(t), {
         kind: 'interaction',
         action: 'click',
         selector: '[data-test-place-order]',
-        traceId: `8af7651916cd43dd8448eb211c8031${String(Math.round(t * 10)).slice(-2)}`,
-        spanId: `40000000000000${String(Math.round(t * 10)).slice(-2)}`,
+        ...rageClickTrace(t),
       }),
     ),
     bd(s(61.6), {
@@ -318,8 +341,7 @@ export function heroReplayEvents(
       kind: 'interaction',
       action: 'click',
       selector: '[data-test-edit-card]',
-      traceId: '9af7651916cd43dd8448eb211c80319c',
-      spanId: '5000000000000001',
+      ...HERO_SIDE_TRACES.editCard,
     }),
     consoleRecord(
       s(72.8),
@@ -366,6 +388,8 @@ export function pageLoadEvents(
   href: string,
   pageLoad: number,
   title: string,
+  /** A request of the page to its API, with its trace (FR-16). */
+  api?: { url: string; traceId: string; spanId: string },
 ): unknown[] {
   ids = 0
   const body = el(
@@ -395,6 +419,14 @@ export function pageLoadEvents(
   return [
     ...opening(start, href, pageLoad, snapshot),
     request(start, 'GET', href, 200, 160, 'document'),
+    ...(api
+      ? [
+          request(start + 400, 'GET', api.url, 200, 120, 'fetch', {
+            traceId: api.traceId,
+            spanId: api.spanId,
+          }),
+        ]
+      : []),
     move(start + 1500, 300, 200, body.id as number),
     move(start + 6000, 340, 260, body.id as number),
     bd(start + 8000, { kind: 'stop', reason: 'stop' }),
