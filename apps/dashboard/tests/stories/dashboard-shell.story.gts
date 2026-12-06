@@ -26,7 +26,7 @@ export const story = {
       .should.eql([
         'RELEASE: Flags, Segments, Audience, Approvals',
         'PRODUCT: Events, Experiments',
-        'OBSERVE: Issues, Replays, Traces, Logs, Alerts',
+        'OBSERVE: Issues, Replays, Traces, Code, Logs, Alerts',
         'TRUST: Privacy, Consent, Data requests, Audit log',
       ])
     await shell.badges().should.eql(['Approvals 3 (3 pending)', 'Issues 12 (12 new)'])

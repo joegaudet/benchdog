@@ -30,6 +30,7 @@ module('Acceptance | shell', function (hooks) {
         'Issues',
         'Replays',
         'Traces',
+        'Code',
         'Logs',
         'Alerts',
         'Privacy',

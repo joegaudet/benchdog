@@ -105,6 +105,7 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
         observe: true,
       },
       { route: 'traces', label: 'Traces', icon: 'M3 5h8M6 10h8M9 15h8', observe: true },
+      { route: 'code', label: 'Code', icon: 'm7 6-4 4 4 4M13 6l4 4-4 4', observe: true },
       { route: 'logs', label: 'Logs', icon: 'M4 4h12M4 8h12M4 12h8M4 16h10', observe: true },
       {
         route: 'alerts',
