@@ -1,9 +1,14 @@
 import type { TOC } from '@ember/component/template-only'
 import { LinkTo } from '@ember/routing'
 import { Alert } from '@ember-joinery/ember'
+import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 import type { AlertCondition, AlertRule } from '@benchdog-ts/core'
 
+import DataGrid from '../components/data-grid.gts'
+import type { DataColumn } from '../components/data-grid.gts'
 import type { AlertsView } from '../services/api.ts'
+
+type AlertChannelView = AlertsView['channels'][number]
 
 const describe = (c: AlertCondition): string => {
   switch (c.kind) {
@@ -22,8 +27,39 @@ const describe = (c: AlertCondition): string => {
   }
 }
 const conditions = (r: AlertRule) => r.conditions.map(describe).join(', or ')
-const channels = (r: AlertRule) => r.channels.join(', ')
-const firing = (view: AlertsView, r: AlertRule) => (view.active[r.id] ?? []).length
+const rule = (row: GridRow) => row.original as RuleRow
+const channel = (row: GridRow) => row.original as AlertChannelView
+
+/** A rule, with the number of its signals that fire now. */
+interface RuleRow extends AlertRule {
+  firing: number
+}
+const ruleRows = (view: AlertsView): RuleRow[] =>
+  view.rules.map(r => ({ ...r, firing: (view.active[r.id] ?? []).length }))
+
+/** The name, the ID in the mono font, and "(off)" for a rule that is off. */
+const RuleCell: TOC<LatticeCellSignature> = <template>
+  {{#let (rule @row) as |r|}}<span>{{r.name}} <span class="bd-muted bd-mono">{{r.id}}</span>{{#unless r.enabled}} (off){{/unless}}</span>{{/let}}
+</template>
+
+const ChannelCell: TOC<LatticeCellSignature> = <template>
+  {{#let (channel @row) as |c|}}<span>{{c.name}} <span class="bd-muted bd-mono">{{c.id}}</span></span>{{/let}}
+</template>
+
+const ruleColumns: DataColumn<RuleRow>[] = [
+  { id: 'rule', header: 'Rule', value: r => r.name, cell: RuleCell, flex: 2, minSize: 200 },
+  { id: 'when', header: 'When', value: conditions, flex: 3, minSize: 240 },
+  { id: 'window', header: 'Window', value: r => r.windowMinutes, format: v => `${String(v)} min`, align: 'end', minSize: 88 },
+  { id: 'channels', header: 'Channels', value: r => r.channels.join(', '), mono: true, minSize: 112 },
+  { id: 'firing', header: 'Firing', value: r => r.firing, align: 'end', minSize: 80 },
+]
+
+const channelColumns: DataColumn<AlertChannelView>[] = [
+  { id: 'channel', header: 'Channel', value: c => c.name, cell: ChannelCell, flex: 2, minSize: 200 },
+  { id: 'kind', header: 'Kind', value: c => c.kind },
+  { id: 'target', header: 'Target', value: c => c.target, mono: true, flex: 3, minSize: 240 },
+]
+const byId = (x: { id: string }) => x.id
 
 const AlertsPage: TOC<{ Args: { model: { alerts: AlertsView | null } } }> = <template>
   <div class="bd-page-header">
@@ -40,20 +76,7 @@ const AlertsPage: TOC<{ Args: { model: { alerts: AlertsView | null } } }> = <tem
     <h2>Rules</h2>
     {{#if @model.alerts.rules.length}}
       <section class="bd-card">
-        <table class="bd-table" aria-label="Rules">
-          <thead><tr><th scope="col">Rule</th><th scope="col">When</th><th scope="col">Window</th><th scope="col">Channels</th><th scope="col">Firing</th></tr></thead>
-          <tbody>
-            {{#each @model.alerts.rules as |r|}}
-              <tr>
-                <td>{{r.name}} <span class="bd-muted bd-mono">{{r.id}}</span>{{#unless r.enabled}} (off){{/unless}}</td>
-                <td>{{conditions r}}</td>
-                <td>{{r.windowMinutes}} min</td>
-                <td class="bd-mono">{{channels r}}</td>
-                <td>{{firing @model.alerts r}}</td>
-              </tr>
-            {{/each}}
-          </tbody>
-        </table>
+        <DataGrid @label="Rules" @rows={{ruleRows @model.alerts}} @columns={{ruleColumns}} @rowId={{byId}} />
       </section>
     {{else}}
       <p class="bd-muted" data-test-no-rules>No rules yet.</p>
@@ -61,18 +84,7 @@ const AlertsPage: TOC<{ Args: { model: { alerts: AlertsView | null } } }> = <tem
     <h2>Channels</h2>
     {{#if @model.alerts.channels.length}}
       <section class="bd-card">
-        <table class="bd-table" aria-label="Channels">
-          <thead><tr><th scope="col">Channel</th><th scope="col">Kind</th><th scope="col">Target</th></tr></thead>
-          <tbody>
-            {{#each @model.alerts.channels as |c|}}
-              <tr>
-                <td>{{c.name}} <span class="bd-muted bd-mono">{{c.id}}</span></td>
-                <td>{{c.kind}}</td>
-                <td class="bd-mono">{{c.target}}</td>
-              </tr>
-            {{/each}}
-          </tbody>
-        </table>
+        <DataGrid @label="Channels" @rows={{@model.alerts.channels}} @columns={{channelColumns}} @rowId={{byId}} />
       </section>
     {{else}}
       <p class="bd-muted" data-test-no-channels>No channels yet.</p>

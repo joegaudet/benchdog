@@ -2,13 +2,23 @@ import type { TOC } from '@ember/component/template-only'
 import { LinkTo } from '@ember/routing'
 import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
 
+import DataGrid from '../components/data-grid.gts'
+import type { DataColumn } from '../components/data-grid.gts'
+import { levelColumn } from '../components/log-level.gts'
 import TraceWaterfall from '../components/trace-waterfall.gts'
 
 /** The replay of the trace: the `benchdog.replay.id` of its first span that has one. */
 const replayOf = (spans: SpanRecord[]) =>
   spans.find(s => s.attributes['benchdog.replay.id'])?.attributes['benchdog.replay.id'] ?? ''
 
-const time = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 23)}`
+const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 23)}`
+
+const logColumns: DataColumn<LogRecord>[] = [
+  { id: 'time', header: 'Time', value: l => l.timestamp, format: time, minSize: 240 },
+  levelColumn,
+  { id: 'service', header: 'Service', value: l => l.serviceName, minSize: 112 },
+  { id: 'message', header: 'Message', value: l => l.body, flex: 4, minSize: 240 },
+]
 
 const TracePage: TOC<{ Args: { model: { traceId: string; spans: SpanRecord[]; logs: LogRecord[] } } }> = <template>
   <div class="bd-page-header">
@@ -30,19 +40,7 @@ const TracePage: TOC<{ Args: { model: { traceId: string; spans: SpanRecord[]; lo
   <h2>Logs</h2>
   {{#if @model.logs.length}}
     <section class="bd-card">
-      <table class="bd-table" aria-label="Logs">
-        <thead><tr><th scope="col">Time</th><th scope="col">Level</th><th scope="col">Service</th><th scope="col">Message</th></tr></thead>
-        <tbody>
-          {{#each @model.logs as |l|}}
-            <tr>
-              <td>{{time l.timestamp}}</td>
-              <td>{{l.severityText}}</td>
-              <td>{{l.serviceName}}</td>
-              <td>{{l.body}}</td>
-            </tr>
-          {{/each}}
-        </tbody>
-      </table>
+      <DataGrid @label="Logs" @rows={{@model.logs}} @columns={{logColumns}} />
     </section>
   {{else}}
     <p class="bd-muted">No logs in this trace.</p>
