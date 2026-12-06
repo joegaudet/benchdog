@@ -1,6 +1,6 @@
 # Benchdog Observe specification
 
-Version 0.5. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
+Version 0.6. The version is also in `OBSERVE_VERSION`. Each core has an `OBSERVE_VERSION`
 constant, and a test checks it against that file.
 
 This file is the source of truth for the rules of Benchdog Observe that more than one language
@@ -545,6 +545,9 @@ The normal form of a message: replace each UUID
 Then replace each run of 8 or more lowercase hex digits with `<hex>`. Then replace each run of
 digits with `<n>`.
 
+A backend SDK sends the frames of an exception in `benchdog.frames` (section 11.3), with the
+file relative to the project root, so each deploy of a release gives the same fingerprint.
+
 shortcut: an SDK cannot set its own fingerprint yet. Upgrade when a user asks to group by hand.
 
 ## 7. The Observe rules in the client payload
@@ -741,6 +744,8 @@ Each core MUST pass every file in `vectors/observe/`:
 - `track.json`: events and the expected event records (section 8).
 - `consent-mode.json`: `initial` has modes, GPC and the result of `initialConsent`; `cases` has
   states and the result of `consentMode` (sections 3.3 and 3.4).
+- `code.json`: calls of the functions of section 11, in the same form as `capture.json`. All
+  three cores run it.
 - `capture.json`: calls of the capture functions of sections 5.3, 8.2 and 8.3. Each case gives
   the function name `fn`, the arguments `args` (a JSON `null` is no value) and `expect`. Only
   the TypeScript core runs this file, because only the browser SDK captures.
@@ -790,3 +795,135 @@ each value becomes `y - theta * (x - mean(x))`. When `x` has no variance, `theta
 `srm(counts, weights)` is Pearson's chi-square test of the exposure counts against the planned
 weights, with `k - 1` degrees of freedom. A `p` below `0.001` is a mismatch: the results are not
 safe to read, because the assignment or the logging is broken.
+
+## 11. Code origin and code links
+
+Spans, log records and stack frames link to the code that made them, and the code links back to
+them. The SDKs record where in the code a span or a record starts. The server keeps the
+repository and the commit of each release. The dashboard builds each link in the browser. No
+part of Benchdog reads the repository.
+
+### 11.1 The code attributes
+
+An SDK puts the code origin on a span or a log record with the OpenTelemetry attributes:
+
+| Attribute            | Value                                                              |
+| -------------------- | ------------------------------------------------------------------ |
+| `code.function.name` | The function, for example `PaymentService#charge`                  |
+| `code.file.path`     | The file, relative to the project root when the SDK knows the root |
+| `code.line.number`   | The line, from 1                                                   |
+| `code.column.number` | The column, from 1, when the language gives it                     |
+
+The resource of a service has the release code:
+
+| Attribute                 | Value                           |
+| ------------------------- | ------------------------------- |
+| `vcs.repository.url.full` | The https URL of the repository |
+| `vcs.ref.head.revision`   | The commit: 7 to 40 hex digits  |
+
+`codeOrigin(attributes)` reads the code origin. It returns `null` when there is no file.
+
+1. For each value, use the new name. When the new name is not there, use the old name:
+   `code.function`, `code.filepath`, `code.lineno` and `code.column`.
+2. A line or a column can be a number or a string of digits (the stores keep attributes as
+   text). A value that is not a whole number of 1 or more is not there.
+3. The result has `file`, and `function`, `line` and `column` when they are there.
+
+### 11.2 In-app frames
+
+`inApp(file)` is `false` for a file in a library, and `true` for other files. A file is in a
+library when it is empty, starts with `node:`, `internal/` or `<`, or has one of these parts:
+`/node_modules/`, `/site-packages/`, `/dist-packages/`, `/gems/`, `/vendor/bundle/`,
+`/lib/ruby/` or `/lib/python3`. A path that starts with one of these parts without the first
+`/` (`node_modules/x.js`) is in a library too. A library frame gets no host link.
+
+An SDK sets `inApp` on each frame with this rule. The code origin is the first in-app frame of
+the stack, under the frames of the SDK.
+
+### 11.3 The frame list
+
+When a span records an exception, the SDK writes an error log record (section 6 groups it into
+an issue). Its attribute `benchdog.frames` is a JSON list of frames, innermost first:
+
+```json
+[
+  {
+    "function": "PaymentService#charge",
+    "file": "app/services/payment_service.rb",
+    "line": 27,
+    "inApp": true,
+    "context": { "start": 24, "hit": 27, "lines": ["  def charge", "…"] }
+  },
+  {
+    "function": "call",
+    "file": "/usr/lib/ruby/gems/3.3.0/gems/stripe-12/lib/x.rb",
+    "line": 9,
+    "inApp": false
+  }
+]
+```
+
+`frameList(frames)` makes the list from the frames of the SDK:
+
+1. Keep the first 50 frames.
+2. Keep `context` only on the first 5 frames with `inApp: true`. Remove it from the others.
+3. Remove `column` and `context` when they have no value.
+
+`contextWindow(lines, hit)` makes the context of a frame from the lines of its file (`lines[0]`
+is line 1). It is 3 lines before line `hit`, the line, and 1 line after, in the file. Each line
+keeps its first 200 characters. The result is `{ "start", "hit", "lines" }`, where `start` is
+the number of the first line. When `hit` is not a line of the file, the result is `null`.
+
+Context lines are source code. The SDK applies the redaction of section 4 to each line before it
+sends the record, and an option turns them off.
+
+### 11.4 Paths
+
+`sourcePath(file)` is the normal form of the path of a browser source (from a source map):
+
+1. Remove the first `?` and all text after it.
+2. Remove a `webpack://` prefix and the name after it up to the next `/` (`webpack://shop/`).
+3. Remove each `./` at the start.
+
+`webpack://shop/./src/checkout.ts` becomes `src/checkout.ts`.
+
+`mapPath(file, pathMaps)` changes a path in telemetry into a path in the repository. A path map
+is `{ "from", "to" }`. Use the first map whose `from` is at the start of `file`, and put `to` in
+its place. Then remove each `/` at the start. With no map that matches, only remove the `/`.
+
+`/app/app/services/payment_service.rb` with the map `/app/` → `api/` becomes
+`api/app/services/payment_service.rb`.
+
+### 11.5 Repository links
+
+`hostLink(repositoryUrl, commit, path, line, hosts)` is the link to a line at a commit, or
+`null`. `hosts` maps more host names to a kind (`github`, `gitlab` or `bitbucket`), from the
+server config.
+
+1. The URL must be `https:`. Its host, in lowercase, must be `github.com` (kind `github`),
+   `gitlab.com` (`gitlab`), `bitbucket.org` (`bitbucket`), or a key of `hosts`. Else the result
+   is `null`.
+2. The commit must be 7 to 40 hex digits. The link uses it in lowercase.
+3. The path must not be empty, and must have no `..` part. Encode each part of the path between
+   `/` with the URI component encoding.
+4. The base is the URL with no query, no fragment, no `/` at the end and no `.git` at the end.
+5. The link is:
+   - `github` (and Gitea): `<base>/blob/<commit>/<path>#L<line>`
+   - `gitlab`: `<base>/-/blob/<commit>/<path>#L<line>`
+   - `bitbucket`: `<base>/src/<commit>/<path>#lines-<line>`
+
+`httpsRemote(remote)` changes a git remote into the https URL of the repository, or `null`:
+
+- `git@<host>:<path>` and `ssh://git@<host>/<path>` become `https://<host>/<path>`.
+- An `https://` URL stays.
+- Remove `.git` and `/` at the end. Other remotes give `null`.
+
+`releaseCode(env)` reads the release code of a service from the environment variables:
+
+- `repositoryUrl`: `httpsRemote(BENCHDOG_REPOSITORY_URL)`. Else, with `GITHUB_REPOSITORY`,
+  `<GITHUB_SERVER_URL or https://github.com>/<GITHUB_REPOSITORY>`. Else `CI_PROJECT_URL`
+  (GitLab), when it is https.
+- `commit`: the first of `BENCHDOG_COMMIT`, `GITHUB_SHA`, `CI_COMMIT_SHA` and `SOURCE_VERSION`
+  that is 7 to 40 hex digits, in lowercase.
+
+The result has only the keys with a value.

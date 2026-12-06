@@ -1008,6 +1008,18 @@ Done in `feature/joe/observe-31d-l2-lattice-template` (L-2, 2026-12-05):
 - Found on the way: in a `.gts` template, a module constant with the name of an HTML element
   (`p`) makes `<p>` a component call. The p-value function is now `pOf`.
 
+Done in `feature/joe/observe-31d-wi1-code-spec` (WI-1, 2026-12-05):
+
+- `spec/OBSERVE.md` 0.6 has section 11: the code attributes and their old names (11.1), the
+  in-app rule (11.2), the frame list `benchdog.frames` and the context window (11.3), the
+  browser source path and the path maps (11.4), and the host links, the git remote and the
+  release code from the environment (11.5). Section 6 says that backend frames use files
+  relative to the project root. `spec/vectors/observe/code.json` has 65 cases.
+- The PRD said "section 9". Section 9 is the list of vector files, and the code quotes the
+  section numbers, so the new rules are section 11.
+- The TS core (`code-links.ts`), the gem (`observe_code.rb`) and the wheel (`observe.py`) pass
+  the same vectors, and each has `OBSERVE_VERSION` 0.6.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

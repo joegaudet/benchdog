@@ -4,10 +4,10 @@ require "digest"
 
 module Benchdog
   # The Observe rules of spec/OBSERVE.md: typed events, exposure dedupe, consent, redaction,
-  # replay masks and issue fingerprints. The TypeScript and Python cores have the same functions.
+  # replay masks, issue fingerprints and code links. The TypeScript and Python cores have the same functions.
   module Observe
     # The version of spec/OBSERVE_VERSION that this gem follows.
-    VERSION = "0.5"
+    VERSION = "0.6"
 
     # The JSON types of the event schema subset.
     TYPES = {

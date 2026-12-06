@@ -101,3 +101,21 @@ def test_initial_consent(case: dict[str, Any]) -> None:
 @pytest.mark.parametrize("case", cases("consent-mode.json"))
 def test_consent_mode(case: dict[str, Any]) -> None:
     assert observe.consent_mode(case["state"]) == case["expect"]
+
+
+CODE_FUNCTIONS: dict[str, Any] = {
+    "codeOrigin": observe.code_origin,
+    "inApp": observe.in_app,
+    "frameList": observe.frame_list,
+    "contextWindow": observe.context_window,
+    "sourcePath": observe.source_path,
+    "mapPath": observe.map_path,
+    "hostLink": observe.host_link,
+    "httpsRemote": observe.https_remote,
+    "releaseCode": observe.release_code,
+}
+
+
+@pytest.mark.parametrize("case", cases("code.json"))
+def test_code_links(case: dict[str, Any]) -> None:
+    assert CODE_FUNCTIONS[case["fn"]](*case["args"]) == case["expect"]

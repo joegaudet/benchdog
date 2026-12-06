@@ -1,5 +1,6 @@
 """The Observe rules of spec/OBSERVE.md: typed events, exposure dedupe, consent, redaction,
-replay masks and issue fingerprints. The TypeScript and Ruby cores have the same functions."""
+replay masks, issue fingerprints and code links. The TypeScript and Ruby cores have the same
+functions."""
 
 import hashlib
 import hmac
@@ -7,10 +8,11 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Final
+from urllib.parse import quote, urlsplit
 
 from .audit import canonical_json
 
-OBSERVE_VERSION: Final = "0.5"
+OBSERVE_VERSION: Final = "0.6"
 """The version of spec/OBSERVE_VERSION that this package follows."""
 
 MASK: Final = "[REDACTED]"
@@ -332,6 +334,191 @@ def fingerprint_text(error: dict[str, Any]) -> str:
 def fingerprint(error: dict[str, Any]) -> str:
     """The lowercase hex SHA-256 of :func:`fingerprint_text`."""
     return hashlib.sha256(fingerprint_text(error).encode("utf-8")).hexdigest()
+
+
+# ---- Code origin and code links (section 11) ----
+
+MAX_FRAMES: Final = 50
+"""The most frames in ``benchdog.frames``."""
+CONTEXT_FRAMES: Final = 5
+"""The in-app frames that keep their context lines."""
+CONTEXT_LINE_CHARS: Final = 200
+"""The most characters of one context line."""
+
+_COMMIT = re.compile(r"\A[0-9a-fA-F]{7,40}\Z")
+_HOSTS: Final = {"github.com": "github", "gitlab.com": "gitlab", "bitbucket.org": "bitbucket"}
+_LIBRARY_PARTS: Final = (
+    "node_modules/",
+    "site-packages/",
+    "dist-packages/",
+    "gems/",
+    "vendor/bundle/",
+    "lib/ruby/",
+    "lib/python3",
+)
+
+
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) and value != "" else None
+
+
+def _whole(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str) and re.fullmatch(r"\d+", value):
+        value = int(value)
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return value if isinstance(value, int) and value >= 1 else None
+
+
+def code_origin(attributes: dict[str, Any]) -> dict[str, Any] | None:
+    """The code origin of the attributes, with the old names as a fallback (section 11.1)."""
+
+    def pick(name: str, old: str) -> Any:
+        return attributes[name] if attributes.get(name) is not None else attributes.get(old)
+
+    file = _text(pick("code.file.path", "code.filepath"))
+    if file is None:
+        return None
+    origin: dict[str, Any] = {}
+    function = _text(pick("code.function.name", "code.function"))
+    if function is not None:
+        origin["function"] = function
+    origin["file"] = file
+    line = _whole(pick("code.line.number", "code.lineno"))
+    if line is not None:
+        origin["line"] = line
+    column = _whole(pick("code.column.number", "code.column"))
+    if column is not None:
+        origin["column"] = column
+    return origin
+
+
+def in_app(file: str) -> bool:
+    """``False`` for a file in a library (section 11.2)."""
+    if not file or file.startswith(("node:", "internal/", "<")):
+        return False
+    return not any(f"/{part}" in file or file.startswith(part) for part in _LIBRARY_PARTS)
+
+
+def frame_list(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The frame list of ``benchdog.frames`` (section 11.3)."""
+    out: list[dict[str, Any]] = []
+    with_context = 0
+    for frame in frames[:MAX_FRAMES]:
+        item = {k: v for k, v in frame.items() if k not in ("column", "context")}
+        if frame.get("column") is not None:
+            item["column"] = frame["column"]
+        if frame.get("context") and frame.get("inApp") and with_context < CONTEXT_FRAMES:
+            item["context"] = frame["context"]
+            with_context += 1
+        out.append(item)
+    return out
+
+
+def context_window(lines: list[str], hit: int) -> dict[str, Any] | None:
+    """3 lines before line ``hit``, the line and 1 line after (section 11.3)."""
+    if isinstance(hit, bool) or not isinstance(hit, int) or hit < 1 or hit > len(lines):
+        return None
+    start = max(1, hit - 3)
+    end = min(len(lines), hit + 1)
+    return {
+        "start": start,
+        "hit": hit,
+        "lines": [line[:CONTEXT_LINE_CHARS] for line in lines[start - 1 : end]],
+    }
+
+
+def source_path(file: str) -> str:
+    """The normal form of the path of a browser source (section 11.4)."""
+    file = re.sub(r"\?.*\Z", "", file, flags=re.DOTALL)
+    file = re.sub(r"\Awebpack://[^/]*/", "", file)
+    return re.sub(r"\A(\./)+", "", file)
+
+
+def map_path(file: str, path_maps: list[dict[str, str]]) -> str:
+    """The path in the repository: the first path map that matches (section 11.4)."""
+    for m in path_maps:
+        if m["from"] and file.startswith(m["from"]):
+            file = m["to"] + file[len(m["from"]) :]
+            break
+    return file.lstrip("/")
+
+
+def _trim_repository(path: str) -> str:
+    path = path.rstrip("/")
+    path = path.removesuffix(".git")
+    return path.rstrip("/")
+
+
+def code_host(repository_url: str, hosts: dict[str, str] | None = None) -> dict[str, str] | None:
+    """The base URL and the kind of an allowed https repository URL (section 11.5)."""
+    try:
+        url = urlsplit(repository_url)
+    except ValueError:
+        return None
+    if url.scheme != "https" or not url.netloc:
+        return None
+    host = url.netloc.lower()
+    kind = _HOSTS.get(host) or (hosts or {}).get(host)
+    if kind is None:
+        return None
+    return {"base": f"https://{host}{_trim_repository(url.path)}", "kind": kind}
+
+
+def host_link(
+    repository_url: str, commit: str, path: str, line: int, hosts: dict[str, str] | None = None
+) -> str | None:
+    """The link to a line of a file at a commit on the repository host (section 11.5)."""
+    host = code_host(repository_url, hosts)
+    if host is None or not _COMMIT.match(commit):
+        return None
+    parts = path.split("/")
+    if path == "" or ".." in parts:
+        return None
+    encoded = "/".join(quote(part, safe="-_.!~*'()") for part in parts)
+    sha = commit.lower()
+    base = host["base"]
+    if host["kind"] == "gitlab":
+        return f"{base}/-/blob/{sha}/{encoded}#L{line}"
+    if host["kind"] == "bitbucket":
+        return f"{base}/src/{sha}/{encoded}#lines-{line}"
+    return f"{base}/blob/{sha}/{encoded}#L{line}"
+
+
+def https_remote(remote: str) -> str | None:
+    """The https URL of a git remote (section 11.5)."""
+    scp = re.fullmatch(r"[\w.-]+@([\w.-]+):(.+)", remote)
+    if scp:
+        return _trim_repository(f"https://{scp[1]}/{scp[2]}")
+    ssh = re.fullmatch(r"ssh://[\w.-]+@([\w.-]+)(?::\d+)?/(.+)", remote)
+    if ssh:
+        return _trim_repository(f"https://{ssh[1]}/{ssh[2]}")
+    if re.match(r"https://[^/]+", remote):
+        return _trim_repository(remote)
+    return None
+
+
+def release_code(env: dict[str, str]) -> dict[str, str]:
+    """The repository and the commit of a release, from the environment variables (section 11.5)."""
+    out: dict[str, str] = {}
+    repository = (
+        https_remote(env["BENCHDOG_REPOSITORY_URL"]) if env.get("BENCHDOG_REPOSITORY_URL") else None
+    )
+    if repository is None and env.get("GITHUB_REPOSITORY"):
+        server = (env.get("GITHUB_SERVER_URL") or "https://github.com").rstrip("/")
+        repository = f"{server}/{env['GITHUB_REPOSITORY']}"
+    if repository is None and (env.get("CI_PROJECT_URL") or "").startswith("https://"):
+        repository = env["CI_PROJECT_URL"]
+    if repository:
+        out["repositoryUrl"] = repository
+    for name in ("BENCHDOG_COMMIT", "GITHUB_SHA", "CI_COMMIT_SHA", "SOURCE_VERSION"):
+        value = env.get(name)
+        if value is not None and _COMMIT.match(value):
+            out["commit"] = value.lower()
+            break
+    return out
 
 
 # ---- Consent defaults and Google Consent Mode v2 (sections 3.3 and 3.4) ----
