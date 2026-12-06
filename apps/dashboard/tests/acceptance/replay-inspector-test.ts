@@ -201,7 +201,7 @@ module('Acceptance | replay inspector', function (hooks) {
     await visit('/replays/replay-checkout')
     await inspector()
       .tabs()
-      .should.eql(['Activity 21', 'Console 5', 'Network 6', 'Errors 1', 'Info'])
+      .should.eql(['Activity 21', 'Console 5', 'Network 6', 'Errors 1', 'Elements', 'Info'])
     await inspector().pressOnTab('ArrowRight')
     await inspector().openTab().should.equal('Console')
     await inspector().focusedTab().should.equal('Console')

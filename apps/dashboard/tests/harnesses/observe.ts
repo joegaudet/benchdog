@@ -713,6 +713,39 @@ export class ReplayInspectorHarness extends GridHostHarness {
     return out
   }
 
+  /** The labels of the nodes of the Elements tree, in order. */
+  async treeNodes(): Promise<string[]> {
+    return this.elementBy(testId('node-label')).map(async n => squash(await n.text()))
+  }
+
+  /** Clicks a node of the Elements tree by its label. */
+  async selectNode(nodeLabel: string): Promise<void> {
+    const labels = await this.treeNodes()
+    await this.elementBy(testId('node-label')).nth(labels.indexOf(nodeLabel)).click()
+  }
+
+  /** Hovers a node of the Elements tree: the Harnessed selector of the outlined page element. */
+  async hoverNode(nodeLabel: string): Promise<string> {
+    const labels = await this.treeNodes()
+    await this.elementBy(testId('node')).nth(labels.indexOf(nodeLabel)).hover()
+    const frame = document.querySelector<HTMLIFrameElement>('[data-test-replay-frame]')
+    const outlined = [...(frame?.contentDocument?.querySelectorAll<HTMLElement>('*') ?? [])].find(
+      e => e.style.outline !== '',
+    )
+    const test = outlined && [...outlined.attributes].find(a => a.name.startsWith('data-test-'))
+    return test ? `[${test.name}]` : (outlined?.tagName.toLowerCase() ?? '')
+  }
+
+  /** "Pick an element", then a click on the element of the replayed page with this selector. */
+  async pick(selector: string): Promise<void> {
+    await this.elementBy(testId('pick')).click()
+    const frame = document.querySelector<HTMLIFrameElement>('[data-test-replay-frame]')
+    const target = frame?.contentDocument?.querySelector<HTMLElement>(selector)
+    if (!target) throw new Error(`No element ${selector} in the replayed page`)
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await settled()
+  }
+
   /** The lines of the code of an error: `<line> <text>`, with `>` at the line of the frame. */
   async code(): Promise<string[]> {
     await settled()

@@ -20,7 +20,7 @@ export const story = {
   harness: ReplayInspectorHarness,
   play: async ({ env }: PlayContext<ReplayInspectorHarness>) => {
     const inspector = new ReplayInspectorHarness(env)
-    await inspector.tabs().should.eql(['Activity 21', 'Console 5', 'Network 6', 'Errors 1', 'Info'])
+    await inspector.tabs().should.eql(['Activity 21', 'Console 5', 'Network 6', 'Errors 1', 'Elements', 'Info'])
     await inspector.openTab().should.equal('Activity')
   },
 }
