@@ -1,0 +1,28 @@
+// Benchdog Authz models for PostgreSQL and SQLite. Copy this file into your Prisma schema
+// folder, next to benchdog.prisma. For MySQL, use benchdog-authz.mysql.prisma.
+
+model BenchdogAuthzGrant {
+  // The SHA-256 of the canonical JSON of the grant: one row for each grant.
+  id      String @id
+  subject String
+  data    String
+
+  @@index([subject])
+  @@map("benchdog_authz_grants")
+}
+
+model BenchdogAuthzRole {
+  name String @id
+  data String
+
+  @@map("benchdog_authz_roles")
+}
+
+model BenchdogAuthzAuditEntry {
+  seq  Int      @id
+  hash String
+  at   DateTime
+  data String
+
+  @@map("benchdog_authz_audit_entries")
+}

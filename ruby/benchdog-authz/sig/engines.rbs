@@ -1,0 +1,267 @@
+module Benchdog
+  module Authz
+    module Cel
+      COMPARE: Hash[String, String]
+
+      def self?.literal: (json value) -> String
+      def self?.number_guard: (String text) -> String
+      def self?.condition: (json condition) { (String path) -> String } -> String
+      def self?.known?: (String operator, json left, json right) -> bool
+      def self?.comparison: (String operator, json_hash condition) { (String path) -> String } -> String
+      def self?.order: (String operator, Array[json] operands, Array[String] texts) -> String
+    end
+
+    class HttpClient
+      @base: String
+      @name: String
+      @headers: Hash[String, String]
+
+      def initialize: (String url, String name, ?Hash[String, String] headers) -> void
+      def send_request: (String method, String path, String? body, ?Hash[String, String] headers) -> Net::HTTPResponse
+      def call: (String method, String path, ?json body) -> json
+    end
+
+    module Opa
+      COMPARE: Hash[String, String]
+      DECISION: String
+
+      def self?.lit: (json value) -> String
+      def self?.ref_rego: (String path) -> String
+      def self?.operand: (json value) -> String
+      def self?.rego_module: (json_hash policy, String package_name) -> String
+      def self?.compile_rego: (json_hash policy, String package_name) -> [String, Hash[String, String]]
+      def self?.compare_functions: () -> String
+      def self?.module_text: (String package_name, json_hash roles, Array[String] rule_lines, Array[String] condition_lines) -> String
+
+      class Conditions
+        @lines: Array[String]
+        @next: Integer
+
+        attr_reader lines: Array[String]
+
+        def initialize: () -> void
+        def add: (json condition) -> String
+
+        private
+
+        def rule: (String name, String body) -> String
+        def comparison: (String operator, Array[json] operands) -> String
+      end
+
+      module Terms
+        NONE: Object
+        RESOURCE_PATH: Regexp
+
+        def self?.unsupported: (String what) -> UnsupportedPlanError
+        def self?.ref_parts: (json_hash term) -> Array[String]?
+        def self?.op_name: (json_hash term) -> String
+        def self?.var?: (json value) -> bool
+        def self?.resource_ref: (Array[String] parts) -> json_hash
+        def self?.scalar: (json_hash term) -> json
+      end
+
+      class Compile
+        include Terms
+
+        BINDERS: Array[String]
+        ORDER: Array[String]
+
+        @result: json_hash
+        @support: Hash[String, Array[json_hash]]
+
+        def self.condition: (json_hash compiled) -> json
+        def initialize: (json_hash compiled) -> void
+        def condition: () -> json
+
+        private
+
+        def bodies: (Array[Array[json_hash]] list) -> json
+        def body: (Array[json_hash] exprs) -> json
+        def bind: (Array[json_hash] exprs, Hash[String, json] bound) -> Array[Integer]
+        def bind_var: (json_hash var, json_hash term, Hash[String, json] bound) -> String?
+        def binding_of: (json_hash expr) -> [json_hash, json_hash]?
+        def guard: (json_hash guard, Array[json] parts) -> void
+        def guarded?: (json_hash guard, Array[json] parts) -> bool
+        def number_test: (json value) -> json_hash
+        def value: (json_hash term, Hash[String, json] bound) -> json
+        def list: (json_hash term) -> Array[json]
+        def call_value: (json_hash term) -> json_hash
+        def expr: (json_hash expr, Hash[String, json] bound, Array[json_hash] guards) -> json
+        def support_condition: (json_hash term) -> json
+        def operands: (Array[json_hash] args, Hash[String, json] bound) -> [json, json]
+        def equality: (String name, json_hash func, Array[json_hash] args, Hash[String, json] bound) -> json_hash?
+        def type_test: (String name, json_hash expr, json value, Array[json_hash] guards) -> json_hash?
+      end
+    end
+
+    class OpaEngine
+      @module_text: String
+      @names: Hash[String, String]
+      @package_name: String
+      @path: String
+      @http: HttpClient
+      @uploaded: bool
+      @lock: Thread::Mutex
+
+      attr_reader module_text: String
+
+      def initialize: (json_hash policy, url: String, ?package_name: String, ?upload: bool, ?headers: Hash[String, String]) -> void
+      def check: (json_hash principal, String action, json_hash resource, ?json_hash context) -> json_hash
+      def check_many: (json_hash principal, Array[json_hash] checks, ?json_hash context) -> Array[json_hash]
+      def plan: (json_hash principal, String action, String kind, ?json_hash context) -> plan
+
+      private
+
+      def input_of: (json_hash principal, String action, String kind, json_hash context) -> json_hash
+      def upload: () -> void
+      def data: (String rule, json_hash input) -> json
+      def rule_condition: (String rule, json_hash principal, json_hash context) -> json
+    end
+
+    module Cerbos
+      IDENT: Regexp
+      RESERVED: Array[String]
+      ANY_ROLE: String
+      EXPLAIN_ACTION: String
+      API_VERSION: String
+
+      def self?.or_null: (String parent, String key) -> String
+      def self?.ref_cel: (String path) -> String
+      def self?.subject_ref: (String root, Array[String] rest) -> String?
+      def self?.condition_cel: (json condition) -> String
+      def self?.action_of: (String pattern) -> String
+      def self?.cel: (json value) -> String
+      def self?.matches: (String pat) -> String
+      def self?.any_matches: (Array[String] patterns) -> String
+      def self?.policies: (json_hash policy, ?resource_kind: String, ?version: String) -> [json_hash, json_hash]
+      def self?.document: (String version, String resource, Array[json_hash] rules) -> json_hash
+      def self?.decision_rules: (json_hash policy) -> Array[json_hash]
+      def self?.named: (json_hash policy, String effect) -> String
+      def self?.explain: (json_hash policy) -> String
+
+      module Plan
+        CEL_TYPES: Array[String]
+        NUMBER_TYPES: Array[String]
+        VARIABLE: Regexp
+        COMPARE: Hash[String, String]
+        ORDER: Array[String]
+
+        def self?.condition: (json_hash node) -> json
+        def self?.from_api: (json_hash operand) -> json_hash
+        def self?.unsupported: (String what) -> UnsupportedPlanError
+        def self?.operator?: (json_hash node) -> bool
+        def self?.guard?: (json_hash out) -> bool
+        def self?.key: (json operand) -> String
+        def self?.variable: (String name) -> json_hash
+        def self?.scalar?: (json value) -> bool
+        def self?.value: (json value) -> json_hash
+        def self?.as_condition: (json_hash out) -> json
+        def self?.operand_of: (json_hash out) -> json
+        def self?.conjuncts: (json_hash node) -> Array[json_hash]
+        def self?.translate: (json_hash node) -> json_hash
+        def self?.conditional: (Array[json_hash] operands) -> json_hash
+        def self?.reads_null?: (json_hash test) -> bool
+        def self?.apply: (String operator, Array[json_hash] args) -> json_hash
+        def self?.either: (Array[json_hash] args) -> json_hash
+        def self?.equality: (String operator, json_hash left, json_hash right) -> json_hash
+        def self?.compare: (String operator, Array[json_hash] args) -> json_hash
+        def self?.and_of: (Array[json_hash] args) -> json
+        def self?.implied?: (json_hash guard, Array[json] parts) -> bool
+      end
+    end
+
+    class CerbosEngine
+      PLAN_KINDS: Hash[String, String]
+      ORDER: Array[[String, String]]
+
+      @http: HttpClient
+      @kind: String
+      @version: String
+
+      def initialize: (?url: String, ?resource_kind: String, ?version: String, ?headers: Hash[String, String]) -> void
+      def check: (json_hash principal, String action, json_hash resource, ?json_hash context) -> json_hash
+      def check_many: (json_hash principal, Array[json_hash] checks, ?json_hash context) -> Array[json_hash]
+      def plan: (json_hash principal, String action, String kind, ?json_hash context) -> plan
+      def loaded?: (json_hash principal) -> bool
+
+      private
+
+      def check_resources: (json_hash principal, json_hash resource, String action, ?include_meta: bool) -> Array[json_hash]
+      def reserved_check: (json_hash attributes, String what) -> json_hash
+      def principal_of: (json_hash principal, String permission, json_hash context) -> json_hash
+      def resource_of: (json_hash resource) -> json_hash
+      def decision_of: (bool allowed, json_hash explain) -> json_hash
+    end
+
+    module OpenFga
+      MAP_ANY: json_hash
+      RELATIONS: Array[String]
+      ACTIVE: Array[json_hash]
+      BATCH: Integer
+      POLICY_OBJECT: Regexp
+
+      def self?.empty: () -> json_hash
+      def self?.direct: () -> json_hash
+      def self?.object_id_of: (String id) -> String
+      def self?.ref_cel: (String path) -> String
+      def self?.dyn_get: (String parent, String key) -> String
+      def self?.reads_resource?: (json value) -> bool
+      def self?.pattern_chain: (String permission) -> Array[json_hash]
+      def self?.model: (json_hash policy) -> [json_hash, Array[json_hash]]
+      def self?.permission_object: (String pattern) -> String
+      def self?.role_tuples: (json_hash policy) -> Array[json_hash]
+      def self?.rule_tuples: (json_hash rule, Integer index, String name) -> Array[json_hash]
+      def self?.inherited_relation: (String relation) -> json_hash
+      def self?.either: (String left, String right) -> json_hash
+      def self?.type_definitions: (Array[json_hash] active) -> Array[json_hash]
+      def self?.permission_type: () -> json_hash
+      def self?.permission_metadata: () -> json_hash
+      def self?.client: (String url, String? token) -> HttpClient
+      def self?.store_path: (String store_id) -> String
+      def self?.tuple_key: (json_hash tuple) -> String
+      def self?.sync: (json_hash policy, url: String, store_id: String, ?token: String?) -> json_hash
+      def self?.write: (HttpClient http, String store, String model_id, String operation, Array[json_hash] tuples) -> void
+      def self?.read_policy_tuples: (HttpClient http, String store) -> Array[json_hash]
+      def self?.policy_tuple: (json_hash key) -> json_hash?
+    end
+
+    class OpenFgaEngine
+      @http: HttpClient
+      @store: String
+      @model_id: String
+
+      def initialize: (url: String, store_id: String, model_id: String, ?token: String?) -> void
+      def check: (json_hash principal, String action, json_hash resource, ?json_hash context) -> json_hash
+      def check_many: (json_hash principal, Array[json_hash] checks, ?json_hash context) -> Array[json_hash]
+      def plan: (json_hash principal, String action, String kind, ?json_hash context) -> plan
+
+      private
+
+      def user_of: (json_hash principal) -> String
+      def contextual: (json_hash principal, String permission) -> Array[json_hash]
+      def facts: (json_hash principal, json_hash resource, json_hash context) -> json_hash
+      def has?: (String relation, json_hash principal, String permission, json_hash context) -> bool
+    end
+
+    class CasbinEngine
+      DEFAULT_MODEL: String
+
+      @conditions: Hash[String, json]
+      @enforcer: ::Casbin::Enforcer
+
+      def self.policy_rows: (json_hash policy) -> Array[Array[String]]
+      def self.load_gem: () -> void
+      def initialize: (json_hash policy, ?model: String) -> void
+      def check: (json_hash principal, String action, json_hash resource, ?json_hash context) -> json_hash
+      def check_many: (json_hash principal, Array[json_hash] checks, ?json_hash context) -> Array[json_hash]
+      def plan: (json_hash principal, String action, String kind, ?json_hash context) -> plan
+
+      private
+
+      def plan_row: (json_hash principal, String permission, String sub, String eft) -> json_hash?
+      def direct_permission: (json_hash principal, String permission) -> String?
+      def subject?: (json_hash sub, String psub, String perm) -> bool
+      def when?: (String psub, json_hash sub, json_hash obj, json_hash ctx) -> bool
+    end
+  end
+end
