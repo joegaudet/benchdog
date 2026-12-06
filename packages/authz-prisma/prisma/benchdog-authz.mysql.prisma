@@ -1,0 +1,27 @@
+// Benchdog Authz models for MySQL and MariaDB. Copy this file into your Prisma schema folder.
+
+model BenchdogAuthzGrant {
+  // The SHA-256 of the canonical JSON of the grant: one row for each grant.
+  id      String @id @db.Char(64)
+  subject String @db.VarChar(191)
+  data    String @db.LongText
+
+  @@index([subject])
+  @@map("benchdog_authz_grants")
+}
+
+model BenchdogAuthzRole {
+  name String @id @db.VarChar(191)
+  data String @db.LongText
+
+  @@map("benchdog_authz_roles")
+}
+
+model BenchdogAuthzAuditEntry {
+  seq  Int      @id
+  hash String   @db.Char(64)
+  at   DateTime
+  data String   @db.LongText
+
+  @@map("benchdog_authz_audit_entries")
+}

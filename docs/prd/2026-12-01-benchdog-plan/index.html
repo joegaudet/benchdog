@@ -1,0 +1,3344 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Benchdog: plan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="prd:version" content="1">
+<meta name="prd:kind" content="greenfield">
+<!-- skillsaw:style --><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InQiPgogIDx0aXRsZSBpZD0idCI+QmVuY2hkb2c8L3RpdGxlPgogIDxzdHlsZT4KICAgIC5hIHsgc3RvcC1jb2xvcjogIzIyYzU1ZTsgfQogICAgLmIgeyBzdG9wLWNvbG9yOiAjMTQ1MzJkOyB9CiAgICAuZCB7IGNvbG9yOiAjMDUyZTE2OyB9CiAgICBAbWVkaWEgKHByZWZlcnMtY29sb3Itc2NoZW1lOiBkYXJrKSB7CiAgICAgIC5hIHsgc3RvcC1jb2xvcjogIzRhZGU4MDsgfQogICAgICAuYiB7IHN0b3AtY29sb3I6ICMxNTgwM2Q7IH0KICAgICAgLmQgeyBjb2xvcjogIzA3MzkxYzsgfQogICAgfQogIDwvc3R5bGU+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3AgY2xhc3M9ImEiIG9mZnNldD0iMCIvPgogICAgICA8c3RvcCBjbGFzcz0iYiIgb2Zmc2V0PSIxIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJoIiBjeD0iMTYiIGN5PSI0IiByPSI1NCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMC4yNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iciIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMC42NSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNCIgc3RvcC1jb2xvcj0iI2ZmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC42IiBzdG9wLWNvbG9yPSIjMDAwIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDAwIiBzdG9wLW9wYWNpdHk9IjAuMzQiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImYiIHgxPSIwIiB5MT0iMTIiIHgyPSIwIiB5Mj0iNTIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RjZmNlNyIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ibyIgeDE9IjAiIHkxPSIxMiIgeDI9IjAiIHkyPSI1MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZGU2OGEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZjU5ZTBiIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGZpbHRlciBpZD0icyIgeD0iLTIwJSIgeT0iLTIwJSIgd2lkdGg9IjE0MCUiIGhlaWdodD0iMTUwJSI+CiAgICAgIDxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxLjgiIHN0ZERldmlhdGlvbj0iMS41IiBmbG9vZC1jb2xvcj0iIzAwMCIgZmxvb2Qtb3BhY2l0eT0iMC4zIi8+CiAgICA8L2ZpbHRlcj4KICA8L2RlZnM+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNoKSIvPgogIDxyZWN0IHg9IjAuNzUiIHk9IjAuNzUiIHdpZHRoPSI2Mi41IiBoZWlnaHQ9IjYyLjUiIHJ4PSIxMy4yNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3IpIiBzdHJva2Utd2lkdGg9IjEuNSIvPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xLjUgLTEuNzUpIj4KICAgIDxnIGZpbHRlcj0idXJsKCNzKSI+CiAgICAgIDxnIGNsYXNzPSJkIiBvcGFjaXR5PSIwLjg4Ij48ZyBpZD0iZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuMjEgMC4yNSkiPgogICAgICA8cmVjdCB4PSIxNiIgeT0iMjIiIHdpZHRoPSI1LjUiIGhlaWdodD0iMjMuNSIgcng9IjEuMyIgZmlsbD0iY3VycmVudENvbG9yIi8+CiAgICAgIDxyZWN0IHg9IjQyLjUiIHk9IjIyIiB3aWR0aD0iNS41IiBoZWlnaHQ9IjIzLjUiIHJ4PSIxLjMiIGZpbGw9ImN1cnJlbnRDb2xvciIvPjwvZz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC40MyAwLjUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuNjQgMC43NSkiLz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC44NiAxKSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjA3IDEuMjUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEuMjkgMS41KSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjUgMS43NSkiLz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS43MSAyKSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjkzIDIuMjUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuMTQgMi41KSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyLjM2IDIuNzUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuNTcgMykiLz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMi43OSAzLjI1KSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzIDMuNSkiLz48ZyBpZD0iZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuMjEgMC4yNSkiPgogICAgICA8cGF0aCBkPSJNMTIgMzJoM3YxMy41aC0zYTIuNSAyLjUgMCAwIDEtMi41LTIuNXYtOC41YTIuNSAyLjUgMCAwIDEgMi41LTIuNVpNMjIuNSAzMmgxOXYxMy41aC0xOVpNNDkgMzJoM2EyLjUgMi41IDAgMCAxIDIuNSAyLjV2OC41YTIuNSAyLjUgMCAwIDEtMi41IDIuNWgtM1oiIGZpbGw9ImN1cnJlbnRDb2xvciIvPgogICAgICA8cmVjdCB4PSIyMi41IiB5PSIyNC41IiB3aWR0aD0iMTkiIGhlaWdodD0iNi41IiByeD0iMS41IiBmaWxsPSJjdXJyZW50Q29sb3IiLz48L2c+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuNDMgMC41KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLjY0IDAuNzUpIi8+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuODYgMSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS4wNyAxLjI1KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjI5IDEuNSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS41IDEuNzUpIi8+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEuNzEgMikiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS45MyAyLjI1KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyLjE0IDIuNSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMi4zNiAyLjc1KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyLjU3IDMpIi8+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuNzkgMy4yNSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMyAzLjUpIi8+PC9nPgogICAgICA8cmVjdCB4PSIxNiIgeT0iMjIiIHdpZHRoPSI1LjUiIGhlaWdodD0iMjMuNSIgcng9IjEuMyIgZmlsbD0idXJsKCNvKSIvPgogICAgICA8cmVjdCB4PSI0Mi41IiB5PSIyMiIgd2lkdGg9IjUuNSIgaGVpZ2h0PSIyMy41IiByeD0iMS4zIiBmaWxsPSJ1cmwoI28pIi8+CiAgICAgIDxwYXRoIGQ9Ik0xMiAzMmgzdjEzLjVoLTNhMi41IDIuNSAwIDAgMS0yLjUtMi41di04LjVhMi41IDIuNSAwIDAgMSAyLjUtMi41Wk0yMi41IDMyaDE5djEzLjVoLTE5Wk00OSAzMmgzYTIuNSAyLjUgMCAwIDEgMi41IDIuNXY4LjVhMi41IDIuNSAwIDAgMS0yLjUgMi41aC0zWiIgZmlsbD0idXJsKCNmKSIvPgogICAgICA8cmVjdCB4PSIyMi41IiB5PSIyNC41IiB3aWR0aD0iMTkiIGhlaWdodD0iNi41IiByeD0iMS41IiBmaWxsPSJ1cmwoI2YpIi8+CiAgICA8L2c+CiAgICA8cGF0aCBjbGFzcz0iZCIgZD0iTTI1LjUgMzZoMTNNMjcgMzloMTBNMjUgNDJoMTRNMjUuNSAyNy44aDEzIiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLW9wYWNpdHk9IjAuMjYiIHN0cm9rZS13aWR0aD0iMC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMTcuNCAyNC4yaDIuN000My45IDI0LjJoMi43IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1vcGFjaXR5PSIwLjciIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPC9nPgo8L3N2Zz4="><script>
+// skillsaw embed mark. `skillsaw <kind> build` puts this script in the style block of each document
+// page, in the head, so it runs before the body. In a frame of the knowledge base viewer (?kb=1), it
+// marks the page as embedded and sets the theme of the viewer, so the first paint has both.
+// base.js does the rest of embed mode.
+(() => {
+  const query = new URLSearchParams(location.search);
+  if (query.get('kb') !== '1' || window.parent === window) return;
+  const root = document.documentElement;
+  root.setAttribute('data-sk-embed', '');
+  const theme = query.get('theme');
+  if (theme === 'dark' || theme === 'light') root.dataset.theme = theme;
+})();
+</script><style>
+:root{--accent:#15803d;--font-sans:-apple-system, "Segoe UI", system-ui, sans-serif;--font-serif:"Iowan Old Style", Georgia, serif;--font-mono:ui-monospace, "SF Mono", Menlo, monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:#4ade80}}
+:root[data-theme="dark"]{--accent:#4ade80}
+/* skillsaw base styles. `skillsaw <kind> build` inlines this file into each artifact, after the
+   livery variables (--accent and the three font stacks). Each tint comes from --accent, so one
+   colour themes the page. Layout: a paper canvas, one document sheet, a sticky contents rail. */
+:root{
+  --paper:#f4f3f0;--surface:#ffffff;--surface-2:#faf9f7;--line:#eceae6;--line-strong:#dcdad5;
+  --muted:#5b5b5b;--text:#2e2e2e;--ink:#181818;
+  --accent-soft:color-mix(in oklab,var(--accent) 12%,var(--surface));
+  --accent-line:color-mix(in oklab,var(--accent) 38%,var(--surface));
+  --accent-strong:color-mix(in oklab,var(--accent) 86%,var(--ink));
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--ink));
+  --ok-bg:#e6f4ec;--ok:#157347;--warn-bg:#fbf1dd;--warn:#a05a12;--bad-bg:#fbeae8;--bad:#b42318;--info-bg:#e6eefb;--info:#1f5bb8;
+  --shadow-subtle:0 1px 0 rgba(24,24,24,.04),0 1px 2px rgba(24,24,24,.06);
+  --shadow-pop:0 1px 0 rgba(24,24,24,.06),0 12px 32px rgba(24,24,24,.12);
+  --focus-ring:0 0 0 2px var(--surface),0 0 0 4px var(--accent);
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
+  --radius-sm:4px;--radius-md:8px;--radius-pill:9999px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+
+.shell{max-width:1240px;margin:0 auto;padding-block:var(--space-8);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.shell.single{grid-template-columns:minmax(0,1fr)}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 72px);display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - 96px);overflow-y:auto}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);padding-block:var(--space-4)}.toc{display:none}}
+.toc .overline{margin-bottom:var(--space-2)}
+.toc a{font-size:14px;color:var(--text);text-decoration:none;padding:6px var(--space-3);border-radius:var(--radius-sm)}
+.toc a:hover{background:var(--accent-soft);color:var(--accent-strong)}
+.toc a.sub{padding-left:var(--space-6);font-size:13px}
+.toc a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.toc a:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle);padding:var(--space-12) var(--space-12) var(--space-10);min-width:0}
+@media (max-width:640px){.sheet{padding:var(--space-6) var(--space-4)}}
+.sheet section>*{max-width:740px}
+.sheet section>.wide,.sheet section>figure,.sheet section>.table-wrap,.sheet section>.grid,.sheet section>.tabs,.sheet section>.tab-panel{max-width:none}
+
+/* top bar: the livery logo, the crumbs, the search and the light / dark toggle (base.js) */
+.sk-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--space-4);padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.sk-tools{display:flex;align-items:center;gap:var(--space-3);margin-left:auto}
+.sk-tools input{width:min(220px,40vw);height:32px;padding:0 var(--space-3);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--paper,var(--surface));color:var(--ink);font:inherit;font-size:14px}
+/* a phone: the buttons go on a second row, so the breadcrumb keeps the width of the bar */
+@media (max-width:640px){.sk-tools input{display:none}.sk-top{flex-wrap:wrap;row-gap:var(--space-2)}.sk-id{flex:1 1 0}.sk-tools{flex:1 0 100%;justify-content:flex-end}}
+.brand-logo{display:inline-flex;align-items:center;flex:0 0 auto;text-decoration:none}
+.brand-mark{display:inline-flex}
+.brand-mark svg,.brand-mark img{height:36px;width:auto;display:block}
+.sk-id{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:36px}
+.sk-wordmark{font-weight:700;font-size:20px;line-height:1.15;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sk-wordmark:hover{color:var(--accent-strong)}
+.sk-top .sk-crumbs{max-width:none;margin:0;padding:0;min-width:0;font-size:13px}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+/* the tree of pages in nav.toc (base.js) */
+.sk-tree,.sk-tree ul{list-style:none;margin:0;padding:0}
+.sk-group{margin:0 0 var(--space-4)}
+.sk-group-title{font:600 12px/1.6 var(--font-mono);color:var(--muted);padding:2px var(--space-3)}
+.toc .sk-tree a{display:block;padding:4px var(--space-3);font-size:14px;overflow-wrap:anywhere}
+.toc .sk-tree a.sk-project-link{font-weight:600}
+.sk-project>ul{margin:2px 0 var(--space-2) var(--space-3);padding-left:var(--space-2);border-left:1px solid var(--line)}
+.toc .sk-doc>a{font-size:13px;color:var(--muted)}
+.sk-doc b{font:500 11px/1.4 var(--font-mono);color:var(--accent-ink);margin-right:6px}
+.toc .sk-tree a[aria-current]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.sk-sections{margin:2px 0 var(--space-2) var(--space-3);border-left:1px solid var(--line)}
+.toc .sk-sections a{font-size:13px;padding:3px var(--space-3)}
+.theme-toggle,.md-toggle,.md-actions button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover,.md-toggle:hover,.md-actions button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.md-toggle[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+
+/* Markdown of the page: closed until the reader opens it with the button in the top bar */
+.md-panel{margin:0 0 var(--space-8);border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-2);overflow:hidden}
+.md-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+.md-bar p{margin:0;font-size:13px;color:var(--muted)}
+.md-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.md-said{font-size:13px;color:var(--muted)}
+.md-text{margin:0;border:0;border-radius:0;background:none;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.overline{font:500 12px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:32px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:var(--space-2) 0 var(--space-3);text-wrap:balance}
+h2{font-size:24px;line-height:1.3;font-weight:600;color:var(--ink);margin:var(--space-12) 0 var(--space-3);padding-top:var(--space-8);border-top:1px solid var(--line);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h3{font-size:19px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-8) 0 var(--space-2);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h4{font-size:15px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-6) 0 var(--space-2)}
+p,li{margin:0 0 var(--space-4)}
+li{margin-bottom:var(--space-2)}
+strong{color:var(--ink);font-weight:600}
+a{color:var(--accent-strong)}
+a:hover{color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--radius-sm)}
+code{font:400 .86em/1.4 var(--font-mono);background:var(--line);color:var(--ink);padding:1px 5px;border-radius:var(--radius-sm);overflow-wrap:anywhere}
+pre{font:400 13px/1.5 var(--font-mono);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.lead{font-size:18px;color:var(--text)}
+.foot{margin-top:var(--space-12);padding-top:var(--space-4);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+
+/* header metadata */
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;padding:var(--space-4) 0 0;border-top:1px solid var(--line)}
+.meta div{min-width:0}
+.meta dt{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.meta dd{margin:2px 0 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.meta dd a{display:inline-block;margin-right:var(--space-2)}
+
+/* status tags: put data-status on the tag's parent */
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:1px 10px;border-radius:24px;white-space:nowrap;font-weight:600;background:var(--line);color:var(--text)}
+[data-status="in-review"] .tag,[data-status="proposed"] .tag,[data-status="open"] .tag{background:var(--info-bg);color:var(--info)}
+[data-status="approved"] .tag{background:var(--accent-soft);color:var(--accent-ink)}
+[data-status="building"] .tag,[data-status="warn"] .tag,[data-status="closed"] .tag{background:var(--warn-bg);color:var(--warn)}
+[data-status="shipped"] .tag,[data-status="accepted"] .tag,[data-status="applied"] .tag,[data-status="pass"] .tag,[data-status="up"] .tag{background:var(--ok-bg);color:var(--ok)}
+[data-status="superseded"] .tag,[data-status="fail"] .tag,[data-status="down"] .tag{background:var(--bad-bg);color:var(--bad)}
+
+/* callouts and state markers */
+.state{display:inline-block;font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-sm);vertical-align:2px;margin-right:var(--space-2)}
+.state.current{background:var(--line);color:var(--muted)}
+.state.proposed{background:var(--accent-soft);color:var(--accent-strong)}
+.callout{border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin:var(--space-4) 0;background:var(--surface-2)}
+.callout.warn{border-left-color:var(--warn)}
+.callout.bad{border-left-color:var(--bad)}
+.callout.ok{border-left-color:var(--ok)}
+.callout>:last-child{margin-bottom:0}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line-strong);border-radius:var(--radius-md);margin:var(--space-4) 0 var(--space-6)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--surface-2);color:var(--muted);font-weight:600;text-align:left;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);vertical-align:top;color:var(--text)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The interview record on a phone: each row is a small card, with the question, then the answer,
+   then the source. Three columns do not fit in 390 px. */
+@media (max-width:640px){
+  table.interview,table.interview tbody,table.interview tr,table.interview td{display:block}
+  table.interview thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.interview tr{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+  table.interview tr:last-child{border-bottom:0}
+  table.interview td{padding:0;border:0;overflow-wrap:anywhere}
+  table.interview td:first-child{font-weight:600;color:var(--ink);margin-bottom:var(--space-1)}
+  table.interview td:nth-child(3){margin-top:var(--space-2);font-size:13px;color:var(--muted)}
+  table.interview td:nth-child(3)::before{content:"Source: ";font-weight:600}
+}
+
+/* cards and grids */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.card{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);background:var(--surface);min-width:0;scroll-margin-top:var(--space-6)}
+.card>:last-child{margin-bottom:0}
+.card h3,.card h4{margin-top:0}
+.card:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.id{font:600 12px/1.5 var(--font-mono);background:var(--accent-soft);color:var(--accent-ink);padding:2px 8px;border-radius:var(--radius-sm);margin-right:var(--space-2);vertical-align:1px;white-space:nowrap}
+
+/* tabs: .tabs > button[data-tab="x"], then .tab-panel[data-tab="x"] */
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line-strong);margin:var(--space-6) 0 var(--space-4)}
+.tabs button{font:500 14px/1 var(--font-sans);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;margin-bottom:-1px;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--accent-ink);border-bottom-color:var(--accent);font-weight:600}
+
+/* form controls for filters */
+.filter,select.filter{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+
+figure{margin:var(--space-6) 0}
+figcaption{font-size:13px;color:var(--muted);margin-top:var(--space-2)}
+img{max-width:100%;height:auto}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* The share control (share.js): the Share button of the header, its panel and the link buttons. */
+.sk-has-share{position:relative;padding-right:112px}
+.sk-share{position:absolute;top:0;right:0;z-index:15}
+.sk-share.in-bar{position:relative}
+.sk-share-btn{font:500 13px/1 var(--font-sans);color:#fff;background:var(--accent-strong);border:1px solid var(--accent-strong);border-radius:var(--radius-pill);padding:7px 14px;cursor:pointer;white-space:nowrap}
+.sk-share-btn::before{content:"\2197\00a0"}
+.sk-share-btn:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+.sk-share-btn:focus-visible,.sk-share-panel button:focus-visible,.sk-part-link:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.sk-share-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(420px,calc(100vw - 32px));padding:var(--space-4);background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);text-align:left;letter-spacing:normal;text-transform:none}
+.sk-share-title{margin:0 0 var(--space-2);font-weight:600;color:var(--ink)}
+.sk-share-label{display:block;margin-top:var(--space-3);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.sk-share-who{margin:2px 0 var(--space-1);font-size:12px;color:var(--muted)}
+.sk-share-row{display:flex;gap:var(--space-2)}
+.sk-share-panel input{flex:1;min-width:0;width:100%;font:12.5px/1.4 var(--font-mono);padding:6px 8px;color:var(--text);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+.sk-share-panel button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:6px 10px;cursor:pointer}
+.sk-share-panel button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.sk-share-md{display:block;width:100%;margin-top:var(--space-3)}
+.sk-share-mdtext{margin-top:var(--space-2)}
+.sk-share-none,.sk-share-claude{margin:var(--space-2) 0 0;color:var(--muted)}
+.sk-share-said{margin:var(--space-2) 0 0;min-height:1.2em;font-size:13px;color:var(--accent-ink)}
+.sk-part-link{display:inline-flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.35em;vertical-align:middle;font:500 .7em/1 var(--font-sans);color:var(--accent-strong);text-decoration:none;border-radius:var(--radius-sm);opacity:0;transition:opacity .15s}
+.sk-part-link::before{content:"#"}
+:is(h2,h3,summary):hover>.sk-part-link,.sk-part-link:focus-visible{opacity:1}
+.sk-part-link:hover{background:var(--accent-soft)}
+@media (hover:none){.sk-part-link{opacity:.6}}
+.sk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;max-width:min(560px,calc(100vw - 32px));padding:10px 14px;background:var(--ink);color:var(--surface);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);opacity:0;pointer-events:none;transition:opacity .15s}
+.sk-toast.on{opacity:1;pointer-events:auto}
+.sk-toast-field{display:block;width:100%;margin-top:var(--space-2);font:12.5px/1.4 var(--font-mono);padding:6px 8px;border:0;border-radius:var(--radius-sm)}
+@media (max-width:640px){.sk-has-share{padding-right:0}.sk-has-share .sk-share{position:relative;display:flex;justify-content:flex-end;margin-bottom:var(--space-2)}}
+/* embed mode: a page in a frame of the knowledge base viewer (base.js, embed-head.js) */
+[data-sk-embed] .sk-top,[data-sk-embed] nav.toc{display:none!important}
+[data-sk-embed] .shell{grid-template-columns:minmax(0,1fr);max-width:1080px}
+@media print{.toc,.sk-top,.md-panel,.tabs,.sk-share,.sk-part-link,.sk-toast{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
+
+/* PRD and ADR styles. `skillsaw prd build` and `skillsaw adr build` inline this file after base.css.
+   It has only the parts that base.css does not have. Colour comes from the base variables, so the
+   livery of the host repo themes each part. */
+
+/* state marker of a section heading: <h2 data-state="current">. The text is not in the DOM, so the
+   contents rail shows the heading only. */
+h2[data-state]::before{display:inline-block;font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-sm);vertical-align:4px;margin-right:var(--space-2)}
+h2[data-state="current"]::before{content:"As-is";background:var(--line);color:var(--muted)}
+h2[data-state="proposed"]::before{content:"To-be";background:var(--accent-soft);color:var(--accent-strong)}
+[data-status="rejected"] .tag,[data-status="deprecated"] .tag{background:var(--line);color:var(--text)}
+
+/* cards: requirements, work items, future work, decisions */
+.req,.work,.future,.decision{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);margin:0 0 var(--space-3);scroll-margin-top:var(--space-6)}
+.req h3,.work h3,.future h3,.decision h3,.prior h3{margin:0 0 var(--space-2);font-size:16px}
+.req:target,.work:target,.future:target,.decision:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.req-id,.future-id,.decision-id,.work-id{font:600 12px/1.5 var(--font-mono);background:var(--accent-soft);color:var(--accent-ink);padding:2px 8px;border-radius:var(--radius-sm);margin-right:var(--space-2);vertical-align:1px}
+.work-id{background:var(--line);color:var(--ink)}
+.ac{list-style:none;padding:0;margin:var(--space-2) 0 0;display:grid;gap:var(--space-2)}
+/* Gherkin: one step on each line, with the keywords in one column */
+.ac li{margin:0;padding:var(--space-2) var(--space-3);background:var(--surface-2);border-radius:var(--radius-sm);font-size:14px;line-height:1.7}
+.ac b{display:inline-block;width:4.2em;font:600 11px/1.5 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-strong)}
+.work>p,.future>p{margin-bottom:var(--space-3)}
+.work-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:var(--space-2) var(--space-4);margin:0;padding-top:var(--space-3);border-top:1px solid var(--line)}
+.work-meta div{min-width:0}
+.work-meta dt{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.work-meta dd{margin:2px 0 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.work-new{color:var(--muted)}
+.future .decides{padding:var(--space-2) var(--space-3);background:var(--surface-2);border-radius:var(--radius-sm)}
+
+/* diagrams */
+figure.uml{margin:var(--space-6) 0 var(--space-8);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-2);overflow:hidden}
+figure.uml>figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);margin:0;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);background:var(--surface)}
+.uml-title{font-size:15px;font-weight:600;color:var(--ink)}
+.uml-bar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.uml-group{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--radius-md);overflow:hidden}
+.uml-bar button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:0;padding:7px 10px;cursor:pointer;min-width:32px}
+.uml-group button+button{border-left:1px solid var(--line-strong)}
+.uml-bar button:hover{background:var(--accent-soft);color:var(--accent-ink)}
+.uml-bar button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.uml-step-label{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums;max-width:28ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uml-body{display:grid;grid-template-columns:minmax(0,1fr)}
+.uml-view{position:relative;overflow:hidden;min-height:160px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.uml-view.dragging{cursor:grabbing}
+.uml-view svg{display:block;transform-origin:0 0;max-width:none!important}
+.uml-hint{margin-left:auto;font-style:normal;color:var(--muted)}
+.uml-error{padding:var(--space-4);color:var(--bad);background:var(--bad-bg);font:13px/1.5 var(--font-mono);white-space:pre-wrap}
+.uml-legend{display:flex;flex-wrap:wrap;gap:var(--space-3);padding:var(--space-2) var(--space-4);border-top:1px solid var(--line);font-size:12px;color:var(--text);background:var(--surface)}
+.uml-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:2px solid currentColor}
+.uml-legend .added{color:var(--ok)}
+.uml-legend .changed{color:var(--warn)}
+.uml-legend .removed{color:var(--bad)}
+.uml-legend .linked{color:var(--accent-strong)}
+.uml-legend .missing{color:var(--bad);font-weight:600}
+.uml-legend .linked::before,.uml-legend .missing::before{border-radius:50%}
+
+/* each element opens its explanation; an element with no explanation has a red glow, so that the author sees it */
+.uml-hit{cursor:pointer}
+.uml-hit:hover,.uml-hit.uml-hover,.uml-hit:focus,.uml-hit.uml-sel{outline:none;filter:drop-shadow(0 0 5px var(--accent))}
+.uml-hit.uml-missing{filter:drop-shadow(0 0 2px var(--bad))}
+.uml-panel.is-missing h4 span,.uml-panel.is-missing p{color:var(--bad)}
+.uml-tip{position:fixed;z-index:30;max-width:280px;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;line-height:1.4;padding:6px 8px;border-radius:var(--radius-sm);box-shadow:var(--shadow-pop)}
+.uml-tip b{display:block;font-size:13px}
+.uml-panel{border-top:1px solid var(--line);background:var(--surface);padding:var(--space-4);font-size:14px}
+.uml-panel h4{margin:0 0 var(--space-2);font-size:15px;color:var(--ink);display:flex;justify-content:space-between;gap:var(--space-3)}
+.uml-panel h4 button{font:inherit;font-size:13px;background:none;border:0;color:var(--muted);cursor:pointer}
+.uml-panel p{margin:0 0 var(--space-2)}
+.uml-panel .why{border-left:3px solid var(--accent);padding-left:var(--space-3)}
+.uml-panel .chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-2) 0 0;padding:0;list-style:none}
+.uml-panel .chips li{margin:0}
+
+/* sequence steps */
+.uml-dim{opacity:.2;transition:opacity .15s}
+.uml-dim.uml-hover{opacity:.9}
+.uml-now{stroke:var(--accent)!important;stroke-width:2.5px!important}
+text.uml-now,.uml-now text{fill:var(--accent)!important;stroke:none!important;font-weight:600}
+
+/* full screen: a class, not the Fullscreen API, so that phones and embedded viewers work the same */
+figure.uml.is-full{position:fixed;inset:0;z-index:20;margin:0;border-radius:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+figure.uml.is-full .uml-body{flex:1;min-height:0}
+figure.uml.is-full .uml-body:has(.uml-panel:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,320px)}
+figure.uml.is-full .uml-view{max-height:none;height:100%;touch-action:none}
+figure.uml.is-full .uml-panel{border-top:0;border-left:1px solid var(--line);overflow-y:auto}
+@media (max-width:640px){
+  figure.uml.is-full .uml-body:has(.uml-panel:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,40%)}
+  figure.uml.is-full .uml-panel{border-left:0;border-top:1px solid var(--line)}
+}
+/* ER entities and classes that prd.js marks from the current and proposed sources */
+.uml-view g.uml-diff-added :is(rect,path,polygon){stroke:var(--ok)!important;stroke-width:2.5px!important}
+.uml-view g.uml-diff-changed :is(rect,path,polygon){stroke:var(--warn)!important;stroke-width:2.5px!important}
+.uml-view g.uml-diff-removed :is(rect,path,polygon){stroke:var(--bad)!important;stroke-width:2.5px!important;stroke-dasharray:5 4}
+/* the work items are a gantt chart with no real dates, so the axis labels are hidden */
+figure.work-graph .tick text{display:none}
+
+/* compliance regimes: the Applies tag follows data-applies of the row */
+[data-applies="yes"] .tag{background:var(--warn-bg);color:var(--warn)}
+[data-applies="no"] .tag{background:var(--line);color:var(--text)}
+[data-applies="tbd"] .tag{background:var(--bad-bg);color:var(--bad)}
+table.regimes td:first-child{font-weight:600;color:var(--ink);white-space:nowrap}
+
+/* user interface: before and after screens, each an image or a mock-up page in a frame */
+figure.screen{margin:var(--space-6) 0 var(--space-8);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-2);overflow:hidden}
+figure.screen>.screen-title{display:block;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);background:var(--surface);font-size:15px;font-weight:600;color:var(--ink)}
+.screen-states{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);padding:var(--space-4)}
+.screen-state{min-width:0;display:grid;gap:var(--space-2);align-content:start}
+.screen-state::before{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.screen-state[data-state="current"]::before{content:"Before"}
+.screen-state[data-state="proposed"]::before{content:"After";color:var(--accent-strong)}
+.screen-state[data-state="proposed"]:only-child::before{content:"Proposed"}
+.screen-state img,.prior img{display:block;max-width:100%;height:auto;border:1px solid var(--line-strong);border-radius:var(--radius-md)}
+.screen-state iframe,.prior iframe{display:block;width:100%;aspect-ratio:16 / 10;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:#fff}
+.screen-state iframe[data-shape="phone"],.prior iframe[data-shape="phone"]{width:min(100%,390px);aspect-ratio:9 / 19;justify-self:center}
+.screen ol.pins{margin:0;padding:var(--space-3) var(--space-4) var(--space-3) var(--space-10);border-top:1px solid var(--line);background:var(--surface);font-size:14px}
+.screen ol.pins li{margin:0 0 var(--space-1)}
+.screen ol.pins li::marker{font-weight:700;color:var(--accent-strong)}
+
+/* link to the walkthrough */
+a.walkthrough{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3);margin:var(--space-4) 0;padding:var(--space-3) var(--space-4);border:1px solid var(--accent-line);border-radius:var(--radius-md);background:var(--accent-soft);color:var(--accent-ink);font-weight:600;text-decoration:none}
+a.walkthrough::after{content:"Open \2197";margin-left:auto;font-size:13px;color:var(--accent-strong)}
+a.walkthrough span{font-weight:400;font-size:14px;color:var(--text)}
+a.walkthrough[href=""]{pointer-events:none;border-style:dashed;background:transparent}
+a.walkthrough[href=""]::after{content:"Not made yet";color:var(--muted)}
+
+/* prior art */
+.priors{display:grid;gap:var(--space-3);margin:var(--space-4) 0}
+.prior{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);min-width:0}
+.prior p{margin:0 0 var(--space-2);font-size:14px}
+.prior p:last-child{margin-bottom:0}
+.prior-where{font-size:13px;color:var(--muted)}
+.prior-shot{margin:0 0 var(--space-3)}
+.prior .source{font-size:13px}
+.prior[data-kind]::before{display:inline-block;margin-bottom:var(--space-2);font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-pill);background:var(--line);color:var(--text)}
+.prior[data-kind="competitor"]::before{content:"Competitor"}
+.prior[data-kind="standard"]::before{content:"UX standard"}
+
+/* alternatives: one card for each decision, with the chosen option marked */
+.decision[data-kind]::before{content:attr(data-kind);float:right;font:500 11px/1.5 var(--font-sans);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:1px 8px}
+table.options td:first-child{font-weight:500}
+table.options tr.chosen td{background:var(--accent-soft);color:var(--ink)}
+table.options tr.chosen td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+table.options tr.chosen td:first-child::after{content:"Chosen";margin-left:var(--space-2);font:600 11px/1.5 var(--font-sans);background:var(--accent);color:var(--surface);padding:1px 8px;border-radius:var(--radius-pill);vertical-align:1px}
+table.options tr.do-nothing td{color:var(--muted)}
+.decision .revisit,.decision .adr,.decision .review{margin:var(--space-2) 0 0;font-size:14px;color:var(--text)}
+
+/* data model and API: an endpoint opens to its semantics and its request and response */
+.data-model,.api,.frontend{margin:var(--space-6) 0 0}
+details.endpoint{border:1px solid var(--line-strong);border-radius:var(--radius-md);margin:0 0 var(--space-2);scroll-margin-top:var(--space-6)}
+details.endpoint>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4);cursor:pointer;list-style:none}
+details.endpoint>summary::-webkit-details-marker{display:none}
+details.endpoint>summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+details.endpoint[open]>summary::before{transform:rotate(90deg)}
+details.endpoint>summary:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--radius-md)}
+details.endpoint .method{font:600 12px/1.5 var(--font-mono);padding:1px 8px;border-radius:var(--radius-sm);background:var(--line);color:var(--text)}
+details.endpoint[data-change="added"] .method{background:var(--ok-bg);color:var(--ok)}
+details.endpoint[data-change="changed"] .method{background:var(--warn-bg);color:var(--warn)}
+details.endpoint[data-change="removed"] .method{background:var(--bad-bg);color:var(--bad)}
+details.endpoint[data-change="removed"] .route{text-decoration:line-through}
+details.endpoint[data-change="removed"] .signature{text-decoration:line-through}
+details.endpoint .signature,details.endpoint .route{font:500 13px/1.5 var(--font-mono);color:var(--ink);background:none;padding:0;overflow-wrap:anywhere}
+details.endpoint .purpose{color:var(--muted);font-size:14px}
+details.endpoint>summary::after{margin-left:auto;font:500 11px/1.5 var(--font-sans);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+details.endpoint[data-change="added"]>summary::after{content:"Added"}
+details.endpoint[data-change="changed"]>summary::after{content:"Changed"}
+details.endpoint[data-change="removed"]>summary::after{content:"Removed"}
+details.endpoint>:not(summary){padding:0 var(--space-4) var(--space-4)}
+details.endpoint .exchange{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--space-3)}
+details.endpoint pre{margin:var(--space-1) 0 0;padding:var(--space-3);border-radius:var(--radius-sm);font:12px/1.6 var(--font-mono);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+details.endpoint ins{text-decoration:none;background:var(--ok-bg);color:var(--ok)}
+details.endpoint del{background:var(--bad-bg);color:var(--bad)}
+
+dl.glossary{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:var(--space-2) var(--space-6);margin:0}
+dl.glossary div{display:contents}
+dl.glossary dt{font-weight:600;color:var(--ink)}
+dl.glossary dd{margin:0;color:var(--text)}
+@media (max-width:600px){dl.glossary{grid-template-columns:1fr}dl.glossary dd{margin-bottom:var(--space-2)}}
+
+/* interview record */
+table.interview td:first-child{color:var(--ink)}
+@media (min-width:641px){table.interview td:first-child{width:45%}}
+ul.assumptions li::marker{color:var(--accent-strong)}
+@media print{figure.uml .uml-bar,.uml-hint{display:none}}
+.decision .review[data-state="in-review"]::before{content:"In review";display:inline-block;font:600 11px/1.5 var(--font-sans);text-transform:uppercase;letter-spacing:.06em;background:var(--info-bg);color:var(--info);border-radius:var(--radius-pill);padding:0 8px;margin-right:var(--space-2)}
+</style><!-- /skillsaw:style --><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://ember-workbench.dev/knowledge-base/">Ember Workbench</a></li><li><a href="https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#group-plan">Plan</a></li><li><span aria-current="page">Benchdog: plan</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"prd/2026-12-01-benchdog-plan","kb":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC","groups":[{"title":"Plan","projects":[{"title":"Benchdog: plan","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-01-benchdog-plan","docs":[{"key":"prd/2026-12-01-benchdog-plan","label":"PRD","title":"Benchdog: plan","href":"#"},{"key":"prd/2026-12-01-benchdog-spec","label":"PRD","title":"Benchdog specification","href":"https://joegaudet.com/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html"}]}]},{"title":"Observe","projects":[{"title":"Replay Inspector","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-04-replay-inspector","docs":[{"key":"prd/2026-12-04-replay-inspector","label":"PRD","title":"Replay Inspector","href":"https://joegaudet.com/benchdog/docs/prd/2026-12-04-replay-inspector/index.html"},{"key":"walkthrough/2026-12-04-replay-inspector","label":"Walkthrough","title":"Replay Inspector","href":"https://joegaudet.com/benchdog/docs/walkthroughs/2026-12-04-replay-inspector/index.html"}]},{"title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-05-trace-code-links","docs":[{"key":"prd/2026-12-05-trace-code-links","label":"PRD","title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"prd/2026-12-01-benchdog-plan","title":"Benchdog: plan","publicBase":"https://joegaudet.com/benchdog","links":[{"kind":"public","url":"https://joegaudet.com/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html"}]}</script><!-- /skillsaw:crumbs -->
+
+<div class="shell">
+<nav class="toc" aria-label="Contents"></nav>
+<main class="sheet">
+
+<header>
+  <div class="overline">Product requirements</div>
+  <h1>Benchdog: plan</h1>
+  <p class="lead">Benchdog is a feature flag library for the front end and the back end.</p>
+  <dl class="meta">
+    <div><dt>Status</dt><dd data-meta="status" data-status="building"><span class="tag">Building</span></dd></div>
+    <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
+    <div><dt>Created</dt><dd data-meta="created"><time>2026-12-01</time></dd></div>
+    <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-03</time></dd></div>
+    <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
+    <div><dt>Related</dt><dd data-meta="related">None</dd></div>
+  </dl>
+</header>
+
+<section id="summary">
+  <h2>Summary</h2>
+<p>Benchdog is a feature flag library for the front end and the back end. It has first-class Ember
+support, and backends for TypeScript (Node, Express, Fastify, Hono, NestJS, Next.js, Remix), Rails
+and Django. It has the standard gates (boolean, actors, groups, percentage of actors, percentage of
+time, expressions), variants and JSON values, segments, environments, scheduled changes, approvals,
+an audit log and a control dashboard.</p>
+<p>A bench dog is a peg that you raise or drop into a hole in the workbench. When it is up, it holds
+the work. When it is down, the bench is clear. That is a feature flag.</p>
+<ul>
+<li>Repo: <code>joegaudet/benchdog</code> (new), in <code>~/dev/benchdog</code>. One polyglot monorepo.</li>
+<li>Site: <code>https://joegaudet.com/benchdog/</code>. Guide: <code>https://joegaudet.com/benchdog/guide/</code>.</li>
+<li>npm scope: <code>@benchdog-ts/*</code> (as <code>@switchyard-ts</code>, <code>@jig-ts</code>, <code>@harnessed-ts</code>). The packages
+<code>benchdog</code>, <code>@benchdog/core</code> and <code>@benchdog-ts/core</code> are free on npm (checked 2026-12-01). The
+scope itself is not confirmed free; see Risks.</li>
+<li>RubyGems: <code>benchdog</code>, <code>benchdog-rails</code> (free, checked 2026-12-01).</li>
+<li>PyPI: <code>benchdog</code>, <code>benchdog-django</code>, <code>benchdog-fastapi</code>, <code>benchdog-celery</code> (free, checked
+2026-12-01). <code>django-benchdog</code> is also free.</li>
+<li>Baselines (proposed, Joe approves in Phase 0): Node 22.12+, Ember 6+ with Embroider + Vite and
+<code>.gts</code>, Ruby 3.3+ and Rails 7.1+, Python 3.11+ and Django 4.2 LTS+.</li>
+</ul>
+</section>
+
+<section id="glossary">
+  <h2>Glossary</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="problem">
+  <h2>Problem and context</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="goals">
+  <h2>Goals and non-goals</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="customers">
+  <h2>Customers</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="stakeholders">
+  <h2>Internal stakeholders</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="users">
+  <h2>Users and scenarios</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="landscape">
+  <h2>Landscape and constraints</h2>
+<h3 id="md-examples-that-this-plan-follows">Examples that this plan follows</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Where</th>
+<th>What Benchdog takes from it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Flipper</td>
+<td><code>github.com/flippercloud/flipper</code></td>
+<td>The gate model, the adapter and cache layers, the UI mounted by the host, the HTTP API shape, and the CRC32 bucket function. Ideas only.</td>
+</tr>
+<tr>
+<td>django-waffle</td>
+<td><code>github.com/django-waffle/django-waffle</code></td>
+<td>Flags, switches and samples, template tags, and test overrides on the Django side.</td>
+</tr>
+<tr>
+<td>OpenFeature</td>
+<td><code>openfeature.dev</code></td>
+<td>Value types (boolean, string, number, object), evaluation context, evaluation details and reasons, the provider interface.</td>
+</tr>
+<tr>
+<td>Unleash, LaunchDarkly</td>
+<td>their public docs</td>
+<td>Environments, segments, prerequisites, scheduled changes, approvals, streaming, stale-flag reports.</td>
+</tr>
+<tr>
+<td>Switchyard</td>
+<td><code>~/dev/switchyard</code></td>
+<td>The repo template (pnpm workspace, changesets, <code>ci.yml</code>, <code>pages.yml</code>, <code>release.yml</code>, <code>docs/site</code>, <code>docs-app</code>, <code>packages/skills</code>).</td>
+</tr>
+<tr>
+<td>Jig</td>
+<td><code>~/dev/jig</code>, <code>JIG_PLAN.md</code></td>
+<td>The plan shape, and the Jig panel API for the Benchdog panel.</td>
+</tr>
+<tr>
+<td>Formwright, Joinery</td>
+<td><code>~/dev/sy-formwright</code>, <code>~/dev/sy-joinery</code></td>
+<td>Site layout and type. Joinery builds the dashboard shell. Formwright builds the dashboard forms.</td>
+</tr>
+<tr>
+<td>harnessed</td>
+<td><code>~/dev/harnessed</code></td>
+<td>Harnesses for the dashboard and the Ember components, so tests read the same in QUnit, Playwright and Jig.</td>
+</tr>
+<tr>
+<td>Workbench site</td>
+<td><code>~/dev/wt-site-workbench</code></td>
+<td>The tool card, the fit diagram, <code>_tests/tools.mjs</code> and the release gates (links, Lighthouse, screenshots).</td>
+</tr>
+</tbody></table>
+</div>
+</section>
+
+<section id="proposed">
+  <h2>Proposed design</h2>
+<h3 id="md-design-notes">Design notes</h3>
+<h4 id="md-bucket-function-flipper-compatible">Bucket function (Flipper compatible)</h4>
+<p>Flipper buckets an actor with <code>Zlib.crc32(&quot;#{feature_name}#{actor_id}&quot;) % 100_000 &lt; percentage * 1_000</code> (<code>lib/flipper/gates/percentage_of_actors.rb</code>, read 2026-12-01). For more than one actor, it
+sorts the ids and joins them. Benchdog uses this exact function for the percentage-of-actors gate.
+Thus a 25% Flipper rollout gives the flag to the same actors after a move to Benchdog.</p>
+<ul>
+<li>CRC32 is in the Ruby and Python standard libraries. The TS core has a small CRC32 function.</li>
+<li>Variants use the same function with a different salt: <code>&quot;#{flag_key}:variant#{actor_id}&quot;</code>.
+Segment rollouts use <code>&quot;#{flag_key}:#{rule_id}#{actor_id}&quot;</code>.</li>
+<li>The vectors include Flipper&#39;s own results, so a change to the function fails CI in each language.</li>
+<li>Unleash and LaunchDarkly use other hashes (Unleash uses MurmurHash3). An import from them moves
+actors to different buckets. The importer shows a warning and the count of actors that change.</li>
+</ul>
+<h4 id="md-capability-matrix">Capability matrix</h4>
+<p>Foreign backends cannot store all of the Benchdog model. For example, Flipper has no variants or
+JSON values, and LaunchDarkly keeps its own audit log and approvals. Thus each backend declares a
+set of capabilities:</p>
+<p><code>boolean</code>, <code>actors</code>, <code>groups</code>, <code>percentageOfActors</code>, <code>percentageOfTime</code>, <code>expressions</code>,
+<code>variants</code>, <code>jsonValues</code>, <code>segments</code>, <code>environments</code>, <code>schedules</code>, <code>approvals</code>, <code>prerequisites</code>,
+<code>nativeAudit</code>, <code>write</code>.</p>
+<ul>
+<li>The admin API serves <code>GET /capabilities</code>. The dashboard hides the controls that the backend
+cannot support.</li>
+<li>A write that needs a missing capability fails with a typed error. It does not fail silently.</li>
+<li>When the backend has no audit log, Benchdog writes its own log to a side store. It marks the
+changes that it did not see (made outside Benchdog) as &quot;external&quot;.</li>
+</ul>
+<p>Three Flipper features are separate. Do not mix them:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>What it does</th>
+<th>Package</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Flipper backend</td>
+<td>Benchdog reads and writes Flipper&#39;s tables or Flipper Cloud.</td>
+<td><code>benchdog-flipper</code> (gem), TS</td>
+</tr>
+<tr>
+<td>Flipper importer</td>
+<td>A one-time copy of Flipper data into the Benchdog store.</td>
+<td><code>benchdog</code> CLI</td>
+</tr>
+<tr>
+<td>Flipper API compat</td>
+<td>Benchdog serves the Flipper HTTP API, so Flipper clients can connect.</td>
+<td>admin API, each host</td>
+</tr>
+</tbody></table>
+</div>
+<h4 id="md-conformance-three-suites">Conformance (three suites)</h4>
+<ol>
+<li><strong>Evaluation vectors</strong> (<code>spec/vectors/eval/</code>): flag data + context in, value + reason out.
+Every core runs them: TS, Ruby, Python.</li>
+<li><strong>Admin API contract</strong> (<code>spec/openapi.yaml</code>, <code>spec/vectors/admin-api/</code>): an HTTP test suite
+that runs against each host. These are the Express, Fastify, Hono and Nest middlewares, the Next
+and Remix handlers, the Rails engine, the Django app, the FastAPI and Flask apps, and the server.
+The dashboard works only on hosts that pass it.</li>
+<li><strong>Audit chain vectors</strong> (<code>spec/vectors/audit/</code>): each entry hash is SHA-256 over the RFC 8785
+canonical JSON of the entry plus the previous hash. All languages must make the same hashes.
+If not, <code>benchdog audit verify</code> fails on a log written by a different stack.</li>
+</ol>
+<p>The stores also have a shared adapter suite in each language: the same tests for every store.</p>
+<h4 id="md-workers-for-scheduled-changes">Workers for scheduled changes</h4>
+<p>Scheduled changes, ramps and approval expiry need a worker in each host:</p>
+<ul>
+<li>Rails: ActiveJob (any queue), with a Sidekiq option.</li>
+<li>Django: a management command for cron, with a Celery beat option.</li>
+<li>Node: an in-process scheduler for long-running servers.</li>
+<li>Serverless: an HTTP route that a cron calls (Vercel cron, Cloudflare Cron Triggers).</li>
+</ul>
+<p>The evaluator also checks schedules at read time. Thus a late worker cannot leave a flag in the
+wrong state. The worker only writes the change and its audit entry.</p>
+<h4 id="md-front-end-payload">Front-end payload</h4>
+<p>The host evaluates all client-visible flags for the actor. It puts the result in the page (a
+<code>&lt;script type=&quot;application/json&quot;&gt;</code> tag) or serves it at <code>GET /benchdog/client</code>. A flag is visible
+to clients only when it has the <code>client</code> tag. The vanilla client reads the payload and can listen
+for SSE updates. The Ember, React, Vue and Svelte packages use the vanilla client.</p>
+<h3 id="md-target-layout">Target layout</h3>
+<pre><code>benchdog/
+  spec/                      SPEC.md, schema/*.json, openapi.yaml, vectors/{eval,bucket,audit,admin-api}
+  packages/                  TypeScript (pnpm workspace, @benchdog-ts/*)
+    core                     evaluator, client API, store/cache/sync interfaces, memory store, CRC32
+    admin-api                framework-neutral admin + client HTTP handlers, roles, audit writer
+    store-prisma             Prisma schema fragment + adapter (Postgres, MySQL, SQLite)
+    store-drizzle            Drizzle tables + adapter (also Neon, PlanetScale, Turso HTTP drivers)
+    store-mongo, store-dynamo
+    store-upstash, store-cloudflare (KV + D1), store-vercel (Global Config)
+    cache-redis              ioredis / node-redis / Valkey, pub/sub sync
+    cache-memcached
+    sync-pg                  Postgres LISTEN/NOTIFY
+    sync-sse                 snapshot + SSE client and server
+    express, fastify, hono, nestjs, next, remix
+    backend-flipper, backend-unleash, backend-launchdarkly, ...
+    openfeature              server provider + web provider
+    client                   vanilla browser client
+    ember, react, vue, svelte
+    dashboard                Ember app (Joinery, Formwright, Switchyard), built to a static bundle
+    harnessed                harnesses for the dashboard and the Ember components
+    jig                      Jig panel
+    cli                      import, export, code references, audit verify, scheduler run
+    server                   standalone server (Hono on Node, Docker image), OIDC, API tokens
+    skills                   Claude skills, as in the siblings
+    rum                      browser RUM core (Observe), 15 kB gzip budget
+    replay                   rrweb recorder, lazy-loaded (Observe)
+    otel                     OTel SDK layer for the Node hosts and BullMQ (Observe)
+    stats                    experiment statistics (Observe, server only)
+  ruby/                      gems: benchdog, benchdog-rails, benchdog-sidekiq, benchdog-redis,
+                             benchdog-flipper, benchdog-otel (Observe)
+  python/                    packages: benchdog, benchdog-django, benchdog-fastapi, benchdog-flask,
+                             benchdog-celery, benchdog-redis, benchdog-waffle, benchdog-otel
+  collector/                 OTel Collector config, ClickHouse schema, docker compose (Observe)
+  docs/site/                 marketing site (static, as the siblings)
+  docs-app/                  the guide (Ember), with a live dashboard on an in-browser memory store
+  test-apps/                 ember, rails, django, express, next, ... (each runs the contract suite)
+</code></pre>
+<p>The gem and the Python packages include the built dashboard bundle. A build step copies it from
+<code>packages/dashboard/dist</code>.</p>
+<h3 id="md-rest-of-the-ecosystem">Rest of the ecosystem</h3>
+<ul>
+<li>Each sibling <code>docs/site</code>: add Benchdog to the sibling links.</li>
+<li>harnessed: <code>@benchdog-ts/harnessed</code> ships harnesses. A flag can be set inside a harnessed test.</li>
+<li>Jig: the Benchdog panel lets a story author switch flags while they look at a story.</li>
+<li>Switchyard: the approval flow and the dashboard state are Switchyard machines.</li>
+<li>real-enums: environment names and roles are real-enums in the TS packages.</li>
+</ul>
+</section>
+
+<section id="ui">
+  <h2>User interface and prior art</h2>
+<h3 id="md-marketing-site-and-guide">Marketing site and guide</h3>
+<ul>
+<li><strong>Site</strong> (<code>docs/site</code>, sibling layout and type): a hero with a live dashboard demo, sections
+with code for Ember, Rails, Django and Node, a &quot;from Flipper&quot; page, a comparison table (Flipper,
+waffle, Unleash, LaunchDarkly), sibling links, logo, favicon, social card.</li>
+<li><strong>Guide</strong> (<code>docs-app</code>, at <code>/benchdog/guide/</code>): quick starts for each stack, concepts (gates,
+rules, bucket function, environments), each store and cache mode, the dashboard and roles,
+audit, testing, migration from Flipper and waffle, API reference, <code>llms-full.txt</code>.</li>
+<li>The guide embeds the real dashboard on an in-browser memory store, so readers can change flags.</li>
+</ul>
+<p>Done in <code>docs/joe/guide-app</code> (2026-12-01):</p>
+<ul>
+<li>The guide is the <code>docs-app</code> Ember app with Kolay, the same structure as the Formwright and
+Marquetry guides: one markdown page for each topic in <code>app/templates/&lt;section&gt;/</code>, a <code>meta.json</code>
+for the order, Shiki for code, the sibling header, sidebar and footer.</li>
+<li>The sections: Getting Started, Concepts, Servers, Front Ends, Operations, More.</li>
+<li><code>pnpm guide:build</code> writes <code>docs/site/guide/</code> and <code>docs/site/404.html</code> (not in git), and
+<code>pnpm site:build</code> puts them in <code>_site/</code> with the demo. <code>pnpm typecheck</code> and <code>pnpm test:ember</code>
+include <code>docs-app</code>.</li>
+<li>The Evaluation page runs the real <code>evaluate</code> from <code>@benchdog-ts/core</code> in the page. The guide
+links the dashboard demo; it does not embed it yet.</li>
+<li>The landing page has the sibling nav and the footer with the sibling links.</li>
+<li>Gates: link checker, Lighthouse (95 or more for performance and accessibility), screenshots.</li>
+</ul>
+<h3 id="md-workbench-site-devwt-site-workbench">Workbench site (<code>~/dev/wt-site-workbench</code>)</h3>
+<ul>
+<li><code>_tests/tools.mjs</code>: add <code>benchdog</code> with status <code>bench</code> and <code>anywhere: true</code> (it also runs in
+Rails and Django). Change it to <code>shipped</code> with links only at release.</li>
+<li><code>ember-workbench/index.html</code>: the meta description (line 9), the JSON-LD tool list (about line
+132), the logo nav (about line 195), a new tool card, and both fit-diagram SVGs (desktop about
+line 292, phone about line 334).</li>
+<li>New files: <code>images/logos/benchdog.svg</code>, <code>images/tools/benchdog.webp</code>. Run
+<code>ember-workbench/_src/render-cards.sh</code> after the change.</li>
+<li>Update <code>sitemap.xml</code>. Run <code>npm test</code>, <code>npm run links</code>, <code>npm run lighthouse</code> and
+<code>npm run screenshots</code> in <code>_tests/</code>.</li>
+<li>Diagram placement (decided 2026-12-01): a horizontal band under &quot;your Ember app&quot; named &quot;your
+backend&quot;, with Benchdog across both the app and the backend. Add <code>--benchdog: #15803d</code> (dark
+<code>#4ade80</code>) to <code>site.css</code>.</li>
+</ul>
+</section>
+
+<section id="requirements">
+  <h2>Requirements</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="data-api">
+  <h2>Data model and API changes</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="security">
+  <h2>Security and permissions</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="observability">
+  <h2>Observability and success metrics</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="rollout">
+  <h2>Rollout and migration</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="work-items">
+  <h2>Work items</h2>
+<h3 id="md-phases-one-pr-each-main-stays-green-test-first">Phases (one PR each; main stays green; test first)</h3>
+<p>The full matrix is large. Phases 1 to 7 make a thin vertical slice: spec, TS core, one store, one
+cache, one host, Ember, dashboard and site. Each later phase adds one area and must pass the
+conformance suites.</p>
+<h4 id="md-phase-0-scaffold-and-decisions">Phase 0: Scaffold and decisions</h4>
+<ul>
+<li>Copy the Switchyard repo template. Add <code>ruby/</code> and <code>python/</code> with their own lint, type and test
+tools (RuboCop, Sorbet or Steep, RSpec; Ruff, mypy, pytest).</li>
+<li>CI matrix: Node, Ruby, Python, and Postgres, MySQL, SQLite and Redis services.</li>
+<li>Decided 2026-12-01:<ul>
+<li>Baselines: as in the header (Node 22.12+, Ember 6+, Ruby 3.3+ / Rails 7.1+, Python 3.11+ /
+Django 4.2 LTS+).</li>
+<li>Accent: green <code>#15803d</code>, dark-mode tint <code>#4ade80</code>, with the family amber. No sibling uses
+green. (Brass <code>#b45309</code> is the Joinery tint.)</li>
+<li>Logo: a bench top in section with one round peg raised out of its hole. It must read at 16px.</li>
+<li>Workbench diagram: a new &quot;your backend&quot; band under &quot;your Ember app&quot;. Benchdog crosses both.</li>
+</ul>
+</li>
+<li><code>setup-benchdog.sh</code> (in <code>~/dev</code>) claims the npm org and the GitHub repo.</li>
+</ul>
+<h4 id="md-phase-1-spec-and-vectors">Phase 1: Spec and vectors</h4>
+<ul>
+<li><code>SPEC.md</code>: flag model, gates, rule order, variants, segments, environments, prerequisites,
+schedules, evaluation reasons (OpenFeature names).</li>
+<li>JSON schema for flag data and for the client payload.</li>
+<li>Vectors: bucket function (with Flipper&#39;s own results), evaluation, audit chain.</li>
+<li><code>openapi.yaml</code> for the admin and client API.</li>
+</ul>
+<p>Done in <code>feature/joe/spec-vectors</code> (2026-12-01):</p>
+<ul>
+<li>Expressions use the Flipper expression JSON format, with one Benchdog extension (<code>Segment</code>).
+A writer refuses an empty <code>All</code> or <code>Any</code>, as Flipper 1.5 does.</li>
+<li>Percentage gates use Flipper&#39;s float comparison (<code>bucket &lt; pct * 1000</code>) with no rounding.</li>
+<li><code>spec/tools/flipper-oracle.rb</code> checks the Flipper-compatible vectors against Flipper 1.5.1.
+All 55 such cases agree. <code>spec/tools/audit-vectors.py</code> makes the audit vectors.</li>
+<li>The spec version is 1.</li>
+</ul>
+<h4 id="md-phase-2-typescript-core">Phase 2: TypeScript core</h4>
+<ul>
+<li>Evaluator that passes all vectors. Memory store. Store, cache and sync interfaces.</li>
+<li>Typed flag declarations (<code>defineFlags</code>) so <code>enabled(&#39;nme&#39;)</code> is a type error.</li>
+<li>Shared store-adapter test suite.</li>
+</ul>
+<p>Done in <code>feature/joe/ts-core</code> (2026-12-01):</p>
+<ul>
+<li><code>evaluate</code>, the expression functions, <code>bucket</code> and the audit chain pass all vectors.</li>
+<li><code>createBenchdog</code> keeps a snapshot of one environment and evaluates without I/O. A
+<code>ChangeFeed</code> or a poll interval loads it again.</li>
+<li><code>FlagStore.write</code> applies a change and appends its audit entry in one step.</li>
+<li>A flag that serves a variation that it does not have gives <code>INVALID_FLAG</code> (spec change, same
+spec version, because version 1 is not released).</li>
+</ul>
+<h4 id="md-phase-3-prisma-store-and-cache">Phase 3: Prisma store and cache</h4>
+<ul>
+<li>Prisma adapter, tested on Postgres, MySQL and SQLite.</li>
+<li>Memory cache and Redis cache, with Redis pub/sub invalidation.</li>
+</ul>
+<p>Done in <code>feature/joe/prisma-redis</code> (2026-12-01):</p>
+<ul>
+<li><code>packages/store-tests</code> is the shared store contract (9 tests). <code>MemoryStore</code>, <code>PrismaStore</code>
+(SQLite, PostgreSQL, MySQL) and <code>cachedStore</code> (ioredis, node-redis) pass it.</li>
+<li><code>PrismaStore</code> ships its models as Prisma schema files that an app copies into its schema
+folder. The audit primary key <code>(environment, seq)</code> serializes writers; the loser tries again.</li>
+<li><code>cachedStore</code> keeps the flag set in Redis with a random token for each write, so a slow reader
+or two writes out of order cannot make other processes use an old set.</li>
+<li><code>pnpm test</code> needs no database. <code>pnpm test:databases</code> and the CI databases job run the
+contract on real PostgreSQL, MySQL and Redis.</li>
+<li>Prisma 7 refuses <code>db push --accept-data-loss</code> from an AI agent. The tests do not use that flag:
+each run makes its tables in an empty database.</li>
+</ul>
+<h4 id="md-phase-4-admin-api-and-express">Phase 4: Admin API and Express</h4>
+<ul>
+<li><code>admin-api</code> handlers, roles from a host hook, the audit writer (with the hash chain).</li>
+<li>Express middleware. The contract suite runs against it.</li>
+</ul>
+<p>Done in <code>feature/joe/admin-api</code> (2026-12-01):</p>
+<ul>
+<li><code>packages/api-tests</code> is the HTTP contract (23 tests) with a fixed fixture of users, roles and
+environments. It uses only <code>fetch</code>, so a Rails or Django test server can run it too.</li>
+<li><code>@benchdog-ts/admin-api</code> is one Fetch handler. Its validators are compiled from the spec at
+build time (no <code>new Function</code>, for edge runtimes); a test fails if they drift from the spec.</li>
+<li><code>@benchdog-ts/express</code> passes the contract on plain Express and after <code>express.json()</code>.</li>
+<li>Approvals (<code>202</code> on a protected environment) come in Phase 8.</li>
+</ul>
+<h4 id="md-phase-5-ember-and-vanilla-client">Phase 5: Ember and vanilla client</h4>
+<ul>
+<li>Vanilla client: payload in the page or from the endpoint, SSE updates.</li>
+<li><code>@benchdog-ts/ember</code>: service, helpers, <code>&lt;Flag&gt;</code>, route guards, test helpers.</li>
+</ul>
+<p>Done in <code>feature/joe/ember-client</code> (2026-12-01):</p>
+<ul>
+<li><code>@benchdog-ts/client</code>: payload from the page or <code>GET /client</code>, live updates on <code>GET /stream</code>,
+overrides (optionally in <code>localStorage</code>).</li>
+<li><code>@benchdog-ts/ember</code>: the <code>benchdog</code> service (re-exported into the app), <code>enabled</code> and
+<code>flagValue</code> helpers, <code>&lt;Flag&gt;</code>, <code>requireFlag</code>, <code>&lt;BenchdogToolbar /&gt;</code> (the dev override toolbar
+moved here from Phase 6), and <code>test-support</code>.</li>
+<li><code>test-apps/ember</code> runs the QUnit tests in headless Chrome. The root ESLint config does not lint
+<code>.gts</code> or the Ember packages yet; <code>ember-tsc</code> type-checks them. Lint for them is an open item.</li>
+</ul>
+<h4 id="md-phase-6-dashboard">Phase 6: Dashboard</h4>
+<ul>
+<li>Flag list and search, flag page (gates, variants, JSON values, rules), environments and
+promotion, audit log view, role checks.</li>
+<li>Dev override toolbar for Ember apps.</li>
+<li>harnessed harnesses for the dashboard and for <code>&lt;Flag&gt;</code>. Dashboard tests use them.</li>
+</ul>
+<p>Done in <code>feature/joe/dashboard</code> (2026-12-01):</p>
+<ul>
+<li><code>apps/dashboard</code> (Joinery components, Formwright forms) builds into <code>@benchdog-ts/dashboard</code>:
+static files with relative paths and hash routes, so any host can mount them.</li>
+<li>Pages: flags by environment with search, the gate form, kill switch, promotion, the flag&#39;s
+history, a new-flag form, and the audit log with chain verification. Roles hide or disable
+what a user cannot do.</li>
+<li>The tests run the real admin API handler on a <code>MemoryStore</code> inside the browser (13 tests).
+<code>pnpm dashboard:demo</code> serves the dashboard on Express with seeded flags.</li>
+<li>Open items: variations, rules and schedules show as JSON and are not editable yet; harnessed
+harnesses for the dashboard; Switchyard is not used yet (the approval flow in Phase 8 is the
+first machine).</li>
+</ul>
+<p>Change in <code>test/joe/harnessed-should-and-stories</code> (2026-12-03): <code>&lt;Flag&gt;</code> renders no element of
+its own, so a harness for it has no host element. The plan item &quot;harnessed harnesses for
+<code>&lt;Flag&gt;</code>&quot; changes to <code>ToolbarHarness</code> and <code>ToolbarFlagHarness</code> in
+<code>@benchdog-ts/ember/test-support</code>. A test of a <code>&lt;Flag&gt;</code> uses the harness of the content that the
+flag shows. The Jig stories for <code>&lt;Flag&gt;</code> and <code>&lt;BenchdogToolbar&gt;</code> are at <code>/benchdog/stories/</code>.</p>
+<p>Done in <code>feature/joe/dashboard-design</code> (2026-12-01):</p>
+<ul>
+<li>The dashboard has a new design in the style of the Stripe Dashboard: a sidebar with icons, cards
+on a grey page, status pills with a dot, and an orange band and pill for production. On a phone
+the sidebar becomes a top bar.</li>
+<li>Formwright uses the brand green also in dark mode, and its fields have a focus ring.</li>
+<li>The green and amber text in light mode uses darker colours, for WCAG AA contrast.</li>
+</ul>
+<p>Done in <code>feature/joe/audience</code> (2026-12-02):</p>
+<ul>
+<li>The admin API takes an <code>audience</code> option: <code>groups</code> (key and description), <code>actorTypes</code> (type
+and label) and <code>lookupActors(query, user)</code>. It adds <code>GET /audience</code>, <code>GET /actors</code> and
+<code>GET /flags/&lt;key&gt;/check</code>, and <code>GET /capabilities</code> has <code>audience: true</code>. Evaluation does not
+change. The routes are in <code>spec/openapi.yaml</code>, and the guide has a section on them.</li>
+<li>The dashboard flag page uses the API: a chip field with a name lookup for actors, a check box
+list of the known groups, sliders for the percentages, one save bar with the reason, and a side
+panel that says who gets the flag and checks one actor. A new Audience page lists the groups
+and the actor types. It is read-only. The expression gate and the rules use a row form for each
+condition, and a switch between the visual editor and JSON.</li>
+<li><strong>Decision (made by the assistant on 2026-12-02; Joe has not confirmed it, so he can reverse
+it):</strong> a group that a user keeps in the dashboard with a list of members is NOT in this
+change. The reasons: it needs storage for the members in each store, and a change in each host
+to read that storage. A segment already gives an audience that a user edits in the dashboard.
+Groups stay as functions that the app registers in code.</li>
+<li><strong>Done in <code>feature/joe/actor-list-segments</code> (2026-12-02):</strong> a list of actors that a user keeps
+in the dashboard is a segment of the kind &quot;Actor list&quot;. The dashboard saves it as an <code>Any</code> of
+<code>Equal</code> on <code>flipper_id</code>, which is the actor id in each expression (SPEC section 5.6). Each core
+evaluates it with no change to the spec, the vectors, the stores or the admin API. The
+Segments page edits it with the actor field, and the Audience page lists the actor lists.
+Joe said &quot;Finish everything&quot; for the open items on 2026-12-02; the choice of a segment for
+this is the assistant&#39;s, and Joe can reverse it. A group stays a function in code.</li>
+</ul>
+<h4 id="md-phase-7-site-guide-first-release-01-typescript-slice">Phase 7: Site, guide, first release (0.1, TypeScript slice)</h4>
+<ul>
+<li><code>docs/site</code> landing page and <code>docs-app</code> guide (see Marketing site and guide).</li>
+<li>Workbench card with status <code>bench</code>.</li>
+<li>Release with the <code>oss-release</code> skill.</li>
+</ul>
+<p>Done in <code>feature/joe/site-guide</code> (2026-12-01):</p>
+<ul>
+<li>The landing page embeds the live demo: the built dashboard in demo mode
+(<code>&lt;meta name=&quot;benchdog-api&quot; content=&quot;demo:memory&quot;&gt;</code>) runs the real admin API on a store in
+memory in the browser. <code>scripts/build-site.mjs</code> builds <code>_site/</code> for Pages.</li>
+<li>The guide was first one static page (<code>docs/site/guide/</code>). It is now a <code>docs-app</code> guide, as in
+the plan and the siblings (see Marketing site and guide).</li>
+<li>The first release and the Workbench card wait for Joe (see Risks).</li>
+</ul>
+<h4 id="md-phase-8-lifecycle">Phase 8: Lifecycle</h4>
+<ul>
+<li>Scheduled changes and ramps, with the workers in this phase for Node and the cron route.</li>
+<li>Approvals: a Switchyard machine for the request (draft, pending, approved, applied, rejected).</li>
+<li>Prerequisites, kill switch.</li>
+<li>Stale flags: last-evaluated data (sampled, written in batches), dashboard report,
+<code>benchdog refs</code> CLI that finds flag keys in code.</li>
+</ul>
+<p>Done in <code>feature/joe/lifecycle</code> (2026-12-01):</p>
+<ul>
+<li>Schedules: <code>applyDueSchedules</code> writes due steps with a <code>schedule.apply</code> entry (the evaluator
+already applies them at read time, so no result changes); <code>startScheduler</code> for Node;
+<code>POST /cron/schedules</code> with a secret for serverless.</li>
+<li>Approvals: in a protected environment a change answers <code>202</code> and waits; a second person with
+the approver role approves (<code>approval.approve</code> in the audit log) or rejects it. The kill switch
+never waits. <code>ApprovalStore</code> with a memory version; the database versions come with the stores.
+Change from the plan: the server uses a small state check, not a Switchyard machine.</li>
+<li>Prerequisites: the API refuses a prerequisite on a missing flag or variation.</li>
+<li>Stale flags: the client counts evaluations in memory and writes them to a <code>UsageStore</code> at an
+interval; <code>GET /usage</code> and the dashboard show the last use and mark stale flags.</li>
+<li><code>@benchdog-ts/cli</code>: <code>benchdog refs</code> and <code>benchdog audit-verify</code>.</li>
+<li>The dashboard has an Approvals page and shows &quot;sent for approval&quot;.</li>
+</ul>
+<h4 id="md-phase-9-audit-extras">Phase 9: Audit extras</h4>
+<ul>
+<li><code>benchdog audit verify</code>, webhooks (signed), Slack and Teams, CSV and JSON export, log sinks
+(Datadog, S3, a generic HTTP sink).</li>
+</ul>
+<p>Done in <code>feature/joe/audit-sinks</code> (2026-12-01):</p>
+<ul>
+<li><code>withAuditSinks(store, sinks)</code> sends each new entry to each sink after the write; a failing
+sink reports to <code>onError</code> and never fails the write.</li>
+<li>Sinks: <code>webhookSink</code> (HMAC-SHA256 signature, <code>verifyWebhookSignature</code> for receivers),
+<code>slackSink</code>, <code>teamsSink</code>, <code>httpSink</code> (Datadog, an S3 gateway, any JSON endpoint).</li>
+<li><code>GET /audit/export?format=csv|json</code> and <code>auditCsv</code>.</li>
+</ul>
+<h4 id="md-phase-10-release-pipeline-for-gems-and-wheels">Phase 10: Release pipeline for gems and wheels</h4>
+<ul>
+<li>Extend the <code>oss-release</code> skill (<code>~/.claude/skills/oss-release</code>) for RubyGems and PyPI trusted
+publishing. One <code>release.sh</code> command still releases all three registries.</li>
+</ul>
+<p>Done on 2026-12-02, without trusted publishing for now:</p>
+<ul>
+<li><code>release.sh</code> publishes each gem (<code>ruby/*/*.gemspec</code>) and each Python package
+(<code>python/*/pyproject.toml</code>) whose version the registry does not list yet. It builds them from
+<code>main</code>, after <code>pnpm run prepack:native</code>. <code>gem push</code> asks for the RubyGems login and OTP, and PyPI
+needs an API token (<code>UV_PUBLISH_TOKEN</code>, or the script asks).</li>
+<li><code>prepack:native</code> (<code>scripts/bundle-dashboard.sh</code>) copies the dashboard build into
+<code>benchdog-rails</code> and <code>benchdog-django</code>. Each host serves that copy when <code>dashboard_dir</code> is not
+set.</li>
+<li>Versions: the gems share <code>Benchdog::VERSION</code>, and the two Python packages share one version. Each
+language has its own version, separate from the npm packages. To release, change the version by
+hand. The first release is <code>0.1.0</code>. <code>benchdog-django</code> pins <code>benchdog</code> to the same version.</li>
+<li>Still open: trusted publishing for RubyGems and PyPI in <code>release.yml</code>.</li>
+</ul>
+<p>Done in <code>feature/joe/ruby-python-cores</code> (2026-12-01), the first part of Phases 11 and 12:</p>
+<ul>
+<li>The Ruby gem and the Python package evaluate flags, compute buckets and check the audit chain.
+Each passes every shared vector (Ruby 180 examples, Python 177 tests), with Steep and strict
+mypy and no suppression comments. The three cores now give the same answers.</li>
+<li>Python needs care: <code>True == 1</code>, so each number check excludes <code>bool</code>.</li>
+</ul>
+<h4 id="md-phase-11-ruby-and-rails">Phase 11: Ruby and Rails</h4>
+<ul>
+<li><code>benchdog</code> gem core (passes all vectors), ActiveRecord store, Redis cache.</li>
+<li><code>benchdog-rails</code>: engine that mounts the dashboard, the admin API, view helpers, a controller
+concern for the actor, ActiveJob worker, generators for migrations.</li>
+<li><code>benchdog-sidekiq</code>. <code>benchdog-flipper</code>: backend, importer, and Flipper API compat.</li>
+<li>The contract suite runs against a Rails test app.</li>
+<li>Multi-database support (Flipper Pro parity): the ActiveRecord store takes an explicit writing
+and reading connection (<code>connects_to</code>), works with read replicas and the <code>DatabaseSelector</code>
+middleware, and reads its own writes after a change in the same request.</li>
+</ul>
+<p>Done in <code>feature/joe/rails</code> (2026-12-02): the Ruby core has the store, the client and the admin
+API as a Rack app. <code>benchdog-rails</code> has the ActiveRecord store, the engine, the generator, the
+controller concern and the helpers. <code>benchdog-flipper</code> has the Flipper store, the importer and the
+Flipper HTTP API (so the Flipper API compat is done for Ruby only). The contract passes on the Rack
+app and on <code>test-apps/rails</code> (38 of 38 each). Decisions:</p>
+<ul>
+<li><code>CAPABILITY_MISSING</code> is status <code>422</code>. The Flipper store has <code>boolean</code>, <code>actors</code>, <code>groups</code>,
+<code>percentageOfActors</code>, <code>percentageOfTime</code>, <code>expressions</code> and <code>write</code>.</li>
+<li>The Flipper HTTP API leaves out a flag that Flipper cannot show, and a read of it gives <code>422</code>
+with the code <code>100</code>. Each write has the audit actor <code>flipper-api</code>.</li>
+<li>Still open: multi-database support, the ActiveJob worker, <code>benchdog-sidekiq</code>, an audit side
+store in the database, &quot;external&quot; marks for changes outside Benchdog, and approvals and the
+stream feed across processes. The gem does not include the dashboard until Phase 10.</li>
+</ul>
+<h4 id="md-phase-12-python-and-django">Phase 12: Python and Django</h4>
+<ul>
+<li><code>benchdog</code> core (passes all vectors), Redis cache.</li>
+<li><code>benchdog-django</code>: app with models and migrations, middleware, template tags, admin API views,
+dashboard mount, management command worker.</li>
+<li><code>benchdog-fastapi</code>, <code>benchdog-flask</code>, <code>benchdog-celery</code>. <code>benchdog-waffle</code>: backend and importer.</li>
+<li>The contract suite runs against a Django test app.</li>
+</ul>
+<p>Done in <code>feature/joe/django</code> (2026-12-02): the Python core has the store, the client, schedules
+and a framework-free admin API handler. <code>benchdog-django</code> has the ORM store, the URLs, the
+middleware, the <code>flag_enabled</code> tag and the <code>benchdog_schedules</code> command. The contract passes on
+the core handler and on <code>test-apps/django</code> (38 of 38 each). Decisions:</p>
+<ul>
+<li>The Django API view does not use the CSRF check. A write without <code>Authorization</code> or
+<code>X-Benchdog-Source</code> is not signed in.</li>
+<li><code>/stream</code> reads the store version each second, so it sees writes from all worker processes.</li>
+<li>Approvals are in a table, so all workers see them.</li>
+<li>Still open: the usage store (<code>/usage</code> gives <code>count: 0</code>), FastAPI, Flask, Celery, waffle and
+Redis. The wheel does not include the dashboard until Phase 10.</li>
+</ul>
+<h4 id="md-phase-13-more-ts-hosts">Phase 13: More TS hosts</h4>
+<ul>
+<li>Fastify, Hono, NestJS (module, service, guard decorator), Next.js (route handlers, server
+components), Remix. One PR for each.</li>
+</ul>
+<p>Done in <code>feature/joe/ts-hosts</code> (2026-12-01):</p>
+<ul>
+<li><code>@benchdog-ts/hono</code>, <code>fastify</code>, <code>next</code>, <code>remix</code> and <code>nestjs</code>. Each passes the full HTTP
+contract (33 tests), with the fixture shared from <code>api-tests/fixture</code>.</li>
+<li>NestJS: <code>useBenchdog(app, path, options)</code> mounts the Express middleware. A route guard needs
+legacy decorators; the core packages use none, so it waits for a request from a Nest user.</li>
+</ul>
+<h4 id="md-phase-14-more-stores">Phase 14: More stores</h4>
+<ul>
+<li>Drizzle (with the Neon, PlanetScale and Turso HTTP drivers), MongoDB, DynamoDB, Upstash,
+Cloudflare KV and D1, Vercel Global Config. One PR for each.</li>
+</ul>
+<h4 id="md-phase-15-server-and-cache-modes">Phase 15: Server and cache modes</h4>
+<ul>
+<li>Standalone server: Docker image, OIDC SSO, API tokens.</li>
+<li>Snapshot + SSE mode. TTL read-through mode. Memcached, Valkey, Postgres <code>LISTEN/NOTIFY</code>.</li>
+<li>Ruby and Python get the same modes.</li>
+</ul>
+<h4 id="md-phase-16-more-front-ends">Phase 16: More front ends</h4>
+<ul>
+<li>React, Vue and Svelte packages. OpenFeature web provider. Jig panel.</li>
+</ul>
+<p>Done in <code>feature/joe/frontends</code> (2026-12-01):</p>
+<ul>
+<li><code>@benchdog-ts/react</code> (provider and hooks on <code>useSyncExternalStore</code>), <code>@benchdog-ts/vue</code>
+(<code>createBenchdogPlugin</code> and composables), <code>@benchdog-ts/svelte</code> (stores). Each keeps the app&#39;s
+flag types.</li>
+<li><code>@benchdog-ts/openfeature</code>: the server provider (from a client snapshot) and the web provider
+(from the payload), tested with the real OpenFeature SDKs. This takes the TypeScript part of
+Phase 17&#39;s OpenFeature work.</li>
+<li>The Jig panel waits until Jig has a public panel API.</li>
+</ul>
+<h4 id="md-phase-16b-flipper-pro-parity">Phase 16b: Flipper Pro parity</h4>
+<p>Each feature on <a href="https://www.flippercloud.io/docs/pro/features">https://www.flippercloud.io/docs/pro/features</a> that Benchdog did not have
+(checked 2026-12-01). The audit log, the self-hosted dashboard and Slack notices were already
+done. Multi-database support is in Phase 11.</p>
+<ul>
+<li><strong>Feature owners.</strong> An optional <code>owner</code> string on a flag (a team, a person or an email). The
+spec, the schema and the TS type get the field. It has no effect on evaluation, so the Ruby and
+Python cores need only a vector that shows that. The dashboard shows the owner in the flag list,
+filters by owner, and edits it on the flag page and the new-flag form.</li>
+<li><strong>Group preload (large actor sets).</strong> The evaluation context gets an optional <code>memberOf</code>
+array: the names of the groups that the actor is a member of. (It is not called <code>groups</code>,
+because <code>groups</code> is already the registry of predicates.) When <code>memberOf</code> is present, the group
+gate uses only that list and does not call the registered predicates (SPEC section 5.5). The
+vectors fix these cases: in the list but the predicate is false → on; predicate true but not in
+the list → off; an empty list → off; a list but no actor → off (the group gate needs an actor).
+These vectors have <code>&quot;flipper&quot;: false</code>, so the Flipper oracle skips them. New vectors and all
+three cores change in the same PR. The TS client gets <code>client.groupsFor(actor)</code>, which runs
+each registered predicate once, so an app can compute the memberships once for each request.
+<code>spec/VERSION</code> stays at 1: nothing is published yet, and the field is optional.</li>
+<li><strong>Call sites.</strong> <code>benchdog refs</code> gets <code>--json</code> output and repeatable <code>--path</code> options (the search
+paths). The admin API takes a <code>references</code> option (the object that <code>benchdog refs --json</code>
+prints, or an async function that gives it) and serves <code>GET /references</code>. Without the option,
+the route gives <code>404</code>, the same as a host that does not have the route yet (Rails, Django). The dashboard shows the references on the flag page, with deep links for
+VS Code, Cursor, Zed, RubyMine, WebStorm and Sublime Text. Each viewer selects the editor; the
+browser keeps the choice.</li>
+<li><strong>Rule editor (Expressions UI).</strong> A visual editor in the dashboard for <code>gates.expression</code>, the
+targeting rules and the segments: conditions (property, operator, value), <code>All</code> and <code>Any</code>
+groups that can nest, segment references and percentage-of-actors conditions. An expression
+that the editor cannot show opens in a JSON editor, so no data is lost. A segments page lists,
+edits and deletes segments.</li>
+<li><strong>Site and guide.</strong> The landing page and the guide describe the four features. The comparison
+shows Flipper Pro parity.</li>
+</ul>
+<p>Owners need no migration: the stores keep each flag as JSON. An owner change is a flag update, so
+it writes an audit entry. The deep links need an absolute path, so each viewer also sets the root
+of their local checkout in the dashboard. In production the source is usually not on the server,
+so the main way to supply references is <code>benchdog refs --json</code> at build time. The segment delete
+already refuses a segment that a flag uses (<code>409</code>).</p>
+<p>Four stacked PRs: (1) spec change: owners and <code>memberOf</code>, with vectors, the three cores, the
+schema, the validators and the owner in the dashboard; (2) call sites: CLI, API route, contract,
+dashboard; (3) rule editor and segments page; (4) site and guide.</p>
+<h4 id="md-phase-17-foreign-backends-and-openfeature">Phase 17: Foreign backends and OpenFeature</h4>
+<ul>
+<li>OpenFeature server providers in TS, Ruby and Python.</li>
+<li>Backends and importers: Unleash, LaunchDarkly, then GrowthBook, Flagsmith, ConfigCat, PostHog.
+Each one declares its capabilities.</li>
+</ul>
+<h4 id="md-phase-18-0x-to-10">Phase 18: 0.x to 1.0</h4>
+<ul>
+<li>Freeze the spec, the schema and the admin API. Publish a stability policy.</li>
+</ul>
+<h4 id="md-phases-19-to-33-benchdog-observe">Phases 19 to 33: Benchdog Observe</h4>
+<ul>
+<li>Analytics, experiments, consent, RUM, tracing, logs, errors, replay and alerts. See
+<code>BENCHDOG_OBSERVE_PLAN.md</code>. Changes to the flag spec and the admin
+API in these phases are additive under the 1.0 stability policy.</li>
+</ul>
+</section>
+
+<section id="future-work">
+  <h2>Future work and research</h2>
+<p>Not recorded in the original plan.</p>
+</section>
+
+<section id="alternatives">
+  <h2>Alternatives considered</h2>
+<h3 id="md-decisions-from-the-20-question-intake-2026-12-01">Decisions (from the 20-question intake, 2026-12-01)</h3>
+<p><strong>Product</strong></p>
+<ol>
+<li>Name: <strong>Benchdog</strong>.</li>
+<li>Model: a library with pluggable backends. Joe&#39;s words: &quot;support everything, but also provide
+our own back end&quot;. Benchdog has its own store. It also has backends that use Flipper, waffle
+and central services (Unleash, LaunchDarkly and others) as the source of truth.</li>
+<li>Parity: one written spec, a JSON schema for flag data, and shared JSON test vectors. Each
+language must pass all vectors.</li>
+<li>Compatibility: Flipper-style gates, OpenFeature providers, importers (Flipper, waffle, Unleash,
+LaunchDarkly), and the Flipper HTTP API shape.</li>
+</ol>
+<p><strong>Flag model</strong></p>
+<ol start="5">
+<li>Value types: boolean, variants (A/B/n with weights), and typed JSON values (string, number,
+object). These match the OpenFeature value types.</li>
+<li>Targeting: groups registered in code (Flipper style) and segments built in the dashboard from
+actor attributes. A rule can use both.</li>
+<li>Environments: one flag definition, with a separate state for each environment. The dashboard
+can copy a state to the next environment (promotion).</li>
+<li>Lifecycle, all in the first release line: scheduled changes and ramps, stale-flag detection
+(last evaluated, last value, code references), approvals (four eyes) on protected flags or
+environments, prerequisites, and a kill switch.</li>
+</ol>
+<p><strong>Backends and storage</strong></p>
+<ol start="9">
+<li>Ruby and Python: plain cores, then Rails and Django, then FastAPI, Flask, Sidekiq and Celery.</li>
+<li>TypeScript servers: Express, Fastify, Hono, NestJS, Next.js and Remix.</li>
+<li>TypeScript stores: Prisma, Drizzle, MongoDB and DynamoDB. Postgres, MySQL and SQLite come
+through Prisma and Drizzle.</li>
+<li>Serverless and edge stores: Upstash Redis (HTTP), Cloudflare KV and D1, Vercel Global Config,
+and Neon, PlanetScale and Turso HTTP drivers.</li>
+</ol>
+<p><strong>Cache and clients</strong></p>
+<ol start="13">
+<li>Cache and change propagation: all three modes, each optional. Joe&#39;s words: &quot;Support all three
+optionally&quot;.<ul>
+<li>Layered: memory cache, then a shared cache (Redis, Valkey, Memcached), then the store. A
+change publishes an invalidation (Redis pub/sub or Postgres <code>LISTEN/NOTIFY</code>).</li>
+<li>Read-through with a TTL.</li>
+<li>Full snapshot in each process, with updates over SSE.</li>
+<li>Polling is the fallback where a process cannot hold a connection (serverless).</li>
+</ul>
+</li>
+<li>Front-end values: the server evaluates flags for the current actor and sends only the
+results. Rules and other actors stay private. SSE can push live updates.</li>
+<li>Ember: a <code>benchdog</code> service with tracked values, <code>{{enabled}}</code> and <code>{{variant}}</code> helpers, a
+<code>&lt;Flag&gt;</code> component, route guards, test helpers, harnessed harnesses, a dev override toolbar,
+and a Jig panel.</li>
+<li>Other front ends: a vanilla JS client, plus React, Vue and Svelte packages.</li>
+</ol>
+<p><strong>Audit, dashboard, repo</strong></p>
+<ol start="17">
+<li>Audit: an append-only log with before/after diffs and a required reason. Also webhooks, Slack
+and Teams, a hash chain for tamper evidence, and export to CSV, JSON and log sinks.</li>
+<li>Dashboard: one Ember app built with Joinery, Formwright and Switchyard. It ships as a static
+bundle. The Rails engine, the Django app, the TS middlewares and the Benchdog server mount it
+at <code>/benchdog</code>. All of them serve one admin HTTP API.</li>
+<li>Auth: the host app authenticates and returns a user. Benchdog maps the user to roles
+(viewer, editor, approver, admin) for each environment. The server mode adds OIDC SSO and
+API tokens.</li>
+<li>Repo: one polyglot monorepo. It publishes to npm, RubyGems and PyPI. One CI runs every
+conformance suite.</li>
+</ol>
+<h3 id="md-decisions-from-the-30-question-intake-2026-12-03">Decisions (from the 30-question intake, 2026-12-03)</h3>
+<p>These are for Benchdog Observe: analytics, experiments, consent, logs, traces, RUM, errors,
+replay and alerts. The design and the phases are in
+<code>BENCHDOG_OBSERVE_PLAN.md</code>.</p>
+<ol>
+<li>Storage: Benchdog&#39;s own ClickHouse schema, based on the OTel Collector ClickHouse exporter.
+Compare it with the SigNoz and HyperDX schemas before the schema is final.</li>
+<li>Wire protocol: OTLP only, through an OTel Collector.</li>
+<li>Hosting: self-host first (<code>docker compose</code>). A hosted service comes later.</li>
+<li>Packages: in this repo, in the existing scopes (<code>@benchdog-ts/*</code>, <code>benchdog-*</code> gems and
+wheels). Q4 said <code>@benchdog/*</code>; that means the existing scope.</li>
+<li>Event types: a JSON Schema file in the app repo. The CLI generates TS, Ruby and Python types.
+The ingest rejects unknown events.</li>
+<li>Statistics: sequential tests (mSPRT) with CUPED.</li>
+<li>Exposure: automatic on each variant evaluation, with one exposure for each actor, flag and
+session.</li>
+<li>Metrics: a UI builder over events. SQL metrics come later.</li>
+<li>Consent: a headless API and an optional Joinery banner.</li>
+<li>Privacy rules: GDPR and UK GDPR, CCPA and CPRA, Google Consent Mode v2, IAB TCF v2.2 (late
+phase, after Joe registers as a CMP).</li>
+<li>Before consent: cookieless aggregate data only.</li>
+<li>Identity: an alias on <code>identify()</code>. The same actor ID that flags bucket on.</li>
+<li>RUM core budget: 15 kB gzip or less. Replay is lazy and not in the budget.</li>
+<li>Replay: rrweb, lazy-loaded.</li>
+<li>Front ends: Ember, vanilla JS, React and Next, Vue, Svelte.</li>
+<li>Errors: issues with fingerprints, source-map upload, releases, and issue states.</li>
+<li>Log redaction: in the SDKs and again in the Collector, from one rule spec with vectors.</li>
+<li>Replay mask: all text and inputs. Harnessed selectors or <code>data-benchdog-unmask</code> unmask.</li>
+<li>Rules: managed in the dashboard and pushed to the SDKs with the flag payload. Audited.</li>
+<li>Detectors: a key denylist, value patterns, custom regex, and hash instead of drop.</li>
+<li>Backends: a thin layer on the official OTel SDKs.</li>
+<li>Hosts: Rails, Django, the Node hosts, FastAPI, Flask. Go, Java and .NET get a guide page.</li>
+<li>Jobs: Sidekiq, ActiveJob, Celery, RQ, BullMQ, GoodJob, Solid Queue.</li>
+<li>Logs: bridges for the loggers that apps already use.</li>
+<li>Click to backend: an <code>interaction</code> span is the root. Its name comes from the Harnessed
+selector.</li>
+<li>Propagation: same origin plus an allowlist of origins.</li>
+<li>AI spans: the OTel GenAI conventions. Content is opt-in.</li>
+<li>Alerts: new and regressed issues, metric thresholds, experiment guardrails. Slack, email and
+webhook.</li>
+<li>Sampling: tail sampling in the Collector. TTLs for each data type, with project settings.</li>
+<li>Order: analytics and experiments first.</li>
+</ol>
+<p>Also decided 2026-12-03: each part has a Harnessed harness, and each test uses <code>should</code>
+matchers. Each UI part has a Jig story. Each dashboard form follows the Formwright pattern of
+<code>apps/dashboard/app/templates/new-flag.gts</code>.</p>
+</section>
+
+<section id="risks">
+  <h2>Risks</h2>
+<h3 id="md-risks-and-open-items">Risks and open items</h3>
+<ul>
+<li><strong>npm scope.</strong> The <code>@benchdog-ts</code> scope returned 404 (free), but the npm org page returned 403,
+which is probably bot protection. Claim the scope in Phase 0 before any code uses it.</li>
+<li><strong>Flipper hash.</strong> If Flipper changes its bucket function, the compat vectors fail. Pin the
+Flipper version that the vectors come from.</li>
+<li><strong>Size.</strong> &quot;Support everything&quot; is a large matrix: 3 languages, about 15 hosts, about 12 stores,
+3 cache modes, 4 front ends, 6 or more foreign backends. The conformance suites keep it
+correct. The phases keep each PR small. Some foreign backends can move after 1.0.</li>
+<li><strong>Foreign backends without write APIs.</strong> Some services do not let a client write all fields.
+Those backends are read-only in Benchdog, and the dashboard shows them as read-only.</li>
+<li><strong>Stale-flag writes.</strong> Last-evaluated data writes on the hot path. Sample it and write in
+batches, and make it optional.</li>
+<li><strong>Release tools.</strong> <code>oss-release</code> is npm only today. Phase 10 must finish before the first gem
+or wheel release.</li>
+<li><strong>Observe.</strong> TCF needs IAB CMP registration (Joe). The Collector needs a way to reload rules.
+See the risks in <code>BENCHDOG_OBSERVE_PLAN.md</code>.</li>
+</ul>
+</section>
+
+<section id="open-questions">
+  <h2>Open questions</h2>
+<p>The original plan lists its open items under Risks.</p>
+</section>
+
+<section id="interview">
+  <h2>Interview record</h2>
+  <p>Each question of the interview with its answer and its source. A fact from the code or a document, a question that the author did not ask, and an assumption are rows too.</p>
+  <div class="table-wrap"><table class="interview">
+    <thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead>
+    <tbody>
+<tr><td>Where does the text of this page come from?</td><td>From the Markdown file <code>BENCHDOG_PLAN.md</code> at commit <code>beba50d</code>. The text of each section is the text of the Markdown file. A section that the Markdown file does not have says so.</td><td>Document: BENCHDOG_PLAN.md</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="changelog">
+  <h2>Changelog</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
+    <tbody><tr><td class="num">2026-12-01</td><td>Joe Gaudet</td><td>Commit e22ed83: Add the Benchdog plan</td></tr>
+<tr><td class="num">2026-12-01</td><td>Joe Gaudet</td><td>Commit ef2e4d9: Release 0.1: the TypeScript slice (#1 to #15) (#16)</td></tr>
+<tr><td class="num">2026-12-01</td><td>Joe Gaudet</td><td>Commit 7dc0ed3: feat(dashboard): rule editor and segments page (Phase 16b, part 3) (#20)</td></tr>
+<tr><td class="num">2026-12-01</td><td>Joe Gaudet</td><td>Commit e7a2ab9: feat: audience API, and a new flag form, Audience page and expression builder (#24)</td></tr>
+<tr><td class="num">2026-12-02</td><td>Joe Gaudet</td><td>Commit 8788bdf: feat(dashboard): a segment can be an actor list, and an axe audit in the tests (#28)</td></tr>
+<tr><td class="num">2026-12-02</td><td>Joe Gaudet</td><td>Commit 44f5d71: docs(guide): rebuild the guide as a Kolay docs-app (#27)</td></tr>
+<tr><td class="num">2026-12-02</td><td>Joe Gaudet</td><td>Commit d83a8f9: feat: Rails, Django and Flipper backends, bundled dashboard, first gem and PyPI release (Phases 10 to 12) (#31)</td></tr>
+<tr><td class="num">2026-12-03</td><td>Joe Gaudet</td><td>Commit 2881a79: test: toolbar harnesses, should checks and Jig stories (#33)</td></tr>
+<tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Converted from BENCHDOG_PLAN.md to this page. The text is the text of the Markdown file.</td></tr>
+<tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Building: the packages are at version 0.4.0 (packages/core/package.json), and the last phase (Phase 18, 0.x to 1.0) is not done. The Markdown file has no status line.</td></tr>
+<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>BENCHDOG_PLAN.md</code> came to this page. These are the 30 Observe decisions (in Alternatives considered), the Observe packages in the layout, Phases 19 to 33, and the Observe risk. The Observe design is in <code>BENCHDOG_OBSERVE_PLAN.md</code>, and the Authz plan is in <code>AUTHZ_PLAN.md</code>.</td></tr></tbody>
+  </table></div>
+</section>
+
+<p class="foot">The <code>prd</code> skill of skillsaw wrote this page. The HTML in this file is the source of truth. The diagrams are the Mermaid sources in it.</p>
+</main>
+</div>
+<!-- skillsaw:script --><!-- mermaid 11.17.2: its licence is in ../_assets/mermaid.LICENSE.txt -->
+<script src="../_assets/mermaid.min.js"></script><script>
+window.SKILLSAW={"brand":"\u003cspan class=\"brand-mark\">\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" role=\"img\" aria-labelledby=\"t\">\n  \u003ctitle id=\"t\">Benchdog\u003c/title>\n  \u003cstyle>\n    .a { stop-color: #22c55e; }\n    .b { stop-color: #14532d; }\n    .d { color: #052e16; }\n    @media (prefers-color-scheme: dark) {\n      .a { stop-color: #4ade80; }\n      .b { stop-color: #15803d; }\n      .d { color: #07391c; }\n    }\n  \u003c/style>\n  \u003cdefs>\n    \u003clinearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      \u003cstop class=\"a\" offset=\"0\"/>\n      \u003cstop class=\"b\" offset=\"1\"/>\n    \u003c/linearGradient>\n    \u003cradialGradient id=\"h\" cx=\"16\" cy=\"4\" r=\"54\" gradientUnits=\"userSpaceOnUse\">\n      \u003cstop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0.26\"/>\n      \u003cstop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/>\n    \u003c/radialGradient>\n    \u003clinearGradient id=\"r\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n      \u003cstop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0.65\"/>\n      \u003cstop offset=\"0.4\" stop-color=\"#fff\" stop-opacity=\"0\"/>\n      \u003cstop offset=\"0.6\" stop-color=\"#000\" stop-opacity=\"0\"/>\n      \u003cstop offset=\"1\" stop-color=\"#000\" stop-opacity=\"0.34\"/>\n    \u003c/linearGradient>\n    \u003clinearGradient id=\"f\" x1=\"0\" y1=\"12\" x2=\"0\" y2=\"52\" gradientUnits=\"userSpaceOnUse\">\n      \u003cstop offset=\"0\" stop-color=\"#fff\"/>\n      \u003cstop offset=\"1\" stop-color=\"#dcfce7\"/>\n    \u003c/linearGradient>\n    \u003clinearGradient id=\"o\" x1=\"0\" y1=\"12\" x2=\"0\" y2=\"52\" gradientUnits=\"userSpaceOnUse\">\n      \u003cstop offset=\"0\" stop-color=\"#fde68a\"/>\n      \u003cstop offset=\"1\" stop-color=\"#f59e0b\"/>\n    \u003c/linearGradient>\n    \u003cfilter id=\"s\" x=\"-20%\" y=\"-20%\" width=\"140%\" height=\"150%\">\n      \u003cfeDropShadow dx=\"0\" dy=\"1.8\" stdDeviation=\"1.5\" flood-color=\"#000\" flood-opacity=\"0.3\"/>\n    \u003c/filter>\n  \u003c/defs>\n  \u003crect width=\"64\" height=\"64\" rx=\"14\" fill=\"url(#g)\"/>\n  \u003crect width=\"64\" height=\"64\" rx=\"14\" fill=\"url(#h)\"/>\n  \u003crect x=\"0.75\" y=\"0.75\" width=\"62.5\" height=\"62.5\" rx=\"13.25\" fill=\"none\" stroke=\"url(#r)\" stroke-width=\"1.5\"/>\n  \u003cg transform=\"translate(-1.5 -1.75)\">\n    \u003cg filter=\"url(#s)\">\n      \u003cg class=\"d\" opacity=\"0.88\">\u003cg id=\"e0\" transform=\"translate(0.21 0.25)\">\n      \u003crect x=\"16\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"currentColor\"/>\n      \u003crect x=\"42.5\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"currentColor\"/>\u003c/g>\u003cuse href=\"#e0\" transform=\"translate(0.43 0.5)\"/>\u003cuse href=\"#e0\" transform=\"translate(0.64 0.75)\"/>\u003cuse href=\"#e0\" transform=\"translate(0.86 1)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.07 1.25)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.29 1.5)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.5 1.75)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.71 2)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.93 2.25)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.14 2.5)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.36 2.75)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.57 3)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.79 3.25)\"/>\u003cuse href=\"#e0\" transform=\"translate(3 3.5)\"/>\u003cg id=\"e1\" transform=\"translate(0.21 0.25)\">\n      \u003cpath d=\"M12 32h3v13.5h-3a2.5 2.5 0 0 1-2.5-2.5v-8.5a2.5 2.5 0 0 1 2.5-2.5ZM22.5 32h19v13.5h-19ZM49 32h3a2.5 2.5 0 0 1 2.5 2.5v8.5a2.5 2.5 0 0 1-2.5 2.5h-3Z\" fill=\"currentColor\"/>\n      \u003crect x=\"22.5\" y=\"24.5\" width=\"19\" height=\"6.5\" rx=\"1.5\" fill=\"currentColor\"/>\u003c/g>\u003cuse href=\"#e1\" transform=\"translate(0.43 0.5)\"/>\u003cuse href=\"#e1\" transform=\"translate(0.64 0.75)\"/>\u003cuse href=\"#e1\" transform=\"translate(0.86 1)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.07 1.25)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.29 1.5)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.5 1.75)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.71 2)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.93 2.25)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.14 2.5)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.36 2.75)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.57 3)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.79 3.25)\"/>\u003cuse href=\"#e1\" transform=\"translate(3 3.5)\"/>\u003c/g>\n      \u003crect x=\"16\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"url(#o)\"/>\n      \u003crect x=\"42.5\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"url(#o)\"/>\n      \u003cpath d=\"M12 32h3v13.5h-3a2.5 2.5 0 0 1-2.5-2.5v-8.5a2.5 2.5 0 0 1 2.5-2.5ZM22.5 32h19v13.5h-19ZM49 32h3a2.5 2.5 0 0 1 2.5 2.5v8.5a2.5 2.5 0 0 1-2.5 2.5h-3Z\" fill=\"url(#f)\"/>\n      \u003crect x=\"22.5\" y=\"24.5\" width=\"19\" height=\"6.5\" rx=\"1.5\" fill=\"url(#f)\"/>\n    \u003c/g>\n    \u003cpath class=\"d\" d=\"M25.5 36h13M27 39h10M25 42h14M25.5 27.8h13\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.26\" stroke-width=\"0.8\" stroke-linecap=\"round\"/>\u003cpath d=\"M17.4 24.2h2.7M43.9 24.2h2.7\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\"0.7\" stroke-width=\"1\" stroke-linecap=\"round\"/>\n  \u003c/g>\n\u003c/svg>\u003c/span>\u003cspan class=\"brand-name\">Benchdog\u003c/span>","name":"Benchdog"}</script>
+<script>
+// skillsaw base runtime. `skillsaw <kind> build` inlines this file into each artifact.
+// It adds the top bar (logo, crumbs, search, the Markdown button, light / dark toggle), the
+// Markdown of the page, the tree or contents rail and the tabs. In a frame of the knowledge base
+// viewer (?kb=1), embed mode hides the top bar and the contents, and talks to the viewer.
+// Data comes from window.SKILLSAW = { brand: "<html of the logo>", name: "<project name>" }.
+(() => {
+  const root = document.documentElement;
+  const data = window.SKILLSAW || {};
+
+  // ---------- theme ----------
+  const KEY = 'skillsaw-theme';
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const setTheme = (t) => {
+    if (t === 'dark' || t === 'light') root.dataset.theme = t;
+    else delete root.dataset.theme;
+  };
+  // Embed mode: the page is in a frame of the knowledge base viewer. embed-head.js marks it in the
+  // head. The viewer owns the theme, so a stored theme does not apply.
+  const query = new URLSearchParams(location.search);
+  const embed = query.get('kb') === '1' && window.parent !== window;
+  if (embed) {
+    root.setAttribute('data-sk-embed', '');
+    setTheme(query.get('theme'));
+  } else {
+    try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+  }
+  // A message to the viewer. An opaque origin (a sandbox, a file) cannot name itself as the target.
+  const opaque = location.origin === 'null' || location.protocol === 'file:';
+  const tell = (msg) => parent.postMessage(Object.assign({ skillsawKb: 1 }, msg), opaque ? '*' : location.origin);
+
+  function themeButton() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-toggle';
+    const label = () => {
+      btn.textContent = isDark() ? '☀ Light' : '☾ Dark';
+      btn.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      root.dataset.theme = next;
+      label();
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: next }));
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+    label();
+    return btn;
+  }
+
+  // ---------- Markdown ----------
+  // The page as Markdown, for an LLM. markdown.js (window.SkillsawMarkdown) turns a plain tree into
+  // the text; this part makes the tree from the live page, so the text has what a script drew.
+  // A kind script gives its own Markdown for an element, for example a view that shows one step:
+  //   SKILLSAW.markdownFor('#app', (el) => '## Steps\n\n…')
+  const own = [];
+  data.markdownFor = (selector, fn) => own.push({ selector, fn });
+
+  // The text of a ::before or ::after: only quoted strings, not counter() or attr().
+  function pseudoText(el, which) {
+    const v = getComputedStyle(el, which).content;
+    if (!v || v === 'none' || v === 'normal') return '';
+    return [...v.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1')).join('');
+  }
+
+  function mdTree(el, inPre) {
+    const node = { tag: el.localName, attrs: {}, children: [] };
+    for (const a of el.attributes) node.attrs[a.name] = a.value;
+    if (node.attrs['data-md'] === 'skip') return node;
+    for (const o of own) {
+      if (!el.matches(o.selector)) continue;
+      try {
+        return { tag: '#md', attrs: {}, children: [String(o.fn(el) || '')] };
+      } catch (e) {
+        console.error('skillsaw: the Markdown of ' + o.selector + ' failed', e);
+      }
+    }
+    // A chart or a rendered diagram: only its label. A diagram keeps its Mermaid source elsewhere.
+    if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+      const title = el.querySelector(':scope > title');
+      if (!node.attrs['aria-label'] && title) node.attrs['aria-label'] = title.textContent;
+      return node;
+    }
+    const style = getComputedStyle(el);
+    if (style.display !== 'none') node.attrs['#display'] = style.display;
+    // An inline badge with a side margin, such as the id of a requirement, has no space in the HTML.
+    if (/^inline/.test(style.display)) {
+      const left = parseFloat(style.marginLeft) > 0;
+      const right = parseFloat(style.marginRight) > 0;
+      if (left || right) node.attrs['#space'] = left && right ? 'both' : left ? 'before' : 'after';
+    }
+    const pre = inPre || node.tag === 'pre';
+    const before = pre ? '' : pseudoText(el, '::before');
+    const after = pre ? '' : pseudoText(el, '::after');
+    if (before) node.children.push({ tag: '#before', attrs: {}, children: [before] });
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) node.children.push(c.data);
+      else if (c.nodeType === 1) node.children.push(mdTree(c, pre));
+    }
+    if (after) node.children.push({ tag: '#after', attrs: {}, children: [after] });
+    return node;
+  }
+
+  function pageMarkdown(sheet) {
+    return window.SkillsawMarkdown ? window.SkillsawMarkdown.toMarkdown(mdTree(sheet, false)) : '';
+  }
+
+  // The file name: the folder of an index.html, else the name of the file, else the title.
+  function mdName() {
+    const clean = (text) => text.replace(/\.html?$/i, '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+    let parts = [];
+    try { parts = decodeURIComponent(location.pathname).split('/').filter(Boolean); } catch (e) {}
+    let name = parts.pop() || '';
+    // A path with no HTML file, such as a published page, has no useful name: the title is used.
+    if (/^index(\.inline)?\.html?$/i.test(name)) name = parts.pop() || '';
+    else if (!/\.html?$/i.test(name)) name = '';
+    return (clean(name) || clean(document.title).toLowerCase() || 'page') + '.md';
+  }
+
+  function markdownView(sheet) {
+    if (!window.SkillsawMarkdown) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'md-toggle';
+    btn.textContent = 'Markdown';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'skillsaw-markdown');
+    const panel = document.createElement('div');
+    panel.className = 'md-panel';
+    panel.id = 'skillsaw-markdown';
+    panel.dataset.md = 'skip';
+    panel.hidden = true;
+    panel.innerHTML =
+      '<div class="md-bar"><p>The text of this page as Markdown, for an LLM. Each diagram is its Mermaid source.</p>' +
+      '<span class="md-actions"><button type="button" data-act="copy">Copy</button>' +
+      '<button type="button" data-act="save">Download .md</button>' +
+      '<span class="md-said" role="status"></span></span></div>' +
+      '<pre class="md-text" tabindex="0" aria-label="Markdown of this page"><code></code></pre>';
+    const code = panel.querySelector('code');
+    const said = panel.querySelector('.md-said');
+    // The page can change after it loads (a diagram state, a filter), so each use makes the text again.
+    const fresh = () => (code.textContent = pageMarkdown(sheet));
+    let quiet = 0;
+    const say = (text) => {
+      said.textContent = text;
+      clearTimeout(quiet);
+      quiet = setTimeout(() => (said.textContent = ''), 4000);
+    };
+    btn.addEventListener('click', () => {
+      const open = panel.hidden;
+      if (open) fresh();
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    panel.querySelector('[data-act="copy"]').addEventListener('click', async () => {
+      const text = fresh();
+      try {
+        await navigator.clipboard.writeText(text);
+        say('Copied.');
+      } catch (e) {
+        // No clipboard access (an old browser, or a frame with no permission): select the text.
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        say('Press Ctrl+C or ⌘C to copy the selected text.');
+      }
+    });
+    // On claude.ai a page cannot start a download: the viewer saves the file for the page with the
+    // `downloads` capability, which the page has when it is published with it. In a viewer with no
+    // capability, the button is hidden: Copy still works.
+    const save = panel.querySelector('[data-act="save"]');
+    const viewer = () => !!(window.claude && typeof window.claude.use === 'function');
+    let downloads; // undefined: not asked; null: the viewer cannot save; else the capability
+    const ask = () => {
+      if (!viewer() || downloads !== undefined) return;
+      downloads = null;
+      save.hidden = true;
+      Promise.resolve(window.claude.use('downloads')).then((d) => {
+        downloads = d || null;
+        save.hidden = !downloads;
+      }, () => {});
+    };
+    // In the viewer, the viewer saves the file and says the result: the page asks for nothing.
+    if (!embed) {
+      ask();
+      btn.addEventListener('click', ask);
+    }
+    save.addEventListener('click', () => {
+      if (embed) return tell({ type: 'save', filename: mdName(), data: fresh() });
+      if (downloads) {
+        downloads.save({ filename: mdName(), data: fresh() }).then(
+          () => say('Saved.'),
+          (e) => say(e && e.code === 'declined' ? 'Not saved.' : 'This view cannot save the file. Use Copy.'),
+        );
+        return;
+      }
+      if (viewer()) return say('This view cannot save the file. Use Copy.');
+      const url = URL.createObjectURL(new Blob([fresh()], { type: 'text/markdown' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = mdName();
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    return { btn, panel, say };
+  }
+
+  let mdView = null; // { btn, panel, say } of the Markdown view, for embed mode
+
+  // ---------- the frame: one top bar and the tree of pages ----------
+  // `tree build` writes the crumbs and the tree (script.sk-nav) into each page. With them, the
+  // top bar has the logo, the crumbs, a search of the tree and the theme button, and nav.toc has
+  // the tree with the sections of this page under it. With no tree, nav.toc lists the sections.
+  const navData = (() => {
+    const el = document.querySelector('script.sk-nav');
+    try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; }
+  })();
+  const make = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  };
+
+  function topBar() {
+    if (document.querySelector('.sk-top')) return null;
+    const bar = make('header', 'sk-top');
+    // data.brand is built by the CLI from the livery; the logo SVG is sanitised there.
+    const brand = document.createElement('template');
+    brand.innerHTML = data.brand || '';
+    const mark = brand.content.querySelector('.brand-mark');
+    const home = (cls) => {
+      const el = make(navData ? 'a' : 'span', cls);
+      if (navData) el.href = navData.kb;
+      return el;
+    };
+    if (mark) {
+      const logo = home('brand-logo');
+      logo.append(mark);
+      if (navData) logo.setAttribute('aria-label', (data.name || 'Knowledge base') + ': knowledge base');
+      bar.append(logo);
+    }
+    // The wordmark, with the crumbs on a line under it. With no crumbs, it is centred on the mark.
+    const id = make('div', 'sk-id');
+    if (data.name) id.append(Object.assign(home('sk-wordmark'), { textContent: data.name }));
+    const crumbs = document.querySelector('nav.sk-crumbs');
+    if (crumbs && crumbs.querySelector('li')) id.append(crumbs);
+    else if (crumbs) crumbs.remove();
+    if (id.children.length) bar.append(id);
+    const tools = make('div', 'sk-tools');
+    let search = null;
+    if (navData) {
+      search = make('input');
+      search.type = 'search';
+      search.placeholder = 'Search pages';
+      search.setAttribute('aria-label', 'Search pages');
+      tools.append(search);
+    }
+    // The Markdown view of main.sheet: its button is in the top bar, its panel at the top of the sheet.
+    const sheet = document.querySelector('main.sheet');
+    const md = sheet ? markdownView(sheet) : null;
+    mdView = md;
+    if (md) tools.append(md.btn);
+    tools.append(themeButton());
+    bar.append(tools);
+    document.body.prepend(bar);
+    if (md) sheet.prepend(md.panel);
+    return search;
+  }
+
+  function sectionLinks() {
+    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
+    return heads.map((h) => { const a = make('a', '', h.textContent); a.href = '#' + h.parentElement.id; return { a, h }; });
+  }
+
+  function railSpy(pairs) {
+    if (!pairs.length || !('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = pairs.findIndex((p) => seen.has(p.h.parentElement));
+      pairs.forEach((p, i) => p.a.classList.toggle('on', i === first));
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    pairs.forEach((p) => io.observe(p.h.parentElement));
+  }
+
+  function tree(nav, search) {
+    const onKb = navData.here === 'tree';
+    const pairs = onKb ? [] : sectionLinks();
+    const list = make('ul', 'sk-tree');
+    for (const g of navData.groups) {
+      const gi = make('li', 'sk-group');
+      const head = make('div', 'sk-group-title', g.title);
+      const projects = make('ul');
+      for (const p of g.projects) {
+        const pi = make('li', 'sk-project');
+        const pa = make('a', 'sk-project-link', p.title);
+        pa.href = p.href;
+        pi.dataset.text = p.title.toLowerCase();
+        const docs = make('ul');
+        for (const d of p.docs) {
+          const di = make('li', 'sk-doc');
+          di.dataset.text = (d.label + ' ' + d.title).toLowerCase();
+          const da = make('a');
+          da.href = d.href;
+          da.append(make('b', '', d.label), document.createTextNode(d.title));
+          di.append(da);
+          if (d.key === navData.here) {
+            da.setAttribute('aria-current', 'page');
+            if (pairs.length) {
+              const secs = make('div', 'sk-sections');
+              pairs.forEach((x) => secs.append(x.a));
+              di.append(secs);
+            }
+          }
+          docs.append(di);
+        }
+        pi.append(pa, docs);
+        projects.append(pi);
+      }
+      gi.append(head, projects);
+      list.append(gi);
+    }
+    const more = make('li', 'sk-group');
+    const feed = make('a', 'sk-project-link', "What's new");
+    feed.href = (onKb ? '' : navData.kb) + '#whats-new';
+    more.append(feed);
+    list.append(more);
+    nav.append(list);
+    railSpy(pairs);
+    if (!search) return;
+    search.addEventListener('input', () => {
+      const t = search.value.trim().toLowerCase();
+      for (const p of nav.querySelectorAll('li.sk-project')) {
+        let any = false;
+        for (const d of p.querySelectorAll('li.sk-doc')) {
+          d.hidden = Boolean(t) && !d.dataset.text.includes(t) && !p.dataset.text.includes(t);
+          if (!d.hidden) any = true;
+        }
+        p.hidden = Boolean(t) && !any && !p.dataset.text.includes(t);
+      }
+      for (const g of nav.querySelectorAll('li.sk-group')) {
+        const ps = g.querySelectorAll('li.sk-project');
+        if (ps.length) g.hidden = ![...ps].some((p) => !p.hidden);
+      }
+    });
+  }
+
+  function contents(search) {
+    const nav = document.querySelector('nav.toc');
+    if (!nav || nav.children.length) return;
+    if (navData) return tree(nav, search);
+    const pairs = sectionLinks();
+    if (!pairs.length) return;
+    nav.append(make('div', 'overline', 'Contents'));
+    pairs.forEach((p) => nav.append(p.a));
+    railSpy(pairs);
+  }
+
+  // ---------- tabs ----------
+  // <div class="tabs" data-group="g"><button data-tab="a">A</button>…</div>
+  // <div class="tab-panel" data-group="g" data-tab="a">…</div>
+  function tabs() {
+    document.querySelectorAll('.tabs').forEach((bar) => {
+      const group = bar.dataset.group || '';
+      const buttons = [...bar.querySelectorAll('button[data-tab]')];
+      const panels = [...document.querySelectorAll('.tab-panel')].filter((p) => (p.dataset.group || '') === group);
+      bar.setAttribute('role', 'tablist');
+      const show = (name) => {
+        buttons.forEach((b) => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+        panels.forEach((p) => { p.hidden = p.dataset.tab !== name; });
+      };
+      buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+      const start = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+      if (start) show(start.dataset.tab);
+    });
+  }
+
+  // ---------- embed mode: the page side of the knowledge base viewer ----------
+  // Each message has skillsawKb: 1. To the viewer: ready, nav, at, open, md and save. From the
+  // viewer: theme, go, share, markdown and said. A message counts only when it comes from the
+  // parent window, and from the origin of the page when that origin is not opaque.
+  const decode = (text) => { try { return decodeURIComponent(text); } catch (e) { return text; } };
+  const heads = () => [...document.querySelectorAll('main.sheet section[id] > h2')];
+  let quiet = false; // true while the page changes its hash for the viewer
+
+  // The section in view, for the tree of the viewer.
+  function spy() {
+    const list = heads().map((h) => h.parentElement);
+    if (!list.length || !('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    let last = '';
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = list.find((s) => seen.has(s));
+      const id = first ? first.id : last;
+      if (id !== last) tell({ type: 'at', id: (last = id) });
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    list.forEach((s) => io.observe(s));
+  }
+
+  function onMessage(e) {
+    if (e.source !== parent || (!opaque && e.origin !== location.origin)) return;
+    const d = e.data;
+    if (!d || typeof d !== 'object' || d.skillsawKb !== 1) return;
+    if (d.theme === '' || d.theme === 'dark' || d.theme === 'light') {
+      setTheme(d.theme);
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: isDark() ? 'dark' : 'light' }));
+    }
+    if (typeof d.go === 'string') {
+      // The hash of the page follows the viewer, so a script that reads the hash (the panes of the
+      // knowledge base page) shows the part. The viewer knows of the change: no nav goes back.
+      if (decode(location.hash.slice(1)) !== d.go) {
+        history.replaceState(history.state, '', d.go ? '#' + encodeURIComponent(d.go) : location.pathname + location.search);
+        quiet = true;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+        quiet = false;
+      }
+      const el = d.go && document.getElementById(d.go);
+      const fold = el && el.closest('details');
+      if (fold) fold.open = true;
+      if (el) el.scrollIntoView({ block: 'start' });
+      else if (!d.go) scrollTo(0, 0);
+    }
+    if (d.share && typeof d.share === 'object' && window.SkillsawShare) window.SkillsawShare.render(d.share);
+    if (d.markdown === true && mdView) {
+      mdView.btn.click();
+      const open = mdView.btn.getAttribute('aria-expanded') === 'true';
+      tell({ type: 'md', open });
+      if (open) scrollTo(0, 0);
+    }
+    if (typeof d.said === 'string' && mdView) mdView.say(d.said);
+  }
+
+  // A link to another page goes to the viewer, which swaps the page. A link to another site opens
+  // in a new tab from the viewer: a page cannot leave the frame. A link to a part of this page also
+  // goes to the viewer: the viewer adds the history entry and sends go, so Back takes one press.
+  function onClick(e) {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.hasAttribute('download')) return;
+    let url;
+    try { url = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+    if (/^https?:$/.test(url.protocol) && url.origin !== location.origin) {
+      e.preventDefault();
+      tell({ type: 'open', href: url.href });
+      return;
+    }
+    if (url.protocol !== location.protocol) return;
+    if (url.pathname === location.pathname && a.classList.contains('sk-part-link')) return; // share.js
+    if (url.pathname !== location.pathname && !/(\.html?|\/)$/i.test(url.pathname)) return; // a file, such as an image
+    e.preventDefault();
+    tell({ type: 'nav', path: decode(url.pathname), part: decode(url.hash.slice(1)) });
+  }
+
+  function embedMode() {
+    addEventListener('message', onMessage);
+    document.addEventListener('click', onClick, true);
+    addEventListener('hashchange', () => {
+      if (!quiet) tell({ type: 'nav', path: decode(location.pathname), part: decode(location.hash.slice(1)) });
+    });
+    // Ready when the fonts are in, so the viewer can show the page at once with no reflow.
+    const send = () => {
+      tell({ type: 'ready', path: decode(location.pathname), part: decode(location.hash.slice(1)),
+        title: document.title, sections: heads().map((h) => ({ id: h.parentElement.id, text: h.textContent.trim() })) });
+      spy();
+    };
+    const fonts = document.fonts && document.fonts.ready;
+    Promise.race([fonts || Promise.resolve(), new Promise((r) => setTimeout(r, 800))]).then(() => setTimeout(send, 0));
+  }
+
+  // In embed mode the top bar is there but hidden: the viewer uses its Markdown view.
+  const start = () => {
+    const search = topBar();
+    if (embed) embedMode();
+    else contents(search);
+    tabs();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script>
+// Generated from src/markdown/core.ts by scripts/markdown-core.mjs. Do not edit.
+window.SkillsawMarkdown = (() => {
+const tagSet = (list) => new Set(list.split(' '));
+const BLOCK = tagSet('address article aside blockquote details div dl fieldset figcaption figure footer form header hgroup hr main nav ol p pre section summary table ul h1 h2 h3 h4 h5 h6 #md');
+const STRUCTURE = tagSet('dl figure hr ol pre table ul h1 h2 h3 h4 h5 h6 #md');
+const SKIP = tagSet('canvas dialog head input link meta noscript option select source style template textarea title track');
+const BLOCK_DISPLAY = /^(block|flex|grid|list-item|table|flow-root)$/;
+const BOX_DISPLAY = /(^|-)(flex|grid)$/;
+const PHRASING = tagSet('a abbr b cite code data del dfn em i img ins kbd mark q s samp small span strong sub sup svg time u var');
+const BR = '\u2028';
+const FORM_CONTROL = tagSet('input select textarea');
+const PSEUDO = tagSet('#before #after');
+const OWN_LINE = /^(?:[-*+] |\d+\. |#|```|~~~|\||>)/;
+const elements = (n) => n.children.filter((c) => typeof c !== 'string');
+function descendants(n) {
+return elements(n).flatMap(c => [c, ...descendants(c)]);
+}
+const classes = (n) => (n.attrs.class ?? '').split(/\s+/).filter(Boolean);
+const hasClass = (n, cls) => classes(n).includes(cls);
+function textOf(n) {
+return typeof n === 'string' ? n : n.children.map(textOf).join('');
+}
+const isMermaid = (n) => n.tag === 'script' && n.attrs.type === 'text/x-mermaid';
+function skipped(n) {
+if (SKIP.has(n.tag) || n.attrs['data-md'] === 'skip' || n.attrs['aria-hidden'] === 'true')
+return true;
+if (n.attrs.hidden !== undefined && !hasClass(n, 'tab-panel'))
+return true;
+if (n.tag === 'script')
+return !isMermaid(n);
+if (n.tag === 'nav' && hasClass(n, 'toc'))
+return true;
+if (n.tag === 'label')
+return descendants(n).some(d => FORM_CONTROL.has(d.tag));
+if (n.tag === 'button')
+return !descendants(n).some(d => d.tag === 'img');
+return false;
+}
+function isBlock(n) {
+if (STRUCTURE.has(n.tag) || isMermaid(n))
+return true;
+const display = n.attrs['#display'];
+if (display)
+return BLOCK_DISPLAY.test(display);
+return BLOCK.has(n.tag);
+}
+function escapeText(text) {
+return text
+.replace(/[\\`*]/g, '\\$&')
+.replace(/(^|[^\p{L}\p{N}])_|_(?=[^\p{L}\p{N}]|$)/gu, (m) => m.replace('_', '\\_'))
+.replace(/<(?=[a-zA-Z/!?])/g, '\\<');
+}
+function escapeStart(line) {
+return line
+.replace(/^(\s*)(#{1,6}(?=\s|$)|>|[-+*](?=\s|$))/, '$1\\$2')
+.replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2');
+}
+const collapse = (text) => text.replace(/[ \t\n\r\f]+/g, ' ');
+function fenceFor(text, min) {
+const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map(m => m[0].length));
+return '`'.repeat(Math.max(min, longest + 1));
+}
+function codeSpan(text) {
+const body = collapse(text).trim();
+if (!body)
+return '';
+const fence = fenceFor(body, 1);
+const pad = body.startsWith('`') || body.endsWith('`') ? ' ' : '';
+return `${fence}${pad}${body}${pad}${fence}`;
+}
+function wrap(mark, text) {
+const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+return m[2] ? `${m[1]}${mark}${m[2]}${mark}${m[3]}` : text;
+}
+const target = (href) => /[\s()<>]/.test(href) ? `<${href.replace(/[<>]/g, encodeURIComponent)}>` : href;
+function pseudo(n) {
+const text = textOf(n).trim();
+if (!text || text.endsWith(':') || !/[\p{L}\p{N}+\-−~·]/u.test(text))
+return '';
+const shown = /\p{L}/u.test(text) ? `[${escapeText(text)}]` : escapeText(text);
+return n.tag === '#before' ? `${shown} ` : ` ${shown}`;
+}
+function image(n) {
+const alt = collapse(n.attrs.alt ?? '')
+.trim()
+.replace(/[[\]]/g, '\\$&');
+const src = n.attrs.src ?? '';
+if (!src)
+return alt ? `[Image: ${alt}]` : '';
+if (src.startsWith('data:'))
+return `[Image: ${alt || 'no description'}]`;
+return `![${alt}](${target(src)})`;
+}
+function media(n, name) {
+const src = n.attrs.src || elements(n).find(c => c.tag === 'source')?.attrs.src || '';
+const title = collapse(n.attrs.title ?? n.attrs['aria-label'] ?? '').trim();
+const label = title ? `${name}: ${escapeText(title)}` : name;
+return src && !src.startsWith('data:') ? `[${label}](${target(src)})` : `[${label}]`;
+}
+function svgText(n) {
+const label = collapse(n.attrs['aria-label'] ?? textOf(elements(n).find(c => c.tag === 'title') ?? '')).trim();
+return label ? `[Graphic: ${escapeText(label)}]` : '';
+}
+function link(n, ctx) {
+const href = (n.attrs.href ?? '').trim();
+const dead = !href || /^javascript:/i.test(href);
+const text = n.children
+.filter(c => dead || typeof c === 'string' || !PSEUDO.has(c.tag))
+.map(c => inline(c, ctx))
+.join(BOX_DISPLAY.test(n.attrs['#display'] ?? '') ? ' ' : '')
+.trim();
+if (dead)
+return text;
+if (!text)
+return `<${href}>`;
+if (text === escapeText(href))
+return `<${href}>`;
+return `[${text}](${target(href)})`;
+}
+function inlineChildren(n, ctx) {
+const gap = BOX_DISPLAY.test(n.attrs['#display'] ?? '') ? ' ' : '';
+return n.children.map(c => inline(c, ctx)).join(gap);
+}
+function inline(n, ctx) {
+if (typeof n === 'string')
+return escapeText(collapse(n));
+if (skipped(n))
+return '';
+const text = inlineBody(n, ctx);
+const space = n.attrs['#space'] ?? '';
+const before = space === 'before' || space === 'both' ? ' ' : '';
+const after = space === 'after' || space === 'both' ? ' ' : '';
+return text ? before + text + after : text;
+}
+function inlineBody(n, ctx) {
+switch (n.tag) {
+case '#before':
+case '#after':
+return pseudo(n);
+case '#md':
+return textOf(n);
+case 'br':
+return BR;
+case 'wbr':
+return '';
+case 'img':
+return image(n);
+case 'iframe':
+return media(n, 'Embedded page');
+case 'video':
+return media(n, 'Video');
+case 'audio':
+return media(n, 'Audio');
+case 'svg':
+return svgText(n);
+case 'code':
+case 'kbd':
+case 'samp':
+return codeSpan(textOf(n));
+case 'strong':
+case 'b':
+return wrap('**', inlineChildren(n, ctx));
+case 'em':
+case 'i':
+case 'cite':
+return wrap('*', inlineChildren(n, ctx));
+case 'del':
+case 's':
+return wrap('~~', inlineChildren(n, ctx));
+case 'a':
+return link(n, ctx);
+}
+return inlineChildren(n, ctx);
+}
+function flat(text) {
+return text.split(BR).join(' ').replace(/ {2,}/g, ' ').trim();
+}
+function paragraph(text) {
+return text
+.split(BR)
+.map(line => escapeStart(line.replace(/ {2,}/g, ' ').trim()))
+.filter(Boolean)
+.join('  \n');
+}
+function blocks(n, ctx) {
+const out = [];
+const gap = BOX_DISPLAY.test(n.attrs['#display'] ?? '') ? ' ' : '';
+let run = '';
+const flush = () => {
+const p = paragraph(run);
+if (p)
+out.push(p);
+run = '';
+};
+for (const c of n.children) {
+if (typeof c !== 'string' && !skipped(c) && isBlock(c) && !(gap && PHRASING.has(c.tag))) {
+flush();
+out.push(...block(c, ctx));
+}
+else
+run += (run && gap) + inline(c, ctx);
+}
+flush();
+return out;
+}
+function indentAfterFirst(text, pad) {
+return text
+.split('\n')
+.map((line, i) => (i === 0 || line === '' ? line : pad + line))
+.join('\n');
+}
+function item(marker, body) {
+if (!body.length)
+return marker.trimEnd();
+return marker + indentAfterFirst(body.join('\n\n'), ' '.repeat(marker.length));
+}
+function list(n, ctx) {
+const ordered = n.tag === 'ol';
+const start = Number.parseInt(n.attrs.start ?? '1', 10);
+let k = Number.isFinite(start) ? start : 1;
+return elements(n)
+.filter(c => !skipped(c) && !PSEUDO.has(c.tag))
+.map(c => item(ordered ? `${k++}. ` : '- ', c.tag === 'li' ? blocks(c, ctx) : block(c, ctx)))
+.join('\n');
+}
+function definitions(n, ctx) {
+const items = [];
+let term = '';
+let open = false;
+const visit = (parent) => {
+for (const c of elements(parent)) {
+if (skipped(c))
+continue;
+if (c.tag === 'div')
+visit(c);
+else if (c.tag === 'dt') {
+if (open)
+items.push(item('- ', [`**${term}**`]));
+term = flat(inlineChildren(c, ctx)).replace(/:$/, '');
+open = !!term;
+}
+else if (c.tag === 'dd') {
+const body = blocks(c, ctx);
+const head = term ? `**${term}:**` : '';
+const parts = head && body[0] && OWN_LINE.test(body[0])
+? [head, ...body]
+: [[head, body[0] ?? ''].filter(Boolean).join(' '), ...body.slice(1)];
+if (parts[0])
+items.push(item('- ', parts));
+open = false;
+}
+}
+};
+visit(n);
+if (open)
+items.push(item('- ', [`**${term}**`]));
+return items.join('\n');
+}
+function cell(n, ctx) {
+return blocks(n, ctx)
+.join('\n')
+.split('\n')
+.map(s => s.trim())
+.filter(Boolean)
+.join('<br>')
+.replace(/\|/g, '\\|');
+}
+function tableRows(n) {
+const rows = [];
+const visit = (parent, head) => {
+for (const c of elements(parent)) {
+if (c.tag === 'tr')
+rows.push({ row: c, head });
+else if (c.tag === 'thead')
+visit(c, true);
+else if (c.tag === 'tbody' || c.tag === 'tfoot')
+visit(c, false);
+}
+};
+visit(n, false);
+return rows;
+}
+function table(n, ctx) {
+const rows = tableRows(n).map(({ row, head }) => {
+const cells = [];
+for (const c of elements(row).filter(c => c.tag === 'td' || c.tag === 'th')) {
+cells.push(cell(c, ctx));
+const span = Number.parseInt(c.attrs.colspan ?? '1', 10);
+for (let i = 1; i < span && i < 50; i++)
+cells.push('');
+}
+return { cells, head: head || elements(row).every(c => c.tag === 'th') };
+});
+if (!rows.length)
+return [];
+const width = Math.max(1, ...rows.map(r => r.cells.length));
+const line = (cells) => `| ${[...cells, ...Array(width - cells.length).fill('')].join(' | ')} |`;
+const [first, ...rest] = rows[0].head ? rows : [{ cells: [], head: true }, ...rows];
+const caption = elements(n).find(c => c.tag === 'caption');
+const out = [
+line(first.cells),
+`|${' --- |'.repeat(width)}`,
+...rest.map(r => line(r.cells)),
+].join('\n');
+return caption ? [paragraph(`**${flat(inlineChildren(caption, ctx))}**`), out] : [out];
+}
+function dedent(text) {
+const lines = text.replace(/\r\n?/g, '\n').split('\n');
+while (lines.length && !lines[0].trim())
+lines.shift();
+while (lines.length && !lines.at(-1).trim())
+lines.pop();
+const indent = Math.min(...lines.filter(l => l.trim()).map(l => /^[ \t]*/.exec(l)[0].length));
+return lines.map(l => l.slice(Number.isFinite(indent) ? indent : 0).trimEnd()).join('\n');
+}
+function fence(lang, code) {
+const f = fenceFor(code, 3);
+return `${f}${lang}\n${code}\n${f}`;
+}
+function preText(n) {
+const ADD = '\u0001';
+const DEL = '\u0002';
+let diff = false;
+const walk = (c) => {
+if (typeof c === 'string')
+return c;
+if (PSEUDO.has(c.tag) || skipped(c))
+return '';
+if (c.tag === 'br')
+return '\n';
+let text = c.children.map(walk).join('');
+if (c.tag === 'ins' || c.tag === 'del') {
+diff = true;
+const mark = c.tag === 'ins' ? ADD : DEL;
+text = text
+.split('\n')
+.map(l => (l ? mark + l : l))
+.join('\n');
+}
+if (BLOCK_DISPLAY.test(c.attrs['#display'] ?? '') && !text.endsWith('\n'))
+text += '\n';
+return text;
+};
+const raw = n.children.map(walk).join('').replace(/^\n/, '').replace(/\s+$/, '');
+if (!diff)
+return { text: raw, diff };
+const lines = raw.split('\n').map(line => {
+const mark = line.includes(ADD) ? '+' : line.includes(DEL) ? '-' : ' ';
+return mark + line.replace(/[\u0001\u0002]/g, '');
+});
+return { text: lines.join('\n'), diff };
+}
+function codeBlock(n) {
+const code = elements(n).find(c => c.tag === 'code');
+const lang = /(?:^|\s)lang(?:uage)?-(\S+)/.exec(`${code?.attrs.class ?? ''} ${n.attrs.class ?? ''}`)?.[1];
+const { text, diff } = preText(n);
+return text.trim() ? fence(diff ? 'diff' : (lang ?? ''), text) : '';
+}
+const STATE_NAMES = { current: 'Current', proposed: 'Proposed' };
+const stateName = (state) => STATE_NAMES[state] ?? state.charAt(0).toUpperCase() + state.slice(1);
+function words(value) {
+if (typeof value === 'string')
+return value.trim();
+if (Array.isArray(value))
+return value.filter(v => typeof v === 'string').join(', ');
+return '';
+}
+function details(fig) {
+const script = descendants(fig).find(d => d.tag === 'script' && hasClass(d, 'uml-details'));
+if (!script)
+return '';
+let value;
+try {
+value = JSON.parse(textOf(script));
+}
+catch {
+return '';
+}
+if (typeof value !== 'object' || value === null || Array.isArray(value))
+return '';
+const items = Object.entries(value).map(([key, raw]) => {
+const d = (typeof raw === 'object' && raw !== null ? raw : {});
+const title = words(d.title);
+const name = title && title !== key ? `**${escapeText(title)}** (\`${key}\`)` : `**${escapeText(key)}**`;
+const summary = words(d.summary);
+const body = words(d.body)
+.split(/\n{2,}/)
+.map(p => paragraph(escapeText(p).replace(/\n/g, BR)))
+.filter(Boolean);
+const facts = [
+['Why', words(d.why)],
+['Requirements', words(d.reqs)],
+['Paths', words(d.paths)],
+]
+.filter(([, v]) => v)
+.map(([k, v]) => `${k}: ${k === 'Paths' ? v.split(', ').map(codeSpan).join(', ') : escapeText(v)}`);
+return item('- ', [summary ? `${name}: ${escapeText(summary)}` : name, ...body, ...facts]);
+});
+return items.length ? `Elements of the diagram:\n\n${items.join('\n')}` : '';
+}
+function umlFigure(fig) {
+const out = [];
+const title = collapse(fig.attrs['data-title'] ?? '').trim();
+if (title)
+out.push(`**Diagram: ${escapeText(title)}**`);
+const sources = descendants(fig).filter(isMermaid);
+for (const s of sources) {
+const state = s.attrs['data-state'] || 'current';
+if (sources.length > 1)
+out.push(`*${stateName(state)}:*`);
+out.push(fence('mermaid', dedent(textOf(s))));
+}
+const text = hasClass(fig, 'work-graph') ? '' : details(fig);
+if (text)
+out.push(text);
+return out;
+}
+function figure(n, ctx) {
+if (hasClass(n, 'uml'))
+return umlFigure(n);
+return blocks(n, ctx);
+}
+const quote = (parts) => {
+const text = parts.join('\n\n');
+return text
+? [
+text
+.split('\n')
+.map(l => (l ? `> ${l}` : '>'))
+.join('\n'),
+]
+: [];
+};
+function tabLabels(n, ctx) {
+const group = n.attrs['data-group'] ?? '';
+for (const b of descendants(n).filter(d => d.attrs['data-tab'] !== undefined))
+ctx.tabs.set(`${group}\u0000${b.attrs['data-tab']}`, flat(inlineChildren(b, ctx)));
+}
+function block(n, ctx) {
+const heading = /^h([1-6])$/.exec(n.tag);
+if (heading) {
+const text = flat(inlineChildren(n, ctx));
+if (!text)
+return [];
+ctx.level = Number(heading[1]);
+return [`${'#'.repeat(ctx.level)} ${text}`];
+}
+switch (n.tag) {
+case '#md':
+return [textOf(n).trim()].filter(Boolean);
+case 'script':
+return [fence('mermaid', dedent(textOf(n)))];
+case 'p':
+return [paragraph(inlineChildren(n, ctx))].filter(Boolean);
+case 'ul':
+case 'ol':
+return [list(n, ctx)].filter(Boolean);
+case 'dl':
+return [definitions(n, ctx)].filter(Boolean);
+case 'table':
+return table(n, ctx);
+case 'pre':
+return [codeBlock(n)].filter(Boolean);
+case 'hr':
+return ['---'];
+case 'blockquote':
+return quote(blocks(n, ctx));
+case 'figure':
+return figure(n, ctx);
+case 'summary': {
+const text = flat(inlineChildren(n, ctx));
+return text ? [paragraph(`**${text}**`)] : [];
+}
+case 'header': {
+const parts = blocks(n, ctx);
+const title = parts.findIndex(p => p.startsWith('# '));
+return title > 0 ? [parts[title], ...parts.filter((_, i) => i !== title)] : parts;
+}
+case 'a':
+case 'img':
+case 'iframe':
+case 'video':
+case 'audio':
+case 'svg':
+return [paragraph(inline(n, ctx))].filter(Boolean);
+}
+if (hasClass(n, 'tabs')) {
+tabLabels(n, ctx);
+return [];
+}
+if (hasClass(n, 'callout'))
+return quote(blocks(n, ctx));
+if (hasClass(n, 'tab-panel')) {
+const label = ctx.tabs.get(`${n.attrs['data-group'] ?? ''}\u0000${n.attrs['data-tab'] ?? ''}`);
+const level = Math.min(ctx.level + 1, 6);
+const body = blocks(n, ctx);
+return label ? [`${'#'.repeat(level)} ${label}`, ...body] : body;
+}
+if (!BLOCK.has(n.tag) && !elements(n).some(c => !skipped(c) && isBlock(c)))
+return [paragraph(inline(n, ctx))].filter(Boolean);
+return blocks(n, ctx);
+}
+function toMarkdown(root) {
+const ctx = { level: 1, tabs: new Map() };
+const text = (isBlock(root) ? block(root, ctx) : [paragraph(inline(root, ctx))]).join('\n\n');
+return `${text.replace(/\n{3,}/g, '\n\n').trim()}\n`;
+}
+return { textOf, escapeText, dedent, toMarkdown };
+})();
+</script>
+<script>
+/* PRD and ADR runtime. `skillsaw prd build` and `skillsaw adr build` inline this file after Mermaid and base.js.
+   base.js makes the brand bar, the theme toggle and the contents rail. This file makes each
+   <figure class="uml"> an interactive diagram: pan, zoom, full screen, an explanation for each element,
+   a Current / Proposed toggle, diff colours and sequence steps. It also shows the facts of the work items.
+   Markup contract: skills/prd/reference/diagrams.md */
+(() => {
+  'use strict';
+
+  const root = document.documentElement;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  // Resolve a CSS token to #rrggbb: Mermaid's colour maths and classDef syntax both reject `rgb(a b c)`.
+  const probe = document.createElement('span');
+  function token(name) {
+    probe.style.color = `var(${name})`;
+    if (!probe.isConnected) document.body.appendChild(probe);
+    const m = getComputedStyle(probe).color.match(/\d+(\.\d+)?/g) || ['0', '0', '0'];
+    return '#' + m.slice(0, 3).map((n) => Math.round(+n).toString(16).padStart(2, '0')).join('');
+  }
+  const isDark = () =>
+    root.dataset.theme === 'dark' || (root.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+
+  function mermaidConfig() {
+    const font = getComputedStyle(root).getPropertyValue('--font-sans').trim();
+    return {
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'base',
+      fontFamily: font,
+      sequence: { mirrorActors: true }, // participant boxes at the top and bottom of every lifeline
+      themeVariables: {
+        darkMode: isDark(),
+        fontFamily: font,
+        fontSize: '14px',
+        background: token('--surface-2'),
+        primaryColor: token('--surface'),
+        primaryTextColor: token('--ink'),
+        primaryBorderColor: token('--accent'),
+        secondaryColor: token('--accent-soft'),
+        tertiaryColor: token('--surface-2'),
+        lineColor: token('--muted'),
+        textColor: token('--text'),
+        edgeLabelBackground: token('--surface'),
+        noteBkgColor: token('--warn-bg'),
+        noteTextColor: token('--ink'),
+        noteBorderColor: token('--warn'),
+      },
+    };
+  }
+
+  // ---------- diagrams ----------
+  const DIFF = ['added', 'changed', 'removed'];
+  // Diagram types whose every element must carry an explanation (the same list as EXTRACTORS in src/prd/diagrams.ts).
+  const ENFORCED = /^(flowchart|graph|classDiagram|erDiagram|stateDiagram(-v2)?|sequenceDiagram|gantt)$/;
+
+  function dedent(text) {
+    const lines = text.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+    const pad = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
+    return lines.map((l) => l.slice(pad)).join('\n');
+  }
+
+  // Give `:::added` / `class X changed` real colours from the theme, unless the author defined them.
+  function withDiffClasses(code) {
+    const used = DIFF.filter((c) => new RegExp(`(:::${c}\\b)|(^\\s*class\\s+.+\\s${c}\\s*;?$)|(cssClass\\s+.+\\s${c}\\b)`, 'm').test(code));
+    if (!used.length) return { code, used };
+    if (!DIFF_TYPES.test(code)) return { code, used: [] }; // no classDef support, so no colours to put in the legend
+    const colours = {
+      added: [token('--ok-bg'), token('--ok'), ''],
+      changed: [token('--warn-bg'), token('--warn'), ''],
+      removed: [token('--bad-bg'), token('--bad'), ',stroke-dasharray:5 4'],
+    };
+    const defs = used
+      .filter((c) => !new RegExp(`classDef\\s+${c}\\b`).test(code))
+      .map((c) => `  classDef ${c} fill:${colours[c][0]},stroke:${colours[c][1]},stroke-width:2px${colours[c][2]}`)
+      .join('\n');
+    return { code: defs ? code.replace(DIFF_TYPES, (line) => `${line}\n${defs}`) : code, used };
+  }
+
+
+  // skillsaw:pure
+  // The declaration line of a diagram type that takes classDef diff colours. The word must end at whitespace or the
+  // line's end, so a `flowchart:` key inside Mermaid's YAML front matter is not mistaken for it.
+  const DIFF_TYPES = /^\s*(flowchart|graph|stateDiagram(-v2)?|classDiagram)(?=\s|$).*$/m;
+
+  // Pure helpers, tested by tests/prd/diagrams.test.ts: keep them free of the DOM.
+
+  // ER and class diagrams: Mermaid's ER diagrams take no diff classes and class-diagram classes don't colour
+  // reliably, so compare the two sources. An element only in the proposed source is added, one whose body
+  // (attributes or members) differs is changed, one only in the current source is removed.
+  function diagramDiff(type, current, proposed) {
+    const word = '[A-Za-z_][\\w-]*';
+    const parse = (code) => {
+      const names = new Set();
+      const bodies = new Map();
+      const add = (n, line) => {
+        names.add(n);
+        if (line != null) bodies.set(n, [bodies.get(n), line].filter(Boolean).join(' '));
+      };
+      if (type === 'erDiagram') {
+        for (const m of code.matchAll(new RegExp(`^\\s*(${word})\\s+[|}{o.\\-]+\\s+(${word})\\s*:`, 'gm'))) { add(m[1]); add(m[2]); }
+        for (const m of code.matchAll(new RegExp(`^\\s*(${word})(?:\\[[^\\]]*\\])?\\s*\\{([^}]*)\\}`, 'gm'))) add(m[1], m[2].trim().split(/\s+/).join(' '));
+      } else {
+        for (const m of code.matchAll(new RegExp(`^\\s*class\\s+(${word})(?:\\s*\\{([^}]*)\\})?`, 'gm'))) add(m[1], m[2] == null ? null : m[2].trim().split(/\s+/).join(' '));
+        for (const m of code.matchAll(new RegExp(`^\\s*(${word})\\s*:\\s*(.+)$`, 'gm'))) add(m[1], m[2].trim());
+        const rel = new RegExp(`^\\s*(${word})\\s*(?:"[^"]*"\\s*)?(?:<\\|--|\\*--|o--|-->|--\\*|--o|--\\|>|--|\\.\\.>|\\.\\.\\|>|<\\.\\.|\\.\\.)\\s*(?:"[^"]*"\\s*)?(${word})`, 'gm');
+        for (const m of code.matchAll(rel)) { add(m[1]); add(m[2]); }
+        names.delete('class');
+        names.delete('cssClass');
+      }
+      return { names, bodies };
+    };
+    const c = parse(current);
+    const p = parse(proposed);
+    const out = { added: [], changed: [], removed: [] };
+    p.names.forEach((n) => {
+      if (!c.names.has(n)) out.added.push(n);
+      else if ((c.bodies.get(n) || '') !== (p.bodies.get(n) || '')) out.changed.push(n);
+    });
+    c.names.forEach((n) => { if (!p.names.has(n)) out.removed.push(n); });
+    return out;
+  }
+
+  // Work items as a Mermaid gantt: one section per team, each bar as long as its points, starting after
+  // the items it depends on. The dates are arbitrary; the page hides the axis because a PRD has no schedule.
+  function workGantt(items) {
+    const gid = (id) => id.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const label = (t) => t.replace(/[:;#]/g, ' -').replace(/\s+/g, ' ').trim();
+    const teams = [...new Set(items.map((i) => i.team || 'Unassigned'))];
+    // Bars are as long as their points, too short for titles: label them by id; hover and the cards carry the rest.
+    const lines = [
+      '---', 'config:', '  gantt:', '    barHeight: 22', '    barGap: 6', '    fontSize: 13', '    sectionFontSize: 13',
+      '    leftPadding: 110', '    rightPadding: 40', '    topPadding: 36', '    useWidth: 1100', '---',
+      'gantt', '  dateFormat YYYY-MM-DD', '  axisFormat %d', '  todayMarker off',
+    ];
+    teams.forEach((team) => {
+      lines.push(`  section ${label(team)}`);
+      items.filter((i) => (i.team || 'Unassigned') === team).forEach((i) => {
+        const start = i.depends.length ? `after ${i.depends.map(gid).join(' ')}` : '2026-01-05';
+        lines.push(`  ${i.id} :${gid(i.id)}, ${start}, ${Math.max(1, +i.estimate || 0)}d`);
+      });
+    });
+    return lines.join('\n');
+  }
+  // /skillsaw:pure
+
+  let renderSeq = 0;
+  let queue = Promise.resolve();
+  const tip = document.createElement('div');
+  tip.className = 'uml-tip';
+  tip.hidden = true;
+
+  class Diagram {
+    constructor(fig) {
+      this.fig = fig;
+      this.sources = [...fig.querySelectorAll('script[type="text/x-mermaid"]')].map((s) => ({
+        state: s.dataset.state || 'current',
+        code: dedent(s.textContent),
+      }));
+      if (!this.sources.length) throw new Error('it has no \x3Cscript type="text/x-mermaid"> source');
+      const det = fig.querySelector('script.uml-details');
+      try {
+        this.details = det ? JSON.parse(det.textContent) : {};
+      } catch (e) {
+        this.details = {};
+        console.error(`skillsaw: ${fig.id} has invalid details JSON`, e);
+      }
+      const wanted = fig.dataset.default;
+      this.state = this.sources.some((s) => s.state === wanted) ? wanted : this.sources[0].state;
+      this.k = 1; this.tx = 0; this.ty = 0; this.touched = false;
+      this.step = 0; this.steps = []; this.all = true; // `all` is its own state: step n is also a real step
+      this.build();
+    }
+
+    build() {
+      const fig = this.fig;
+      const states = this.sources.map((s) => s.state);
+      const cap = document.createElement('figcaption');
+      cap.innerHTML = `<span class="uml-title">${esc(fig.dataset.title || '')}</span><div class="uml-bar"></div>`;
+      const bar = cap.querySelector('.uml-bar');
+      const group = (html) => {
+        const g = document.createElement('div');
+        g.className = 'uml-group';
+        g.innerHTML = html;
+        bar.appendChild(g);
+        return g;
+      };
+      if (states.length > 1) {
+        this.stateGroup = group(
+          states.map((s) => `<button type="button" data-state="${esc(s)}">${s === 'current' ? 'Current' : s === 'proposed' ? 'Proposed' : esc(s)}</button>`).join('')
+        );
+        this.stateGroup.addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (b && b.dataset.state !== this.state) { this.state = b.dataset.state; this.touched = false; this.render(); }
+        });
+      }
+      this.stepGroup = group(
+        '<button type="button" data-step="first" aria-label="First step">⏮</button><button type="button" data-step="prev" aria-label="Previous step">◀</button><button type="button" data-step="next" aria-label="Next step">▶</button><button type="button" data-step="all">All</button>'
+      );
+      this.stepGroup.hidden = true;
+      this.stepLabel = document.createElement('span');
+      this.stepLabel.className = 'uml-step-label';
+      this.stepLabel.hidden = true;
+      bar.appendChild(this.stepLabel);
+      this.stepGroup.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        const n = this.steps.length;
+        if (!b || !n) return;
+        if (b.dataset.step === 'all') {
+          this.all = true;
+          this.step = n;
+        } else {
+          const from = this.all ? 0 : this.step;
+          this.step = { first: 1, prev: Math.max(1, from - 1), next: Math.min(n, from + 1) }[b.dataset.step];
+          this.all = false;
+        }
+        this.showStep();
+      });
+      const zoom = group(
+        '<button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit">Fit</button><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="full" aria-label="Toggle fullscreen">⛶</button>'
+      );
+      zoom.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        const r = this.view.getBoundingClientRect();
+        if (b.dataset.z === 'in') this.zoomAt(1.25, r.width / 2, r.height / 2);
+        if (b.dataset.z === 'out') this.zoomAt(0.8, r.width / 2, r.height / 2);
+        if (b.dataset.z === 'fit') { this.touched = false; this.fit(); }
+        if (b.dataset.z === 'full') this.toggleFull();
+      });
+
+      const body = document.createElement('div');
+      body.className = 'uml-body';
+      this.view = document.createElement('div');
+      this.view.className = 'uml-view';
+      this.view.tabIndex = 0;
+      this.view.setAttribute('aria-label', `${fig.dataset.title || 'Diagram'}: drag to pan, plus and minus keys to zoom`);
+      this.panel = document.createElement('aside');
+      this.panel.className = 'uml-panel';
+      this.panel.hidden = true;
+      body.append(this.view, this.panel);
+      this.legend = document.createElement('div');
+      this.legend.className = 'uml-legend';
+      fig.replaceChildren(cap, body, this.legend, ...fig.querySelectorAll('script'));
+      this.bindView();
+    }
+
+    render() {
+      queue = queue.then(() => this.renderNow()).catch((e) => console.error(`skillsaw: ${this.fig.id} failed to render`, e));
+      return queue;
+    }
+
+    async renderNow() {
+      const src = this.sources.find((s) => s.state === this.state);
+      if (this.stateGroup) this.stateGroup.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.state === this.state)));
+      const { code, used } = withDiffClasses(src.code);
+      this.renderId = `uml-svg-${++renderSeq}`;
+      const first = code.replace(/^\s*---[\s\S]*?\n\s*---\s*\n/, '').split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('%%')) || '';
+      this.type = (first.match(/^[\w-]+/) || [''])[0];
+      // participant id -> label, so details can be keyed by either
+      this.aliases = new Map([...code.matchAll(/^\s*(?:participant|actor)\s+(\S+)\s+as\s+(.+)$/gm)].map((m) => [m[2].trim(), m[1]]));
+      try {
+        const { svg } = await mermaid.render(this.renderId, code);
+        this.view.innerHTML = svg;
+      } catch (e) {
+        this.view.innerHTML = `<div class="uml-error">This diagram did not render. Mermaid said:\n${esc(e.message || e)}</div>`;
+        this.svg = null;
+        document.querySelectorAll(`#d${this.renderId}, #${this.renderId}`).forEach((n) => n.remove());
+        // The previous render's elements are gone: drop its steps, hits, panel and legend so nothing points at them.
+        this.hits = new Map();
+        this.steps = [];
+        this.stepGroup.hidden = this.stepLabel.hidden = this.panel.hidden = true;
+        this.legend.replaceChildren();
+        return;
+      }
+      this.svg = this.view.querySelector('svg');
+      const vb = this.svg.viewBox.baseVal;
+      this.w = vb && vb.width ? vb.width : this.svg.getBBox().width;
+      this.h = vb && vb.height ? vb.height : this.svg.getBBox().height;
+      this.svg.setAttribute('width', this.w);
+      this.svg.setAttribute('height', this.h);
+      this.svg.style.maxWidth = 'none';
+      this.isSequence = /^\s*sequenceDiagram\b/m.test(code);
+      this.bindNodes();
+      this.setupSteps();
+      this.renderLegend([...new Set([...used, ...this.markDiff()])]);
+      if (!this.touched) this.fit(); else this.apply();
+      // Re-apply the selection only now that steps and layout belong to this render. Steps reset to All.
+      if (this.selected && this.hits.has(this.selected) && !/^\d+$/.test(this.selected)) this.select(this.selected);
+      else this.panel.hidden = true;
+    }
+
+    // Colour ER entities and classes by comparing this figure's current and proposed sources (see diagramDiff).
+    markDiff() {
+      const cur = this.sources.find((s) => s.state === 'current');
+      const prop = this.sources.find((s) => s.state === 'proposed');
+      if (!['erDiagram', 'classDiagram'].includes(this.type) || !cur || !prop) return [];
+      const d = diagramDiff(this.type, cur.code, prop.code);
+      const marks = this.state === 'proposed' ? { added: d.added, changed: d.changed } : { removed: d.removed };
+      return Object.entries(marks).filter(([kind, names]) => {
+        names.forEach((n) => (this.hits.get(n) || []).forEach((el) => el.classList.add(`uml-diff-${kind}`)));
+        return names.some((n) => this.hits.has(n));
+      }).map(([kind]) => kind);
+    }
+
+    renderLegend(used) {
+      const items = used.map((c) => `<span class="${c}">${c[0].toUpperCase() + c.slice(1)}</span>`);
+      if (this.hits.size) items.push('<span class="linked">Click any element for its explanation</span>');
+      const missing = [...this.hits.keys()].filter((k) => !this.details[k]).length;
+      if (missing) items.push(`<span class="missing">${missing} element${missing > 1 ? 's' : ''} without an explanation</span>`);
+      this.legend.innerHTML = `${items.join('')}<em class="uml-hint">Double-click to expand · drag to pan · ⌘/Ctrl + scroll to zoom</em>`;
+    }
+
+    // ----- pan / zoom -----
+    fit() {
+      if (!this.svg) return;
+      const full = this.fig.classList.contains('is-full');
+      const vw = this.view.clientWidth || this.fig.clientWidth;
+      if (full) this.view.style.height = '';
+      // Inline: fit both the width and the screen height (less the toolbar and legend), never upscaling, so the
+      // whole diagram is visible at rest. Fullscreen: fill the screen, up to 3x.
+      const chrome = this.fig.offsetHeight - this.view.offsetHeight - (this.panel.hidden ? 0 : this.panel.offsetHeight);
+      const maxH = full ? this.view.clientHeight : Math.max(200, window.innerHeight - chrome - 32);
+      this.k = full ? Math.min(3, vw / this.w, maxH / this.h) : Math.min(1, vw / this.w, maxH / this.h);
+      this.minK = Math.min(0.2, this.k); // a huge diagram fits below 0.2; zooming out must never enlarge it
+      if (!full) this.view.style.height = `${Math.max(160, this.h * this.k)}px`;
+      const vh = this.view.clientHeight;
+      this.tx = (vw - this.w * this.k) / 2;
+      this.ty = Math.max(0, (vh - this.h * this.k) / 2);
+      this.apply();
+    }
+    apply() {
+      if (this.svg) this.svg.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.k})`;
+    }
+    zoomAt(factor, cx, cy) {
+      const k = clamp(this.k * factor, this.minK ?? 0.2, 6);
+      this.tx = cx - (cx - this.tx) * (k / this.k);
+      this.ty = cy - (cy - this.ty) * (k / this.k);
+      this.k = k;
+      this.touched = true;
+      this.apply();
+    }
+    pan(dx, dy) {
+      this.tx += dx;
+      this.ty += dy;
+      this.touched = true;
+      this.apply();
+    }
+    toggleFull(force) {
+      const on = force ?? !this.fig.classList.contains('is-full');
+      this.fig.classList.toggle('is-full', on);
+      document.body.style.overflow = on ? 'hidden' : '';
+      this.touched = false;
+      requestAnimationFrame(() => this.fit());
+      if (on) {
+        this.returnFocus = document.activeElement;
+        this.view.focus();
+      } else {
+        this.endSteps();
+        this.returnFocus?.focus({ preventScroll: true }); // preventScroll: a requirement link may have just jumped
+        this.returnFocus = null;
+      }
+    }
+
+    // Fullscreen is modal: Tab wraps within the diagram instead of reaching the page hidden underneath.
+    trapFocus(e) {
+      if (e.key !== 'Tab' || !this.fig.classList.contains('is-full')) return;
+      const items = [...this.fig.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])')].filter(
+        (n) => !n.disabled && n.getClientRects().length
+      );
+      const edge = e.shiftKey ? items[0] : items.at(-1);
+      if (items.length && document.activeElement !== edge) return;
+      e.preventDefault();
+      (e.shiftKey ? items.at(-1) : items[0])?.focus();
+    }
+
+    // Leaving a step-through (closing its panel or fullscreen) returns the diagram to All, undimmed.
+    endSteps() {
+      if (this.steps.length < 2 || this.all) return;
+      this.all = true;
+      this.step = this.steps.length;
+      this.showStep();
+    }
+
+    // Light up every piece of one element (a message's arrow and label together), dimmed or not.
+    hover(key, on) {
+      (this.hits.get(key) || []).forEach((n) => n.classList.toggle('uml-hover', on));
+    }
+
+    bindView() {
+      const v = this.view;
+      let start = null;
+      v.addEventListener('pointerdown', (e) => {
+        this.suppressClick = false; // a captured drag's click lands on the view, so a stale flag must not eat this one
+        if (e.button !== 0) return;
+        start = { x: e.clientX, y: e.clientY, tx: this.tx, ty: this.ty, id: e.pointerId, moved: false };
+      });
+      v.addEventListener('pointermove', (e) => {
+        if (!start || e.pointerId !== start.id) return;
+        const dx = e.clientX - start.x;
+        const dy = e.clientY - start.y;
+        if (!start.moved && Math.hypot(dx, dy) < 4) return;
+        if (!start.moved) { start.moved = true; v.setPointerCapture(e.pointerId); v.classList.add('dragging'); }
+        this.tx = start.tx + dx;
+        this.ty = start.ty + dy;
+        this.touched = true;
+        this.apply();
+      });
+      const end = () => {
+        if (start && start.moved) this.suppressClick = true;
+        start = null;
+        v.classList.remove('dragging');
+      };
+      v.addEventListener('pointerup', end);
+      v.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        this.toggleFull();
+      });
+      v.addEventListener('pointercancel', end);
+      v.addEventListener(
+        'wheel',
+        (e) => {
+          const full = this.fig.classList.contains('is-full');
+          if (!(e.ctrlKey || e.metaKey || full)) return;
+          e.preventDefault();
+          const r = v.getBoundingClientRect();
+          if (e.ctrlKey || e.metaKey) this.zoomAt(Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
+          else this.pan(-e.deltaX, -e.deltaY);
+        },
+        { passive: false }
+      );
+      v.addEventListener('keydown', (e) => {
+        const r = v.getBoundingClientRect();
+        const keys = {
+          '+': () => this.zoomAt(1.25, r.width / 2, r.height / 2),
+          '=': () => this.zoomAt(1.25, r.width / 2, r.height / 2),
+          '-': () => this.zoomAt(0.8, r.width / 2, r.height / 2),
+          0: () => { this.touched = false; this.fit(); },
+          ArrowLeft: () => this.pan(40, 0),
+          ArrowRight: () => this.pan(-40, 0),
+          ArrowUp: () => this.pan(0, 40),
+          ArrowDown: () => this.pan(0, -40),
+          Escape: () => this.fig.classList.contains('is-full') && this.toggleFull(false),
+        };
+        if (e.target.closest('.uml-hit') && e.key === 'Enter') return;
+        if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
+      });
+      this.fig.addEventListener('keydown', (e) => this.trapFocus(e));
+      if ('ResizeObserver' in window) new ResizeObserver(() => { if (!this.touched) this.fit(); }).observe(this.view);
+    }
+
+    // ----- explanations on hover / click -----
+    // Every element is clickable. Keys are the Mermaid id (participant label for sequences, "1", "2"... for
+    // messages): the same keys that the check command needs in uml-details.
+    collectElements() {
+      const svg = this.svg;
+      const out = new Map();
+      const add = (key, el) => {
+        if (!key || !el) return;
+        if (!out.has(key)) out.set(key, []);
+        out.get(key).push(el);
+      };
+      const pre = `${this.renderId}-`;
+      const local = (g) => (g.id.startsWith(pre) ? g.id.slice(pre.length) : g.id);
+      const idKey = (g, kind) => (local(g).match(new RegExp(`^${kind}-(.+)-\\d+$`)) || [])[1];
+      const t = this.type;
+      if (t === 'flowchart' || t === 'graph') {
+        svg.querySelectorAll('g.node[id]').forEach((g) => add(idKey(g, 'flowchart'), g));
+        svg.querySelectorAll('g.cluster[id]').forEach((g) => add(local(g), g));
+      } else if (t === 'classDiagram') {
+        svg.querySelectorAll('g.node[id]').forEach((g) => add(idKey(g, 'classId'), g));
+      } else if (t === 'erDiagram') {
+        svg.querySelectorAll('g.node[id]').forEach((g) => add(idKey(g, 'entity'), g));
+      } else if (t.startsWith('stateDiagram')) {
+        const states = [...svg.querySelectorAll('g.node[id], g.statediagram-cluster[id]')].map((g) => [idKey(g, 'state'), g]).filter(([k]) => k);
+        const names = new Set(states.map(([k]) => k));
+        states.forEach(([k, g]) => {
+          const m = k.match(/^(.+)_(start|end)$/);
+          if (!(m && (m[1] === 'root' || names.has(m[1])))) add(k, g); // skip Mermaid's own [*] pseudo-states only
+        });
+      } else if (t === 'gantt') {
+        // Each task's label is <id>-text next to its bar <id>; both open the task, keyed by its name.
+        svg.querySelectorAll('text[id$="-text"]').forEach((tx) => {
+          if (!/taskText/.test(tx.getAttribute('class') || '')) return;
+          const key = tx.textContent.trim();
+          add(key, tx);
+          add(key, svg.querySelector(`#${CSS.escape(tx.id.slice(0, -'-text'.length))}`));
+        });
+        svg.querySelectorAll('text.sectionTitle').forEach((tx) => add(tx.textContent.trim(), tx));
+      } else if (t === 'sequenceDiagram') {
+        svg.querySelectorAll('text.actor').forEach((tx) => {
+          const label = tx.textContent.trim();
+          const g = tx.closest('g');
+          add(this.aliases.get(label) || label, g && g.querySelectorAll('text').length <= 3 ? g : tx);
+        });
+        const lines = [...svg.querySelectorAll('.messageLine0, .messageLine1')];
+        const texts = [...svg.querySelectorAll('text.messageText')];
+        lines.forEach((l, i) => {
+          add(String(i + 1), l);
+          if (texts.length === lines.length) add(String(i + 1), texts[i]);
+        });
+      }
+      Object.keys(this.details).forEach((key) => {
+        if (out.has(key)) return;
+        const id = this.aliases.get(key); // details keyed by a participant's label rather than its id
+        if (id && out.has(id)) {
+          out.set(key, out.get(id));
+          out.delete(id);
+        } else if (!ENFORCED.test(t)) {
+          // Gantt, C4, journey and the rest: only explained elements, found by id or visible label.
+          const found = this.findTargets(key);
+          if (found.length) out.set(key, found);
+        }
+      });
+      return out;
+    }
+
+    findTargets(key) {
+      const svg = this.svg;
+      const re = new RegExp(`(^|[-_])${escRe(key)}([-_]\\d+)*$`);
+      let hits = [...svg.querySelectorAll('g[id]')].filter(
+        (g) => re.test(g.id) && !g.closest('.edgeLabel, .edgeLabels, .edgePaths, .edgePath') && g !== svg.firstElementChild
+      );
+      if (!hits.length) {
+        const labels = [...svg.querySelectorAll('text, foreignObject span, foreignObject p')].filter(
+          (n) => n.textContent.trim() === key && ![...n.children].some((c) => c.textContent.trim() === key && c.matches('span, p'))
+        );
+        hits = labels.map((n) => {
+          const g = n.closest('g');
+          return g && g.querySelectorAll('text, foreignObject').length <= 3 ? g : n;
+        });
+      }
+      return [...new Set(hits)].filter((h) => !hits.some((o) => o !== h && o.contains(h)));
+    }
+
+    // The explanation for a key, or a visible placeholder telling the author what to add.
+    info(key) {
+      if (this.details[key]) return this.details[key];
+      const name = /^\d+$/.test(key) ? `Step ${key}` : key;
+      return { title: name, summary: 'No explanation yet.', body: `Add "${key}" to this figure's uml-details.`, missing: true };
+    }
+
+    bindNodes() {
+      this.hits = this.collectElements();
+      this.hits.forEach((targets, key) => {
+        const d = this.info(key);
+        targets.forEach((t) => {
+          t.classList.add('uml-hit');
+          t.classList.toggle('uml-missing', !!d.missing);
+          t.dataset.umlKey = key;
+          t.setAttribute('tabindex', '0');
+          t.setAttribute('role', 'button');
+          t.setAttribute('aria-label', d.title || key);
+        });
+      });
+      const missing = [...this.hits.keys()].filter((k) => !this.details[k]);
+      if (missing.length) console.warn(`skillsaw: ${this.fig.id} (${this.state}) has no explanation for: ${missing.join(', ')}`);
+      const svg = this.svg;
+      const hitOf = (e) => e.target.closest && e.target.closest('.uml-hit');
+      svg.addEventListener('pointerover', (e) => {
+        const h = hitOf(e);
+        if (!h) return;
+        const d = this.info(h.dataset.umlKey);
+        this.hover(h.dataset.umlKey, true);
+        tip.innerHTML = `<b>${esc(d.title || h.dataset.umlKey)}</b>${d.summary ? esc(d.summary) : ''}`;
+        tip.hidden = false;
+      });
+      svg.addEventListener('pointermove', (e) => {
+        if (tip.hidden) return;
+        tip.style.left = `${Math.min(e.clientX + 14, window.innerWidth - 300)}px`;
+        tip.style.top = `${e.clientY + 14}px`;
+      });
+      svg.addEventListener('pointerout', (e) => {
+        const h = hitOf(e);
+        if (!h || h.contains(e.relatedTarget)) return;
+        tip.hidden = true;
+        this.hover(h.dataset.umlKey, false);
+      });
+      svg.addEventListener('click', (e) => {
+        if (this.suppressClick) { this.suppressClick = false; return; }
+        const h = hitOf(e);
+        if (h) this.select(h.dataset.umlKey);
+      });
+      svg.addEventListener('keydown', (e) => {
+        const h = hitOf(e);
+        if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.select(h.dataset.umlKey); }
+      });
+    }
+
+    select(key, fromStep = false) {
+      // Clicking a message moves the step-through to it.
+      if (!fromStep && /^\d+$/.test(key) && this.steps.length > 1) {
+        this.step = +key;
+        this.all = false;
+        this.showStep();
+        return;
+      }
+      this.selected = key;
+      this.svg.querySelectorAll('.uml-sel').forEach((n) => n.classList.remove('uml-sel'));
+      (this.hits.get(key) || []).forEach((n) => n.classList.add('uml-sel'));
+      const d = this.info(key);
+      const paras = String(d.body || '').split(/\n{2,}/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('');
+      const reqs = (d.reqs || []).map((r) => {
+        const el = document.getElementById(r);
+        const name = el ? el.querySelector('h3')?.textContent.replace(r, '').trim() : '';
+        // In an ADR the requirement is in the linked PRD, so the link goes to that page.
+        const prd = el ? '' : document.querySelector('dd[data-meta="prd"] a')?.getAttribute('href') || '';
+        return `<li><a href="${esc(prd)}#${esc(r)}"><code>${esc(r)}</code></a>${name ? ` ${esc(name)}` : ''}</li>`;
+      });
+      const paths = (d.paths || []).map((p) => `<li><code class="path">${esc(p)}</code></li>`);
+      const over = /^\d+$/.test(key) && this.steps.length ? `<div class="overline">Step ${key} of ${this.steps.length}</div>` : '';
+      this.panel.classList.toggle('is-missing', !!d.missing);
+      this.panel.innerHTML =
+        `${over}<h4><span>${esc(d.title || key)}</span><button type="button" aria-label="Close details">Close</button></h4>` +
+        (d.why ? `<div class="overline">Why</div><p class="why">${esc(d.why)}</p>` : '') +
+        `${paras}` +
+        (reqs.length ? `<div class="overline">Requirements</div><ul class="chips">${reqs.join('')}</ul>` : '') +
+        (paths.length ? `<div class="overline">Code</div><ul class="chips">${paths.join('')}</ul>` : '');
+      this.panel.hidden = false;
+      // A requirement link scrolls the page, so leave fullscreen first or the target stays under the overlay.
+      this.panel.querySelectorAll('a[href^="#"]').forEach((link) =>
+        link.addEventListener('click', () => { if (this.fig.classList.contains('is-full')) this.toggleFull(false); })
+      );
+      this.panel.querySelector('button').addEventListener('click', () => {
+        // Hiding the focused Close button would drop focus to the body, where Tab escapes a fullscreen figure.
+        if (this.panel.contains(document.activeElement)) this.view.focus({ preventScroll: true });
+        this.panel.hidden = true;
+        this.selected = null;
+        this.svg.querySelectorAll('.uml-sel').forEach((n) => n.classList.remove('uml-sel'));
+        this.endSteps();
+      });
+    }
+
+    // ----- sequence step-through -----
+    setupSteps() {
+      this.steps = [];
+      if (this.isSequence) {
+        const lines = [...this.svg.querySelectorAll('.messageLine0, .messageLine1')];
+        const texts = [...this.svg.querySelectorAll('text.messageText')];
+        this.steps = lines.map((line, i) => ({ els: texts.length === lines.length ? [line, texts[i]] : [line], label: texts.length === lines.length ? texts[i].textContent.trim() : '' }));
+      }
+      const on = this.steps.length > 1;
+      this.stepGroup.hidden = !on;
+      this.stepLabel.hidden = !on;
+      this.step = this.steps.length;
+      this.all = true;
+      if (on) this.showStep();
+    }
+
+    showStep() {
+      const n = this.steps.length;
+      this.steps.forEach((s, i) =>
+        s.els.forEach((el) => {
+          el.classList.toggle('uml-dim', !this.all && i >= this.step);
+          el.classList.toggle('uml-now', !this.all && i === this.step - 1);
+        })
+      );
+      const cur = this.steps[this.step - 1];
+      this.stepLabel.textContent = !this.all ? `${this.step} / ${n}: ${cur.label}` : `${n} steps`;
+      this.stepLabel.title = this.stepLabel.textContent;
+      this.stepGroup.querySelector('[data-step="all"]').setAttribute('aria-pressed', String(this.all));
+      if (!this.all) {
+        this.reveal(cur.els[0]);
+        this.select(String(this.step), true); // the panel narrates each step
+      }
+    }
+
+    // Keep the current message inside the viewport while stepping.
+    reveal(el) {
+      const v = this.view.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      if (r.top >= v.top + 8 && r.bottom <= v.bottom - 8) return;
+      this.ty += v.top + v.height / 2 - (r.top + r.height / 2);
+      this.touched = true;
+      this.apply();
+    }
+  }
+
+  // A space-separated data-* attribute (data-reqs, data-depends) as a list of ids.
+  const words = (el, name) => (el.dataset[name] || '').split(/\s+/).filter(Boolean);
+
+  // ---------- work items ----------
+  // Cards carry their facts as data-* attributes (the check command validates them). Render each card's footer,
+  // and turn the empty figure.work-graph into a normal interactive diagram of the dependencies.
+  function buildWorkItems() {
+    const items = [...document.querySelectorAll('article.work')];
+    if (!items.length) return;
+    const title = (el) => [...el.querySelector('h3')?.childNodes || []].filter((n) => !(n.classList && n.classList.contains('work-id'))).map((n) => n.textContent).join('').trim();
+    const reqName = (r) => document.getElementById(r)?.querySelector('h3')?.textContent.replace(r, '').trim() || '';
+    let points = 0;
+    items.forEach((el) => {
+      points += +el.dataset.estimate || 0;
+      const reqs = words(el, 'reqs').map((r) => `<a href="#${esc(r)}"><code>${esc(r)}</code></a>`).join(' ');
+      const deps = words(el, 'depends').map((d) => `<a href="#${esc(d)}"><code>${esc(d)}</code></a>`).join(' ') || 'None';
+      const issue = el.dataset.issue || '';
+      const link = /^https:\/\//.test(issue)
+        ? `<a href="${esc(issue)}">${esc(issue.split(/[?#]/)[0].split('/').filter(Boolean).pop() || 'Issue')}</a>`
+        : '<span class="work-new">No issue yet</span>';
+      el.insertAdjacentHTML(
+        'beforeend',
+        `<dl class="work-meta"><div><dt>Covers</dt><dd>${reqs}</dd></div><div><dt>Depends on</dt><dd>${deps}</dd></div>` +
+          `<div><dt>Estimate</dt><dd>${esc(el.dataset.estimate || '?')} pts</dd></div><div><dt>Team</dt><dd>${esc(el.dataset.team || '')}</dd></div>` +
+          `<div><dt>Issue</dt><dd>${link}</dd></div></dl>`
+      );
+    });
+    document.querySelectorAll('figure.work-graph').forEach((fig) => {
+      const data = items.map((el) => ({ id: el.id, title: title(el), team: el.dataset.team || 'Unassigned', estimate: +el.dataset.estimate || 0, depends: words(el, 'depends') }));
+      const details = {};
+      const code = workGantt(data);
+      // gantt elements are keyed by their visible task text and section name (see collectElements)
+      code.split('\n').forEach((line) => {
+        const task = line.match(/^\s+(WI-\d+) :/);
+        const section = line.match(/^\s+section (.+)$/);
+        if (section) {
+          const team = section[1];
+          const own = data.filter((d) => d.team.replace(/[:;#]/g, ' -') === team);
+          details[team] = {
+            title: `${team}`,
+            summary: `${own.length} item${own.length === 1 ? '' : 's'} · ${own.reduce((n, d) => n + d.estimate, 0)} pts`,
+            body: own.map((d) => `${d.id} ${d.title}`).join('\n\n'),
+          };
+        }
+        if (!task) return;
+        const el = items.find((i) => i.id === task[1]);
+        const reqs = words(el, 'reqs');
+        const deps = words(el, 'depends');
+        details[task[1]] = {
+          title: `${el.id} · ${title(el)}`,
+          summary: `${el.dataset.estimate || '?'} pts · ${el.dataset.team || ''}${deps.length ? ` · after ${deps.join(', ')}` : ''}`,
+          body: [...el.querySelectorAll(':scope > p')].map((p) => p.textContent.trim()).join('\n\n') +
+            (reqs.length ? `\n\nCovers: ${reqs.map((r) => `${r} ${reqName(r)}`.trim()).join('; ')}` : ''),
+          reqs,
+        };
+      });
+      fig.classList.add('uml');
+      fig.dataset.title = `${fig.dataset.title || 'Work items'} · ${items.length} items · ${points} pts · bar length is points`;
+      const src = document.createElement('script');
+      src.type = 'text/x-mermaid';
+      src.textContent = code;
+      const det = document.createElement('script');
+      det.type = 'application/json';
+      det.className = 'uml-details';
+      det.textContent = JSON.stringify(details);
+      fig.append(src, det);
+    });
+  }
+
+  // ---------- future work and research ----------
+  // Spikes and stretch goals carry their facts as data-* attributes, like work items; show them as a footer.
+  function buildFutureWork() {
+    const links = (ids) => ids.map((r) => `<a href="#${esc(r)}"><code>${esc(r)}</code></a>`).join(' ') || 'None';
+    document.querySelectorAll('article.future').forEach((el) => {
+      const kind = el.dataset.kind === 'spike' ? 'Spike' : 'Stretch goal';
+      el.insertAdjacentHTML(
+        'beforeend',
+        `<dl class="work-meta"><div><dt>Kind</dt><dd>${kind}</dd></div>` +
+          (el.dataset.timebox ? `<div><dt>Time box</dt><dd>${esc(el.dataset.timebox)}</dd></div>` : '') +
+          `<div><dt>Covers</dt><dd>${links(words(el, 'reqs'))}</dd></div><div><dt>After</dt><dd>${links(words(el, 'depends'))}</dd></div></dl>`
+      );
+    });
+  }
+
+  function start() {
+    buildWorkItems();
+    buildFutureWork();
+    const figs = [...document.querySelectorAll('figure.uml')];
+    if (!figs.length) return;
+    document.body.appendChild(tip);
+    if (!window.mermaid) {
+      figs.forEach((f) => f.insertAdjacentHTML('beforeend', '<div class="uml-error">Mermaid is missing. Run the build command of skillsaw on this file.</div>'));
+      return;
+    }
+    mermaid.initialize(mermaidConfig());
+    // A figure with an error (for example no Mermaid source) shows its own error and does not stop the others.
+    const diagrams = figs.flatMap((f) => {
+      try {
+        return [new Diagram(f)];
+      } catch (e) {
+        console.error(`skillsaw: ${f.id} could not be set up`, e);
+        f.insertAdjacentHTML('beforeend', `<div class="uml-error">This diagram could not be set up: ${esc(e.message || e)}. Run the check command of skillsaw on this file.</div>`);
+        return [];
+      }
+    });
+    diagrams.forEach((d) => d.render());
+    window.addEventListener('resize', () => diagrams.forEach((d) => !d.touched && d.fit()));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') diagrams.forEach((d) => d.fig.classList.contains('is-full') && d.toggleFull(false));
+    });
+    // Mermaid gets its colours as values, so a theme change needs a new render.
+    const rerender = () => {
+      mermaid.initialize(mermaidConfig());
+      diagrams.forEach((d) => d.render());
+    };
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rerender);
+    document.addEventListener('skillsaw:theme', rerender);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script>
+// skillsaw share control. `skillsaw <kind> build` inlines this file into each document page, after
+// the scripts of the kind. It adds a Share button to the header of the page (or to the top bar of a
+// page with no header), and a link button to each section and each card with an id.
+// The links come from script.sk-share, which `tree build` writes: { key, title, publicBase, links }.
+// The knowledge base viewer gives a page in its frame other links with SkillsawShare.render(data).
+(() => {
+  const make = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  };
+
+  // The browser copy of withPart in src/share/links.ts: keep the two the same.
+  const withPart = (url, part) => {
+    if (!part) return url;
+    const at = url.indexOf('#');
+    if (at === -1) return url + '#' + part;
+    return at === url.length - 1 ? url + part : url + '--' + part;
+  };
+  const hostOf = (url) => {
+    try { return new URL(url).hostname; } catch (e) { return ''; }
+  };
+  const NAMES = { team: 'Team link', public: 'Public link' };
+  const WHO = {
+    team: 'For the people who can open the artifact on claude.ai.',
+    public: 'For anyone with the link.',
+  };
+  const PRESS = 'Press Ctrl+C or ⌘C to copy the selected link.';
+
+  const read = () => {
+    const el = document.querySelector('script.sk-share');
+    try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; }
+  };
+  let data = read() || { title: document.title, links: [] };
+
+  // The link of the place where the reader is comes first: the public link on the public site.
+  const links = () => {
+    const all = (data.links || []).filter((l) => l && /^https?:\/\//.test(l.url));
+    const onPublic = data.publicBase && location.href.startsWith(data.publicBase + '/');
+    return onPublic ? all.filter((l) => l.kind === 'public').concat(all.filter((l) => l.kind !== 'public')) : all;
+  };
+
+  async function copy(text, field) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      // No clipboard access (an old browser, or a frame with no permission): select the text.
+      if (field) {
+        field.hidden = false;
+        field.value = text;
+        field.focus();
+        field.select();
+      }
+      return false;
+    }
+  }
+
+  // ---------- the toast of a link button ----------
+  let toastEl = null;
+  let quiet = 0;
+  function toast(text, link) {
+    if (!toastEl) {
+      toastEl = make('div', 'sk-toast');
+      toastEl.setAttribute('role', 'status');
+      toastEl.dataset.md = 'skip';
+      document.body.append(toastEl);
+    }
+    toastEl.textContent = text;
+    clearTimeout(quiet);
+    if (link) {
+      const field = make('input', 'sk-toast-field');
+      field.readOnly = true;
+      field.setAttribute('aria-label', 'Link');
+      toastEl.append(field);
+      field.value = link;
+      field.focus();
+      field.select();
+    } else quiet = setTimeout(() => (toastEl.textContent = ''), 3000);
+    toastEl.classList.toggle('on', true);
+    if (!link) setTimeout(() => toastEl.classList.toggle('on', Boolean(toastEl.textContent)), 3100);
+  }
+
+  // ---------- the Share button and its panel ----------
+  const wrap = make('div', 'sk-share');
+  wrap.dataset.md = 'skip';
+  const btn = make('button', 'sk-share-btn', 'Share');
+  btn.type = 'button';
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', 'sk-share-panel');
+  const panel = make('div', 'sk-share-panel');
+  panel.id = 'sk-share-panel';
+  panel.hidden = true;
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', 'Share this page');
+  wrap.append(btn, panel);
+
+  let said;
+  let mdField;
+  function fill() {
+    panel.textContent = '';
+    const list = links();
+    panel.append(make('p', 'sk-share-title', 'Share “' + (data.title || document.title) + '”'));
+    list.forEach((l, i) => {
+      const id = 'sk-share-' + i;
+      const label = make('label', 'sk-share-label', NAMES[l.kind] + ' · ' + hostOf(l.url));
+      label.htmlFor = id;
+      const row = make('div', 'sk-share-row');
+      const field = make('input');
+      field.id = id;
+      field.readOnly = true;
+      field.value = l.url;
+      const go = make('button', '', 'Copy');
+      go.type = 'button';
+      go.dataset.copy = String(i);
+      go.setAttribute('aria-label', 'Copy the ' + NAMES[l.kind].toLowerCase());
+      row.append(field, go);
+      panel.append(label, make('p', 'sk-share-who', WHO[l.kind]), row);
+    });
+    // A page alone on claude.ai cannot know its own claude.ai link: the menu of claude.ai has it.
+    const inClaude = !!(window.claude && typeof window.claude.use === 'function');
+    if (inClaude && !list.some((l) => l.kind === 'team'))
+      panel.append(make('p', 'sk-share-claude',
+        'Team link: use Copy link in the claude.ai menu. It keeps the part of the page that you see.'));
+    if (!list.length && !inClaude)
+      panel.append(make('p', 'sk-share-none',
+        'This page has no link yet. Publish it to claude.ai, or set tracker.pagesUrl in the config of skillsaw.'));
+    const md = make('button', 'sk-share-md', 'Copy as Markdown link');
+    md.type = 'button';
+    md.hidden = !list.length;
+    mdField = make('input', 'sk-share-mdtext');
+    mdField.readOnly = true;
+    mdField.hidden = true;
+    mdField.setAttribute('aria-label', 'Markdown link');
+    said = make('p', 'sk-share-said');
+    said.setAttribute('role', 'status');
+    panel.append(md, mdField, said);
+  }
+
+  const say = (text) => {
+    said.textContent = text;
+  };
+  const markdownLink = (url) => '[' + String(data.title || document.title).replace(/([[\]])/g, '\\$1') + '](' + url + ')';
+
+  function show(open) {
+    if (open) fill();
+    panel.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const first = panel.querySelector('[data-copy], .sk-share-none');
+      if (first && first.localName === 'button') first.focus();
+    }
+  }
+  btn.addEventListener('click', () => show(panel.hidden));
+  panel.addEventListener('click', async (e) => {
+    const go = e.target.closest('[data-copy]');
+    const list = links();
+    if (go) {
+      const l = list[Number(go.dataset.copy)];
+      if (!l) return;
+      const field = panel.querySelector('#sk-share-' + go.dataset.copy);
+      say((await copy(l.url, field)) ? NAMES[l.kind] + ' copied.' : PRESS);
+    } else if (e.target.closest('.sk-share-md') && list[0]) {
+      say((await copy(markdownLink(list[0].url), mdField)) ? 'Markdown link copied.' : PRESS);
+    }
+  });
+  wrap.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || panel.hidden) return;
+    show(false);
+    btn.focus();
+  });
+  document.addEventListener('click', (e) => {
+    if (!panel.hidden && !wrap.contains(e.target)) show(false);
+  });
+
+  function place() {
+    const header = document.querySelector('main.sheet > header');
+    if (header && !header.hidden && getComputedStyle(header).display !== 'none') {
+      header.classList.add('sk-has-share');
+      header.prepend(wrap);
+      return;
+    }
+    const tools = document.querySelector('.sk-top .sk-tools');
+    wrap.classList.add('in-bar');
+    if (tools) tools.prepend(wrap);
+    else (document.querySelector('main.sheet') || document.body).prepend(wrap);
+  }
+
+  // ---------- the link button of each section and card ----------
+  const nameOf = (h) => [...h.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(' ');
+  function partLinks() {
+    const sheet = document.querySelector('main.sheet');
+    if (!sheet) return;
+    const heads = sheet.querySelectorAll('section[id] > h2, article[id] > h3, details[id] > summary');
+    for (const h of heads) {
+      if (h.querySelector(':scope > .sk-part-link')) continue;
+      const id = h.parentElement.id;
+      const a = make('a', 'sk-part-link');
+      a.href = '#' + id;
+      a.dataset.md = 'skip';
+      a.setAttribute('aria-label', 'Copy the link to ' + (nameOf(h) || id));
+      h.append(a);
+    }
+    sheet.addEventListener('click', async (e) => {
+      const a = e.target.closest && e.target.closest('a.sk-part-link');
+      if (!a) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const id = a.getAttribute('href').slice(1);
+      const first = links()[0];
+      const name = nameOf(a.parentElement) || id;
+      const copied = first ? copy(withPart(first.url, id)) : Promise.resolve(null);
+      // In the viewer, replace: the viewer adds the history entry when it hears of the hashchange.
+      const inViewer = document.documentElement.hasAttribute('data-sk-embed');
+      if (location.hash !== '#' + id) inViewer ? location.replace('#' + id) : (location.hash = id);
+      const ok = await copied;
+      if (ok === null) toast('This page has no link yet. Open Share to see why.');
+      else if (ok) toast('The link to ' + name + ' is copied.');
+      else toast(PRESS + ' ', withPart(first.url, id));
+    });
+  }
+
+  // The viewer (or a test) gives the page its links again.
+  window.SkillsawShare = {
+    withPart,
+    render(next) {
+      if (next) data = next;
+      if (!panel.hidden) fill();
+    },
+  };
+
+  const start = () => {
+    place();
+    partLinks();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script><!-- /skillsaw:script -->

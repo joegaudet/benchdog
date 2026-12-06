@@ -61,7 +61,8 @@ const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, sp
 // The JSON Schemas of spec/schema, compiled as scripts/spec.test.mjs compiles them.
 const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const file of readdirSync(new URL('schema/', spec))) {
+// Only the files at the top: schema/authz/ has the Authz schemas, which Observe does not use.
+for (const file of readdirSync(new URL('schema/', spec)).filter(f => f.endsWith('.json'))) {
   ajv.addSchema(read(`schema/${file}`) as object)
 }
 
