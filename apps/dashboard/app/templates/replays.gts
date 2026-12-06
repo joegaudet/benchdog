@@ -1,9 +1,27 @@
 import type { TOC } from '@ember/component/template-only'
 import { LinkTo } from '@ember/routing'
 import type { ReplaySummary } from '@benchdog-ts/core'
+import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 
-const time = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 19)}`
+import DataGrid from '../components/data-grid.gts'
+import type { DataColumn } from '../components/data-grid.gts'
+
+const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 19)}`
 const who = (r: ReplaySummary) => r.userId || r.anonymousId || 'anonymous'
+const replay = (row: GridRow) => row.original as ReplaySummary
+
+/** The ID of the replay: a link to the player. */
+const ReplayCell: TOC<LatticeCellSignature> = <template>
+  {{#let (replay @row) as |r|}}<LinkTo @route="replay" @model={{r.replayId}} class="bd-mono">{{r.replayId}}</LinkTo>{{/let}}
+</template>
+
+const columns: DataColumn<ReplaySummary>[] = [
+  { id: 'replay', header: 'Replay', value: r => r.replayId, cell: ReplayCell, flex: 2, minSize: 160 },
+  { id: 'person', header: 'Person', value: who, mono: true, flex: 2, minSize: 128 },
+  { id: 'chunks', header: 'Chunks', value: r => r.chunks, align: 'end', minSize: 80 },
+  { id: 'start', header: 'Start', value: r => r.start, format: time, minSize: 200 },
+]
+const replayId = (r: ReplaySummary) => r.replayId
 
 const ReplaysPage: TOC<{ Args: { model: { replays: ReplaySummary[] } } }> = <template>
   <div class="bd-page-header">
@@ -14,19 +32,7 @@ const ReplaysPage: TOC<{ Args: { model: { replays: ReplaySummary[] } } }> = <tem
   </div>
   {{#if @model.replays.length}}
     <section class="bd-card">
-      <table class="bd-table" aria-label="Replays">
-        <thead><tr><th scope="col">Replay</th><th scope="col">Person</th><th scope="col">Chunks</th><th scope="col">Start</th></tr></thead>
-        <tbody>
-          {{#each @model.replays as |r|}}
-            <tr>
-              <td><LinkTo @route="replay" @model={{r.replayId}} class="bd-mono">{{r.replayId}}</LinkTo></td>
-              <td class="bd-mono">{{who r}}</td>
-              <td>{{r.chunks}}</td>
-              <td>{{time r.start}}</td>
-            </tr>
-          {{/each}}
-        </tbody>
-      </table>
+      <DataGrid @label="Replays" @rows={{@model.replays}} @columns={{columns}} @rowId={{replayId}} @maxRows={{15}} />
     </section>
   {{else}}
     <p class="bd-muted" data-test-no-replays>No replays.</p>

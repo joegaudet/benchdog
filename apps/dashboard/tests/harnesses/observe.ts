@@ -9,9 +9,12 @@ import {
   text,
 } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import { GridHarness } from '@ember-lattice/test-support'
 
 // The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
 configure({ testIdAttribute: 'data-test-*' })
+
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 type HarnessClass = abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown
 const host = (selector: Selector) => (Class: HarnessClass) =>
@@ -73,42 +76,81 @@ export class RedactRulesHarness extends ComponentHarness {
 }
 host(role('group', { name: 'Redaction rules' }))(RedactRulesHarness)
 
-/** A table: the text of each row, with the cells joined by a space. */
-class TableHarness extends ComponentHarness {
+/**
+ * A Lattice grid of the dashboard (`<DataGrid>`). It reads through `GridHarness` of
+ * `@ember-lattice/test-support`, so a test reads the grid as a user does: by the ARIA roles.
+ */
+export class DataGridHarness extends GridHarness {
+  /**
+   * The text of each data row, with the cells joined by a space and no empty cells. The grid
+   * puts only the rows in view in the DOM, so this scrolls to each row that is not there.
+   */
   async rowTexts(): Promise<string[]> {
+    const ids = await this.columnIds()
+    const count = await this.rowCount()
+    const header = await this.headerRowCount()
     const texts: string[] = []
-    for (const row of await this.elementBy(role('row')).all()) {
-      texts.push((await row.text()).replace(/\s+/g, ' ').trim())
+    for (let row = 0; row < count; row++) {
+      if (!(await this.renderedRowIndexes()).includes(row + header + 1)) await this.scrollToRow(row)
+      const cells = await Promise.all(ids.map(id => this.cell(row, id).text()))
+      texts.push(squash(cells.join(' ')))
     }
     return texts
   }
-}
-host(role('table'))(TableHarness)
 
-/** `<EventsSummary>`: a region named "Event summary", with a table of events and of rejects. */
-export class EventsSummaryHarness extends ComponentHarness {
-  /** The body rows of the table with this name. No table (the empty state) gives `[]`. */
-  private async rows(name: string): Promise<string[]> {
-    if ((await this.elementBy(role('table', { name })).count()) === 0) return []
-    const table = this.childHarness(TableHarness)
-    table._scope = [...this._scope, role('table', { name })]
-    return (await table.rowTexts()).slice(1)
+  /** The text of each cell of one column, from the first row to the last. */
+  async column(id: string): Promise<string[]> {
+    const count = await this.rowCount()
+    const header = await this.headerRowCount()
+    const texts: string[] = []
+    for (let row = 0; row < count; row++) {
+      if (!(await this.renderedRowIndexes()).includes(row + header + 1)) await this.scrollToRow(row)
+      texts.push(squash(await this.cell(row, id).text()))
+    }
+    return texts
   }
 
-  /** Each event as `<name> <count> <schema>`. */
+  /** Clicks a column header: the first click sorts it, the next click turns the order. */
+  async sortBy(header: string): Promise<void> {
+    await this.header(header).toggleSort()
+  }
+
+  /** The number of data rows in the DOM. The grid renders only the rows in view. */
+  async renderedRowCount(): Promise<number> {
+    return (await this.renderedRowIndexes()).length
+  }
+}
+
+/** A harness of a part that has one or more `<DataGrid>`s. */
+abstract class GridHostHarness extends ComponentHarness {
+  /** The grid with this accessible name, in this part. */
+  grid(name: string): DataGridHarness {
+    return DataGridHarness.named(this._env, name, this._scope)
+  }
+
+  /** The text of each row of a grid, or `[]` when the part has no grid with the name. */
+  protected async gridRows(name: string): Promise<string[]> {
+    if ((await this.elementBy(role('grid', { name })).count()) === 0) return []
+    return this.grid(name).rowTexts()
+  }
+}
+
+/** `<EventsSummary>`: a region named "Event summary", with a table of events and of rejects. */
+export class EventsSummaryHarness extends GridHostHarness {
+  /** Each event as `<name> <count> <schema>`. No grid (the empty state) gives `[]`. */
   async events(): Promise<string[]> {
-    return this.rows('Events')
+    return this.gridRows('Events')
   }
 
   /** Each rejected event as `<name> <reason> <count>`. */
   async rejects(): Promise<string[]> {
-    return this.rows('Rejected events')
+    return this.gridRows('Rejected events')
   }
 }
 host(role('region', { name: 'Event summary' }))(EventsSummaryHarness)
 
 /** The page that the app shows: the `main` element. */
-export class DashboardPageHarness extends ComponentHarness {
+export class DashboardPageHarness extends GridHostHarness {
   async heading(): Promise<string> {
     return this.elementBy(role('heading', { level: 1 })).text()
   }
@@ -187,13 +229,11 @@ export class DashboardPageHarness extends ComponentHarness {
     return this.childHarness(IssueEventHarness)
   }
 
-  /** Each row of a table with an accessible name, with no header row and ISO times as `<time>`. */
+  /** Each row of a grid with an accessible name, with ISO times as `<time>`. */
   async tableRows(name: string): Promise<string[]> {
-    const table = this.childHarness(TableHarness)
-    table._scope = [...this._scope, role('table', { name })]
-    return (await table.rowTexts())
-      .slice(1)
-      .map(row => row.replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'))
+    return (await this.grid(name).rowTexts()).map(row =>
+      row.replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'),
+    )
   }
 
   async follow(linkText: string | RegExp): Promise<void> {
@@ -262,12 +302,10 @@ export class MetricRowsHarness extends ComponentHarness {
 host(role('group', { name: 'Metrics' }))(MetricRowsHarness)
 
 /** `<ExperimentResults>`: a region named "Experiment results". */
-export class ExperimentResultsHarness extends ComponentHarness {
+export class ExperimentResultsHarness extends GridHostHarness {
   /** Each row: the cells joined by a space, with no empty cells. */
   async rows(): Promise<string[]> {
-    const table = this.childHarness(TableHarness)
-    table._scope = [...this._scope, role('table', { name: 'Metrics' })]
-    return (await table.rowTexts()).slice(1)
+    return this.grid('Metrics').rowTexts()
   }
 
   async units(): Promise<string> {
@@ -280,18 +318,13 @@ export class ExperimentResultsHarness extends ComponentHarness {
 }
 host(role('region', { name: 'Experiment results' }))(ExperimentResultsHarness)
 
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
-
 /** `<IssueList>`: a region named "Issues", with a table of issues. */
-export class IssueListHarness extends ComponentHarness {
+export class IssueListHarness extends GridHostHarness {
   /** Each issue row as its text, with the time of the last event as `<time>`. */
   async rows(): Promise<string[]> {
-    const rows = await this.elementBy(role('row')).all()
-    const texts: string[] = []
-    for (const row of rows.slice(1)) {
-      texts.push(squash(await row.text()).replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, '<time>'))
-    }
-    return texts
+    return (await this.grid('Issues').rowTexts()).map(row =>
+      row.replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, '<time>'),
+    )
   }
 
   async open(type: string): Promise<void> {
@@ -301,7 +334,7 @@ export class IssueListHarness extends ComponentHarness {
 host(role('region', { name: 'Issues' }))(IssueListHarness)
 
 /** `<IssueEventView>`: an article named "Error event". */
-export class IssueEventHarness extends ComponentHarness {
+export class IssueEventHarness extends GridHostHarness {
   async stack(): Promise<string[]> {
     return (await this.elementBy(label('Stack trace')).text()).split('\n')
   }
@@ -313,23 +346,16 @@ export class IssueEventHarness extends ComponentHarness {
 
   /** Each span of the trace as its row text. */
   async spans(): Promise<string[]> {
-    return this.rowsOf('Trace')
+    return this.gridRows('Trace')
   }
 
   /** Each log of the trace as its row text, with no time. */
   async logs(): Promise<string[]> {
-    return (await this.rowsOf('Logs')).map(r => r.replace(/^\d{2}:\d{2}:\d{2}\.\d{3} /, ''))
+    return (await this.gridRows('Logs')).map(r => r.replace(/^\d{2}:\d{2}:\d{2}\.\d{3} /, ''))
   }
 
   async hasNoTrace(): Promise<boolean> {
     return (await this.elementBy(testId('no-trace')).count()) > 0
-  }
-
-  private async rowsOf(name: string): Promise<string[]> {
-    const table = this.childHarness(TableHarness)
-    table._scope = [...this._scope, role('table', { name })]
-    if (!(await this.elementBy(role('table', { name })).count())) return []
-    return (await table.rowTexts()).slice(1)
   }
 }
 host(role('article', { name: 'Error event' }))(IssueEventHarness)
@@ -352,11 +378,9 @@ export class TraceWaterfallHarness extends ComponentHarness {
 host(role('region', { name: 'Trace waterfall' }))(TraceWaterfallHarness)
 
 /** `<AiUsage>`: a region named "AI models", with a table of models. */
-export class AiUsageHarness extends ComponentHarness {
+export class AiUsageHarness extends GridHostHarness {
   async rows(): Promise<string[]> {
-    const table = this.childHarness(TableHarness)
-    table._scope = [...this._scope, role('table', { name: 'AI models' })]
-    return (await table.rowTexts()).slice(1)
+    return this.grid('AI models').rowTexts()
   }
 }
 host(role('region', { name: 'AI models' }))(AiUsageHarness)
