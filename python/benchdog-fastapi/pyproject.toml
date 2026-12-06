@@ -15,6 +15,8 @@ classifiers = ["Framework :: FastAPI", "Typing :: Typed"]
 sqlalchemy = ["sqlalchemy>=2.0"]
 # `benchdog_fastapi.templating` needs it.
 jinja = ["jinja2>=3.1"]
+# `benchdog_fastapi.jsonapi`: Authz on the JSON:API routes of millwork-fastapi.
+jsonapi = ["millwork-fastapi>=0.1.0", "sqlalchemy>=2.0.26"]
 
 [project.urls]
 Homepage = "https://joegaudet.com/benchdog/"
@@ -33,17 +35,21 @@ artifacts = ["src/benchdog_fastapi/dashboard/**"]
 [tool.uv.sources]
 benchdog = { path = "../benchdog", editable = true }
 benchdog-authz = { path = "../benchdog-authz", editable = true }
+# Until millwork-fastapi is on PyPI.
+millwork-fastapi = { git = "https://github.com/joegaudet/millwork", subdirectory = "python/millwork-fastapi", rev = "728bc90de793dc0d662295adc1a4649f7bc22476" }
 
 [dependency-groups]
 dev = [
+  "aiosqlite>=0.20",
   "alembic>=1.13",
   "httpx>=0.27",
   "jinja2>=3.1",
+  "millwork-fastapi>=0.1.0",
   "mypy>=1.15",
   "psycopg[binary]>=3.2",
   "pytest>=8.3",
   "ruff>=0.11",
-  "sqlalchemy>=2.0",
+  "sqlalchemy>=2.0.26",
   "uvicorn>=0.30",
 ]
 
@@ -60,3 +66,7 @@ files = ["src", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+  # fastapi-jsonapi 3.0.0 reads model_fields on an instance. Pydantic 2.11+ warns.
+  "ignore:Accessing the 'model_fields' attribute on the instance:DeprecationWarning:fastapi_jsonapi",
+]
