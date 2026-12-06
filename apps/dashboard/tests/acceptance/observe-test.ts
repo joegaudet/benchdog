@@ -6,7 +6,7 @@ import { ember } from '@harnessed-ts/ember'
 import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 
-import { setupBackend } from '../helpers.ts'
+import { auditA11y, setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
 import { DashboardPageHarness } from '../harnesses/observe.ts'
 import { replayEvents } from '../replay-events.ts'
@@ -148,6 +148,45 @@ module('Acceptance | Observe', function (hooks) {
     await rules
       .rules()
       .should.eql(['secrets keys password, token drop', 'people detect email hash'])
+  })
+
+  test('saves the capture rules with a reason and an audit entry (FR-15)', async function (assert) {
+    await visit('/settings/privacy')
+    await page().capture().levels().should.eql(['log', 'info', 'warn', 'error'])
+    await page().capture().addUrl('https://shop.example/orders')
+    await page().capture().addHeader('content-type')
+    await page().capture().setLevel('debug', true)
+    await page().capture().setBodies(true)
+    await page().fill('Reason', 'Debug checkout payments')
+    await page().submit('Save the rules')
+    await page().hasText('saved').should.be.true()
+    await StoredHarness.of(backend())
+      .rules()
+      .should.eql({
+        capture: {
+          console: ['debug', 'log', 'info', 'warn', 'error'],
+          networkAllow: ['https://shop.example/orders'],
+          headers: ['content-type'],
+          bodies: true,
+        },
+      })
+    await StoredHarness.of(backend()).audit().should.eql(['observe.rules Debug checkout payments'])
+    await auditA11y(assert)
+  })
+
+  test('refuses a header that is never recorded and a bad URL pattern, and saves nothing (FR-15)', async function () {
+    await visit('/settings/privacy')
+    await page().capture().addHeader('Authorization')
+    await page().capture().addUrl('https://*.shop.example/orders')
+    await page().fill('Reason', 'Debug')
+    await page().submit('Save the rules')
+    await page()
+      .fieldErrors()
+      .should.eql([
+        'https://*.shop.example/orders is not a URL pattern. Use an http or https URL with no query, and * only as a whole path segment.',
+        'Authorization is never recorded',
+      ])
+    await StoredHarness.of(backend()).audit().should.eql([])
   })
 
   test('checks the rows, the salt and the custom patterns before a save', async function () {

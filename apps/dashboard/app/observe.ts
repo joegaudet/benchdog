@@ -1,5 +1,11 @@
 import { tracked } from '@glimmer/tracking'
-import { DETECTORS, checkPattern, isUnmaskSelector } from '@benchdog-ts/core'
+import {
+  DETECTORS,
+  captureErrors,
+  captureRules,
+  checkPattern,
+  isUnmaskSelector,
+} from '@benchdog-ts/core'
 import type {
   AlertChannel,
   AlertCondition,
@@ -8,6 +14,7 @@ import type {
   EventsFile,
   Experiment,
   IssueState,
+  ConsoleLevel,
   Metric,
   ObserveRules,
   RedactRule,
@@ -85,11 +92,41 @@ export class PrivacySettings {
   @tracked salt: string
   /** One selector on each line. */
   @tracked unmask: string
+  /** The capture rules (OBSERVE.md section 5.3): the console levels to record. */
+  @tracked consoleLevels: string[]
+  /** The URL patterns that get headers and bodies, one row each. */
+  @tracked networkAllow: string[]
+  /** The header names to record for an allowed URL, one row each. */
+  @tracked headers: string[]
+  @tracked bodies: boolean
   @tracked reason = ''
+  /** The parts of the rules that the page does not edit (the consent settings). */
+  private readonly rest: ObserveRules
+  /** The rules had capture rules: save them even when they are the defaults. */
+  private readonly hadCapture: boolean
   constructor(rules: ObserveRules = {}) {
     this.rules = rowsFromRules(rules)
     this.salt = rules.salt ?? ''
     this.unmask = (rules.unmask ?? []).join('\n')
+    const capture = captureRules(rules.capture)
+    this.consoleLevels = capture.console
+    this.networkAllow = rules.capture?.networkAllow ?? []
+    this.headers = rules.capture?.headers ?? []
+    this.bodies = capture.bodies
+    this.hadCapture = rules.capture !== undefined
+    const { salt: _s, redact: _r, unmask: _u, capture: _c, ...rest } = rules
+    this.rest = rest
+  }
+
+  /** The capture rules of the form, with the empty rows taken out. */
+  capture(): NonNullable<ObserveRules['capture']> {
+    const order = ['debug', 'log', 'info', 'warn', 'error']
+    return {
+      console: order.filter(l => this.consoleLevels.includes(l)) as ConsoleLevel[],
+      networkAllow: this.networkAllow.map(s => s.trim()).filter(Boolean),
+      headers: this.headers.map(s => s.trim()).filter(Boolean),
+      bodies: this.bodies,
+    }
   }
 
   /** The rules for `PUT /observe/rules`. With no salt, the server makes one for a hash rule. */
@@ -98,10 +135,19 @@ export class PrivacySettings {
       .split('\n')
       .map(s => s.trim())
       .filter(Boolean)
+    const capture = this.capture()
+    const defaults = captureRules(undefined)
+    const isDefault =
+      capture.console!.join() === defaults.console.join() &&
+      capture.networkAllow!.length === 0 &&
+      capture.headers!.length === 0 &&
+      !capture.bodies
     return {
+      ...this.rest,
       ...(this.salt.trim() ? { salt: this.salt.trim() } : {}),
       ...(this.rules.length ? { redact: this.rules.map(ruleFromRow) } : {}),
       ...(unmask.length ? { unmask } : {}),
+      ...(this.hadCapture || !isDefault ? { capture } : {}),
     }
   }
 }
@@ -124,6 +170,12 @@ export const validatePrivacy = (m: PrivacySettings): Record<string, string[]> =>
         `Replay cannot use "${line}". Use one compound selector: a tag, #id, .class, [attr] or [attr="value"].`,
     )
   }
+  // The capture rules (OBSERVE.md section 5.3): the same check as the server.
+  const capture = m.capture()
+  const urls = captureErrors({ networkAllow: capture.networkAllow ?? [] })
+  if (urls.length) errors.networkAllow = urls
+  const headers = captureErrors({ headers: capture.headers ?? [] })
+  if (headers.length) errors.headers = headers
   if (!m.reason.trim()) errors.reason = ['Say why you change the rules. It goes in the audit log.']
   return errors
 }
