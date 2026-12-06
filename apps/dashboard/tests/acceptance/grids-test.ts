@@ -14,7 +14,10 @@ const resource = {
   ],
 }
 /** A time in the last hour, `n` ms after the start of it, as OTLP nanoseconds. */
-const at = (n: number) => `${BigInt(Date.now() - 3_600_000 + n) * 1_000_000n}`
+// One base time for the whole file: two calls of Date.now() can be 1 ms apart, and then a span of
+// 1200 ms shows as 1201 ms.
+const BASE = Date.now() - 3_600_000
+const at = (n: number) => `${BigInt(BASE + n) * 1_000_000n}`
 const levels = ['INFO', 'WARN', 'ERROR'] as const
 
 // Phase 31b: each dashboard grid is a Lattice grid (BENCHDOG_OBSERVE_PLAN.md, "Grids").

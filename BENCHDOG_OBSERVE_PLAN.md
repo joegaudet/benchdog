@@ -981,6 +981,11 @@ After WI-15:
   Do not merge a PR with a red check: fix it first. Do not tag, release or publish to npm. The
   push to `main` publishes the site through `pages.yml`; check that the run passes.
 
+Done in `feature/joe/observe-31d-l1-lattice-1-1` (L-1, 2026-12-05):
+
+- The dashboard uses `@ember-lattice/*` 1.1.0. The packages are less than one day old, so
+  `pnpm-workspace.yaml` excludes them from `minimumReleaseAge`, as it did for 1.0.0.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
