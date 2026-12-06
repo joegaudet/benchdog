@@ -1,6 +1,11 @@
-import { click, select, settled } from '@ember/test-helpers'
-import { AppShellHarness } from '@ember-joinery/test-support'
-import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import { select, settled } from '@ember/test-helpers'
+import {
+  AppShellHarness,
+  CollapsibleHarness,
+  SidebarHarness,
+  type SidebarMenuButtonHarness,
+} from '@ember-joinery/test-support'
+import { ComponentHarness, Harness, role, testId } from '@harnessed-ts/core'
 import type { EnvConfig } from '@harnessed-ts/core'
 import { ember } from '@harnessed-ts/ember'
 
@@ -8,9 +13,15 @@ import { DashboardPageHarness } from './observe.ts'
 
 const squash = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
 
+/** How the sidebar shows: open or a rail on a desktop, open or closed as a sheet on a phone. */
+export type SidebarView = 'expanded' | 'rail' | 'sheet open' | 'sheet closed'
+
 /**
  * The frame of the dashboard (FR-19): the Joinery `<AppShell @name="dashboard">`. The sidebar has
  * the brand, the navigation, the environment and the user. `Main` has the page.
+ *
+ * The navigation is the Joinery `<SidebarProvider @name="dashboard-nav">` (FR-20): groups by job, an
+ * icon rail, collapsible groups and count badges. `nav` is Joinery's `SidebarHarness` of it.
  *
  * It drives the shell with Joinery's `AppShellHarness` (`frame`). That harness of
  * `@ember-joinery/test-support` 1.1.0 is not a Harnessed harness, so this one holds it and gives
@@ -51,11 +62,131 @@ export class DashboardShellHarness extends ComponentHarness {
     return this.frame.sidebar.getAttribute('aria-label') ?? ''
   }
 
+  /** Joinery's harness of the sidebar in the shell (FR-20). */
+  get nav(): SidebarHarness {
+    const provider = document.querySelector(
+      '[data-test-jn="sidebar"][data-test-jn-name="dashboard-nav"]',
+    )
+    return new SidebarHarness({
+      name: 'dashboard-nav',
+      within: provider?.parentElement ?? document.body,
+    })
+  }
+
+  /** The link of the page `name`, as Joinery's harness of a menu button. */
+  private link(name: string): SidebarMenuButtonHarness {
+    return this.nav.menuButton(name)
+  }
+
   /** The text of each link of the navigation, in order (not the brand). */
   async navLinks(): Promise<string[]> {
-    return [...this.frame.sidebar.querySelectorAll('a[href]')]
-      .slice(1)
-      .map(a => squash(a.textContent))
+    return this.nav.menuButtonLabels
+  }
+
+  /** Each group: its label, then the links that show in it (none while it is closed). */
+  async groups(): Promise<string[]> {
+    return this.nav.elements('group').map(group => {
+      const label = squash(group.querySelector('[data-sidebar="group-label"]')?.textContent)
+      const links = [...group.querySelectorAll('[data-sidebar="menu-button"]')]
+        .filter(link => link.checkVisibility())
+        .map(link => squash(link.textContent))
+      return links.length ? `${label}: ${links.join(', ')}` : label
+    })
+  }
+
+  private group(label: string): CollapsibleHarness {
+    return new CollapsibleHarness({ name: `nav-${label.toLowerCase()}`, within: this.nav.element })
+  }
+
+  /** `true` when the group `label` is open, as its label button says (`aria-expanded`). */
+  async isGroupOpen(label: string): Promise<boolean> {
+    return this.group(label).isOpen
+  }
+
+  /**
+   * Clicks the label of the group `label`, which opens or closes it. A disabled label (the group
+   * of the current page) takes no click, as for a user.
+   */
+  async toggleGroup(label: string): Promise<void> {
+    if ((this.group(label).trigger as HTMLButtonElement).disabled) return
+    await this.elementBy(role('button', { name: label })).click()
+  }
+
+  /** How the sidebar shows now. */
+  async view(): Promise<SidebarView> {
+    const nav = this.nav
+    if (nav.isMobile) return nav.isOpen ? 'sheet open' : 'sheet closed'
+    return nav.state === 'collapsed' && nav.collapsible === 'icon' ? 'rail' : 'expanded'
+  }
+
+  /** The name of the trigger that opens and closes the sidebar, or `''` when none shows. */
+  async triggerLabel(): Promise<string> {
+    const trigger = this.nav.queryPart('trigger')
+    return trigger?.checkVisibility() ? squash(trigger.textContent) : ''
+  }
+
+  /** Clicks the trigger of the sidebar: "Sidebar" on a desktop, "Menu" on a phone. */
+  async toggleSidebar(): Promise<void> {
+    const name = this.nav.isMobile ? 'Menu' : 'Sidebar'
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  /** Presses ⌘B (`meta`) or Ctrl+B. */
+  async pressShortcut(meta = false): Promise<void> {
+    await this.nav.pressShortcut({ metaKey: meta })
+  }
+
+  /** Rests the pointer on the link `name`, and gives its tooltip while it shows, else `''`. */
+  async tooltip(name: string): Promise<string> {
+    const link = this.link(name)
+    await link.hover()
+    const text = link.isTooltipShown ? squash(link.tooltipElement?.textContent) : ''
+    await link.unhover()
+    return text
+  }
+
+  /** Each count badge: `<page> <count> (<accessible name>)`. */
+  async badges(): Promise<string[]> {
+    return this.nav.elements('menu-badge').map(badge => {
+      const page = squash(
+        badge.closest('[data-sidebar="menu-item"]')?.querySelector('[data-sidebar="menu-button"]')
+          ?.textContent,
+      )
+      return `${page} ${squash(badge.textContent)} (${badge.getAttribute('aria-label') ?? ''})`
+    })
+  }
+
+  /** What the foot of the sidebar has: `environment` and `user`, when they are in it. */
+  async foot(): Promise<string[]> {
+    const footer = this.nav.elements('footer')[0]
+    return [
+      footer?.querySelector('[data-test-environment]') ? 'environment' : '',
+      footer?.querySelector('[data-test-user]') ? 'user' : '',
+    ].filter(Boolean)
+  }
+
+  /**
+   * The path of the Tab key through the sidebar: the name of each element that takes focus, in
+   * order. An element that does not show or is disabled is not in it.
+   */
+  async tabOrder(): Promise<string[]> {
+    const root = this.nav.isMobile ? this.nav.panel : this.frame.sidebar
+    if (!root) return []
+    return [...root.querySelectorAll<HTMLElement>('a[href], button, select, input, [tabindex]')]
+      .filter(
+        element =>
+          element.tabIndex >= 0 &&
+          !(element as HTMLButtonElement).disabled &&
+          element.checkVisibility({ visibilityProperty: true }),
+      )
+      .map(element =>
+        squash(
+          element.getAttribute('aria-label') ??
+            (element instanceof HTMLSelectElement
+              ? element.closest('label')?.querySelector('.bd-env-label')?.textContent
+              : element.textContent),
+        ),
+      )
   }
 
   /** The signed-in user: `<initial> <id> <role>`. */
@@ -124,11 +255,7 @@ export class DashboardShellHarness extends ComponentHarness {
 
   /** Follows a link of the navigation by its text. */
   async navigate(name: string): Promise<void> {
-    const link = [...this.frame.sidebar.querySelectorAll<HTMLElement>('a[href]')].find(
-      a => squash(a.textContent) === name,
-    )
-    if (!link) throw new Error(`No link "${name}" in the navigation`)
-    await click(link)
+    await this.link(name).click()
   }
 
   /** The page in Main. */

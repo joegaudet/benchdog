@@ -918,6 +918,30 @@ Done in `feature/joe/observe-31c-wi16-replay-mouse` (WI-16, 2026-12-04):
 - The walkthrough has 10 screenshots again, with the new layout, and the new step "See the trace
   beside the replay". `walkthrough check` and `prd check` pass.
 
+Joe chose a grouped sidebar after the demo (2026-12-04). The PRD adds FR-20 and WI-17, stacked
+on PR #96.
+
+Done in `feature/joe/observe-31c-wi17-sidebar-groups` (WI-17, 2026-12-04):
+
+- `DashboardShell` puts the Joinery `SidebarProvider` (`dashboard-nav`) around the `AppShell`,
+  and the Joinery `Sidebar` with `@collapsible="icon"` in `shell.Sidebar`. `navGroups`
+  (`app/navigation.ts`) gives the four groups by job; a group shows only the pages that the
+  backend has. The environment and the user are in the sidebar footer.
+- The trigger "Sidebar", ⌘B (Ctrl+B) and the rail collapse the sidebar to icons, each with a
+  tooltip. The key `benchdog.sidebar` keeps the rail, and `benchdog.sidebar.groups` keeps the
+  open groups (the app keeps its other choices in the browser storage, not in a cookie). On a
+  phone, the bar over the page has the trigger "Menu" of the sheet.
+- The label of the group of the current page is disabled, so the group stays open and the Tab
+  key skips the label. The rail shows the icons of all groups and hides the labels.
+- `NavCountsService` loads the counts after each transition. A new issue is an open issue with
+  no status. A badge has `role="status"` and a name such as "3 pending".
+- A link in a line of text now has an underline. With the new sidebar, axe found two such links
+  ("Go to Segments", "Watch the replay") that had only their color (WCAG 1.4.1).
+- `DashboardShellHarness` reads the sidebar with Joinery's `SidebarHarness` and
+  `CollapsibleHarness`. The tests that find a link by `data-test-nav-<page>` did not change. The
+  order test of WI-12 has the new order. A story clicks with the Harnessed driver: `settled()` of
+  `@ember/test-helpers` in a Jig play waits for the play itself.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

@@ -23,6 +23,27 @@ the admin API, as in the [Express](/servers/express.md) example.
 - The [groups and actors](/operations/audience.md) that your app gives it.
 - Where your code uses each flag, if you give it the code references.
 
+## The sidebar
+
+The sidebar puts the pages in four groups by job:
+
+| Group   | Pages                                      |
+| ------- | ------------------------------------------ |
+| RELEASE | Flags, Segments, Audience, Approvals       |
+| PRODUCT | Events, Experiments                        |
+| OBSERVE | Issues, Replays, Traces, Logs, Alerts      |
+| TRUST   | Privacy, Consent, Data requests, Audit log |
+
+Without the Observe routes, the sidebar shows only RELEASE and the Audit log.
+
+- Click a group label to open or close the group. The group of the current page stays open.
+- Click the sidebar button, or press ⌘B (Ctrl+B), to collapse the sidebar to its icons. Rest the
+  pointer on an icon to see the name of its page.
+- The browser keeps the open groups and the collapsed sidebar.
+- On a phone, open the sidebar with the Menu button.
+- Approvals shows the number of pending approvals. Issues shows the number of new issues: open
+  issues with no status. The numbers are for the current environment.
+
 ## Code references
 
 `benchdog refs --json` finds each flag key in your source code and prints the file and the line of
