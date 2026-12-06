@@ -247,6 +247,10 @@ export class DashboardPageHarness extends GridHostHarness {
     return times[Math.ceil(0.95 * times.length) - 1]!
   }
 
+  capture(): CaptureRulesHarness {
+    return this.childHarness(CaptureRulesHarness)
+  }
+
   inspector(): ReplayInspectorHarness {
     return this.childHarness(ReplayInspectorHarness)
   }
@@ -433,6 +437,50 @@ export class ReplayFactsHarness extends ComponentHarness {
   }
 }
 host(role('list', { name: 'About this replay' }))(ReplayFactsHarness)
+
+/** The capture rules fields of the Privacy page (FR-15). */
+export class CaptureRulesHarness extends ComponentHarness {
+  /** The console levels that are on. */
+  async levels(): Promise<string[]> {
+    const levels = ['debug', 'log', 'info', 'warn', 'error']
+    const on: string[] = []
+    for (const level of levels) {
+      const box = this.elementBy(role('checkbox', { name: `Record console.${level}` }))
+      if ((await box.attribute('aria-checked')) === 'true' || (await box.isChecked()))
+        on.push(level)
+    }
+    return on
+  }
+
+  async setLevel(level: string, on: boolean): Promise<void> {
+    const box = this.elementBy(role('checkbox', { name: `Record console.${level}` }))
+    const now = (await box.attribute('aria-checked')) === 'true'
+    if (now !== on) await box.click()
+  }
+
+  /** Adds a URL pattern to the network allow list. */
+  async addUrl(value: string): Promise<void> {
+    await this.addRow('URL', value)
+  }
+
+  /** Adds a header name to the header list. */
+  async addHeader(value: string): Promise<void> {
+    await this.addRow('header', value)
+  }
+
+  async setBodies(on: boolean): Promise<void> {
+    const control = this.elementBy(role('switch', { name: 'Record bodies' }))
+    if ((await control.isChecked()) !== on) await control.click()
+  }
+
+  private async addRow(noun: string, value: string): Promise<void> {
+    await this.elementBy(role('button', { name: `Add a ${noun}` })).click()
+    const fields = this.elementBy(role('textbox', { name: new RegExp(`^${noun} \\d+$`) }))
+    const n = await fields.count()
+    await this.elementBy(role('textbox', { name: `${noun} ${n}` })).fill(value)
+  }
+}
+host(role('group', { name: 'Capture rules' }))(CaptureRulesHarness)
 
 /** `<ReplayPlayer>`: a region named "Replay player" (FR-1 to FR-4). */
 export class ReplayPlayerHarness extends ComponentHarness {
