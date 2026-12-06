@@ -1907,6 +1907,7 @@ h3.bd-eyebrow {
 
 /* The trace waterfall: a row for each span, with a bar for its time in the trace. */
 .bd-waterfall-rows {
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1954,6 +1955,24 @@ h3.bd-eyebrow {
 .bd-waterfall-duration {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* A narrow waterfall (the trace beside the replay, FR-18): the bar goes under the name. */
+@container (max-width: 34rem) {
+  .bd-waterfall-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .bd-waterfall-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .bd-waterfall-duration {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
 /* The capture rules of the Privacy page (FR-15). */
@@ -2127,6 +2146,11 @@ h3.bd-eyebrow {
 
   .bd-split {
     height: 85dvh;
+  }
+
+  /* With the trace, the three panels need more height. */
+  .bd-split:has([data-test-jn-value='trace']) {
+    height: 130dvh;
   }
 }
 
@@ -2741,6 +2765,64 @@ h3.bd-eyebrow {
   margin: 0 0.5rem 0.5rem;
   box-shadow: none;
   font-size: 0.75rem;
+}
+
+/* The trace beside the replay (FR-18): a head with the trace id and the link, then the spans. */
+.bd-trace-panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bd-trace-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-trace-panel-head .bd-inspector-title {
+  margin: 0;
+}
+
+.bd-trace-panel-id {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bd-trace-panel-full {
+  margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+.bd-trace-panel-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.bd-trace-panel-body .bd-waterfall {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The span at the playhead of the replay: a bar at its start and a tint, as the current row. */
+.bd-waterfall-row[data-current] {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.bd-inspector-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
 }
 
 .bd-inspector-follow {

@@ -55,6 +55,8 @@ export default class TraceWaterfall extends Component<{
     onSelect?: (spanId: string) => void
     /** Each browser span of a replay gets "Watch at this span" (FR-16). */
     replayLinks?: boolean
+    /** The id of the span at the playhead of the replay beside it: it has a highlight (FR-18). */
+    current?: string
   }
 }> {
   /** Scrolls the selected span into view. */
@@ -102,7 +104,7 @@ export default class TraceWaterfall extends Component<{
     <section class="bd-card bd-waterfall" role="region" aria-label="Trace waterfall" ...attributes>
       <ol class="bd-waterfall-rows" {{this.reveal @selected}}>
         {{#each this.rows as |r|}}
-          <li class="bd-waterfall-row" data-status={{r.span.statusCode}} data-depth={{r.depth}} data-selected={{if (isSelected r.span @selected) "true"}} aria-current={{if (isSelected r.span @selected) "true"}}>
+          <li class="bd-waterfall-row" data-status={{r.span.statusCode}} data-depth={{r.depth}} data-selected={{if (isSelected r.span @selected) "true"}} data-current={{if (isSelected r.span @current) "true"}} aria-current={{if (isSelected r.span @selected) "true"}}>
             <span class="bd-waterfall-name" style={{r.indent}}>
               {{#if @onSelect}}
                 <button type="button" class="bd-waterfall-pick bd-mono" aria-pressed={{if (isSelected r.span @selected) "true" "false"}} {{on "click" (fn this.pick r.span.spanId)}}>{{r.span.name}}</button>
