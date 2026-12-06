@@ -28,6 +28,10 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap"
     />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css"
+    />
     <link rel="stylesheet" href="site.css" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="workbench-footer.css" />
@@ -287,7 +291,7 @@
         <div class="observe-code">
           <div>
             <h3>In the browser</h3>
-            <pre><code>import { createRum } from '@benchdog-ts/rum'
+            <pre><code class="language-typescript">import { createRum } from '@benchdog-ts/rum'
 
 const rum = createRum({
   endpoint: 'https://otel.shop.example',
@@ -298,7 +302,7 @@ const rum = createRum({
           </div>
           <div>
             <h3>In Rails</h3>
-            <pre><code>Benchdog::Otel.configure(service: "shop-api") do |c|
+            <pre><code class="language-ruby">Benchdog::Otel.configure(service: "shop-api") do |c|
   c.use "OpenTelemetry::Instrumentation::Rails"
   c.use "OpenTelemetry::Instrumentation::Sidekiq"
 end</code></pre>
@@ -356,7 +360,7 @@ end</code></pre>
 
       <section class="container bd-code" aria-labelledby="code-title">
         <h2 id="code-title">Node: Express and Prisma</h2>
-        <pre><code>import { createBenchdog, defineFlags } from '@benchdog-ts/core'
+        <pre><code class="language-typescript">import { createBenchdog, defineFlags } from '@benchdog-ts/core'
 import { PrismaStore } from '@benchdog-ts/prisma'
 import { benchdog } from '@benchdog-ts/express'
 
@@ -370,7 +374,7 @@ await flagsClient.ready()
 flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
 
         <h2>Ember</h2>
-        <pre><code>import { Flag, enabled } from '@benchdog-ts/ember'
+        <pre><code class="language-tsx">import { Flag, enabled } from '@benchdog-ts/ember'
 
 &lt;template&gt;
   &lt;Flag @key="new-checkout"&gt;
@@ -383,11 +387,11 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
       <section class="container" aria-labelledby="observe-compare-title">
         <h2 id="observe-compare-title">Observe and the other tools</h2>
         <div class="overflow-auto">
-          <table>
+          <table class="matrix">
             <thead>
               <tr>
                 <th scope="col"></th>
-                <th scope="col">Benchdog</th>
+                <th scope="col" class="us">Benchdog</th>
                 <th scope="col">Sentry</th>
                 <th scope="col">PostHog</th>
                 <th scope="col">SigNoz</th>
@@ -398,66 +402,66 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
             <tbody>
               <tr>
                 <th scope="row">OpenTelemetry in, ClickHouse to store</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
               <tr>
                 <th scope="row">Feature flags in the same tool</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>Yes</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
               </tr>
               <tr>
                 <th scope="row">Experiments</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>Yes</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
               </tr>
               <tr>
                 <th scope="row">Error issues</th>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>Partly</td>
-                <td>Partly</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
               <tr>
                 <th scope="row">Session replay</th>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>No</td>
-                <td>Yes</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
               <tr>
                 <th scope="row">Flag checks on each span</th>
-                <td>Yes</td>
-                <td>Partly</td>
-                <td>No</td>
-                <td>No</td>
-                <td>No</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
               <tr>
                 <th scope="row">One audit log for flags and Observe settings</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>No</td>
-                <td>No</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
             </tbody>
           </table>
@@ -550,11 +554,11 @@ app.post('/invoices/:id/approve', can('approve', req =&gt; invoice(req.params.id
       <section class="container" aria-labelledby="compare-title">
         <h2 id="compare-title">How it compares</h2>
         <div class="overflow-auto">
-          <table>
+          <table class="matrix">
             <thead>
               <tr>
                 <th scope="col"></th>
-                <th scope="col">Benchdog</th>
+                <th scope="col" class="us">Benchdog</th>
                 <th scope="col">Flipper</th>
                 <th scope="col">django-waffle</th>
                 <th scope="col">Hosted services</th>
@@ -563,10 +567,10 @@ app.post('/invoices/:id/approve', can('approve', req =&gt; invoice(req.params.id
             <tbody>
               <tr>
                 <th scope="row">Your own database</th>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
               <tr>
                 <th scope="row">Ruby, Python and TypeScript</th>
@@ -577,24 +581,24 @@ app.post('/invoices/:id/approve', can('approve', req =&gt; invoice(req.params.id
               </tr>
               <tr>
                 <th scope="row">Variants and JSON values</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>Yes</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
               </tr>
               <tr>
                 <th scope="row">Hash-chained audit log</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
                 <td>Varies</td>
               </tr>
               <tr>
                 <th scope="row">First-class Ember</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
             </tbody>
           </table>
@@ -641,5 +645,10 @@ app.post('/invoices/:id/approve', can('approve', req =&gt; invoice(req.params.id
 </div>
 </footer>
     <!-- /workbench-footer -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-jsx.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-tsx.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-ruby.min.js"></script>
   </body>
 </html>
