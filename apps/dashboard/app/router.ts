@@ -33,4 +33,10 @@ Router.map(function () {
   this.route('privacy', { path: '/settings/privacy' })
   this.route('consent', { path: '/settings/consent' })
   this.route('subjects', { path: '/settings/subjects' })
+  this.route('access', function () {
+    this.route('users')
+    this.route('roles')
+    this.route('grants')
+    this.route('explain')
+  })
 })

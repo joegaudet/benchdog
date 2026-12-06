@@ -1,4 +1,4 @@
-"""Writes vectors/audit.json: audit entries, their canonical JSON, their hashes, and chains.
+"""Writes vectors/audit.json and vectors/authz/audit.json: audit entries, their canonical JSON, their hashes, and chains.
 
 The canonical JSON here is RFC 8785 (JCS) for the values that audit entries hold: objects,
 arrays, strings, booleans, null, integers, and decimals with a short form. Python's json module
@@ -109,3 +109,66 @@ doc = {
 }
 (ROOT / "vectors" / "audit.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
 print(f"{len(singles)} entries, {len(chains)} chains")
+
+# Authz (SPEC 11.10): the same chain rules, with environment "authz" and the authz actions.
+authz_entries = [
+    {
+        "seq": 1,
+        "at": "2026-12-03T10:00:00Z",
+        "environment": "authz",
+        "action": "authz.role.create",
+        "actor": {"id": "user:42", "name": "Joe"},
+        "source": "dashboard",
+        "reason": "Auditors read invoices",
+        "before": None,
+        "after": {"name": "auditor", "permissions": ["invoice.read", "audit.*"]},
+    },
+    {
+        "seq": 2,
+        "at": "2026-12-03T10:05:00Z",
+        "environment": "authz",
+        "action": "authz.grant.create",
+        "actor": {"id": "user:42", "name": "Joe"},
+        "source": "dashboard",
+        "before": None,
+        "after": {"subject": "auth0|65f0", "role": "auditor", "effect": "allow", "tenant": "org_acme"},
+    },
+    {
+        "seq": 3,
+        "at": "2026-12-03T11:00:00Z",
+        "environment": "authz",
+        "action": "authz.grant.delete",
+        "actor": {"id": "scim:workos"},
+        "source": "external",
+        "reason": "Directory sync: user left the group",
+        "before": {"subject": "auth0|65f0", "role": "auditor", "effect": "allow", "tenant": "org_acme"},
+        "after": None,
+    },
+]
+authz_chain = []
+prev = GENESIS
+for e in authz_entries:
+    sealed = seal(e, prev)
+    authz_chain.append(sealed)
+    prev = sealed["hash"]
+authz_tampered = copy.deepcopy(authz_chain)
+authz_tampered[0]["after"]["permissions"].append("*")
+authz_doc = {
+    "description": "Authz audit entries (SPEC 11.10): canonical JSON (RFC 8785), SHA-256 hashes and chains.",
+    "genesis": GENESIS,
+    "entries": [
+        {
+            "name": f"authz entry {s['seq']}",
+            "entry": {k: v for k, v in s.items() if k != "hash"},
+            "canonical": canonical({k: v for k, v in s.items() if k != "hash"}),
+            "hash": s["hash"],
+        }
+        for s in authz_chain
+    ],
+    "chains": [
+        {"name": "a valid authz chain", "entries": authz_chain, "expect": {"valid": True}},
+        {"name": "a role with one more permission breaks its hash", "entries": authz_tampered, "expect": {"valid": False, "seq": 1, "error": "HASH_MISMATCH"}},
+    ],
+}
+(ROOT / "vectors" / "authz" / "audit.json").write_text(json.dumps(authz_doc, indent=2, ensure_ascii=False) + "\n")
+print(f"{len(authz_doc['entries'])} authz entries, {len(authz_doc['chains'])} authz chains")

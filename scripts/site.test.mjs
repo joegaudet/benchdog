@@ -1,8 +1,9 @@
 // Checks the static landing page in docs/site (the parts that Pages and link previews need, and
-// the brand colours from BENCHDOG_PLAN.md, Phase 0), the guide's docs-app sources and the site build.
+// the brand colours from the plan, docs/prd/2026-12-01-benchdog-plan/index.html, Phase 0), the guide's docs-app sources and the site build.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { highlightPage } from './site-highlight.mjs'
 
 const site = new URL('../docs/site/', import.meta.url)
 const read = file => readFileSync(new URL(file, site), 'utf8')
@@ -75,6 +76,14 @@ test('the stories build from the Ember test app, as in the siblings', () => {
   assert.match(pages, /- run: pnpm stories:build\n\s+- run: pnpm site:build/)
 })
 
+test('the landing page has an Authz section that links the Authz guide', () => {
+  const html = readFileSync(new URL('index.html', site), 'utf8')
+  assert.match(html, /<h2 id="authz-title">Authz/)
+  assert.match(html, /href="guide\/authz\/concepts\.md"/)
+  for (const engine of ['Casbin', 'OPA', 'Cerbos', 'OpenFGA'])
+    assert.match(html, new RegExp(engine))
+})
+
 test('the landing page has the sibling nav and the Ember Workbench footer', () => {
   const html = read('index.html')
   assert.match(html, /<nav class="site-nav"[^>]*>/)
@@ -105,6 +114,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     'concepts',
     'servers',
     'front-ends',
+    'authz',
     'operations',
     'observe',
     'more',
@@ -125,6 +135,20 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'redis',
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
+    authz: [
+      'concepts',
+      'node',
+      'rails',
+      'python',
+      'front-ends',
+      'ember-router',
+      'engines',
+      'identity',
+      'stores',
+      'admin',
+      'testing',
+      'vectors',
+    ],
     operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
     observe: [
       'overview',
@@ -239,15 +263,6 @@ test('the landing page shows Observe as a key feature, above the demo', () => {
     assert.match(html, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
 })
 
-test('the code blocks are highlighted with Prism, as on the sibling sites', () => {
-  const html = read('index.html')
-  assert.match(html, /prism\/1\.29\.0\/themes\/prism-tomorrow\.min\.css/)
-  assert.match(html, /prism\/1\.29\.0\/prism\.min\.js/)
-  const blocks = html.match(/<pre><code[^>]*>/g) ?? []
-  assert.ok(blocks.length >= 4)
-  for (const block of blocks) assert.match(block, /class="language-(typescript|tsx|ruby|bash)"/)
-})
-
 test('the comparison tables are matrices with marks, and Benchdog is the first column', () => {
   const html = read('index.html')
   const tables = html.match(/<table class="matrix">[\s\S]*?<\/table>/g) ?? []
@@ -263,4 +278,93 @@ test('the comparison tables are matrices with marks, and Benchdog is the first c
 test('the landing page copy avoids the slogan patterns', () => {
   const text = read('index.html').replace(/<[^>]+>/g, ' ')
   assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
+})
+
+test('pages.yml writes the skillsaw knowledge base as one bundle to docs/ of the site', async () => {
+  const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8')
+  const bundle = pages.indexOf(
+    'npx -y @skillsaw/cli@0.5 publish tree --assets files --out _site/docs',
+  )
+  assert.ok(
+    bundle > pages.indexOf('pnpm site:build'),
+    'site:build empties _site/, so the bundle comes after it',
+  )
+  assert.ok(bundle < pages.indexOf('upload-pages-artifact'), 'the upload has the bundle')
+  assert.ok(existsSync(new URL('../docs/tree.json', import.meta.url)), 'docs/tree.json is missing')
+  const build = await import('./build-site.mjs')
+  assert.equal(
+    build.KNOWLEDGE_BASE,
+    undefined,
+    'build-site.mjs does not copy the pages: the bundle has them',
+  )
+})
+
+/** The text of an HTML fragment: no tags, and the entities that the page uses decoded. */
+const textOf = fragment =>
+  fragment
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x3C;|&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x26;|&amp;/g, '&')
+/** The code blocks of the page: each `<pre>` with its attributes and the body of its `<code>`. */
+const codeBlocks = html =>
+  [...html.matchAll(/<pre(\s[^>]*)?><code[^>]*>([\s\S]*?)<\/code><\/pre>/g)].map(
+    ([, attrs = '', body]) => ({ attrs, body }),
+  )
+const COLOUR = /color:light-dark\((#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\)/g
+
+test('the landing page highlights each code block with Shiki, for light and dark', () => {
+  const blocks = codeBlocks(read('index.html'))
+  assert.equal(blocks.length, 5)
+  for (const { attrs, body } of blocks) {
+    assert.match(attrs, /^\s+data-lang="[\w-]+"\s*$/, 'each code block names its language')
+    assert.match(body, /<span style="color:light-dark\(#/, textOf(body).slice(0, 40))
+  }
+})
+
+test('the landing page is the page that `pnpm site:highlight` writes', async () => {
+  const html = read('index.html')
+  assert.equal(await highlightPage(html), html, 'run pnpm site:highlight')
+})
+
+test('scripts/site-highlight.mjs highlights a block from its text, and a second run changes nothing', async () => {
+  const plain = '<pre data-lang="bash"><code>pnpm add a &amp;&amp; echo &lt;b&gt;</code></pre>'
+  const once = await highlightPage(plain)
+  assert.match(
+    once,
+    /^<pre data-lang="bash"><code><span class="line"><span style="color:light-dark/,
+  )
+  assert.equal(textOf(once), 'pnpm add a && echo <b>')
+  assert.equal(await highlightPage(once), once)
+  // Prettier can put the attribute of a long first line on a line of its own.
+  const wrapped = once.replace('<pre data-lang="bash">', '<pre\n  data-lang="bash"\n>')
+  assert.equal(await highlightPage(wrapped), wrapped)
+  assert.equal(
+    await highlightPage('<pre><code>plain</code></pre>'),
+    '<pre><code>plain</code></pre>',
+  )
+})
+
+test('each colour of the code meets WCAG AA on the code background of Pico, light and dark', () => {
+  const html = read('index.html')
+  // --pico-code-background-color of Pico 2.0.6, which the page loads, in light and in dark.
+  assert.match(html, /cdn\.jsdelivr\.net\/npm\/@picocss\/pico@2\.0\.6\/css\/pico\.min\.css/)
+  const background = { light: '#f3f5f7', dark: '#1a1f28' }
+  const luminance = hex =>
+    [1, 3, 5]
+      .map(at => parseInt(hex.slice(at, at + 2), 16) / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, index) => sum + c * [0.2126, 0.7152, 0.0722][index], 0)
+  const contrast = (a, b) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (high + 0.05) / (low + 0.05)
+  }
+  const colours = [...html.matchAll(COLOUR)]
+  assert.ok(colours.length > 0)
+  for (const [, light, dark] of colours) {
+    assert.ok(contrast(light, background.light) >= 4.5, `${light} on ${background.light}`)
+    assert.ok(contrast(dark, background.dark) >= 4.5, `${dark} on ${background.dark}`)
+  }
 })
