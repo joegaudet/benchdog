@@ -106,7 +106,10 @@ class OtelHarness extends ComponentHarness {
 
   async serverAttributes(): Promise<Record<string, unknown>> {
     const span = this.spans.getFinishedSpans().find(s => s.name === 'POST /checkout')
-    return { ...span?.attributes }
+    // code.test.ts checks the code origin of the server span.
+    return Object.fromEntries(
+      Object.entries(span?.attributes ?? {}).filter(([k]) => !k.startsWith('code.')),
+    )
   }
 
   /** The links of the job span, as span names. */

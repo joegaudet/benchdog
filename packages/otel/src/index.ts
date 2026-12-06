@@ -1,7 +1,16 @@
-import { redact } from '@benchdog-ts/core'
+import type { ServerResponse } from 'node:http'
+
+import { COMMIT, httpsRemote, redact, releaseCode } from '@benchdog-ts/core'
 import type { ObserveRules } from '@benchdog-ts/core'
-import { SpanKind, SpanStatusCode, context, propagation, trace } from '@opentelemetry/api'
-import type { Attributes, Link, Tracer } from '@opentelemetry/api'
+import {
+  SpanKind,
+  SpanStatusCode,
+  context,
+  isSpanContextValid,
+  propagation,
+  trace,
+} from '@opentelemetry/api'
+import type { Attributes, Link, Span, Tracer } from '@opentelemetry/api'
 import { logs } from '@opentelemetry/api-logs'
 import type { Logger } from '@opentelemetry/api-logs'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
@@ -23,6 +32,8 @@ import {
 } from '@opentelemetry/sdk-trace-base'
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base'
 
+import { CodeOriginProcessor, callerOrigin, entrySpan, resetSettings, settings } from './code.js'
+
 /** Options for {@link startBenchdogOtel}. */
 export interface BenchdogOtelOptions {
   /** `service.name`. */
@@ -41,6 +52,24 @@ export interface BenchdogOtelOptions {
   logExporter?: LogRecordExporter
   /** Export in batches (default). `false` exports each record at once, for tests. */
   batch?: boolean
+  /**
+   * Put the code origin (`code.function.name`, `code.file.path`, `code.line.number`,
+   * `code.column.number`) on entry spans, job spans and `traced()` spans. Default `true`.
+   */
+  codeOrigin?: boolean
+  /**
+   * The pino levels that get the code origin of the caller from {@link benchdogPinoMixin}:
+   * `'warn'` and above (default), `'all'`, or `false` for none.
+   */
+  logCodeOrigin?: 'warn' | 'all' | false
+  /** Send 5 redacted context lines of the first 5 in-app frames of an exception. Default `true`. */
+  contextLines?: boolean
+  /** `vcs.repository.url.full`. Default: from the environment (`releaseCode` of the core). */
+  repositoryUrl?: string
+  /** `vcs.ref.head.revision`. Default: from the environment (`releaseCode` of the core). */
+  commit?: string
+  /** The root of the code paths in `code.file.path` and the frames. Default `process.cwd()`. */
+  projectRoot?: string
 }
 
 /** The result of {@link startBenchdogOtel}. */
@@ -154,10 +183,17 @@ export class RedactingLogExporter implements LogRecordExporter {
  */
 export function startBenchdogOtel(options: BenchdogOtelOptions): BenchdogOtel {
   const endpoint = (options.endpoint ?? 'http://localhost:4318').replace(/\/$/, '')
+  const fromEnv = releaseCode(process.env)
+  const repositoryUrl = options.repositoryUrl
+    ? httpsRemote(options.repositoryUrl)
+    : fromEnv.repositoryUrl
+  const commit = options.commit ?? fromEnv.commit
   const resource = resourceFromAttributes({
     'service.name': options.service,
     'deployment.environment.name': options.environment,
     ...(options.release ? { 'service.version': options.release } : {}),
+    ...(repositoryUrl ? { 'vcs.repository.url.full': repositoryUrl } : {}),
+    ...(commit && COMMIT.test(commit) ? { 'vcs.ref.head.revision': commit.toLowerCase() } : {}),
   })
   const rules = options.rules ?? {}
   const spanExporter = new RedactingSpanExporter(
@@ -169,16 +205,26 @@ export function startBenchdogOtel(options: BenchdogOtelOptions): BenchdogOtel {
     rules,
   )
   const batch = options.batch ?? true
-  const tracerProvider = new BasicTracerProvider({
-    resource,
-    spanProcessors: [
-      batch ? new BatchSpanProcessor(spanExporter) : new SimpleSpanProcessor(spanExporter),
-    ],
-  })
   const loggerProvider = new LoggerProvider({
     resource,
     processors: [
       batch ? new BatchLogRecordProcessor(logExporter) : new SimpleLogRecordProcessor(logExporter),
+    ],
+  })
+  const codeProcessor = new CodeOriginProcessor(loggerProvider.getLogger('benchdog'))
+  Object.assign(settings, {
+    codeOrigin: options.codeOrigin ?? true,
+    logCodeOrigin: options.logCodeOrigin ?? 'warn',
+    contextLines: options.contextLines ?? true,
+    projectRoot: options.projectRoot ?? process.cwd(),
+    rules,
+    processor: codeProcessor,
+  })
+  const tracerProvider = new BasicTracerProvider({
+    resource,
+    spanProcessors: [
+      codeProcessor,
+      batch ? new BatchSpanProcessor(spanExporter) : new SimpleSpanProcessor(spanExporter),
     ],
   })
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
@@ -204,6 +250,7 @@ export function startBenchdogOtel(options: BenchdogOtelOptions): BenchdogOtel {
       logs.disable()
       propagation.disable()
       context.disable()
+      resetSettings()
     },
   }
 }
@@ -220,6 +267,151 @@ export function flagChecked(key: string, variation: string | null): void {
 export function traceFields(): { trace_id?: string; span_id?: string } {
   const span = trace.getActiveSpan()?.spanContext()
   return span ? { trace_id: span.traceId, span_id: span.spanId } : {}
+}
+
+/** The pino level of `warn`. */
+const PINO_WARN = 40
+
+/**
+ * A pino `mixin`: the ids of the active span ({@link traceFields}), and the code origin of the
+ * caller at warn and above (`logCodeOrigin` of {@link startBenchdogOtel}).
+ */
+export function benchdogPinoMixin(): (
+  mergeObject: object,
+  level: number,
+) => Record<string, string | number> {
+  return (_mergeObject, level) => {
+    const fields: Record<string, string | number> = traceFields()
+    const mode = settings.logCodeOrigin
+    if (mode === false || (mode === 'warn' && level < PINO_WARN)) return fields
+    const origin = callerOrigin() ?? {}
+    for (const [key, value] of Object.entries(origin)) {
+      if (typeof value === 'string' || typeof value === 'number') fields[key] = value
+    }
+    return fields
+  }
+}
+
+/** Puts an exception on a span: the exception event and the error status. */
+const fail = (span: Span | undefined, error: unknown) => {
+  span?.recordException(error as Error)
+  span?.setStatus({ code: SpanStatusCode.ERROR })
+}
+
+/**
+ * Runs `fn` in an internal span with the name `name`. With `codeOrigin`, the span has the file and
+ * line of the `traced()` call. An error ends the span with the error status, writes an error
+ * record (an issue), and is thrown again.
+ */
+export function traced<R>(name: string, fn: (span: Span) => R | Promise<R>): Promise<R> {
+  const origin = settings.codeOrigin ? callerOrigin() : undefined
+  return trace
+    .getTracer('benchdog')
+    .startActiveSpan(name, { attributes: origin ?? {} }, async span => {
+      try {
+        return await fn(span)
+      } catch (error) {
+        fail(span, error)
+        throw error
+      } finally {
+        span.end()
+      }
+    })
+}
+
+/**
+ * Wraps a route handler of Express, Fastify or Hono. With `codeOrigin`, the entry span of the
+ * request gets the file and line of the `tracedRoute()` call and the name of the handler. An error
+ * of the handler goes on the entry span as an exception (an issue), and is thrown again.
+ */
+export function tracedRoute<A extends unknown[], R>(handler: (...args: A) => R): (...args: A) => R {
+  // shortcut: the origin is the line of the tracedRoute() call, not of the handler body. Upgrade
+  // when V8 gives the location of a function with no inspector session.
+  const captured = callerOrigin()
+  const origin: Attributes | undefined = captured && {
+    ...captured,
+    'code.function.name': handler.name,
+  }
+  if (origin && !handler.name) delete origin['code.function.name']
+  return function (this: unknown, ...args: A): R {
+    const entry = entrySpan()
+    if (origin && settings.codeOrigin) entry?.setAttributes(origin)
+    try {
+      const result = handler.apply(this, args)
+      if (result instanceof Promise) {
+        return result.catch((error: unknown) => {
+          fail(entry, error)
+          throw error
+        }) as R
+      }
+      return result
+    } catch (error) {
+      fail(entry, error)
+      throw error
+    }
+  }
+}
+
+/**
+ * The `Server-Timing` value of the entry span of the request (`traceparent;desc="00-…-01"`), so
+ * the RUM core links the page load to the trace of the document. `undefined` with no span.
+ */
+export function serverTimingValue(): string | undefined {
+  const span = entrySpan()?.spanContext()
+  if (!span || !isSpanContextValid(span)) return undefined
+  const flags = span.traceFlags.toString(16).padStart(2, '0')
+  return `traceparent;desc="00-${span.traceId}-${span.spanId}-${flags}"`
+}
+
+const isHtml = (type: unknown) => /^text\/html\b/i.test(String(type ?? ''))
+
+/** The content type in the headers argument of `writeHead`. */
+const typeIn = (args: unknown[]): unknown => {
+  const headers = args.find(
+    (a): a is Record<string, unknown> => typeof a === 'object' && a !== null && !Array.isArray(a),
+  )
+  const key = headers && Object.keys(headers).find(k => k.toLowerCase() === 'content-type')
+  return key && headers[key]
+}
+
+/**
+ * A `(req, res, next)` middleware for Express and Connect. It adds `Server-Timing` with
+ * {@link serverTimingValue} to each HTML response (`text/html`). Fastify:
+ * `fastify.addHook('onRequest', (req, reply, done) => mw(req.raw, reply.raw, done))`. It does not
+ * set `Timing-Allow-Origin`: a page on another origin than its server needs that header.
+ */
+export function serverTiming(): (
+  req: unknown,
+  res: ServerResponse,
+  next: (error?: unknown) => void,
+) => void {
+  return (_req, res, next) => {
+    const value = serverTimingValue()
+    if (value) {
+      const writeHead = res.writeHead as (...args: unknown[]) => ServerResponse
+      res.writeHead = function (this: ServerResponse, ...args: unknown[]) {
+        if (isHtml(res.getHeader('content-type') ?? typeIn(args))) {
+          res.appendHeader('Server-Timing', value)
+        }
+        return writeHead.apply(this, args)
+      } as ServerResponse['writeHead']
+    }
+    next()
+  }
+}
+
+/** The Hono form of {@link serverTiming}: `app.use(honoServerTiming())`. */
+export function honoServerTiming(): (
+  c: { res: Response },
+  next: () => Promise<void>,
+) => Promise<void> {
+  return async (c, next) => {
+    const value = serverTimingValue()
+    await next()
+    if (value && isHtml(c.res.headers.get('content-type'))) {
+      c.res.headers.append('Server-Timing', value)
+    }
+  }
 }
 
 /** Runs `fn` in the trace context of incoming request headers (`traceparent`, `tracestate`). */
@@ -277,24 +469,26 @@ export async function runJob<R>(
   const parent = propagation.extract(context.active(), carrier)
   const producer = trace.getSpanContext(parent)
   const links: Link[] = producer ? [{ context: producer }] : []
+  const origin = settings.codeOrigin ? callerOrigin() : undefined
   return context.with(parent, () =>
-    trace
-      .getTracer('benchdog')
-      .startActiveSpan(
-        `process ${name}`,
-        { kind: SpanKind.CONSUMER, links, attributes: { 'messaging.operation.type': 'process' } },
-        async span => {
-          try {
-            return await fn()
-          } catch (error) {
-            span.recordException(error as Error)
-            span.setStatus({ code: SpanStatusCode.ERROR })
-            throw error
-          } finally {
-            span.end()
-          }
-        },
-      ),
+    trace.getTracer('benchdog').startActiveSpan(
+      `process ${name}`,
+      {
+        kind: SpanKind.CONSUMER,
+        links,
+        attributes: { 'messaging.operation.type': 'process', ...origin },
+      },
+      async span => {
+        try {
+          return await fn()
+        } catch (error) {
+          fail(span, error)
+          throw error
+        } finally {
+          span.end()
+        }
+      },
+    ),
   )
 }
 

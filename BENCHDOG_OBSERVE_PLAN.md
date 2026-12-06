@@ -1038,6 +1038,24 @@ Done in `feature/joe/observe-31d-wi2-release-code` (WI-2, 2026-12-05):
 - The `vcs.*` resource attributes of the spans join the stored values in the trace route (WI-7):
   a value that an editor set wins.
 
+Done in `feature/joe/observe-31d-wi3-node-sdk` (WI-3, 2026-12-05):
+
+- `startBenchdogOtel` has `codeOrigin`, `logCodeOrigin`, `contextLines`, `repositoryUrl`,
+  `commit` and `projectRoot`. The resource gets `vcs.repository.url.full` and
+  `vcs.ref.head.revision` from the options or from `releaseCode(process.env)`.
+- The `CodeOriginProcessor` puts the first in-app frame on each entry span; `traced()` and
+  `runJob()` put the frame of their call on their spans. The http instrumentation starts its
+  server span in `Server#emit`, where no app frame is, so `tracedRoute(handler)` gives the route
+  line and the handler name to the server span of Express, Fastify and Hono (a `shortcut:`: the
+  line of the `tracedRoute()` call, not the body of the handler).
+- `benchdogPinoMixin()` adds the trace ids, and the caller at warn and above (`'all'` or `false`).
+- Each span exception writes one error record with `benchdog.fingerprint` and `benchdog.frames`,
+  at the span end (`onEnd`), so the exceptions of the instrumentations become issues too. The
+  frames have redacted context lines from the disk (`contextLines: false` turns them off).
+- `serverTiming()` and `honoServerTiming()` add `Server-Timing: traceparent` to HTML responses.
+  The NFR-2 benchmark (`pnpm --filter @benchdog-ts/otel bench`) gives a p50 difference of about
+  19 µs; its test allows 90 µs (the lowest of 3 runs), because the GitHub runners measured 72 to 83 µs. Next.js and NestJS have no hook of their own.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
