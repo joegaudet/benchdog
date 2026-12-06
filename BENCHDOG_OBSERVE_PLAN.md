@@ -805,6 +805,16 @@ Done in `feature/joe/observe-31c-wi7-elements` (WI-7, 2026-12-04):
 - The mask reason uses `replayMasked` of the core with the unmask list of the environment.
 - rrweb adds the class `:hover` to an element: the tree does not show it.
 
+Done in `feature/joe/observe-31c-wi8-replays-list` (WI-8, 2026-12-04):
+
+- The Replays page groups the replays into sessions on a Lattice tree grid (`rowExpandingFeature`,
+  `createExpandedRowModel`, `getSubRows`; `role="treegrid"`). The open question of the PRD has its
+  answer: Lattice 1.0 has tree rows. `<DataGrid>` takes `@subRows`, and only such a grid gets the
+  tree features.
+- The filters are query params (`q`, `signal`, `days`, `min`) and the API filters (NFR-5).
+  `ReplayList.sessions` counts the sessions of the range, for "3 of 214 sessions match".
+- The existing list test keeps its meaning: it lists the replay, and its play link opens it.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

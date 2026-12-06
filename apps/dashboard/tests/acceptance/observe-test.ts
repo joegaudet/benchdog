@@ -665,8 +665,8 @@ module('Acceptance | Observe', function (hooks) {
     })
 
     await visit('/replays')
-    await page().tableRows('Replays').should.eql(['replay-7 user:7 2 <time>'])
-    await page().follow('replay-7')
+    await page().tableRows('Replays').should.eql(['▶ Play user:7 <time> 00:03 1'])
+    await page().follow(/^Play the replay of user:7/)
     await page().player().ready().should.be.true()
     await page().player().time().should.equal('00:00.0 / 00:03.2')
     await page().player().page().textOf('price').should.equal('$42.00')

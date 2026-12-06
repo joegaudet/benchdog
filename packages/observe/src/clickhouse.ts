@@ -760,12 +760,18 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
        ORDER BY min(Timestamp) DESC`,
       params,
     )
-    const [count] = await this.client.query<{ n: string }>(
-      `SELECT uniqExact(ReplayId) AS n FROM ${this.db}.bd_replays
+    const [count] = await this.client.query<{ n: string; s: string }>(
+      `SELECT uniqExact(ReplayId) AS n,
+              uniqExact(if(SessionId != '', SessionId, concat('replay:', ReplayId))) AS s
+       FROM ${this.db}.bd_replays
        WHERE Environment = {env:String} AND ${RANGE}`,
       params,
     )
-    return { replays: rows.map(replaySummary), total: Number(count?.n ?? 0) }
+    return {
+      replays: rows.map(replaySummary),
+      total: Number(count?.n ?? 0),
+      sessions: Number(count?.s ?? 0),
+    }
   }
 
   async replayMeta(environment: string, replayId: string): Promise<ReplayMeta | null> {
