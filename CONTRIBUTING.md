@@ -93,6 +93,10 @@ computer:
 python3 -m http.server 8791 --directory docs/site   # http://localhost:8791/
 ```
 
+The code blocks of the page have their colours in the HTML, so the page loads no highlighter.
+Each `<pre>` names its language in `data-lang`. After you change a code block, run
+`pnpm site:highlight`. `scripts/site.test.mjs` fails when a block has no colour.
+
 ## Releasing
 
 A tag starts a release. A merge does not publish anything.

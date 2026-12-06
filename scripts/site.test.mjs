@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { highlightPage } from './site-highlight.mjs'
 
 const site = new URL('../docs/site/', import.meta.url)
 const read = file => readFileSync(new URL(file, site), 'utf8')
@@ -206,4 +207,74 @@ test('scripts/build-site.mjs copies the skillsaw knowledge base to docs/ of the 
   const root = new URL('../', import.meta.url)
   for (const part of KNOWLEDGE_BASE)
     assert.ok(existsSync(new URL(part, root)), `${part} is missing`)
+})
+
+/** The text of an HTML fragment: no tags, and the entities that the page uses decoded. */
+const textOf = fragment =>
+  fragment
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x3C;|&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x26;|&amp;/g, '&')
+/** The code blocks of the page: each `<pre>` with its attributes and the body of its `<code>`. */
+const codeBlocks = html =>
+  [...html.matchAll(/<pre(\s[^>]*)?><code[^>]*>([\s\S]*?)<\/code><\/pre>/g)].map(
+    ([, attrs = '', body]) => ({ attrs, body }),
+  )
+const COLOUR = /color:light-dark\((#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\)/g
+
+test('the landing page highlights each code block with Shiki, for light and dark', () => {
+  const blocks = codeBlocks(read('index.html'))
+  assert.equal(blocks.length, 2)
+  for (const { attrs, body } of blocks) {
+    assert.match(attrs, /^\s+data-lang="[\w-]+"\s*$/, 'each code block names its language')
+    assert.match(body, /<span style="color:light-dark\(#/, textOf(body).slice(0, 40))
+  }
+})
+
+test('the landing page is the page that `pnpm site:highlight` writes', async () => {
+  const html = read('index.html')
+  assert.equal(await highlightPage(html), html, 'run pnpm site:highlight')
+})
+
+test('scripts/site-highlight.mjs highlights a block from its text, and a second run changes nothing', async () => {
+  const plain = '<pre data-lang="bash"><code>pnpm add a &amp;&amp; echo &lt;b&gt;</code></pre>'
+  const once = await highlightPage(plain)
+  assert.match(
+    once,
+    /^<pre data-lang="bash"><code><span class="line"><span style="color:light-dark/,
+  )
+  assert.equal(textOf(once), 'pnpm add a && echo <b>')
+  assert.equal(await highlightPage(once), once)
+  // Prettier can put the attribute of a long first line on a line of its own.
+  const wrapped = once.replace('<pre data-lang="bash">', '<pre\n  data-lang="bash"\n>')
+  assert.equal(await highlightPage(wrapped), wrapped)
+  assert.equal(
+    await highlightPage('<pre><code>plain</code></pre>'),
+    '<pre><code>plain</code></pre>',
+  )
+})
+
+test('each colour of the code meets WCAG AA on the code background of Pico, light and dark', () => {
+  const html = read('index.html')
+  // --pico-code-background-color of Pico 2.0.6, which the page loads, in light and in dark.
+  assert.match(html, /cdn\.jsdelivr\.net\/npm\/@picocss\/pico@2\.0\.6\/css\/pico\.min\.css/)
+  const background = { light: '#f3f5f7', dark: '#1a1f28' }
+  const luminance = hex =>
+    [1, 3, 5]
+      .map(at => parseInt(hex.slice(at, at + 2), 16) / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, index) => sum + c * [0.2126, 0.7152, 0.0722][index], 0)
+  const contrast = (a, b) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (high + 0.05) / (low + 0.05)
+  }
+  const colours = [...html.matchAll(COLOUR)]
+  assert.ok(colours.length > 0)
+  for (const [, light, dark] of colours) {
+    assert.ok(contrast(light, background.light) >= 4.5, `${light} on ${background.light}`)
+    assert.ok(contrast(dark, background.dark) >= 4.5, `${dark} on ${background.dark}`)
+  }
 })
