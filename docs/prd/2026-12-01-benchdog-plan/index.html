@@ -1033,6 +1033,10 @@ the Jinja <code>flag_enabled</code> function and the <code>benchdog_fastapi.sche
 Joe. The tables are the tables of <code>benchdog-django</code>. The routes call the store in a thread.</li>
 <li><code>/stream</code> reads the store version from the event loop, so an open dashboard tab does not hold a thread.</li>
 <li><code>sql_filter</code> turns an Authz query plan into a SQLAlchemy <code>WHERE</code> clause.</li>
+<li>JSON:API routes use millwork-fastapi (on fastapi-jsonapi), in the optional module
+<code>benchdog_fastapi.jsonapi</code> and the extra <code>[jsonapi]</code>. <code>AuthzView</code> puts the read filter on
+the base query, so a row that the principal cannot read is a 404, as in DRF. A plan that cannot be a filter
+falls back to a check of each row, as in Django. millwork-fastapi comes from Git until it is on PyPI.</li>
 </ul>
 <h4 id="md-phase-13-more-ts-hosts">Phase 13: More TS hosts</h4>
 <ul>
@@ -1302,7 +1306,8 @@ See the risks in <code>BENCHDOG_OBSERVE_PLAN.md</code>.</li>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Converted from BENCHDOG_PLAN.md to this page. The text is the text of the Markdown file.</td></tr>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Building: the packages are at version 0.4.0 (packages/core/package.json), and the last phase (Phase 18, 0.x to 1.0) is not done. The Markdown file has no status line.</td></tr>
 <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>BENCHDOG_PLAN.md</code> came to this page. These are the 30 Observe decisions (in Alternatives considered), the Observe packages in the layout, Phases 19 to 33, and the Observe risk. The Observe design is in <code>BENCHDOG_OBSERVE_PLAN.md</code>, and the Authz plan is in <code>AUTHZ_PLAN.md</code>.</td></tr>
-<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Phase 12: the FastAPI host is done. <code>benchdog-fastapi</code> uses SQLAlchemy 2.0 as its data layer, a decision of Joe.</td></tr></tbody>
+<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Phase 12: the FastAPI host is done. <code>benchdog-fastapi</code> uses SQLAlchemy 2.0 as its data layer, a decision of Joe.</td></tr>
+<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Phase 12: Authz on JSON:API routes, in <code>benchdog_fastapi.jsonapi</code> on millwork-fastapi, a decision of Joe.</td></tr></tbody>
   </table></div>
 </section>
 
