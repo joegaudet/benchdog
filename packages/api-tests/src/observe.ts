@@ -172,6 +172,92 @@ const browserError = (time: string, message: string) => ({
   ],
 })
 
+/** A source map with `sourcesContent`: column 101 of line 1 is `placeOrder` at line 10, column 3. */
+export const CHECKOUT_MAP = JSON.stringify({
+  version: 3,
+  sources: ['app/checkout/checkout.ts'],
+  sourcesContent: [
+    Array.from({ length: 12 }, (_, i) => `// line ${i + 1}`)
+      .map((line, i) => (i === 9 ? "  if (!res.ok) throw new CardError('declined')" : line))
+      .join('\n'),
+  ],
+  names: ['placeOrder'],
+  mappings: 'oGASEA',
+})
+
+const MAC_CHROME =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+/** A chunk of a replay of a new SDK in development, with the summary attributes (section 8.2). */
+const summaryChunk = (
+  time: string,
+  replay: string,
+  seq: number,
+  attributes: Record<string, string>,
+) => ({
+  timeUnixNano: ns(time),
+  eventName: 'benchdog.replay',
+  body: { stringValue: JSON.stringify([{ type: 3, timestamp: Date.parse(time), data: { seq } }]) },
+  attributes: Object.entries({
+    'benchdog.replay.id': replay,
+    'benchdog.replay.seq': String(seq),
+    'session.id': 's-81c2',
+    'user.id': 'user:1042',
+    ...attributes,
+  }).map(([key, value]) => ({ key, value: { stringValue: value } })),
+})
+
+/** The replays of one session in development on 2026-12-05, and the error of page load 2. */
+const SESSION_LOGS = {
+  resource: {
+    attributes: [
+      ...resource('development').attributes,
+      { key: 'service.version', value: { stringValue: '2026.12.4' } },
+    ],
+  },
+  scopeLogs: [
+    {
+      logRecords: [
+        summaryChunk('2026-12-05T10:00:00Z', 'replay-product', 0, {
+          'benchdog.replay.page': '1',
+          'benchdog.replay.url': 'https://shop.example/products/oak-desk',
+          'user_agent.original': MAC_CHROME,
+        }),
+        summaryChunk('2026-12-05T10:01:00Z', 'replay-checkout', 0, {
+          'benchdog.replay.page': '2',
+          'benchdog.replay.url': 'https://shop.example/checkout',
+          'user_agent.original': MAC_CHROME,
+          'benchdog.replay.errors': '1',
+          'benchdog.replay.failed_requests': '1',
+          'benchdog.replay.console_errors': '2',
+        }),
+        // Chunk 1 is missing.
+        summaryChunk('2026-12-05T10:01:10Z', 'replay-checkout', 2, { 'benchdog.replay.page': '2' }),
+        {
+          timeUnixNano: ns('2026-12-05T10:01:05Z'),
+          severityText: 'ERROR',
+          severityNumber: 17,
+          traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+          spanId: '00f067aa0ba902b7',
+          attributes: [
+            { key: 'exception.type', value: { stringValue: 'CardError' } },
+            { key: 'exception.message', value: { stringValue: 'Your card was declined.' } },
+            {
+              key: 'exception.stacktrace',
+              value: {
+                stringValue:
+                  'CardError: Your card was declined.\n    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)',
+              },
+            },
+            { key: 'benchdog.fingerprint', value: { stringValue: 'f'.repeat(64) } },
+            { key: 'benchdog.replay.id', value: { stringValue: 'replay-checkout' } },
+          ],
+        },
+      ],
+    },
+  ],
+}
+
 /**
  * The OTLP data that a host MUST put in its Observe store for {@link observeApiContract}. The
  * environments are those of the admin API contract fixture.
@@ -179,6 +265,7 @@ const browserError = (time: string, message: string) => ({
 export const OBSERVE_FIXTURE = {
   logs: {
     resourceLogs: [
+      SESSION_LOGS,
       {
         resource: {
           attributes: [
@@ -520,6 +607,74 @@ export class ObserveApiHarness extends ComponentHarness {
     )
   }
 
+  /**
+   * The replay list as `<matched> of <total>` and one line for each replay:
+   * `<id> p<page> <entry URL> <device> e<errors> f<failed> r<rage> d<dead> c<console>`.
+   */
+  async replayList(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/replays?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}: ${String(body.title)}`]
+    const rows = body.replays as {
+      replayId: string
+      pageLoad: number
+      entryUrl: string
+      device: string
+      errors: number
+      failedRequests: number
+      rageClicks: number
+      deadClicks: number
+      consoleErrors: number
+    }[]
+    return [
+      `${String(body.matched)} of ${String(body.total)}`,
+      ...rows.map(
+        r =>
+          `${r.replayId} p${r.pageLoad} ${r.entryUrl} ${r.device} e${r.errors} f${r.failedRequests} r${r.rageClicks} d${r.deadClicks} c${r.consoleErrors}`,
+      ),
+    ]
+  }
+
+  /** The metadata of a replay as one line: the session, the page loads, the gaps and the size. */
+  async replayMeta(id: string, environment: string): Promise<string> {
+    const { status, body } = await this.get(`/observe/replays/${id}?environment=${environment}`)
+    if (status !== 200) return `${status} ${String(body.code)}`
+    const meta = body.meta as {
+      sessionId: string
+      pageLoad: number
+      pageLoads: { replayId: string; pageLoad: number }[]
+      userId: string
+      device: string
+      release: string
+    }
+    const loads = meta.pageLoads.map(p => `${p.pageLoad}:${p.replayId}`).join(' ')
+    return `${meta.sessionId || '-'} p${meta.pageLoad} [${loads}] ${meta.userId || '-'} ${meta.device || '-'} ${meta.release || '-'} missing=[${String(body.missing)}] truncated=${String(body.truncated)}`
+  }
+
+  /** The errors of a replay: each as its fields, the first frame and the code, as lines. */
+  async replayErrors(id: string, environment: string): Promise<string[]> {
+    const { status, body } = await this.get(
+      `/observe/replays/${id}/errors?environment=${environment}`,
+    )
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.errors as {
+        time: string
+        type: string
+        message: string
+        release: string
+        issueEvents: number
+        frames: { function: string; file: string; line: number; column: number }[]
+        code: { file: string; start: number; hit: number; lines: string[] } | null
+      }[]
+    ).flatMap(e => [
+      `${e.time} ${e.type}: ${e.message} ${e.release} events=${e.issueEvents}`,
+      ...e.frames.map(f => `at ${f.function} ${f.file}:${f.line}:${f.column}`),
+      e.code
+        ? `code ${e.code.file} ${e.code.start}-${e.code.start + e.code.lines.length - 1} hit ${e.code.hit}: ${e.code.lines[e.code.hit - e.code.start]}`
+        : 'no code',
+    ])
+  }
+
   /** The events of a replay as `<type>@<timestamp>`, or the problem. */
   async replayEvents(id: string, environment: string): Promise<string[]> {
     const { status, body } = await this.get(`/observe/replays/${id}?environment=${environment}`)
@@ -777,6 +932,95 @@ export function observeApiContract(
         await api
           .body(`/observe/events?environment=production&${RANGE}&interval=day&name=benchdog.replay`)
           .should.eql({ counts: [] })
+      }),
+    )
+
+    it(
+      'lists the replays with their summary, filters them, and counts the matches',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const range = 'environment=development&from=2026-12-05T00:00:00Z&to=2026-12-06T00:00:00Z'
+        await api
+          .replayList(range)
+          .should.eql([
+            '2 of 2',
+            'replay-checkout p2 https://shop.example/checkout Chrome 131 · macOS e1 f1 r0 d0 c2',
+            'replay-product p1 https://shop.example/products/oak-desk Chrome 131 · macOS e0 f0 r0 d0 c0',
+          ])
+        await api
+          .replayList(`${range}&signal=error`)
+          .should.eql([
+            '1 of 2',
+            'replay-checkout p2 https://shop.example/checkout Chrome 131 · macOS e1 f1 r0 d0 c2',
+          ])
+        await api.replayList(`${range}&signal=error&signal=rage`).should.eql(['0 of 2'])
+        await api
+          .replayList(`${range}&q=OAK-DESK`)
+          .should.eql([
+            '1 of 2',
+            'replay-product p1 https://shop.example/products/oak-desk Chrome 131 · macOS e0 f0 r0 d0 c0',
+          ])
+        await api
+          .replayList(`${range}&minDurationMs=10000`)
+          .should.eql([
+            '1 of 2',
+            'replay-checkout p2 https://shop.example/checkout Chrome 131 · macOS e1 f1 r0 d0 c2',
+          ])
+        await api.status('/observe/replays?environment=development&days=30').should.equal('200')
+        await api
+          .replayList('environment=development&days=2')
+          .should.eql(['422 INVALID: "days" must be 1, 7 or 30'])
+        await api
+          .replayList(`${range}&signal=slow`)
+          .should.eql(['422 INVALID: "signal" must be error, failed, rage or dead'])
+        await api
+          .replayList(`${range}&minDurationMs=-1`)
+          .should.eql(['422 INVALID: "minDurationMs" must be a whole number of 0 or more'])
+      }),
+    )
+
+    it(
+      'gives the metadata of a replay with the page loads of its session and the missing chunks',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        await api
+          .replayMeta('replay-checkout', 'development')
+          .should.equal(
+            's-81c2 p2 [1:replay-product 2:replay-checkout] user:1042 Chrome 131 · macOS 2026.12.4 missing=[1] truncated=false',
+          )
+        await api
+          .replayMeta('replay-1', 'production')
+          .should.equal('session-1 p0 [0:replay-1] - - - missing=[] truncated=false')
+      }),
+    )
+
+    it(
+      'gives the errors of a replay with the frames and the code of the source map',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .replayErrors('replay-checkout', 'development')
+          .should.eql([
+            '2026-12-05T10:01:05.000Z CardError: Your card was declined. 2026.12.4 events=1',
+            'at a assets/app-3f9a2c1d.js:1:101',
+            'no code',
+          ])
+        await as(host, 'alice')
+          .put('/observe/releases/2026.12.4/sourcemaps', {
+            environment: 'development',
+            file: 'assets/app-3f9a2c1d.js',
+            map: CHECKOUT_MAP,
+            reason: 'Release 2026.12.4',
+          })
+          .should.equal('204')
+        await as(host, 'val')
+          .replayErrors('replay-checkout', 'development')
+          .should.eql([
+            '2026-12-05T10:01:05.000Z CardError: Your card was declined. 2026.12.4 events=1',
+            'at placeOrder app/checkout/checkout.ts:10:3',
+            "code app/checkout/checkout.ts 7-11 hit 10:   if (!res.ok) throw new CardError('declined')",
+          ])
+        await as(host, 'val').replayErrors('replay-product', 'development').should.eql([])
+        await as(host, 'val').replayErrors('nope', 'development').should.eql(['404 NOT_FOUND'])
       }),
     )
 

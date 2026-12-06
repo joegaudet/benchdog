@@ -5,6 +5,7 @@ import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import type {
   EventCountQuery,
   LogQuery,
+  ReplayQuery,
   ObserveStore,
   PrivacyStore,
   SourceMapStore,
@@ -66,11 +67,49 @@ export class ObserveStoreHarness extends ComponentHarness {
   }
 
   /** Each replay as `<id> <start>-<end> <chunks> <session> <user> <anonymous id>` (`-` for none). */
-  async replays(range: TimeRange): Promise<string[]> {
+  async replays(query: ReplayQuery): Promise<string[]> {
     const time = (iso: string) => iso.slice(11, 19)
-    return (await this.store.replays(this.prefix + 'replay', range)).map(
+    return (await this.store.replays(this.prefix + 'replay', query)).replays.map(
       r =>
         `${r.replayId} ${time(r.start)}-${time(r.end)} ${r.chunks} ${r.sessionId || '-'} ${r.userId || '-'} ${r.anonymousId || '-'}`,
+    )
+  }
+
+  /**
+   * The summary of each replay as `<id> p<page> <entry URL> <device> e<errors> f<failed>
+   * r<rage> d<dead> c<console errors> a<active ms> <release>` (`-` for none).
+   */
+  async replaySummaries(query: ReplayQuery): Promise<string[]> {
+    return (await this.store.replays(this.prefix + 'replay', query)).replays.map(
+      r =>
+        `${r.replayId} p${r.pageLoad} ${r.entryUrl || '-'} ${r.device || '-'} e${r.errors} f${r.failedRequests} r${r.rageClicks} d${r.deadClicks} c${r.consoleErrors} a${r.activeMs} ${r.release || '-'}`,
+    )
+  }
+
+  /** The ids of the replays that match the query, the newest first. */
+  async replayIds(query: ReplayQuery): Promise<string[]> {
+    return (await this.store.replays(this.prefix + 'replay', query)).replays.map(r => r.replayId)
+  }
+
+  /** The number of replays in the range, before the filters. */
+  async replayTotal(query: ReplayQuery): Promise<number> {
+    return (await this.store.replays(this.prefix + 'replay', query)).total
+  }
+
+  /** The metadata of a replay as one line, or `none`. */
+  async replayMeta(replayId: string): Promise<string> {
+    const meta = await this.store.replayMeta(this.prefix + 'replay', replayId)
+    if (!meta) return 'none'
+    const loads = meta.pageLoads.map(p => `${p.pageLoad}:${p.replayId}:${p.entryUrl || '-'}`)
+    return `${meta.sessionId || '-'} p${meta.pageLoad} [${loads.join(' ')}] ${meta.userId || '-'} ${meta.device || '-'} ${meta.release || '-'}`
+  }
+
+  /** The error records of a replay in a range as `<hh:mm:ss> <type> <message>`. */
+  async replayErrors(replayId: string, range: TimeRange): Promise<string[]> {
+    const records = await this.store.replayErrors(this.prefix + 'replay', { ...range, replayId })
+    return records.map(
+      r =>
+        `${r.timestamp.slice(11, 19)} ${r.attributes['exception.type']} ${r.attributes['exception.message']}`,
     )
   }
 
@@ -446,11 +485,65 @@ export function observeStoreContract(
       await store.eventCounts('replay', { ...range, interval: 'day' }).should.eql([])
       await store
         .replays(range)
-        .should.eql(['r2 10:01:00-10:01:00 1 - - anon-9', 'r1 10:00:00-10:00:10 3 s1 user:7 -'])
+        .should.eql([
+          'r2 10:01:00-10:01:00 1 - - anon-9',
+          'r4 10:00:20-10:00:30 2 s1 user:7 -',
+          'r1 10:00:00-10:00:10 3 s1 user:7 -',
+        ])
       await store.replayChunks('r1').should.eql(['0 0', '1 1', '2 2'])
       await store.replayChunks('nope').should.eql([])
+    })
+
+    it('sums the summary attributes of the chunks of each replay', async () => {
+      await store
+        .replaySummaries(range)
+        .should.eql([
+          'r2 p0 - - e0 f0 r0 d0 c0 a0 2026.12.4',
+          'r4 p2 https://shop.example/checkout Chrome 131 · macOS e1 f1 r0 d1 c2 a4500 2026.12.4',
+          'r1 p1 https://shop.example/products/oak-desk Chrome 131 · macOS e0 f0 r1 d0 c0 a6000 2026.12.4',
+        ])
+    })
+
+    it('filters the replays by signal, text and duration, and counts all of them', async () => {
+      const ids = (query: Partial<ReplayQuery>) => store.replayIds({ ...range, ...query })
+      await ids({ signals: ['error'] }).should.eql(['r4'])
+      await ids({ signals: ['failed'] }).should.eql(['r4'])
+      await ids({ signals: ['rage'] }).should.eql(['r1'])
+      await ids({ signals: ['error', 'dead'] }).should.eql(['r4'])
+      await ids({ signals: ['error', 'rage'] }).should.eql([])
+      await ids({ q: 'oak-desk' }).should.eql(['r1'])
+      await ids({ q: 'ANON-9' }).should.eql(['r2'])
+      await ids({ q: 'r4' }).should.eql(['r4'])
+      await ids({ q: 'user:7' }).should.eql(['r4', 'r1'])
+      await ids({ minDurationMs: 10_000 }).should.eql(['r4', 'r1'])
+      await ids({ minDurationMs: 10_001 }).should.eql([])
+      await store.replayTotal({ ...range, signals: ['error'] }).should.equal(3)
+    })
+
+    it('gives the metadata of a replay with the page loads of its session', async () => {
+      await store
+        .replayMeta('r4')
+        .should.equal(
+          's1 p2 [1:r1:https://shop.example/products/oak-desk 2:r4:https://shop.example/checkout] user:7 Chrome 131 · macOS 2026.12.4',
+        )
+      await store.replayMeta('r2').should.equal('- p0 [] - - 2026.12.4')
+      await store.replayMeta('nope').should.equal('none')
+    })
+
+    it('gives the error records of a replay in a time range', async () => {
+      await store
+        .replayErrors('r4', range)
+        .should.eql(['10:00:25 CardError Your card was declined.', '10:02:30 TypeError Later'])
+      await store
+        .replayErrors('r4', { from: at(9, 59), to: at(10, 1) })
+        .should.eql(['10:00:25 CardError Your card was declined.'])
+      await store.replayErrors('r1', range).should.eql([])
+    })
+
+    it('deletes the replays of a person', async () => {
       await store.deleteSubject('replay', 'user:7')
       await store.replays(range).should.eql(['r2 10:01:00-10:01:00 1 - - anon-9'])
+      await store.replayMeta('r4').should.equal('none')
     })
 
     it('gives the alert metrics: the errors, the p95 latency and the p75 of a vital', async () => {

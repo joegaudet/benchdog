@@ -182,6 +182,67 @@ export interface ReplaySummary {
   sessionId: string
   userId: string
   anonymousId: string
+  /** The page load number in the session (`benchdog.replay.page`), or 0 for an older SDK. */
+  pageLoad: number
+  /** The URL of the page when the replay started (`benchdog.replay.url`), or `''`. */
+  entryUrl: string
+  /** The browser and OS (`Chrome 131 · macOS`), from `user_agent.original`, or `''`. */
+  device: string
+  /** `user_agent.original` of the first chunk that has it, or `''`. */
+  userAgent: string
+  /** `service.version` of the first chunk, or `''`. */
+  release: string
+  /** The sums of the summary attributes of the chunks (OBSERVE.md section 8.2). */
+  activeMs: number
+  errors: number
+  failedRequests: number
+  rageClicks: number
+  deadClicks: number
+  consoleErrors: number
+}
+
+/** A signal that the replay list filters on: an error, a failed request, a rage or dead click. */
+export type ReplaySignal = 'error' | 'failed' | 'rage' | 'dead'
+
+/** The query of the replay list. Each filter that is given must hold (AND). */
+export interface ReplayQuery extends TimeRange {
+  /** Text in the replay id, the user id, the anonymous id or the entry URL, in any case. */
+  q?: string
+  /** Only the replays with each of these signals. */
+  signals?: ReplaySignal[]
+  /** Only the replays with a duration (first to last chunk) of this many ms or more. */
+  minDurationMs?: number
+}
+
+/** The replays that match a query, and the number of replays in the range. */
+export interface ReplayList {
+  replays: ReplaySummary[]
+  total: number
+}
+
+/** One page load of a session, for the previous and next buttons of the replay page. */
+export interface ReplayPageLoad {
+  replayId: string
+  pageLoad: number
+  entryUrl: string
+}
+
+/** The metadata of one replay, from the summary columns of its chunks. */
+export interface ReplayMeta {
+  sessionId: string
+  pageLoad: number
+  /** The replays of the same session, by page load. `[]` with no session id. */
+  pageLoads: ReplayPageLoad[]
+  userId: string
+  anonymousId: string
+  device: string
+  userAgent: string
+  release: string
+}
+
+/** The error records of one replay in a time range. */
+export interface ReplayErrorQuery extends TimeRange {
+  replayId: string
 }
 
 /** One chunk of a replay. */
@@ -224,8 +285,17 @@ export interface ObserveStore {
    * `gen_ai.operation.name` or `gen_ai.request.model`.
    */
   aiUsage(environment: string, range: TimeRange): Promise<AiModelUsage[]>
-  /** The replays with a chunk in the range, the newest start first. */
-  replays(environment: string, range: TimeRange): Promise<ReplaySummary[]>
+  /**
+   * The replays with a chunk in the range that match the query, the newest start first, and the
+   * number of replays in the range. It reads only the summary columns, not the chunk bodies.
+   */
+  replays(environment: string, query: ReplayQuery): Promise<ReplayList>
+  /** The metadata of one replay, or `null` for an unknown replay. */
+  replayMeta(environment: string, replayId: string): Promise<ReplayMeta | null>
+  /**
+   * The error records (with a fingerprint) that have the replay id, in the range, oldest first.
+   */
+  replayErrors(environment: string, query: ReplayErrorQuery): Promise<LogRecord[]>
   /** The chunks of one replay, in `seq` order. An unknown replay gives `[]`. */
   replayChunks(environment: string, replayId: string): Promise<ReplayChunk[]>
   /**
