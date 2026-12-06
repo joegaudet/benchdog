@@ -28,10 +28,6 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap"
     />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css"
-    />
     <link rel="stylesheet" href="site.css" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="workbench-footer.css" />
@@ -291,21 +287,25 @@
         <div class="observe-code">
           <div>
             <h3>In the browser</h3>
-            <pre><code class="language-typescript">import { createRum } from '@benchdog-ts/rum'
-
-const rum = createRum({
-  endpoint: 'https://otel.shop.example',
-  service: 'shop-web',
-  consent,
-  propagate: ['https://api.shop.example'],
-})</code></pre>
+            <pre
+              data-lang="typescript"
+            ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createRum } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/rum'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> rum</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createRum</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  endpoint: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'https://otel.shop.example'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  service: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'shop-web'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  consent,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  propagate: [</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'https://api.shop.example'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">],</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">})</span></span></code></pre>
           </div>
           <div>
             <h3>In Rails</h3>
-            <pre><code class="language-ruby">Benchdog::Otel.configure(service: "shop-api") do |c|
-  c.use "OpenTelemetry::Instrumentation::Rails"
-  c.use "OpenTelemetry::Instrumentation::Sidekiq"
-end</code></pre>
+            <pre
+              data-lang="ruby"
+            ><code><span class="line"><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">Benchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">::</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">Otel</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">configure</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">service:</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "shop-api"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">) </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">do</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> |c|</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  c.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "OpenTelemetry::Instrumentation::Rails"</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  c.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "OpenTelemetry::Instrumentation::Sidekiq"</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">end</span></span></code></pre>
           </div>
         </div>
         <p>
@@ -319,9 +319,9 @@ end</code></pre>
       <section class="container bd-demo" aria-labelledby="demo-title">
         <h2 id="demo-title">Try the dashboard</h2>
         <p>
-          This is the real dashboard and the real admin API, with a store in memory in your browser.
-          Ramp a flag, kill one, promote one to production, then read the audit log. Nothing leaves
-          the page.
+          The demo below is the real dashboard and the real admin API. Its store is in memory, in
+          your browser. You can ramp a flag, kill a flag or promote a flag to production. Then read
+          the audit log. Nothing leaves the page.
         </p>
         <iframe src="demo/" title="Benchdog dashboard demo" loading="lazy"></iframe>
       </section>
@@ -330,16 +330,16 @@ end</code></pre>
         <article>
           <h3>Flipper-style gates</h3>
           <p>
-            Boolean, actors, groups, percentage of actors, percentage of time and expressions. The
-            same buckets as Flipper, so a rollout moves without a change. The dashboard knows your
-            groups and finds actors by name.
+            The gates are boolean, actors, groups, percentage of actors, percentage of time and
+            expressions. Benchdog uses the same buckets as Flipper, so a rollout that moves from
+            Flipper keeps the same actors. The dashboard knows your groups and finds actors by name.
           </p>
         </article>
         <article>
           <h3>The same answer in each language</h3>
           <p>
-            One spec and shared test vectors. The real Flipper gem checks the vectors, and each core
-            must pass all of them.
+            Benchdog has one spec and shared test vectors. The real Flipper gem checks the vectors.
+            Each core must pass all of them.
           </p>
         </article>
         <article>
@@ -360,28 +360,32 @@ end</code></pre>
 
       <section class="container bd-code" aria-labelledby="code-title">
         <h2 id="code-title">Node: Express and Prisma</h2>
-        <pre><code class="language-typescript">import { createBenchdog, defineFlags } from '@benchdog-ts/core'
-import { PrismaStore } from '@benchdog-ts/prisma'
-import { benchdog } from '@benchdog-ts/express'
-
-const flags = defineFlags({ 'new-checkout': { type: 'boolean' } })
-const store = new PrismaStore(prisma)
-
-app.use('/benchdog/api', benchdog({ store, environments, authenticate, roleFor }))
-
-const flagsClient = createBenchdog({ store, environment: 'production', flags })
-await flagsClient.ready()
-flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
+        <pre
+          data-lang="typescript"
+        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createBenchdog, defineFlags } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/core'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { PrismaStore } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/prisma'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { benchdog } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/express'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> flags</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> defineFlags</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'new-checkout'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: { type: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'boolean'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> } })</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> store</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> new</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> PrismaStore</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(prisma)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'/benchdog/api'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">benchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store, environments, authenticate, roleFor }))</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> flagsClient</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createBenchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store, environment: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'production'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, flags })</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">await</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> flagsClient.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">ready</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">()</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">flagsClient.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">enabled</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'new-checkout'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, { id: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">`user:${</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">user</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">.</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">id</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">}`</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> })</span></span></code></pre>
 
         <h2>Ember</h2>
-        <pre><code class="language-tsx">import { Flag, enabled } from '@benchdog-ts/ember'
-
-&lt;template&gt;
-  &lt;Flag @key="new-checkout"&gt;
-    &lt;:default&gt;&lt;NewCheckout /&gt;&lt;/:default&gt;
-    &lt;:off&gt;&lt;OldCheckout /&gt;&lt;/:off&gt;
-  &lt;/Flag&gt;
-&lt;/template&gt;</code></pre>
+        <pre
+          data-lang="glimmer-ts"
+        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { Flag, enabled } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/ember'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Flag</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">key</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"new-checkout"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>&#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">NewCheckout</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> />&#x3C;/</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">off</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>&#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">OldCheckout</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> />&#x3C;/</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">off</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;/</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Flag</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
       </section>
 
       <section class="container" aria-labelledby="observe-compare-title">
@@ -474,6 +478,27 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
         </p>
       </section>
 
+      <section class="container bd-code" aria-labelledby="authz-title">
+        <h2 id="authz-title">Authz: who can do what</h2>
+        <p>
+          Benchdog Authz gives RBAC and ABAC checks to your own resources: "can this user approve
+          this invoice?". The login stays in your auth library (Auth0, Clerk, WorkOS, Supabase,
+          Firebase or any OIDC). The decision comes from an engine behind one port: the built-in
+          engine, Casbin, OPA, Cerbos or OpenFGA. The same vectors check each engine and each
+          language. List routes get a query plan that becomes a Prisma, Drizzle, Arel or Django
+          filter. Grant changes go to an audit hash chain, with an optional second approval.
+        </p>
+        <pre
+          data-lang="typescript"
+        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createAuthz, memoryEngine, MemoryGrantStore } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/authz'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { authz, can } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/express/authz'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> checks</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createAuthz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ engine: </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">memoryEngine</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(policy), grants: </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">new</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> MemoryGrantStore</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">() })</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">authz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ authz: checks, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principal</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> identity.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principalFrom</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req) }))</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">post</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'/invoices/:id/approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">can</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> invoice</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req.params.id)), approve)</span></span></code></pre>
+        <p><a href="guide/authz/concepts.md">Read the Authz guide</a></p>
+      </section>
+
       <section class="container" aria-labelledby="stacks-title">
         <h2 id="stacks-title">What is released</h2>
         <div class="overflow-auto">
@@ -519,6 +544,13 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
                   config
                 </td>
                 <td>In review</td>
+              </tr>
+              <tr>
+                <td>
+                  Authz: TypeScript, Ruby and Python cores; Casbin, OPA, Cerbos, OpenFGA; IdP
+                  identity and directory adapters; host, ORM and front-end adapters
+                </td>
+                <td>Built, first release next</td>
               </tr>
             </tbody>
           </table>
@@ -619,10 +651,5 @@ flagsClient.enabled('new-checkout', { id: `user:${user.id}` })</code></pre>
 </div>
 </footer>
     <!-- /workbench-footer -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-jsx.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-tsx.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-ruby.min.js"></script>
   </body>
 </html>
