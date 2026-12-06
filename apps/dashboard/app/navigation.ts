@@ -44,6 +44,10 @@ interface Page {
   icon: string
   /** The page needs the Observe routes of the backend. */
   observe?: true
+  /** The page needs the Authz routes of the backend. */
+  authz?: true
+  /** The `data-test-nav-<id>` of the link, when it is not the route. */
+  id?: string
   /** The count of its badge, and the noun of the badge name. */
   count?: { of: keyof NavCounts; noun: string }
 }
@@ -124,6 +128,13 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
       { route: 'consent', label: 'Consent', icon: 'M4 10.5 8 14l8-8', observe: true },
       { route: 'subjects', label: 'Data requests', icon: PERSON, observe: true },
       { route: 'audit', label: 'Audit log', icon: 'M5 2.5h7l3.5 3.5v11.5H5zM8 9h5M8 12h5M8 15h3' },
+      {
+        route: 'access.roles',
+        label: 'Access',
+        icon: 'M5.5 9h9a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 16v-5.5A1.5 1.5 0 0 1 5.5 9ZM7 9V6.5a3 3 0 0 1 6 0V9',
+        authz: true,
+        id: 'access',
+      },
     ],
   },
 ]
@@ -150,32 +161,34 @@ export function sectionOf(route: string): string {
 }
 
 /**
- * The groups of the sidebar: only the pages that the backend has (`observe`), each group with
- * at least one page. `current` is the name of the current route.
+ * The groups of the sidebar: only the pages that the backend has (`observe`, `authz`), each
+ * group with at least one page. `current` is the name of the current route.
  */
 export function navGroups({
   observe,
+  authz = false,
   current,
   counts,
 }: {
   observe: boolean
+  authz?: boolean
   current: string
   counts: NavCounts
 }): NavGroup[] {
   const section = sectionOf(current)
   return GROUPS.map(group => {
     const items = group.pages
-      .filter(page => observe || !page.observe)
+      .filter(page => (observe || !page.observe) && (authz || !page.authz))
       .map(page => {
         const count = page.count ? counts[page.count.of] : 0
         return {
           route: page.route,
           label: page.label,
           icon: page.icon,
-          active: page.route === section,
+          active: sectionOf(page.route) === section,
           count,
           countLabel: page.count && count > 0 ? `${count} ${page.count.noun}` : '',
-          id: page.route === 'index' ? 'flags' : page.route,
+          id: page.id ?? (page.route === 'index' ? 'flags' : page.route),
         }
       })
     return { id: group.id, label: group.label, current: items.some(i => i.active), items }

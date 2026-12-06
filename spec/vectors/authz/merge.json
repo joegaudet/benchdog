@@ -1,0 +1,493 @@
+{
+  "cases": [
+    {
+      "name": "claim roles in the principal's tenant",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": [
+        "viewer"
+      ]
+    },
+    {
+      "name": "claim roles do not reach another tenant",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [],
+      "target": {
+        "tenant": "globex"
+      },
+      "roles": []
+    },
+    {
+      "name": "claim roles with no tenant are global",
+      "principal": {
+        "id": "u1"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": [
+        "viewer"
+      ]
+    },
+    {
+      "name": "a global store grant",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "admin"
+        }
+      ],
+      "target": {
+        "tenant": "globex"
+      },
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "name": "claims and a tenant grant merge",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "editor",
+          "tenant": "acme"
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": [
+        "editor",
+        "viewer"
+      ]
+    },
+    {
+      "name": "a tenant grant for another tenant",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "editor",
+          "tenant": "globex"
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": []
+    },
+    {
+      "name": "a store deny removes a claim role",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "viewer",
+          "effect": "deny",
+          "tenant": "acme"
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": []
+    },
+    {
+      "name": "a global deny removes a role in every tenant",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer",
+        "editor"
+      ],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "viewer",
+          "effect": "deny"
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": [
+        "editor"
+      ]
+    },
+    {
+      "name": "a deny for another tenant does not apply",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "viewer",
+          "effect": "deny",
+          "tenant": "globex"
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": [
+        "viewer"
+      ]
+    },
+    {
+      "name": "a resource grant on its resource",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "owner",
+          "resource": {
+            "kind": "invoice",
+            "id": "42"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme",
+        "resource": {
+          "kind": "invoice",
+          "id": "42"
+        }
+      },
+      "roles": [
+        "owner"
+      ]
+    },
+    {
+      "name": "a resource grant on another id",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "owner",
+          "resource": {
+            "kind": "invoice",
+            "id": "42"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme",
+        "resource": {
+          "kind": "invoice",
+          "id": "43"
+        }
+      },
+      "roles": []
+    },
+    {
+      "name": "a resource grant on another kind",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "owner",
+          "resource": {
+            "kind": "project",
+            "id": "42"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme",
+        "resource": {
+          "kind": "invoice",
+          "id": "42"
+        }
+      },
+      "roles": []
+    },
+    {
+      "name": "a resource grant needs a resource target",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "owner",
+          "resource": {
+            "kind": "invoice",
+            "id": "42"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": []
+    },
+    {
+      "name": "a resource grant with another tenant",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "owner",
+          "tenant": "globex",
+          "resource": {
+            "kind": "invoice",
+            "id": "42"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme",
+        "resource": {
+          "kind": "invoice",
+          "id": "42"
+        }
+      },
+      "roles": []
+    },
+    {
+      "name": "a resource grant with the same tenant",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "owner",
+          "tenant": "acme",
+          "resource": {
+            "kind": "invoice",
+            "id": "42"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme",
+        "resource": {
+          "kind": "invoice",
+          "id": "42"
+        }
+      },
+      "roles": [
+        "owner"
+      ]
+    },
+    {
+      "name": "a resource deny removes a tenant role on that resource",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "viewer",
+          "effect": "deny",
+          "resource": {
+            "kind": "invoice",
+            "id": "7"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme",
+        "resource": {
+          "kind": "invoice",
+          "id": "7"
+        }
+      },
+      "roles": []
+    },
+    {
+      "name": "a resource deny does not touch other resources",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer"
+      ],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "viewer",
+          "effect": "deny",
+          "resource": {
+            "kind": "invoice",
+            "id": "7"
+          }
+        }
+      ],
+      "target": {
+        "tenant": "acme",
+        "resource": {
+          "kind": "invoice",
+          "id": "8"
+        }
+      },
+      "roles": [
+        "viewer"
+      ]
+    },
+    {
+      "name": "duplicates give one role",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [
+        "viewer",
+        "viewer"
+      ],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "viewer",
+          "tenant": "acme"
+        },
+        {
+          "subject": "u1",
+          "role": "viewer"
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": [
+        "viewer"
+      ]
+    },
+    {
+      "name": "grants of another subject do not apply",
+      "principal": {
+        "id": "u1",
+        "tenant": "acme"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u2",
+          "role": "admin"
+        }
+      ],
+      "target": {
+        "tenant": "acme"
+      },
+      "roles": []
+    },
+    {
+      "name": "the order of deny and allow does not matter",
+      "principal": {
+        "id": "u1"
+      },
+      "claimRoles": [],
+      "grants": [
+        {
+          "subject": "u1",
+          "role": "editor",
+          "effect": "deny"
+        },
+        {
+          "subject": "u1",
+          "role": "editor"
+        },
+        {
+          "subject": "u1",
+          "role": "viewer"
+        }
+      ],
+      "target": {},
+      "roles": [
+        "viewer"
+      ]
+    },
+    {
+      "name": "roles are in sorted order",
+      "principal": {
+        "id": "u1"
+      },
+      "claimRoles": [
+        "zeta",
+        "alpha",
+        "Beta"
+      ],
+      "grants": [],
+      "target": {},
+      "roles": [
+        "Beta",
+        "alpha",
+        "zeta"
+      ]
+    }
+  ]
+}

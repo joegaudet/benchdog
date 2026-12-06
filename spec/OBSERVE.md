@@ -10,7 +10,8 @@ vectors in `vectors/observe/` are the test of that agreement.
 This spec stays at 0.x until Observe 1.0. Before 1.0, a change can change a result. Each change
 needs a new version, new vectors, and a change to all three cores in the same PR.
 
-The words MUST, MUST NOT and MAY have the meanings in RFC 2119. `SPEC.md` is the flag spec. This
+The words MUST, MUST NOT and MAY have the meanings in RFC 2119. The spec page
+`docs/prd/2026-12-01-benchdog-spec/index.html` (SPEC) is the flag spec. This
 file uses its terms (actor, flag, variation) and its canonical JSON (SPEC section 8).
 
 ## 1. Typed events
