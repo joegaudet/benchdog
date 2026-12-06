@@ -201,12 +201,23 @@ test('the landing page copy avoids the slogan patterns', () => {
   assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
 })
 
-test('scripts/build-site.mjs copies the skillsaw knowledge base to docs/ of the site', async () => {
-  const { KNOWLEDGE_BASE } = await import('./build-site.mjs')
-  assert.deepEqual(KNOWLEDGE_BASE, ['docs/prd', 'docs/index.html'])
-  const root = new URL('../', import.meta.url)
-  for (const part of KNOWLEDGE_BASE)
-    assert.ok(existsSync(new URL(part, root)), `${part} is missing`)
+test('pages.yml writes the skillsaw knowledge base as one bundle to docs/ of the site', async () => {
+  const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8')
+  const bundle = pages.indexOf(
+    'npx -y @skillsaw/cli@0.5 publish tree --assets files --out _site/docs',
+  )
+  assert.ok(
+    bundle > pages.indexOf('pnpm site:build'),
+    'site:build empties _site/, so the bundle comes after it',
+  )
+  assert.ok(bundle < pages.indexOf('upload-pages-artifact'), 'the upload has the bundle')
+  assert.ok(existsSync(new URL('../docs/tree.json', import.meta.url)), 'docs/tree.json is missing')
+  const build = await import('./build-site.mjs')
+  assert.equal(
+    build.KNOWLEDGE_BASE,
+    undefined,
+    'build-site.mjs does not copy the pages: the bundle has them',
+  )
 })
 
 /** The text of an HTML fragment: no tags, and the entities that the page uses decoded. */
