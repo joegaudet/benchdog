@@ -3419,6 +3419,152 @@ h3.bd-eyebrow {
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.bd-trace-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8125rem;
+}
+
+.bd-trace-tools .bd-trace-find {
+  width: 16rem;
+  max-width: 100%;
+  height: 1.875rem;
+  font-size: 0.8125rem;
+}
+
+.bd-trace-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted-foreground);
+}
+
+/* ---- The flame graph (FR-2, DEC-8) ---- */
+
+.bd-flame {
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.bd-flame-mini {
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  border-radius: 4px;
+  background: var(--bd-canvas);
+}
+
+.bd-flame-axis {
+  position: relative;
+  height: 1.25rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+}
+
+.bd-flame-axis span {
+  position: absolute;
+  top: 0.15rem;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.bd-flame-axis span:first-child {
+  transform: none;
+}
+
+.bd-flame-axis span:last-of-type {
+  transform: translateX(-100%);
+}
+
+.bd-flame-drag {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+.bd-flame-rows {
+  position: relative;
+  overflow: hidden;
+}
+
+.bd-fb {
+  position: absolute;
+  height: 1.5rem;
+  box-sizing: border-box;
+  padding: 0 0.35rem;
+  overflow: hidden;
+  border: 0;
+  border-left: 3px solid var(--c);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 16%, var(--card, #fff));
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.6875rem;
+  line-height: 1.5rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bd-fb small {
+  margin-left: 0.35rem;
+  color: var(--foreground);
+  font-size: inherit;
+}
+
+/* An error span has red stripes and a red bottom line; colour is not the only sign (NFR-3). */
+.bd-fb[data-error] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--c) 20%, var(--card, #fff)) 0 6px,
+    color-mix(in srgb, var(--destructive) 14%, var(--card, #fff)) 6px 12px
+  );
+  box-shadow: inset 0 -2px 0 var(--destructive);
+}
+
+.bd-fb[data-crit] {
+  outline: 1.5px dashed var(--foreground);
+  outline-offset: -1px;
+}
+
+.bd-fb[data-selected] {
+  z-index: 1;
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+
+.bd-fb:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.bd-fb[data-dim] {
+  opacity: 0.35;
+}
+
+.bd-fb-merged {
+  border-left-color: var(--muted-foreground);
+  background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 1px, transparent 1px 3px);
+}
+
+/* A hop: the parent is in another service (FR-7). */
+.bd-fb [data-hop]::before {
+  margin-right: 0.2rem;
+  color: var(--muted-foreground);
+  content: '↳';
 }

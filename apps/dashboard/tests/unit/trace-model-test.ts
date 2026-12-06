@@ -8,6 +8,7 @@ import {
   SERVICE_COLORS,
   TraceModel,
   durationText,
+  matchSpans,
   serviceColor,
 } from 'benchdog-dashboard/trace-model'
 
@@ -69,6 +70,12 @@ class TraceModelHarness extends ComponentHarness {
     return n
       ? `${n.depth} ${n.missingParent} ${Math.round(n.startMs)} skew ${Math.round(n.skewMs)}`
       : 'none'
+  }
+
+  /** The names of the spans that a "Find a span" query keeps, in tree order. */
+  async matches(query: string): Promise<string[]> {
+    const ids = matchSpans(this.model, query)
+    return this.model.nodes.filter(n => ids.has(n.id)).map(n => n.name)
   }
 
   async color(service: string): Promise<string> {
@@ -234,5 +241,20 @@ module('Unit | trace model', function () {
     await TraceModelHarness.create()
       .durations([1050, 725, 9, 0.4, 61_000])
       .should.eql(['1.05 s', '725 ms', '9 ms', '0.4 ms', '61 s'])
+  })
+
+  test('find a span: text, service:, status: and duration: (FR-6)', async function () {
+    const h = TraceModelHarness.create()
+    await h
+      .matches('service:shop-recs')
+      .should.eql(['GET /recs', 'redis GET', 'SELECT similar_items'])
+    await h
+      .matches('status:error duration:>700ms')
+      .should.eql(['POST /orders', 'POST /orders', 'PaymentService.charge'])
+    await h.matches('duration:<5ms').should.eql(['redis GET', 'PaymentFailedJob send'])
+    await h.matches('stripe').should.eql(['POST /v1/payment_intents'])
+    await h.matches('EMAIL service:shop-notify').should.eql(['POST /email'])
+    await h.matches('two-step').should.eql(['PaymentService.charge'])
+    await h.matches('').should.have.length(15)
   })
 })

@@ -108,4 +108,73 @@ module('Acceptance | trace view', function (hooks) {
     await visit(`/traces/${DEMO_TRACE_ID}`)
     await view().panel().name().should.equal('click [data-test-place-order]')
   })
+
+  // WI-9: the flame graph (FR-2, FR-6, NFR-3).
+  test('the flame graph is the default view: 7 rows and 15 bars (FR-2)', async function (assert) {
+    await visit(`/traces/${DEMO_TRACE_ID}`)
+    await view().viewName().should.equal('Flame graph')
+    const flame = view().flame()
+    await flame.rowCount().should.equal(7)
+    await flame.bars().should.have.length(15)
+    await flame.bars().should.include('4 PaymentService.charge 135-860')
+    await flame.axis().should.equal('0 ms – 1.05 s')
+    await auditA11y(assert)
+  })
+
+  test('a double click zooms to a span, and the URL keeps the zoom; Escape resets (FR-2)', async function (assert) {
+    await visit(`/traces/${DEMO_TRACE_ID}`)
+    await view().flame().zoomTo('PaymentService.charge')
+    await view().flame().axis().should.equal('135 ms – 860 ms')
+    assert.ok(currentURL().includes('from=135') && currentURL().includes('to=860'), currentURL())
+    await view().flame().press('Escape')
+    await view().flame().axis().should.equal('0 ms – 1.05 s')
+  })
+
+  test('a click selects a span and opens the span panel (FR-2)', async function (assert) {
+    await visit(`/traces/${DEMO_TRACE_ID}`)
+    await view().flame().click('PaymentService.charge')
+    await view().panel().name().should.equal('PaymentService.charge')
+    assert.ok(currentURL().includes(`span=${CHARGE}`), currentURL())
+  })
+
+  test('find a span: service:shop-recs keeps 3 bars, and the others dim (FR-6)', async function () {
+    await visit(`/traces/${DEMO_TRACE_ID}`)
+    await view().find('service:shop-recs')
+    await view().matchCount().should.equal('3 of 15 spans')
+    await view().flame().undimmed().should.eql(['GET /recs', 'redis GET', 'SELECT similar_items'])
+    await view().find('status:error duration:>700ms')
+    await view()
+      .flame()
+      .undimmed()
+      .should.eql(['POST /orders', 'POST /orders', 'PaymentService.charge'])
+  })
+
+  test('errors only dims the spans that are not errors and not their ancestors (FR-6)', async function () {
+    await visit(`/traces/${DEMO_TRACE_ID}`)
+    await view().errorsOnly()
+    await view()
+      .flame()
+      .undimmed()
+      .should.eql([
+        'click [data-test-place-order]',
+        'POST /orders',
+        'POST /orders',
+        'PaymentService.charge',
+        'POST /v1/payment_intents',
+      ])
+  })
+
+  test('the keys move through the tree, and each bar has a name (FR-6, NFR-3)', async function () {
+    await visit(`/traces/${DEMO_TRACE_ID}`)
+    const flame = view().flame()
+    await flame.focus('POST /orders', 'shop-api')
+    await flame.press('ArrowDown')
+    await flame.focused().should.equal('SELECT products, shop-api, 9 ms')
+    await flame.press('ArrowRight')
+    await flame.focused().should.equal('GET /recs, shop-api, 78 ms')
+    await flame.press('ArrowUp')
+    await flame.focused().should.equal('POST /orders, shop-api, 845 ms, error')
+    await flame.press('Enter')
+    await view().panel().name().should.equal('POST /orders')
+  })
 })
