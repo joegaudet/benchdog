@@ -1,0 +1,18 @@
+# The parts of the workos gem (10.x) that the Directory Sync webhook uses. Steep does not load
+# the gem.
+module WorkOS
+  class Error < StandardError
+  end
+
+  class SignatureVerificationError < Error
+  end
+
+  class Webhooks
+    def verify_header: (payload: String, sig_header: String, secret: String, ?tolerance: Integer) -> true
+  end
+
+  class Client
+    def initialize: (?api_key: String?) -> void
+    def webhooks: () -> Webhooks
+  end
+end

@@ -1,0 +1,53 @@
+{
+  "name": "@benchdog-ts/authz-opa",
+  "version": "0.4.0",
+  "description": "OPA engine for Benchdog Authz: the default model as a Rego package, with plans from OPA partial evaluation.",
+  "keywords": [
+    "authorization",
+    "rbac",
+    "abac",
+    "opa",
+    "rego"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/benchdog.git",
+    "directory": "packages/authz-opa"
+  },
+  "homepage": "https://joegaudet.com/benchdog/",
+  "bugs": "https://github.com/joegaudet/benchdog/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "test:authz-services": "vitest run --config vitest.services.config.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@benchdog-ts/authz-tests": "workspace:*"
+  },
+  "dependencies": {
+    "@benchdog-ts/authz": "workspace:^"
+  }
+}

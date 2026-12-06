@@ -1,0 +1,1167 @@
+{
+  "policy": {
+    "roles": {
+      "viewer": {
+        "permissions": [
+          "invoice.read",
+          "project.read"
+        ]
+      },
+      "accountant": {
+        "permissions": [
+          "invoice.*"
+        ]
+      },
+      "approver": {
+        "permissions": [
+          "invoice.approve",
+          "invoice.read"
+        ]
+      },
+      "admin": {
+        "permissions": [
+          "*"
+        ]
+      }
+    },
+    "rules": [
+      {
+        "name": "freeze-window",
+        "effect": "deny",
+        "permissions": [
+          "invoice.approve",
+          "invoice.void"
+        ],
+        "when": {
+          "eq": [
+            {
+              "ref": "context.freeze"
+            },
+            true
+          ]
+        }
+      },
+      {
+        "name": "mfa-for-approve",
+        "effect": "deny",
+        "permissions": [
+          "invoice.approve"
+        ],
+        "when": {
+          "not": {
+            "in": [
+              "mfa",
+              {
+                "ref": "principal.attributes.amr"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "large-amount",
+        "effect": "deny",
+        "permissions": [
+          "invoice.approve"
+        ],
+        "when": {
+          "gt": [
+            {
+              "ref": "resource.attributes.amount"
+            },
+            10000
+          ]
+        }
+      },
+      {
+        "name": "archived-is-read-only",
+        "effect": "deny",
+        "permissions": [
+          "project.write"
+        ],
+        "when": {
+          "eq": [
+            {
+              "ref": "resource.attributes.archived"
+            },
+            true
+          ]
+        }
+      },
+      {
+        "name": "owner-reads-own",
+        "effect": "allow",
+        "permissions": [
+          "invoice.read"
+        ],
+        "when": {
+          "eq": [
+            {
+              "ref": "resource.attributes.ownerId"
+            },
+            {
+              "ref": "principal.id"
+            }
+          ]
+        }
+      },
+      {
+        "name": "team-reads-projects",
+        "effect": "allow",
+        "permissions": [
+          "project.read"
+        ],
+        "when": {
+          "in": [
+            {
+              "ref": "resource.attributes.team"
+            },
+            {
+              "ref": "principal.attributes.groups"
+            }
+          ]
+        }
+      },
+      {
+        "name": "office-hours",
+        "effect": "allow",
+        "permissions": [
+          "report.export"
+        ],
+        "when": {
+          "and": [
+            {
+              "gte": [
+                {
+                  "ref": "context.hour"
+                },
+                9
+              ]
+            },
+            {
+              "lt": [
+                {
+                  "ref": "context.hour"
+                },
+                17
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "public-docs",
+        "effect": "allow",
+        "permissions": [
+          "doc.read"
+        ],
+        "when": {
+          "or": [
+            {
+              "eq": [
+                {
+                  "ref": "resource.attributes.visibility"
+                },
+                "public"
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "ref": "resource.tenant"
+                },
+                {
+                  "ref": "principal.tenant"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "same-labels",
+        "effect": "allow",
+        "permissions": [
+          "doc.tag"
+        ],
+        "when": {
+          "eq": [
+            {
+              "ref": "resource.attributes.labels"
+            },
+            [
+              "a",
+              "b"
+            ]
+          ]
+        }
+      },
+      {
+        "name": "unlabelled",
+        "effect": "allow",
+        "permissions": [
+          "doc.label"
+        ],
+        "when": {
+          "eq": [
+            {
+              "ref": "resource.attributes.label"
+            },
+            null
+          ]
+        }
+      },
+      {
+        "name": "never-purge",
+        "effect": "deny",
+        "permissions": [
+          "*"
+        ],
+        "when": {
+          "eq": [
+            {
+              "ref": "context.purge"
+            },
+            true
+          ]
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "viewer reads an invoice",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "viewer"
+        ],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:viewer"
+      }
+    },
+    {
+      "name": "viewer without mfa approves: mfa rule denies",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "viewer"
+        ],
+        "attributes": {}
+      },
+      "action": "approve",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "amount": 5
+        },
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "DENY",
+        "policy": "rule:mfa-for-approve"
+      }
+    },
+    {
+      "name": "approver with mfa approves",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "approver"
+        ],
+        "attributes": {
+          "amr": [
+            "pwd",
+            "mfa"
+          ]
+        }
+      },
+      "action": "approve",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "amount": 500
+        },
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:approver"
+      }
+    },
+    {
+      "name": "approver in a freeze is denied",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "approver"
+        ],
+        "attributes": {
+          "amr": [
+            "pwd",
+            "mfa"
+          ]
+        }
+      },
+      "action": "approve",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "amount": 500
+        },
+        "id": "i1"
+      },
+      "context": {
+        "freeze": true
+      },
+      "expect": {
+        "allow": false,
+        "reason": "DENY",
+        "policy": "rule:freeze-window"
+      }
+    },
+    {
+      "name": "approver over the amount limit is denied",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "approver"
+        ],
+        "attributes": {
+          "amr": [
+            "pwd",
+            "mfa"
+          ]
+        }
+      },
+      "action": "approve",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "amount": 20000
+        },
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "DENY",
+        "policy": "rule:large-amount"
+      }
+    },
+    {
+      "name": "two deny rules: the first name in sorted order",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "approver"
+        ],
+        "attributes": {}
+      },
+      "action": "approve",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "amount": 20000
+        },
+        "id": "i1"
+      },
+      "context": {
+        "freeze": true
+      },
+      "expect": {
+        "allow": false,
+        "reason": "DENY",
+        "policy": "rule:freeze-window"
+      }
+    },
+    {
+      "name": "freeze false does not deny",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "approver"
+        ],
+        "attributes": {
+          "amr": [
+            "pwd",
+            "mfa"
+          ]
+        }
+      },
+      "action": "approve",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "amount": 1
+        },
+        "id": "i1"
+      },
+      "context": {
+        "freeze": false
+      },
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:approver"
+      }
+    },
+    {
+      "name": "kind wildcard allows another action",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "accountant"
+        ],
+        "attributes": {}
+      },
+      "action": "void",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:accountant"
+      }
+    },
+    {
+      "name": "full wildcard allows any kind",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "admin"
+        ],
+        "attributes": {}
+      },
+      "action": "delete",
+      "resource": {
+        "kind": "project",
+        "attributes": {},
+        "id": "p1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:admin"
+      }
+    },
+    {
+      "name": "two roles: the first name in sorted order",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "viewer",
+          "admin",
+          "accountant"
+        ],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:accountant"
+      }
+    },
+    {
+      "name": "a role is before an allow rule",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "viewer"
+        ],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "ownerId": "u1"
+        },
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:viewer"
+      }
+    },
+    {
+      "name": "no role, owner reads own invoice",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "ownerId": "u1"
+        },
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:owner-reads-own"
+      }
+    },
+    {
+      "name": "no role, not the owner",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {
+          "ownerId": "u2"
+        },
+        "id": "i2"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "no role, no owner attribute",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i3"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "group member reads a team project",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {
+          "groups": [
+            "blue",
+            "green"
+          ]
+        }
+      },
+      "action": "read",
+      "resource": {
+        "kind": "project",
+        "attributes": {
+          "team": "blue"
+        },
+        "id": "p1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:team-reads-projects"
+      }
+    },
+    {
+      "name": "not a group member",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {
+          "groups": [
+            "red"
+          ]
+        }
+      },
+      "action": "read",
+      "resource": {
+        "kind": "project",
+        "attributes": {
+          "team": "blue"
+        },
+        "id": "p1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "no groups claim",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "project",
+        "attributes": {
+          "team": "blue"
+        },
+        "id": "p1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "deny wins over admin",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "admin"
+        ],
+        "attributes": {}
+      },
+      "action": "write",
+      "resource": {
+        "kind": "project",
+        "attributes": {
+          "archived": true
+        },
+        "id": "p2"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "DENY",
+        "policy": "rule:archived-is-read-only"
+      }
+    },
+    {
+      "name": "admin writes a live project",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "admin"
+        ],
+        "attributes": {}
+      },
+      "action": "write",
+      "resource": {
+        "kind": "project",
+        "attributes": {
+          "archived": false
+        },
+        "id": "p1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:admin"
+      }
+    },
+    {
+      "name": "export in office hours",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "export",
+      "resource": {
+        "kind": "report",
+        "attributes": {},
+        "id": "r1"
+      },
+      "context": {
+        "hour": 10
+      },
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:office-hours"
+      }
+    },
+    {
+      "name": "export at the end of office hours",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "export",
+      "resource": {
+        "kind": "report",
+        "attributes": {},
+        "id": "r1"
+      },
+      "context": {
+        "hour": 17
+      },
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "export with no hour",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "export",
+      "resource": {
+        "kind": "report",
+        "attributes": {},
+        "id": "r1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "export with a string hour",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "export",
+      "resource": {
+        "kind": "report",
+        "attributes": {},
+        "id": "r1"
+      },
+      "context": {
+        "hour": "10"
+      },
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "an unknown role gives nothing",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "ghost"
+        ],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "an unknown action gives nothing",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "viewer"
+        ],
+        "attributes": {}
+      },
+      "action": "delete",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "service permission allows",
+      "principal": {
+        "id": "svc",
+        "kind": "service",
+        "roles": [],
+        "attributes": {},
+        "permissions": [
+          "invoice.read"
+        ]
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "permission:invoice.read"
+      }
+    },
+    {
+      "name": "service permission patterns: the first in sorted order",
+      "principal": {
+        "id": "svc",
+        "kind": "service",
+        "roles": [],
+        "attributes": {},
+        "permissions": [
+          "report.*",
+          "invoice.*",
+          "*"
+        ]
+      },
+      "action": "export",
+      "resource": {
+        "kind": "report",
+        "attributes": {},
+        "id": "r1"
+      },
+      "context": {
+        "hour": 3
+      },
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "permission:*"
+      }
+    },
+    {
+      "name": "service without the permission",
+      "principal": {
+        "id": "svc",
+        "kind": "service",
+        "roles": [],
+        "attributes": {},
+        "permissions": [
+          "invoice.read"
+        ]
+      },
+      "action": "void",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "a role is before a permission",
+      "principal": {
+        "id": "svc",
+        "kind": "service",
+        "roles": [
+          "viewer"
+        ],
+        "attributes": {},
+        "permissions": [
+          "invoice.read"
+        ]
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "role:viewer"
+      }
+    },
+    {
+      "name": "public doc for another tenant",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {},
+        "tenant": "acme"
+      },
+      "action": "read",
+      "resource": {
+        "kind": "doc",
+        "attributes": {
+          "visibility": "public"
+        },
+        "id": "d1",
+        "tenant": "globex"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:public-docs"
+      }
+    },
+    {
+      "name": "private doc in the same tenant",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {},
+        "tenant": "acme"
+      },
+      "action": "read",
+      "resource": {
+        "kind": "doc",
+        "attributes": {
+          "visibility": "private"
+        },
+        "id": "d1",
+        "tenant": "acme"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:public-docs"
+      }
+    },
+    {
+      "name": "private doc in another tenant",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {},
+        "tenant": "acme"
+      },
+      "action": "read",
+      "resource": {
+        "kind": "doc",
+        "attributes": {
+          "visibility": "private"
+        },
+        "id": "d1",
+        "tenant": "globex"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "both tenants missing are equal (null is null)",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "doc",
+        "attributes": {
+          "visibility": "private"
+        },
+        "id": "d1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:public-docs"
+      }
+    },
+    {
+      "name": "list equality",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "tag",
+      "resource": {
+        "kind": "doc",
+        "attributes": {
+          "labels": [
+            "a",
+            "b"
+          ]
+        },
+        "id": "d1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:same-labels"
+      }
+    },
+    {
+      "name": "list order matters",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "tag",
+      "resource": {
+        "kind": "doc",
+        "attributes": {
+          "labels": [
+            "b",
+            "a"
+          ]
+        },
+        "id": "d1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "a missing value equals null",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "label",
+      "resource": {
+        "kind": "doc",
+        "attributes": {},
+        "id": "d1"
+      },
+      "context": {},
+      "expect": {
+        "allow": true,
+        "reason": "ALLOW",
+        "policy": "rule:unlabelled"
+      }
+    },
+    {
+      "name": "a set value does not equal null",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [],
+        "attributes": {}
+      },
+      "action": "label",
+      "resource": {
+        "kind": "doc",
+        "attributes": {
+          "label": "x"
+        },
+        "id": "d1"
+      },
+      "context": {},
+      "expect": {
+        "allow": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "a deny on every permission",
+      "principal": {
+        "id": "u1",
+        "kind": "user",
+        "roles": [
+          "admin"
+        ],
+        "attributes": {}
+      },
+      "action": "read",
+      "resource": {
+        "kind": "invoice",
+        "attributes": {},
+        "id": "i1"
+      },
+      "context": {
+        "purge": true
+      },
+      "expect": {
+        "allow": false,
+        "reason": "DENY",
+        "policy": "rule:never-purge"
+      }
+    }
+  ]
+}

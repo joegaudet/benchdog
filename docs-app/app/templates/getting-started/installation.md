@@ -46,7 +46,7 @@ pnpm add @benchdog-ts/react        # or vue, svelte, openfeature
 
 ## A first flag
 
-Declare the flags, give a store to a client, and ask the client:
+Declare the flags. Give a store to a client. Then ask the client:
 
 ```ts
 import { createBenchdog, defineFlags } from '@benchdog-ts/core'
@@ -60,5 +60,5 @@ await flagsClient.ready()
 flagsClient.enabled('new-checkout', { id: `user:${user.id}` })
 ```
 
-Next, read about [flags](/concepts/flags.md), then mount the admin API on
+Next, read about [flags](/concepts/flags.md). Then mount the admin API on
 [your server](/servers/express.md).
