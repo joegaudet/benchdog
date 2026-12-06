@@ -109,6 +109,11 @@ export class ObserveStoreHarness extends ComponentHarness {
     return `${meta.sessionId || '-'} p${meta.pageLoad} [${loads.join(' ')}] ${meta.userId || '-'} ${meta.device || '-'} ${meta.release || '-'}`
   }
 
+  /** The ids of the kept traces of a replay in a range. */
+  async replayTraces(replayId: string, range: TimeRange): Promise<string[]> {
+    return this.store.replayTraces(this.prefix + 'replay', { ...range, replayId })
+  }
+
   /** The error records of a replay in a range as `<hh:mm:ss> <type> <message>`. */
   async replayErrors(replayId: string, range: TimeRange): Promise<string[]> {
     const records = await this.store.replayErrors(this.prefix + 'replay', { ...range, replayId })
@@ -544,6 +549,12 @@ export function observeStoreContract(
         .replayErrors('r4', { from: at(9, 59), to: at(10, 1) })
         .should.eql(['10:00:25 CardError Your card was declined.'])
       await store.replayErrors('r1', range).should.eql([])
+    })
+
+    it('gives the ids of the kept traces of a replay in a time range', async () => {
+      await store.replayTraces('r4', range).should.eql(['eaf7651916cd43dd8448eb211c80319c'])
+      await store.replayTraces('r1', range).should.eql([])
+      await store.replayTraces('r4', { from: at(11), to: at(12) }).should.eql([])
     })
 
     it('deletes the replays of a person', async () => {

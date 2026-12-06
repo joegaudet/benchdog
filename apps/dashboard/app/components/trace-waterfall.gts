@@ -1,5 +1,9 @@
 import Component from '@glimmer/component'
+import { fn, hash } from '@ember/helper'
+import { on } from '@ember/modifier'
+import { LinkTo } from '@ember/routing'
 import { htmlSafe } from '@ember/template'
+import { modifier } from 'ember-modifier'
 import type { SpanRecord } from '@benchdog-ts/core'
 
 /** One row of the waterfall: a span, its depth, and its bar as percentages of the trace. */
@@ -31,14 +35,36 @@ export function aiSummary(a: Record<string, string>): string {
   return `${model}${tokens}${cost}`
 }
 
+const isSelected = (span: SpanRecord, selected: string | undefined) =>
+  Boolean(selected) && span.spanId === selected
+
+/** The replay of a span (`benchdog.replay.id`), or `''`. */
+const replayOf = (span: SpanRecord) => span.attributes['benchdog.replay.id'] ?? ''
+
 /**
  * The spans of a trace as a waterfall: each child under its parent, in start order, with a bar
  * for its time in the trace. AI spans show the model, the tokens and the cost.
  */
 export default class TraceWaterfall extends Component<{
   Element: HTMLElement
-  Args: { spans: SpanRecord[] }
+  Args: {
+    spans: SpanRecord[]
+    /** The id of the selected span: it has an outline, and it scrolls into view (FR-16). */
+    selected?: string
+    /** Called with the id of a span that the user picks. */
+    onSelect?: (spanId: string) => void
+    /** Each browser span of a replay gets "Watch at this span" (FR-16). */
+    replayLinks?: boolean
+  }
 }> {
+  /** Scrolls the selected span into view. */
+  reveal = modifier((element: HTMLElement, [selected]: [string | undefined]) => {
+    if (!selected) return
+    element.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
+  })
+
+  pick = (spanId: string) => this.args.onSelect?.(spanId)
+
   get rows(): Row[] {
     const spans = this.args.spans
     if (spans.length === 0) return []
@@ -74,11 +100,20 @@ export default class TraceWaterfall extends Component<{
 
   <template>
     <section class="bd-card bd-waterfall" role="region" aria-label="Trace waterfall" ...attributes>
-      <ol class="bd-waterfall-rows">
+      <ol class="bd-waterfall-rows" {{this.reveal @selected}}>
         {{#each this.rows as |r|}}
-          <li class="bd-waterfall-row" data-status={{r.span.statusCode}} data-depth={{r.depth}}>
+          <li class="bd-waterfall-row" data-status={{r.span.statusCode}} data-depth={{r.depth}} data-selected={{if (isSelected r.span @selected) "true"}} aria-current={{if (isSelected r.span @selected) "true"}}>
             <span class="bd-waterfall-name" style={{r.indent}}>
-              <span class="bd-mono">{{r.span.name}}</span>
+              {{#if @onSelect}}
+                <button type="button" class="bd-waterfall-pick bd-mono" aria-pressed={{if (isSelected r.span @selected) "true" "false"}} {{on "click" (fn this.pick r.span.spanId)}}>{{r.span.name}}</button>
+              {{else}}
+                <span class="bd-mono">{{r.span.name}}</span>
+              {{/if}}
+              {{#if @replayLinks}}
+                {{#if (replayOf r.span)}}
+                  <LinkTo @route="replay" @model={{replayOf r.span}} @query={{hash at=r.span.timestamp row=r.span.spanId t=null tab=null}} class="bd-waterfall-watch" aria-label="Watch at this span: {{r.span.name}}" data-test-watch-at-span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></LinkTo>
+                {{/if}}
+              {{/if}}
               <span class="bd-muted">{{r.span.serviceName}}</span>
               {{#if r.ai}}<span class="bd-waterfall-ai">{{r.ai}}</span>{{/if}}
             </span>

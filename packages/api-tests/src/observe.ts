@@ -344,6 +344,28 @@ export const OBSERVE_FIXTURE = {
   traces: {
     resourceSpans: [
       {
+        // The kept trace of the failed request of replay-checkout (FR-16).
+        resource: resource('development'),
+        scopeSpans: [
+          {
+            spans: [
+              {
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+                spanId: '00f067aa0ba902b7',
+                name: 'POST /orders',
+                kind: 3,
+                startTimeUnixNano: ns('2026-12-05T10:01:04Z'),
+                endTimeUnixNano: ns('2026-12-05T10:01:04Z', 900),
+                attributes: [
+                  { key: 'benchdog.replay', value: { boolValue: true } },
+                  { key: 'benchdog.replay.id', value: { stringValue: 'replay-checkout' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
         resource: resource('production'),
         scopeSpans: [
           {
@@ -652,6 +674,15 @@ export class ObserveApiHarness extends ComponentHarness {
         `${new Date(g.from).toISOString().slice(11, 19)}-${new Date(g.to).toISOString().slice(11, 19)}`,
     )
     return `${meta.sessionId || '-'} p${meta.pageLoad} [${loads}] ${meta.userId || '-'} ${meta.device || '-'} ${meta.release || '-'} missing=[${String(body.missing)}] gaps=[${gaps.join(' ')}] truncated=${String(body.truncated)}`
+  }
+
+  /** The kept traces of a replay, or the problem. */
+  async replayTraces(id: string, environment: string): Promise<string[]> {
+    const { status, body } = await this.get(
+      `/observe/replays/${id}/traces?environment=${environment}`,
+    )
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return body.traces as string[]
   }
 
   /** The errors of a replay: each as its fields, the first frame and the code, as lines. */
@@ -1026,6 +1057,11 @@ export function observeApiContract(
             "code app/checkout/checkout.ts 7-11 hit 10:   if (!res.ok) throw new CardError('declined')",
           ])
         await as(host, 'val').replayErrors('replay-product', 'development').should.eql([])
+        await as(host, 'val')
+          .replayTraces('replay-checkout', 'development')
+          .should.eql(['4bf92f3577b34da6a3ce929d0e0e4736'])
+        await as(host, 'val').replayTraces('replay-product', 'development').should.eql([])
+        await as(host, 'val').replayTraces('nope', 'development').should.eql(['404 NOT_FOUND'])
         await as(host, 'val').replayErrors('nope', 'development').should.eql(['404 NOT_FOUND'])
       }),
     )

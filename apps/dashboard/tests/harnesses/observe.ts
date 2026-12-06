@@ -419,6 +419,27 @@ export class TraceWaterfallHarness extends ComponentHarness {
     }
     return rows
   }
+
+  /** The name of the selected span, or `''`. */
+  async selected(): Promise<string> {
+    await settled()
+    const row = document.querySelector('.bd-waterfall-row[data-selected] .bd-waterfall-pick')
+    return squash(row?.textContent ?? '')
+  }
+
+  /** `true` when the selected span is in the view of the window. */
+  async selectedInView(): Promise<boolean> {
+    await settled()
+    const row = document.querySelector('.bd-waterfall-row[data-selected]')
+    if (!row) return false
+    const box = row.getBoundingClientRect()
+    return box.bottom > 0 && box.top < window.innerHeight
+  }
+
+  /** Clicks "Watch at this span" of a span. */
+  async watchAtSpan(name: string): Promise<void> {
+    await this.elementBy(role('link', { name: `Watch at this span: ${name}` })).click()
+  }
 }
 host(role('region', { name: 'Trace waterfall' }))(TraceWaterfallHarness)
 
@@ -673,6 +694,15 @@ export class ReplayInspectorHarness extends GridHostHarness {
     return row ? squash(row.textContent ?? '') : ''
   }
 
+  /** The text of the selected row of a grid (the `row` query param), or `''`. */
+  async selectedRow(grid: string): Promise<string> {
+    await settled()
+    const row = [
+      ...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`),
+    ].find(r => r.querySelector('.bd-cell[data-tone="selected"]'))
+    return row ? squash(row.textContent ?? '') : ''
+  }
+
   /** The text of the rows of a grid that are grey (after the playhead) and in the DOM. */
   async futureRows(grid: string): Promise<string[]> {
     await settled()
@@ -799,6 +829,42 @@ export class ReplayInspectorHarness extends GridHostHarness {
     if (!target) throw new Error(`No element ${selector} in the replayed page`)
     target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     await settled()
+  }
+
+  /** The row of a grid in the DOM whose cell in `column` has the text, after a scroll to it. */
+  private async rowWith(
+    grid: string,
+    column: string,
+    value: string,
+  ): Promise<HTMLElement | undefined> {
+    const g = this.grid(grid)
+    await g.scrollToRow((await g.column(column)).indexOf(value))
+    await settled()
+    return [
+      ...document.querySelectorAll<HTMLElement>(
+        `[role=grid][aria-label="${grid}"] [role=row][data-row-id]`,
+      ),
+    ].find(
+      r => squash(r.querySelector(`[data-column-id="${column}"]`)?.textContent ?? '') === value,
+    )
+  }
+
+  /** Clicks "Open trace" of the row of a grid whose cell in `column` has the text. */
+  async openTrace(grid: string, column: string, value: string): Promise<void> {
+    const target = (await this.rowWith(grid, column, value))?.querySelector<HTMLElement>(
+      '[data-test-open-trace]',
+    )
+    if (!target) throw new Error(`No "Open trace" link in the row "${value}" of ${grid}`)
+    target.click()
+    await settled()
+  }
+
+  /** "Open trace" of a row: `link`, `off: <tooltip>`, or `none` for a row with no trace. */
+  async traceAction(grid: string, column: string, value: string): Promise<string> {
+    const row = await this.rowWith(grid, column, value)
+    if (row?.querySelector('[data-test-open-trace]')) return 'link'
+    const off = row?.querySelector('[data-test-open-trace-off]')
+    return off ? `off: ${off.getAttribute('title')}` : 'none'
   }
 
   /** The lines of the code of an error: `<line> <text>`, with `>` at the line of the frame. */

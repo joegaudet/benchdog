@@ -6,6 +6,7 @@ import { waitForPromise } from '@ember/test-waiters'
 import { modifier } from 'ember-modifier'
 
 import DataGrid from './data-grid.gts'
+import TraceLinkCell from './trace-link-cell.gts'
 import type { DataColumn } from './data-grid.gts'
 import { currentIndex, rowTone } from '../replay-panels.ts'
 import type { PanelArgs } from '../replay-panels.ts'
@@ -86,6 +87,7 @@ export default class ReplayErrors extends Component<{
         minSize: 96,
         sort: false,
       },
+      { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 104, sort: false },
     ]
   }
 

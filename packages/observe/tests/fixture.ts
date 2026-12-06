@@ -332,6 +332,28 @@ export function contractData(run: string, base: number) {
   const traces: OtlpTracesRequest = {
     resourceSpans: [
       {
+        // A request of the replay r4: its trace is kept (OBSERVE.md section 8.2).
+        resource: resource('replay', '2026.12.4'),
+        scopeSpans: [
+          {
+            spans: [
+              {
+                traceId: 'eaf7651916cd43dd8448eb211c80319c',
+                spanId: 'e000000000000001',
+                name: 'POST /orders',
+                kind: 3,
+                startTimeUnixNano: ns(25_100),
+                endTimeUnixNano: ns(26_390),
+                attributes: [
+                  { key: 'benchdog.replay', value: { boolValue: true } },
+                  { key: 'benchdog.replay.id', value: { stringValue: 'r4' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
         resource: resource('production'),
         scopeSpans: [
           {
