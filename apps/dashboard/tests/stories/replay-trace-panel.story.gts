@@ -16,7 +16,7 @@ export const story = {
   play: async ({ env }: PlayContext<TracePanelHarness>) => {
     const panel = new TracePanelHarness(env)
     await panel.traceId().should.equal('')
-    await panel.message().should.equal('Choose "Open trace" on a row to see its trace here.')
+    await panel.message().should.equal('No trace started before the playhead. Select a row with a trace to see it here.')
   },
 }
 

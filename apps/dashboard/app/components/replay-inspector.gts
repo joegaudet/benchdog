@@ -101,6 +101,7 @@ export default class ReplayInspector extends Component<{
   }
 
   select = (row: ReplayRow) => {
+    this.traces.follow()
     this.args.clock.pauseAt(row.time)
     this.args.onSelect({ tab: this.tab, rowId: row.id })
   }

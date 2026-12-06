@@ -1225,6 +1225,20 @@ Done in `feature/joe/observe-31d-wi14-traces-list` (WI-14, 2026-12-05):
 - The search takes `status:error` only: the store has no filter for traces with no error, so the
   "Ok" facet shows its count with no checkbox.
 
+Done in `feature/joe/observe-31d-wi15-replay-trace-demo` (WI-15, 2026-12-05):
+
+- The trace beside the replay follows the selection (FR-9): the trace that "Open trace" chose,
+  else the trace of the selected row, else the newest kept trace that started before the
+  playhead. It shows the flame graph (or the waterfall) and a compact span panel. A row
+  selection clears the choice of "Open trace".
+- The Network tab shows "No trace: the server sent no Server-Timing" for a document with
+  `noTrace` (FR-8).
+- The demo: the failed order trace has 16 spans in 5 services and the Stripe API, with code
+  origins; the backend error has its frames with context lines; two log records have a code
+  origin; each service and release has its code links (repository, commit, path maps).
+- The walkthrough `docs/walkthroughs/2026-12-05-trace-code-links/` has nine screenshots of the
+  demo (`npx @skillsaw/cli walkthrough capture`), and the PRD links to it.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

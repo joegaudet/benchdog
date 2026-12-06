@@ -4024,3 +4024,14 @@ h3.bd-eyebrow {
 .bd-root-span .bd-pill {
   flex: none;
 }
+
+/* The compact trace beside the replay (FR-9): the view toggle, the flame graph and the span. */
+.bd-trace-panel-views {
+  margin: 0 0 0.5rem;
+}
+
+.bd-span-panel-compact {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}

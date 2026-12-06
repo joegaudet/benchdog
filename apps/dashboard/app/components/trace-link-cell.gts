@@ -33,6 +33,12 @@ export default class TraceLinkCell extends Component<DataCellSignature<ReplayRow
     if (this.row.traceId) this.traces.open(this.row.traceId, this.row.spanId ?? '')
   }
 
+  /** Why a document has no trace (FR-8 of the code links PRD), or `''`. */
+  get noTrace(): string {
+    const payload = this.row.payload as { noTrace?: string } | undefined
+    return this.row.traceId ? '' : (payload?.noTrace ?? '')
+  }
+
   get kept() {
     return this.row.traceId ? this.traces.isKept(this.row.traceId, this.start) : false
   }
@@ -44,6 +50,8 @@ export default class TraceLinkCell extends Component<DataCellSignature<ReplayRow
       {{else}}
         <button type="button" class="bd-trace-link" aria-disabled="true" title={{NOT_KEPT}} aria-label="Open trace: {{NOT_KEPT}}" data-test-open-trace-off><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></svg>Open trace</button>
       {{/if}}
+    {{else if this.noTrace}}
+      <span class="bd-muted bd-no-trace" data-test-no-trace>No trace: {{this.noTrace}}</span>
     {{/if}}
   </template>
 }

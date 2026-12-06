@@ -180,7 +180,7 @@ class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayCo
           />
         </:inspector>
         <:trace>
-          <ReplayTracePanel @clock={{this.clock}} />
+          <ReplayTracePanel @clock={{this.clock}} @row={{@controller.row}} />
         </:trace>
       </ReplaySplit>
     </div>

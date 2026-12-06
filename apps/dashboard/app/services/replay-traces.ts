@@ -56,6 +56,11 @@ export default class ReplayTracesService extends Service {
     if (!this.shown) this.setShown(true)
   }
 
+  /** A row selection: the panel follows the row, not the trace that "Open trace" chose (FR-9). */
+  follow(): void {
+    this.opened = null
+  }
+
   /** Selects another span of the trace in the panel. */
   select(spanId: string): void {
     if (this.opened) this.opened = { ...this.opened, spanId }
