@@ -30,6 +30,74 @@ the work. When it is down, the bench is clear.
 | `python/benchdog` | The Python package.                                              |
 | `docs/site`       | The landing page.                                                |
 
+## With or without Veneer
+
+Veneer is a downstream distribution of Ember. It is optional. Benchdog does not depend on
+Veneer, and it works the same in a stock Ember app. [Veneer](https://joegaudet.com/veneer/) is
+not released yet, so no Veneer package is on npm, RubyGems or PyPI.
+
+### Flags as props of the host
+
+Without Veneer (stock Ember), Rails writes the payload into the page. The `benchdog` service
+reads it with `readPayload()`. With no payload in the page (in Django, for example), the client
+fetches `GET /benchdog/api/client`.
+
+```erb
+<%# app/views/layouts/application.html.erb %>
+<%= benchdog_payload_tag %>
+```
+
+With Veneer, the host evaluates the flags for the actor and sends them as a prop:
+
+```ruby
+# Rails: a controller that includes Benchdog::Rails::Controller and Veneer::Rendering
+def show
+  actor = benchdog_actor
+  flags = Benchdog.client_payload(benchdog.snapshot, actor ? { "actor" => actor } : {},
+                                  groups: Benchdog::Rails.config.groups.to_h)
+  render_veneer(props: { benchdog: flags })
+end
+```
+
+```python
+# Django: a view after BenchdogMiddleware
+import veneer_django
+from benchdog import client_payload
+from benchdog_django.middleware import BenchdogRequest
+
+
+def checkout(request: BenchdogRequest):
+    actor = request.benchdog_actor
+    context = {"actor": actor} if actor else {}
+    flags = client_payload(request.benchdog.snapshot, context, groups=request.benchdog.groups)
+    return veneer_django.render(request, {"benchdog": flags})
+```
+
+The application route gives the prop to the `benchdog` service:
+
+```ts
+// app/routes/application.ts
+import type { ClientPayload } from '@benchdog-ts/client'
+import type { BenchdogService } from '@benchdog-ts/ember'
+import type { VeneerService } from '@veneer-ts/ember'
+
+export default class ApplicationRoute extends Route {
+  @service declare benchdog: BenchdogService
+  @service declare veneer: VeneerService
+
+  beforeModel() {
+    const payload = this.veneer.take<ClientPayload>('benchdog')
+    if (payload) this.benchdog.configure({ payload, live: !this.veneer.isServer })
+  }
+}
+```
+
+The server render and the first render in the browser read the same flags, and the client does
+not fetch them. `configure` replaces the client, so give it your other `ENV.benchdog` options
+too. The server render of Benchdog is not tested yet. Send the prop on each server render:
+without it, the client fetches a relative URL, and Node cannot fetch one. `live: true` uses
+`EventSource`, so keep it off on the server.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
