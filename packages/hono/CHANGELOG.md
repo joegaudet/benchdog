@@ -1,5 +1,12 @@
 # @benchdog-ts/hono
 
+## 0.5.0
+
+### Patch Changes
+
+- @benchdog-ts/admin-api@0.5.0
+  - @benchdog-ts/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

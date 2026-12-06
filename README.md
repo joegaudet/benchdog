@@ -13,8 +13,8 @@ the work. When it is down, the bench is clear.
 
 **Status:** the TypeScript packages are on npm as `@benchdog-ts/*`. The gems (`benchdog`,
 `benchdog-rails`, `benchdog-flipper`) are on RubyGems, and the Python packages (`benchdog`,
-`benchdog-django`) are on PyPI. The plan is in
-[BENCHDOG_PLAN.md](BENCHDOG_PLAN.md). Benchdog is part of
+`benchdog-django`) are on PyPI. The plan and the specification are in the
+[knowledge base](https://joegaudet.com/benchdog/docs/index.html). Benchdog is part of
 [Ember Workbench](https://joegaudet.com/ember-workbench/).
 
 **Website:** [joegaudet.com/benchdog](https://joegaudet.com/benchdog/)
@@ -23,7 +23,8 @@ the work. When it is down, the bench is clear.
 
 | Path              | What it holds                                                    |
 | ----------------- | ---------------------------------------------------------------- |
-| `spec/`           | The specification, the JSON schemas and the shared test vectors. |
+| `spec/`           | The JSON schemas and the shared test vectors.                    |
+| `docs/prd/`       | The plan and the specification, as skillsaw pages.               |
 | `packages/`       | The TypeScript packages (`@benchdog-ts/*`), in a pnpm workspace. |
 | `ruby/benchdog`   | The Ruby gem.                                                    |
 | `python/benchdog` | The Python package.                                              |
