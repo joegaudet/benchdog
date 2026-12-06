@@ -1,0 +1,64 @@
+{
+  "name": "@benchdog-ts/otel",
+  "version": "0.4.0",
+  "description": "A thin Benchdog layer on the OpenTelemetry JS SDK for Node: OTLP export with redaction, flag checks on spans, log fields, CORS headers and job context.",
+  "keywords": [
+    "benchdog",
+    "opentelemetry",
+    "tracing",
+    "observability"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/benchdog.git",
+    "directory": "packages/otel"
+  },
+  "homepage": "https://joegaudet.com/benchdog/",
+  "bugs": "https://github.com/joegaudet/benchdog/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "peerDependencies": {
+    "@benchdog-ts/core": "workspace:^"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.9.0",
+    "@opentelemetry/core": "2.5.1",
+    "@opentelemetry/resources": "2.5.1",
+    "@opentelemetry/sdk-trace-base": "2.5.1",
+    "@opentelemetry/context-async-hooks": "2.5.1",
+    "@opentelemetry/api-logs": "0.212.0",
+    "@opentelemetry/sdk-logs": "0.212.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.212.0",
+    "@opentelemetry/exporter-logs-otlp-http": "0.212.0"
+  },
+  "devDependencies": {
+    "@benchdog-ts/core": "workspace:^",
+    "@harnessed-ts/core": "^0.10.0",
+    "@harnessed-ts/should": "^0.10.0"
+  }
+}

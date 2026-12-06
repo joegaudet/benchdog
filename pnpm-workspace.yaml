@@ -9,6 +9,8 @@ allowBuilds:
   better-sqlite3: true
   prisma: true
   '@prisma/engines': true
+  # The OTLP exporters of @benchdog-ts/otel send JSON. The protobuf build script is not needed.
+  protobufjs: false
 
 minimumReleaseAgeExclude:
   - '@ember-joinery/ember@1.0.1'

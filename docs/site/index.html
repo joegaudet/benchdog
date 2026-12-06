@@ -44,8 +44,9 @@
         </ul>
         <ul>
           <li><a href="guide/">Guide</a></li>
+          <li><a href="#observe-title">Observe</a></li>
           <li class="wide-only"><a href="#demo-title">Demo</a></li>
-          <li><a href="stories/">Stories</a></li>
+          <li class="wide-only"><a href="stories/">Stories</a></li>
           <li><a href="https://github.com/joegaudet/benchdog">GitHub</a></li>
         </ul>
       </div>
@@ -64,19 +65,22 @@
       </script>
       <div class="container hero">
         <div class="hero-copy">
-          <p class="eyebrow">Feature flags for Ember, Rails, Django and Node</p>
-          <h1>Turn a feature on for <span class="gradient-text">some users, then all</span>.</h1>
+          <p class="eyebrow">
+            Flags, experiments and observability for Ember, Rails, Django and Node
+          </p>
+          <h1>Ship to some users, then <span class="gradient-text">see what it does</span>.</h1>
           <p class="hero-sub">
-            Turn a feature on for one actor, a group or a percentage of users. Each change goes into
-            an audit log with a hash chain. One dashboard controls the flags for each language.
+            Turn a feature on for one actor, a group or a percentage of users. Measure it with
+            experiments, and follow each click through traces, logs, errors and session replays. One
+            dashboard, with an audit log, for each language.
           </p>
           <div class="hero-actions">
             <a href="guide/" role="button">Read the guide</a>
-            <a href="#demo-title" role="button" class="ghost">Try the dashboard</a>
+            <a href="#observe-title" role="button" class="ghost">See Observe</a>
           </div>
           <div class="install">
             <span class="prompt" aria-hidden="true">$</span>
-            <code>pnpm add @benchdog-ts/core @benchdog-ts/ember</code>
+            <code>pnpm add @benchdog-ts/core @benchdog-ts/ember @benchdog-ts/rum</code>
           </div>
           <p class="install-note">
             <span class="status"
@@ -118,9 +122,17 @@
               <li><b>joe</b> turned it on in staging <span>1 d</span></li>
             </ol>
             <p class="flag-chain">Audit chain: 3 of 3 hashes match</p>
+            <div class="flag-exp">
+              <p class="flag-label">Experiment: checkout conversion</p>
+              <p>
+                <b>+4.1%</b> <span>95% interval +1.2% to +7.0%</span>
+                <span class="flag-on">Significant</span>
+              </p>
+              <p class="flag-exp-note">Always-valid p = 0.004 · guardrails OK · 18,240 exposures</p>
+            </div>
           </div>
           <figcaption>
-            A drawing of one flag in the dashboard.
+            A drawing of one flag and its experiment in the dashboard.
             <a href="#demo-title">The real dashboard</a> runs below, in your browser.
           </figcaption>
         </figure>
@@ -128,6 +140,182 @@
     </header>
 
     <main>
+      <section class="container observe" aria-labelledby="observe-title">
+        <p class="eyebrow">Benchdog Observe</p>
+        <h2 id="observe-title">Follow one click from the browser to the job</h2>
+        <p class="observe-lede">
+          Analytics, experiments, consent, RUM, traces, logs, errors, session replay and alerts, in
+          the same dashboard as your flags. It runs on the OpenTelemetry Collector and ClickHouse
+          that you host, so an app that already sends OTLP works with no new SDK.
+        </p>
+
+        <figure
+          class="trace"
+          aria-label="One trace: a click in the browser, the Rails request, a model call and a Sidekiq job"
+        >
+          <div class="trace-head">
+            <code>trace 4bf92f35…</code>
+            <span>412 ms · 8 spans · 3 services</span>
+            <span class="trace-flag">new-checkout = on</span>
+          </div>
+          <ol class="trace-spans">
+            <li>
+              <span class="svc web">shop-web</span>
+              <span class="name" style="--d: 0">click <code>[data-test-place-order]</code></span>
+              <span class="bar"><i style="--l: 0%; --w: 100%"></i></span>
+              <span class="ms">412 ms</span>
+            </li>
+            <li>
+              <span class="svc web">shop-web</span>
+              <span class="name" style="--d: 1">route checkout → checkout.confirm</span>
+              <span class="bar"><i style="--l: 1%; --w: 9%"></i></span>
+              <span class="ms">38 ms</span>
+            </li>
+            <li class="crumb">
+              <span class="svc web">shop-web</span>
+              <span class="name" style="--d: 1">Switchyard checkout: idle → submitting</span>
+              <span class="bar"><b style="--l: 10%"></b></span>
+              <span class="ms">mark</span>
+            </li>
+            <li>
+              <span class="svc web">shop-web</span>
+              <span class="name" style="--d: 1">fetch POST /orders</span>
+              <span class="bar"><i style="--l: 10%; --w: 70%"></i></span>
+              <span class="ms">288 ms</span>
+            </li>
+            <li>
+              <span class="svc api">shop-api</span>
+              <span class="name" style="--d: 2">OrdersController#create</span>
+              <span class="bar"><i style="--l: 12%; --w: 65%"></i></span>
+              <span class="ms">270 ms</span>
+            </li>
+            <li>
+              <span class="svc api">shop-api</span>
+              <span class="name" style="--d: 3">INSERT orders</span>
+              <span class="bar"><i style="--l: 20%; --w: 8%"></i></span>
+              <span class="ms">31 ms</span>
+            </li>
+            <li>
+              <span class="svc api">shop-api</span>
+              <span class="name" style="--d: 3">chat claude · 1,204 tokens</span>
+              <span class="bar"><i class="ai" style="--l: 29%; --w: 40%"></i></span>
+              <span class="ms">166 ms</span>
+            </li>
+            <li>
+              <span class="svc job">sidekiq</span>
+              <span class="name" style="--d: 3">ReceiptJob perform</span>
+              <span class="bar"><i class="job" style="--l: 73%; --w: 26%"></i></span>
+              <span class="ms">108 ms</span>
+            </li>
+          </ol>
+          <p class="trace-log">
+            <span>log</span> Order 1042 created
+            <code>trace_id=4bf92f35… span_id=00f067aa…</code>
+          </p>
+          <figcaption>
+            A drawing of one trace in the dashboard. The click names its element by the Harnessed
+            selector, the flag check is on the span, and the job is a child of the request.
+          </figcaption>
+        </figure>
+
+        <div class="features observe-features">
+          <article>
+            <h3>Typed events</h3>
+            <p>
+              One <code>benchdog.events.json</code> gives types to TypeScript, Ruby and Python. The
+              ingest refuses an event that does not match.
+            </p>
+          </article>
+          <article>
+            <h3>Experiments on your flags</h3>
+            <p>
+              A variant flag, a primary metric and guardrails. Always-valid p-values with CUPED, so
+              you can look early. A bad guardrail stops the flag through approvals.
+            </p>
+          </article>
+          <article>
+            <h3>Consent built in</h3>
+            <p>
+              Opt-in and opt-out, Global Privacy Control and Google Consent Mode. Before a choice,
+              only counts with no IDs go out. A Joinery banner is optional.
+            </p>
+          </article>
+          <article>
+            <h3>Errors as issues</h3>
+            <p>
+              Fingerprints group errors into issues, with releases, source maps, and the trace, logs
+              and breadcrumbs of each event.
+            </p>
+          </article>
+          <article>
+            <h3>Session replay, masked</h3>
+            <p>
+              rrweb loads only after consent. All text and inputs are masked. You unmask an element
+              by its Harnessed selector.
+            </p>
+          </article>
+          <article>
+            <h3>Logs in the trace</h3>
+            <p>
+              Your Rails, Python and Node loggers get the trace and span IDs. Redaction runs in the
+              SDK and again in the Collector.
+            </p>
+          </article>
+          <article>
+            <h3>Alerts</h3>
+            <p>
+              New and regressed issues, error rate, p95 latency, web vitals and experiment
+              guardrails, to Slack, email or a webhook.
+            </p>
+          </article>
+          <article>
+            <h3>AI spans</h3>
+            <p>
+              Marquetry model calls use the OpenTelemetry GenAI names: model, tokens, cost and time.
+              Prompts are opt-in and redacted.
+            </p>
+          </article>
+          <article>
+            <h3>Made for Ember</h3>
+            <p>
+              Route transitions are spans and Switchyard state changes are breadcrumbs. React, Vue
+              and Svelte get router spans too.
+            </p>
+          </article>
+        </div>
+
+        <div class="observe-code">
+          <div>
+            <h3>In the browser</h3>
+            <pre
+              data-lang="typescript"
+            ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createRum } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/rum'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> rum</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createRum</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  endpoint: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'https://otel.shop.example'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  service: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'shop-web'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  consent,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  propagate: [</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'https://api.shop.example'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">],</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">})</span></span></code></pre>
+          </div>
+          <div>
+            <h3>In Rails</h3>
+            <pre
+              data-lang="ruby"
+            ><code><span class="line"><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">Benchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">::</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">Otel</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">configure</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">service:</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "shop-api"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">) </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">do</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> |c|</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  c.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "OpenTelemetry::Instrumentation::Rails"</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  c.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "OpenTelemetry::Instrumentation::Sidekiq"</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">end</span></span></code></pre>
+          </div>
+        </div>
+        <p>
+          <a href="guide/observe/overview.md" role="button">Read the Observe guide</a>
+          <a href="guide/observe/self-host.md" role="button" class="secondary outline"
+            >Run it yourself</a
+          >
+        </p>
+      </section>
+
       <section class="container bd-demo" aria-labelledby="demo-title">
         <h2 id="demo-title">Try the dashboard</h2>
         <p>
@@ -200,6 +388,117 @@
 <span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
       </section>
 
+      <section class="container" aria-labelledby="observe-compare-title">
+        <h2 id="observe-compare-title">Observe and the other tools</h2>
+        <div class="overflow-auto">
+          <table class="matrix">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col" class="us">Benchdog</th>
+                <th scope="col">Sentry</th>
+                <th scope="col">PostHog</th>
+                <th scope="col">SigNoz</th>
+                <th scope="col">HyperDX</th>
+                <th scope="col">GrowthBook</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">OpenTelemetry in, ClickHouse to store</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Feature flags in the same tool</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Experiments</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Error issues</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Session replay</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Flag checks on each span</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+              <tr>
+                <th scope="row">One audit log for flags and Observe settings</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <small>
+            Our reading of each project on 2026-12-03. Products change; if a cell is wrong, open an
+            issue.
+          </small>
+        </p>
+      </section>
+
+      <section class="container bd-code" aria-labelledby="authz-title">
+        <h2 id="authz-title">Authz: who can do what</h2>
+        <p>
+          Benchdog Authz gives RBAC and ABAC checks to your own resources: "can this user approve
+          this invoice?". The login stays in your auth library (Auth0, Clerk, WorkOS, Supabase,
+          Firebase or any OIDC). The decision comes from an engine behind one port: the built-in
+          engine, Casbin, OPA, Cerbos or OpenFGA. The same vectors check each engine and each
+          language. List routes get a query plan that becomes a Prisma, Drizzle, Arel or Django
+          filter. Grant changes go to an audit hash chain, with an optional second approval.
+        </p>
+        <pre
+          data-lang="typescript"
+        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createAuthz, memoryEngine, MemoryGrantStore } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/authz'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { authz, can } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/express/authz'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> checks</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createAuthz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ engine: </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">memoryEngine</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(policy), grants: </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">new</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> MemoryGrantStore</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">() })</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">authz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ authz: checks, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principal</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> identity.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principalFrom</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req) }))</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">post</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'/invoices/:id/approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">can</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> invoice</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req.params.id)), approve)</span></span></code></pre>
+        <p><a href="guide/authz/concepts.md">Read the Authz guide</a></p>
+      </section>
+
       <section class="container" aria-labelledby="stacks-title">
         <h2 id="stacks-title">What is released</h2>
         <div class="overflow-auto">
@@ -239,6 +538,20 @@
                 <td>Django app, Python core</td>
                 <td>On PyPI</td>
               </tr>
+              <tr>
+                <td>
+                  Observe: RUM, replay, OpenTelemetry for Node, Ruby and Python, the Collector
+                  config
+                </td>
+                <td>In review</td>
+              </tr>
+              <tr>
+                <td>
+                  Authz: TypeScript, Ruby and Python cores; Casbin, OPA, Cerbos, OpenFGA; IdP
+                  identity and directory adapters; host, ORM and front-end adapters
+                </td>
+                <td>Built, first release next</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -247,11 +560,11 @@
       <section class="container" aria-labelledby="compare-title">
         <h2 id="compare-title">How it compares</h2>
         <div class="overflow-auto">
-          <table>
+          <table class="matrix">
             <thead>
               <tr>
                 <th scope="col"></th>
-                <th scope="col">Benchdog</th>
+                <th scope="col" class="us">Benchdog</th>
                 <th scope="col">Flipper</th>
                 <th scope="col">django-waffle</th>
                 <th scope="col">Hosted services</th>
@@ -260,10 +573,10 @@
             <tbody>
               <tr>
                 <th scope="row">Your own database</th>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
               <tr>
                 <th scope="row">Ruby, Python and TypeScript</th>
@@ -274,24 +587,24 @@
               </tr>
               <tr>
                 <th scope="row">Variants and JSON values</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>Yes</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
               </tr>
               <tr>
                 <th scope="row">Hash-chained audit log</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
                 <td>Varies</td>
               </tr>
               <tr>
                 <th scope="row">First-class Ember</th>
-                <td>Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>No</td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
             </tbody>
           </table>

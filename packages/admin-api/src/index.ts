@@ -1,13 +1,18 @@
 import {
+  checkPattern,
   MemoryApprovalStore,
   MemoryChangeFeed,
   applyDueSchedules,
   auditCsv,
   clientPayload,
+  alertTransition,
   evaluate,
+  issueState,
+  publicChannel,
   staleFlags,
   verifyAuditChain,
 } from '@benchdog-ts/core'
+import { analyzeMetric, sampleRatio } from '@benchdog-ts/stats'
 import type {
   Actor,
   Approval,
@@ -21,12 +26,34 @@ import type {
   Expression,
   Flag,
   FlagSet,
+  ObserveRules,
   FlagStore,
   Gate,
   GroupRegistry,
+  ObserveConfigStore,
+  ObserveStore,
+  PrivacyStore,
+  EventsFile,
+  Experiment,
+  AlertChannel,
+  AlertRule,
+  IssueState,
+  IssueStatus,
+  LogRecord,
+  ObserveConfig,
+  Metric,
+  SourceMapStore,
 } from '@benchdog-ts/core'
 
-import { validateExpression, validateFlag } from './validators.js'
+import { channelProblem, deliver, ruleProblem } from './alerts.js'
+import type { AlertEmail, AlertLine } from './alerts.js'
+import { applySourceMaps, checkSourceMap } from './sourcemaps.js'
+import {
+  validateEventsFile,
+  validateExpression,
+  validateFlag,
+  validateObserveRules,
+} from './validators.js'
 
 /** A dashboard role in one environment. */
 export type Role = 'viewer' | 'editor' | 'approver' | 'admin'
@@ -111,6 +138,33 @@ export interface AdminApiOptions {
   /** Each write publishes here. `GET /stream` listens here. */
   feed?: ChangeFeed
   groups?: GroupRegistry
+  /**
+   * The Observe rules for `GET /client` (OBSERVE.md section 7). shortcut: the host gives them in
+   * config, and no route writes them. Phase 20 or 21 stores them, with audit and a dashboard form.
+   */
+  observeRules?: ObserveRules
+  /**
+   * The Observe data for the query routes (`GET /observe/...`): a `ClickHouseObserveStore` or a
+   * `MemoryObserveStore` from `@benchdog-ts/observe`. Without it, the query routes give 404.
+   */
+  observe?: ObserveStore
+  /**
+   * Where the Observe rules and the events file are kept, with their audit log: a
+   * `MemoryObserveConfigStore`, or a `ClickHouseObserveConfigStore` from `@benchdog-ts/observe`.
+   * With it, `GET /client` serves the stored rules, and `observeRules` is not used.
+   */
+  observeConfig?: ObserveConfigStore
+  /**
+   * The consent log and the aliases, for `POST /observe/consent`, `POST /observe/identify` and
+   * the export and delete routes (GDPR and CCPA requests). The Observe stores of
+   * `@benchdog-ts/observe` are privacy stores too.
+   */
+  privacy?: PrivacyStore
+  /**
+   * The source maps of each release, for `benchdog sourcemaps upload` and the stack traces of the
+   * issue routes. The Observe stores of `@benchdog-ts/observe` are source map stores too.
+   */
+  sourceMaps?: SourceMapStore
   /** The groups, the actor types and the actor lookup for `GET /audience` and `GET /actors`. */
   audience?: AudienceOptions
   /** The path where the API is mounted, for example `/benchdog/api`. */
@@ -126,6 +180,10 @@ export interface AdminApiOptions {
    * cron route is off.
    */
   cronSecret?: string
+  /** Sends the email of an alert channel. Without it, an email channel is refused. */
+  sendEmail?: (email: AlertEmail) => Promise<void>
+  /** The fetch that sends Slack and webhook alerts. Default `globalThis.fetch`. */
+  alertFetch?: (url: string, init: RequestInit) => Promise<Response>
   /** Where flag usage is kept, for `GET /usage` and the stale-flag report. */
   usage?: UsageStore
   /** A flag is stale after this many days. Default 30. */
@@ -138,6 +196,75 @@ export interface AdminApiOptions {
    * gives 404.
    */
   references?: References | (() => Promise<References>)
+  /**
+   * The Benchdog Authz admin routes under `/authz` (roles, grants, effective permissions,
+   * explain, audit, approvals). Make it with `authzAdmin()` from `@benchdog-ts/admin-api/authz`.
+   */
+  authz?: AuthzAdminHandler
+}
+
+/** The context that `createAdminApi` gives to the authz routes. */
+export interface AuthzAdminContext {
+  user: User | null
+  environments: EnvironmentConfig[]
+  roleFor(user: User, environment: string): Promise<Role | null> | Role | null
+}
+
+/** The handler of the `/authz` routes (`@benchdog-ts/admin-api/authz`). */
+export interface AuthzAdminHandler {
+  handle(request: Request, path: string, url: URL, context: AuthzAdminContext): Promise<Response>
+  /** The dogfood: is the dashboard permission allowed in the environment (ADR 0105)? */
+  allows?(
+    user: User,
+    permission: DashboardPermission,
+    environment: string,
+    context: AuthzAdminContext,
+  ): Promise<boolean>
+}
+
+/** The permissions of the dashboard and the admin API (ADR 0105). */
+export const DASHBOARD_PERMISSIONS = [
+  'flag.read',
+  'flag.write',
+  'flag.kill',
+  'flag.promote',
+  'approval.approve',
+  'audit.read',
+  'segment.write',
+  'authz.role.write',
+  'authz.grant.write',
+  'authz.user.manage',
+  'observe.read',
+  'observe.write',
+  'observe.admin',
+] as const
+
+export type DashboardPermission = (typeof DASHBOARD_PERMISSIONS)[number]
+
+const VIEWER: DashboardPermission[] = ['flag.read', 'audit.read', 'observe.read']
+const EDITOR: DashboardPermission[] = [
+  ...VIEWER,
+  'flag.write',
+  'flag.kill',
+  'flag.promote',
+  'segment.write',
+  'observe.write',
+]
+
+/** The Observe permission for each role that an Observe route needs. */
+const OBSERVE_PERMISSION: Record<Role, DashboardPermission> = {
+  viewer: 'observe.read',
+  editor: 'observe.write',
+  approver: 'observe.write',
+  admin: 'observe.admin',
+}
+
+/** The four built-in roles and their permissions. Each role has the permissions of the roles below it. */
+export const DASHBOARD_ROLES: Record<Role, DashboardPermission[]> = {
+  viewer: VIEWER,
+  editor: EDITOR,
+  approver: [...EDITOR, 'approval.approve'],
+  admin: [...DASHBOARD_PERMISSIONS],
 }
 
 type Code =
@@ -251,6 +378,189 @@ function segmentUsers(set: FlagSet, name: string): string[] {
   return [...flags, ...segments]
 }
 
+/** The longest time range of an Observe query: 400 days. */
+const MAX_RANGE_MS = 400 * 86_400_000
+
+/** The `from` and `to` query parameters of an Observe route. */
+function readRange(url: URL): { from: string; to: string } {
+  const from = url.searchParams.get('from')
+  const to = url.searchParams.get('to')
+  if (!from || !to) throw invalid('"from" and "to" are required (ISO 8601 times)')
+  const start = Date.parse(from)
+  const end = Date.parse(to)
+  if (Number.isNaN(start) || Number.isNaN(end))
+    throw invalid('"from" and "to" must be ISO 8601 times')
+  if (start >= end) throw invalid('"from" must be before "to"')
+  if (end - start > MAX_RANGE_MS) throw invalid('The time range must be 400 days or less')
+  return { from: new Date(start).toISOString(), to: new Date(end).toISOString() }
+}
+
+/** One error record of an issue, as `GET /observe/issues/:fingerprint` gives it. */
+export interface IssueEvent {
+  timestamp: string
+  traceId: string
+  spanId: string
+  serviceName: string
+  /** `service.version`, or `''`. */
+  release: string
+  /** `url.path` of a browser error, or `''`. */
+  path: string
+  type: string
+  message: string
+  /** The stack trace, with the source maps of the release applied. */
+  stack: string
+  /** The breadcrumbs before the error, oldest first. */
+  breadcrumbs: string[]
+  /** The session replay of the error (`benchdog.replay.id`), or `''`. */
+  replayId: string
+}
+
+const ISSUE_STATES: readonly IssueState[] = ['open', 'resolved', 'ignored']
+
+const readBreadcrumbs = (text: string | undefined): string[] => {
+  try {
+    const list: unknown = JSON.parse(text ?? '[]')
+    return Array.isArray(list) ? list.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+/** The days of the default range of the issue routes: the retention of the logs. */
+const ISSUE_DAYS = 14
+
+/** The `from` and `to` of an issue route. Default: the last {@link ISSUE_DAYS} days. */
+function issueRange(url: URL): { from: string; to: string } {
+  if (url.searchParams.has('from') || url.searchParams.has('to')) return readRange(url)
+  const to = Date.now()
+  return {
+    from: new Date(to - ISSUE_DAYS * 86_400_000).toISOString(),
+    to: new Date(to + 1).toISOString(),
+  }
+}
+
+/** The smallest salt for a hash rule: the Collector `hmac-sha256` needs a key of 32 bytes. */
+const MIN_SALT_BYTES = 32
+
+/** A new salt: 32 random bytes as 64 lowercase hex characters. */
+const newSalt = (): string =>
+  Array.from(globalThis.crypto.getRandomValues(new Uint8Array(32)), b =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+
+/** Checks the rules of `PUT /observe/rules`, and gives a salt to a hash rule that has none. */
+function readRules(value: unknown): ObserveRules {
+  if (!validateObserveRules(value)) {
+    const first = validateObserveRules.errors?.[0]
+    throw invalid(
+      `The rules are not valid: ${first?.instancePath || '/'} ${first?.message ?? ''}`.trim(),
+    )
+  }
+  const rules = value as ObserveRules
+  for (const rule of rules.redact ?? []) {
+    if (rule.pattern === undefined) continue
+    const errors = checkPattern(rule.pattern)
+    if (errors.length > 0) throw invalid(`The pattern of rule "${rule.id}": ${errors.join(' ')}`)
+  }
+  if (!(rules.redact ?? []).some(r => r.action === 'hash')) return rules
+  if (rules.salt === undefined) return { ...rules, salt: newSalt() }
+  if (new TextEncoder().encode(rules.salt).length < MIN_SALT_BYTES) {
+    throw invalid(
+      'The salt must have 32 bytes or more, because the Collector hash needs it. Leave it out, and the server makes one.',
+    )
+  }
+  return rules
+}
+
+/** A consent choice in a request body: `null`, or an object of booleans (OBSERVE.md section 3). */
+function readChoice(
+  value: unknown,
+): { analytics?: boolean; replay?: boolean; marketing?: boolean } | null {
+  if (value === null) return null
+  if (
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([k, v]) => ['analytics', 'replay', 'marketing'].includes(k) && typeof v === 'boolean',
+    )
+  ) {
+    return value as { analytics?: boolean; replay?: boolean; marketing?: boolean }
+  }
+  throw invalid(
+    '"choice" must be null, or an object with the booleans analytics, replay and marketing',
+  )
+}
+
+/** The actor of the writes that a guardrail makes (as `SCHEDULER_ACTOR` for schedules). */
+export const EXPERIMENTS_ACTOR = 'benchdog:experiments'
+
+/** The system actor of the alert check (`POST /observe/alerts/check`). */
+export const ALERTS_ACTOR = 'benchdog:alerts'
+
+/** The Observe config for a viewer: each alert channel with no secret and a masked target. */
+const viewerConfig = (config: ObserveConfig): ObserveConfig => ({
+  ...config,
+  alerts: {
+    ...config.alerts,
+    channels: config.alerts.channels.map(c => publicChannel(c)!),
+  },
+})
+
+/** 32 random bytes as hex: the key of a webhook channel. */
+const newWebhookSecret = (): string =>
+  Array.from(globalThis.crypto.getRandomValues(new Uint8Array(32)), b =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+
+function readMetric(value: unknown, name: string): Metric {
+  const m = value as Partial<Metric> | null
+  if (!m || typeof m !== 'object') throw invalid(`"${name}" must be a metric`)
+  if (!isText(m.id) || !isText(m.event)) throw invalid(`"${name}" needs an id and an event`)
+  if (!['count', 'sum', 'conversion'].includes(m.aggregate as string)) {
+    throw invalid(`The aggregate of "${m.id}" must be count, sum or conversion`)
+  }
+  if (m.aggregate === 'sum' && !isText(m.property))
+    throw invalid(`The sum "${m.id}" needs a property`)
+  if (!Number.isInteger(m.windowDays) || m.windowDays! < 1 || m.windowDays! > 90) {
+    throw invalid(`The window of "${m.id}" must be 1 to 90 days`)
+  }
+  if (m.direction !== 'increase' && m.direction !== 'decrease') {
+    throw invalid(`The direction of "${m.id}" must be increase or decrease`)
+  }
+  return m as Metric
+}
+
+/** Checks an experiment of `PUT /observe/experiments/:key` against the flags of the environment. */
+function readExperiment(value: unknown, key: string, set: FlagSet): Experiment {
+  const e = value as Partial<Experiment> | null
+  if (!e || typeof e !== 'object') throw invalid('"experiment" is required')
+  if (e.key !== key) throw invalid(`The body key "${String(e.key)}" is not the path key "${key}"`)
+  const flag = isText(e.flag) ? set.flags[e.flag] : undefined
+  if (!flag) throw invalid(`The flag "${String(e.flag)}" does not exist`)
+  const variations = (flag.variations ?? [{ key: 'off' }, { key: 'on' }]).map(v => v.key)
+  if (!Array.isArray(e.treatments) || e.treatments.length === 0) {
+    throw invalid('"treatments" needs one variation or more')
+  }
+  for (const v of [e.control, ...e.treatments]) {
+    if (!isText(v) || !variations.includes(v)) {
+      throw invalid(`The flag "${flag.key}" has no variation "${String(v)}"`)
+    }
+  }
+  readMetric(e.primary, 'primary')
+  if (!Array.isArray(e.guardrails)) throw invalid('"guardrails" must be a list')
+  e.guardrails.forEach((g, i) => readMetric(g, `guardrails/${i}`))
+  if (typeof e.minimumEffect !== 'number' || !(e.minimumEffect > 0)) {
+    throw invalid('"minimumEffect" must be a number above 0')
+  }
+  if (!['draft', 'running', 'stopped'].includes(e.status as string)) {
+    throw invalid('"status" must be draft, running or stopped')
+  }
+  return e as Experiment
+}
+
 /** The text of `GET /flags/:key/check` for each step that can decide an evaluation. */
 const CHECK_REASONS: Record<Gate, string> = {
   disabled: 'The flag is off',
@@ -282,13 +592,29 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     return name
   }
 
+  const authzContext = (user: User | null): AuthzAdminContext => ({
+    user,
+    environments,
+    roleFor: options.roleFor,
+  })
+
   const signedIn = async (request: Request): Promise<User> => {
     const user = await options.authenticate(request)
     if (!user) throw new Problem(401, 'UNAUTHENTICATED', 'Sign in first')
     return user
   }
 
-  const need = async (user: User, env: string, role: Role) => {
+  /**
+   * The check of a route. With Authz (`options.authz.allows`), the admin API checks the
+   * dashboard permission with Authz (ADR 0105). Else the role of `roleFor` must have it.
+   */
+  const need = async (user: User, env: string, role: Role, permission: DashboardPermission) => {
+    const authz = options.authz
+    if (authz?.allows) {
+      if (!(await authz.allows(user, permission, env, authzContext(user))))
+        throw new Problem(403, 'FORBIDDEN', `This needs ${permission} in ${env}`)
+      return
+    }
     const actual = await options.roleFor(user, env)
     if (!actual || RANK[actual] < RANK[role]) {
       throw new Problem(403, 'FORBIDDEN', `This needs the ${role} role in ${env}`)
@@ -306,6 +632,200 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     const name = url.searchParams.get('environment')
     if (!name) throw invalid('"environment" is required')
     return environment(name)
+  }
+
+  /** The Observe store, and the environment of the query, for a viewer of it. */
+  const observeQuery = async (request: Request, url: URL) => {
+    const user = await signedIn(request)
+    const { observe } = options
+    if (!observe) throw new Problem(404, 'NOT_FOUND', 'Observe is not configured')
+    const env = queryEnvironment(url)
+    await need(user, env, 'viewer', 'observe.read')
+    return { observe, env }
+  }
+
+  /** The Observe config store, for a user with `role` in the environment of the request. */
+  const observeConfig = async (request: Request, env: string, role: Role) => {
+    const user = await signedIn(request)
+    const config = options.observeConfig
+    if (!config) throw new Problem(404, 'NOT_FOUND', 'The Observe config is not configured')
+    environment(env)
+    await need(user, env, role, OBSERVE_PERMISSION[role])
+    return { config, user }
+  }
+
+  const sourceMapStore = (): SourceMapStore => {
+    if (!options.sourceMaps)
+      throw new Problem(404, 'NOT_FOUND', 'The source map store is not configured')
+    return options.sourceMaps
+  }
+
+  /** An error record with the source maps of its release applied. */
+  const issueEvent = async (env: string, record: LogRecord): Promise<IssueEvent> => {
+    const a = record.attributes
+    const release = record.resource['service.version'] ?? ''
+    const stack = a['exception.stacktrace'] ?? ''
+    const maps =
+      release && options.sourceMaps ? await options.sourceMaps.sourceMaps(env, release) : []
+    return {
+      timestamp: record.timestamp,
+      traceId: record.traceId,
+      spanId: record.spanId,
+      serviceName: record.serviceName,
+      release,
+      path: a['url.path'] ?? '',
+      type: a['exception.type'] ?? '',
+      message: a['exception.message'] ?? '',
+      stack: maps.length ? applySourceMaps(stack, maps) : stack,
+      breadcrumbs: readBreadcrumbs(a['benchdog.breadcrumbs']),
+      replayId: a['benchdog.replay.id'] ?? '',
+    }
+  }
+
+  /** The status that a user set for each issue. With no config store, each issue is open. */
+  const issueStatuses = async (env: string): Promise<Map<string, IssueStatus>> => {
+    const issues = options.observeConfig ? (await options.observeConfig.load(env)).issues : []
+    return new Map(issues.map(i => [i.fingerprint, i]))
+  }
+
+  const delivery = {
+    fetch: options.alertFetch ?? ((url: string, init: RequestInit) => globalThis.fetch(url, init)),
+    ...(options.sendEmail ? { sendEmail: options.sendEmail } : {}),
+  }
+
+  /** The signals of a rule at `to`, each with the line of its alert. */
+  const alertLines = async (
+    observe: ObserveStore,
+    env: string,
+    config: ObserveConfig,
+    rule: AlertRule,
+    to: Date,
+  ): Promise<AlertLine[]> => {
+    const from = new Date(+to - rule.windowMinutes * 60_000).toISOString()
+    const range = { from, to: to.toISOString() }
+    const window = `${rule.windowMinutes} min`
+    const lines: AlertLine[] = []
+    const issues = async () => {
+      const groups = await observe.issues(env, {
+        from: new Date(+to - ISSUE_DAYS * 86_400_000).toISOString(),
+        to: to.toISOString(),
+      })
+      const statuses = new Map(config.issues.map(i => [i.fingerprint, i]))
+      return groups.map(g => ({ group: g, state: issueState(g, statuses.get(g.fingerprint)) }))
+    }
+    for (const c of rule.conditions) {
+      if (c.kind === 'issue.new') {
+        for (const { group: g } of await issues()) {
+          if (Date.parse(g.firstSeen) < Date.parse(from)) continue
+          lines.push({
+            signal: `issue.new:${g.fingerprint}`,
+            message: `New issue: ${g.type}: ${g.message}`,
+          })
+        }
+      } else if (c.kind === 'issue.regressed') {
+        for (const { group: g, state } of await issues()) {
+          if (state !== 'regressed') continue
+          lines.push({
+            signal: `issue.regressed:${g.fingerprint}`,
+            message: `The issue regressed: ${g.type}: ${g.message}`,
+          })
+        }
+      } else if (c.kind === 'errors') {
+        const n = (await observe.alertMetric(env, range, { kind: 'errors' })) ?? 0
+        if (n > c.threshold) {
+          lines.push({
+            signal: 'errors',
+            message: `${n} errors in ${window} (more than ${c.threshold})`,
+          })
+        }
+      } else if (c.kind === 'latency') {
+        const metric = { kind: 'latency' as const, ...(c.span ? { span: c.span } : {}) }
+        const p95 = await observe.alertMetric(env, range, metric)
+        if (p95 !== null && p95 > c.thresholdMs) {
+          lines.push({
+            signal: c.span ? `latency:${c.span}` : 'latency',
+            message: `p95 ${c.span ? `of ${c.span} ` : ''}is ${p95} ms in ${window} (above ${c.thresholdMs} ms)`,
+          })
+        }
+      } else if (c.kind === 'vital') {
+        const p75 = await observe.alertMetric(env, range, { kind: 'vital', name: c.name })
+        if (p75 !== null && p75 > c.threshold) {
+          lines.push({
+            signal: `vital:${c.name}`,
+            message: `p75 ${c.name} is ${p75} in ${window} (above ${c.threshold})`,
+          })
+        }
+      } else {
+        for (const e of config.experiments) {
+          if (e.status !== 'stopped' || !e.stoppedReason?.startsWith('The guardrail')) continue
+          lines.push({
+            signal: `guardrail:${e.key}`,
+            message: `The experiment ${e.key} stopped: ${e.stoppedReason}`,
+          })
+        }
+      }
+    }
+    return lines
+  }
+
+  const privacyStore = (): PrivacyStore => {
+    if (!options.privacy)
+      throw new Problem(404, 'NOT_FOUND', 'The Observe privacy store is not configured')
+    return options.privacy
+  }
+
+  /** The actor of a request from the browser, as for `GET /client`. */
+  const browserActor = async (request: Request) => {
+    const user = await options.authenticate(request)
+    return options.actorFor
+      ? await options.actorFor(request, user)
+      : user
+        ? { id: user.id }
+        : undefined
+  }
+
+  const bodyEnvironment = (body: Record<string, unknown>) =>
+    environment(typeof body.environment === 'string' ? body.environment : environments[0]!.name)
+
+  /** The results of an experiment up to `to` (OBSERVE.md section 10). */
+  const experimentResults = async (
+    observe: ObserveStore,
+    env: string,
+    e: Experiment,
+    to: string,
+  ) => {
+    const from = e.startedAt ?? new Date(Date.parse(to) - 30 * 86_400_000).toISOString()
+    const alpha = e.alpha ?? 0.05
+    const metrics = [
+      { metric: e.primary, role: 'primary' as const },
+      ...e.guardrails.map(metric => ({ metric, role: 'guardrail' as const })),
+    ]
+    const analyzed = await Promise.all(
+      metrics.map(async ({ metric, role }) => {
+        const units = await observe.experimentUnits(env, { flag: e.flag, metric, from, to })
+        const comparisons = analyzeMetric({
+          control: e.control,
+          treatments: e.treatments,
+          units,
+          tau2: e.minimumEffect ** 2,
+          alpha,
+          direction: metric.direction,
+        })
+        return { id: metric.id, role, units, comparisons }
+      }),
+    )
+    const arms: Record<string, number> = {}
+    for (const v of [e.control, ...e.treatments].sort()) arms[v] = 0
+    for (const u of analyzed[0]!.units) if (u.variant in arms) arms[u.variant]! += 1
+    return {
+      key: e.key,
+      status: e.status,
+      from,
+      to,
+      arms,
+      srm: sampleRatio(arms, e.weights),
+      metrics: analyzed.map(({ id, role, comparisons }) => ({ id, role, comparisons })),
+    }
   }
 
   const etag = async (env: string) => `"${await store.version(env)}"`
@@ -420,6 +940,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           backend: options.backend ?? 'benchdog',
           capabilities: store.capabilities,
           audience: true,
+          observe: Boolean(options.observe),
         })
       },
     ],
@@ -466,7 +987,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         return json(await store.load(env), 200, { etag: await etag(env) })
       },
     ],
@@ -476,7 +997,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         return json(await flagIn(env, key!), 200, { etag: await etag(env) })
       },
     ],
@@ -486,7 +1007,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'flag.write')
         const body = await readBody(request)
         const reason = readReason(body.reason)
         if (!validateFlag(body.flag)) {
@@ -512,7 +1033,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'flag.write')
         const reason = readReason(url.searchParams.get('reason'))
         await checkIfMatch(request, env)
         await flagIn(env, key!)
@@ -540,7 +1061,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         for (const target of targets) {
           const flag = (await store.load(target)).flags[key!]
           if (!flag) continue
-          await need(user, target, 'editor')
+          await need(user, target, 'editor', 'flag.kill')
           found.push([target, flag])
         }
         for (const [target, flag] of found) {
@@ -559,12 +1080,12 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, key]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const body = await readBody(request)
         const reason = readReason(body.reason)
         if (typeof body.to !== 'string' || !known.has(body.to))
           throw invalid('"to" must be an environment')
-        await need(user, body.to, 'editor')
+        await need(user, body.to, 'editor', 'flag.promote')
         const flag = await flagIn(env, key!)
         return change(
           request,
@@ -583,7 +1104,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, segment]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'segment.write')
         const body = await readBody(request)
         const reason = readReason(body.reason)
         if (!('expression' in body) || !validateExpression(body.expression))
@@ -604,7 +1125,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, segment], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'editor')
+        await need(user, env, 'editor', 'segment.write')
         const reason = readReason(url.searchParams.get('reason'))
         const users = segmentUsers(await store.load(env), segment!)
         if (users.length > 0)
@@ -625,7 +1146,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'audit.read')
         const q = url.searchParams
         const limit = Math.min(Math.max(Number(q.get('limit') ?? 50) || 50, 1), 500)
         const before = q.has('before') ? Number(q.get('before')) : Infinity
@@ -644,7 +1165,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'audit.read')
         const entries = await store.auditLog(env)
         const format = url.searchParams.get('format') ?? 'json'
         if (format === 'csv') {
@@ -667,7 +1188,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'audit.read')
         return json(await verifyAuditChain(await store.auditLog(env)))
       },
     ],
@@ -677,7 +1198,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         return json({ approvals: await approvals.list(env, 'pending') })
       },
     ],
@@ -687,7 +1208,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name, id, decision]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'approver')
+        await need(user, env, 'approver', 'approval.approve')
         const reason = readReason((await readBody(request)).reason)
         const approval = await approvals.get(env, id!)
         if (!approval) throw new Problem(404, 'NOT_FOUND', `No approval "${id}"`)
@@ -721,7 +1242,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [name]) => {
         const user = await signedIn(request)
         const env = environment(name!)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const [set, log, usage] = await Promise.all([
           store.load(env),
           store.auditLog(env),
@@ -762,7 +1283,14 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             ? { id: user.id }
             : undefined
         const set = await store.load(env)
-        return json(clientPayload(set, actor ? { actor } : {}, { groups: options.groups }))
+        const stored = options.observeConfig ? (await options.observeConfig.load(env)).rules : null
+        const rules = stored && Object.keys(stored).length > 0 ? stored : options.observeRules
+        return json(
+          clientPayload(set, actor ? { actor } : {}, {
+            groups: options.groups,
+            ...(rules ? { rules } : {}),
+          }),
+        )
       },
     ],
     [
@@ -771,7 +1299,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, _params, url) => {
         const user = await signedIn(request)
         const env = queryEnvironment(url)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const { audience = {}, groups: registry = {} } = options
         const descriptions = new Map((audience.groups ?? []).map(g => [g.key, g.description]))
         const flags = new Map<string, string[]>()
@@ -823,7 +1351,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       async (request, [key], url) => {
         const user = await signedIn(request)
         const env = queryEnvironment(url)
-        await need(user, env, 'viewer')
+        await need(user, env, 'viewer', 'flag.read')
         const id = url.searchParams.get('actor')
         if (!id) throw invalid('"actor" is required')
         const set = await store.load(env)
@@ -848,6 +1376,644 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       },
     ],
     [
+      'POST',
+      /^\/observe\/consent$/,
+      async request => {
+        const privacy = privacyStore()
+        const body = await readBody(request)
+        const env = bodyEnvironment(body)
+        const choice = readChoice(body.choice)
+        if (typeof body.gpc !== 'boolean') throw invalid('"gpc" must be a boolean')
+        if (typeof body.version !== 'string' || !body.version)
+          throw invalid('"version" is required')
+        const anonymousId =
+          typeof body.anonymousId === 'string' && body.anonymousId ? body.anonymousId : null
+        const actor = (await browserActor(request))?.id ?? null
+        await privacy.recordConsent({
+          environment: env,
+          at: new Date().toISOString(),
+          subject: actor ?? anonymousId ?? '',
+          actor,
+          anonymousId,
+          choice,
+          gpc: body.gpc,
+          version: body.version,
+        })
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/identify$/,
+      async request => {
+        const privacy = privacyStore()
+        const body = await readBody(request)
+        const env = bodyEnvironment(body)
+        if (typeof body.anonymousId !== 'string' || !body.anonymousId) {
+          throw invalid('"anonymousId" is required')
+        }
+        const actor = await browserActor(request)
+        if (!actor) throw new Problem(401, 'UNAUTHENTICATED', 'Sign in first')
+        await privacy.alias({
+          environment: env,
+          at: new Date().toISOString(),
+          anonymousId: body.anonymousId,
+          actor: actor.id,
+        })
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/subjects\/([^/]+)$/,
+      async (request, [subject], url) => {
+        const user = await signedIn(request)
+        const privacy = privacyStore()
+        const env = queryEnvironment(url)
+        await need(user, env, 'admin', 'observe.admin')
+        return json(await privacy.exportSubject(env, subject!), 200, {
+          'content-disposition': `attachment; filename="benchdog-subject.json"`,
+        })
+      },
+    ],
+    [
+      'DELETE',
+      /^\/observe\/subjects\/([^/]+)$/,
+      async (request, [subject], url) => {
+        const user = await signedIn(request)
+        const privacy = privacyStore()
+        const env = queryEnvironment(url)
+        await need(user, env, 'admin', 'observe.admin')
+        const reason = readReason(url.searchParams.get('reason'))
+        await privacy.deleteSubject(env, subject!)
+        await options.observeConfig?.write(
+          env,
+          { kind: 'subjectDeleted', subject: subject! },
+          auditInput(request, user, reason),
+        )
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/experiments$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        return json({ experiments: (await config.load(env)).experiments })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/experiments\/([^/]+)$/,
+      async (request, [key]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const experiment = readExperiment(body.experiment, key!, await store.load(env))
+        await config.write(
+          env,
+          { kind: 'experiment', experiment },
+          auditInput(request, user, reason),
+        )
+        return json(experiment)
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/experiments\/([^/]+)\/results$/,
+      async (request, [key], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const config = options.observeConfig
+        const e = (await config?.load(env))?.experiments.find(x => x.key === key)
+        if (!e) throw new Problem(404, 'NOT_FOUND', `No experiment "${key}" in ${env}`)
+        const to = url.searchParams.get('to') ?? new Date().toISOString()
+        if (Number.isNaN(Date.parse(to))) throw invalid('"to" must be an ISO 8601 time')
+        return json(await experimentResults(observe, env, e, new Date(to).toISOString()))
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/experiments\/check$/,
+      async (request, _params, url) => {
+        const secret = options.cronSecret
+        if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+          throw new Problem(401, 'UNAUTHENTICATED', 'The cron secret is wrong or not set')
+        }
+        const { observe, observeConfig: config } = options
+        if (!observe || !config) throw new Problem(404, 'NOT_FOUND', 'Observe is not configured')
+        const to = new Date(url.searchParams.get('to') ?? Date.now()).toISOString()
+        const audit: AuditInput = {
+          actor: { id: EXPERIMENTS_ACTOR },
+          source: 'worker',
+          reason: 'A guardrail of an experiment is harmful',
+        }
+        const stopped: {
+          environment: string
+          experiment: string
+          metric: string
+          approval: boolean
+        }[] = []
+        for (const { name: env } of environments) {
+          for (const e of (await config.load(env)).experiments) {
+            if (e.status !== 'running') continue
+            const results = await experimentResults(observe, env, e, to)
+            const bad = results.metrics
+              .filter(m => m.role === 'guardrail')
+              .flatMap(m =>
+                m.comparisons
+                  .filter(c => c.harmful)
+                  .map(c => ({ metric: m.id, variant: c.variant })),
+              )[0]
+            if (!bad) continue
+            const flag = (await store.load(env)).flags[e.flag]
+            let approval = false
+            if (flag) {
+              const next: Change = {
+                kind: 'putFlag',
+                flag: { ...flag, fallthrough: { variation: e.control } },
+              }
+              if (known.get(env)?.protected) {
+                await approvals.create({
+                  id: globalThis.crypto.randomUUID(),
+                  environment: env,
+                  state: 'pending',
+                  requestedBy: EXPERIMENTS_ACTOR,
+                  requestedAt: new Date().toISOString(),
+                  reason: `The guardrail "${bad.metric}" of the experiment "${e.key}" is harmful`,
+                  decidedBy: null,
+                  change: next,
+                })
+                approval = true
+              } else {
+                await write(env, next, audit)
+              }
+            }
+            const stoppedReason = `The guardrail "${bad.metric}" is harmful for "${bad.variant}"`
+            await config.write(
+              env,
+              { kind: 'experiment', experiment: { ...e, status: 'stopped', stoppedReason } },
+              audit,
+            )
+            stopped.push({ environment: env, experiment: e.key, metric: bad.metric, approval })
+          }
+        }
+        return json({ stopped })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/issues$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const state = url.searchParams.get('state')
+        if (state !== null && ![...ISSUE_STATES, 'regressed'].includes(state)) {
+          throw invalid('"state" must be open, resolved, ignored or regressed')
+        }
+        const [groups, statuses] = await Promise.all([
+          observe.issues(env, issueRange(url)),
+          issueStatuses(env),
+        ])
+        const issues = groups
+          .map(g => {
+            const status = statuses.get(g.fingerprint)
+            return { ...g, state: issueState(g, status), status: status ?? null }
+          })
+          .filter(i => state === null || i.state === state)
+        return json({ issues })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/issues\/([^/]+)$/,
+      async (request, [fingerprint], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = issueRange(url)
+        const limit = Number(url.searchParams.get('limit') ?? 20)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+          throw invalid('"limit" must be a whole number from 1 to 100')
+        }
+        const group = (await observe.issues(env, range)).find(g => g.fingerprint === fingerprint)
+        if (!group) throw new Problem(404, 'NOT_FOUND', `No issue "${fingerprint}" in ${env}`)
+        const status = (await issueStatuses(env)).get(fingerprint!)
+        const records = await observe.issueEvents(env, {
+          ...range,
+          fingerprint: fingerprint!,
+          limit,
+        })
+        return json({
+          issue: { ...group, state: issueState(group, status), status: status ?? null },
+          events: await Promise.all(records.map(r => issueEvent(env, r))),
+        })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/issues\/([^/]+)$/,
+      async (request, [fingerprint]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const state = body.state as IssueState
+        if (!ISSUE_STATES.includes(state)) {
+          throw invalid('"state" must be open, resolved or ignored')
+        }
+        if (
+          body.release !== undefined &&
+          (state !== 'resolved' || typeof body.release !== 'string' || !body.release)
+        ) {
+          throw invalid('"release" is the release with the fix, only for a resolved issue')
+        }
+        const issue: IssueStatus = {
+          fingerprint: fingerprint!,
+          state,
+          at: new Date().toISOString(),
+          ...(typeof body.release === 'string' ? { release: body.release } : {}),
+        }
+        await config.write(env, { kind: 'issue', issue }, auditInput(request, user, reason))
+        return json(issue)
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/releases$/,
+      async (request, _params, url) => {
+        const user = await signedIn(request)
+        const maps = sourceMapStore()
+        const env = queryEnvironment(url)
+        await need(user, env, 'viewer', 'observe.read')
+        return json({ releases: await maps.sourceMapReleases(env) })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/releases\/([^/]+)\/sourcemaps$/,
+      async (request, [release]) => {
+        const maps = sourceMapStore()
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const file = typeof body.file === 'string' ? body.file : ''
+        if (!file || /^[a-z][a-z0-9+.-]*:|^\/|[?#]/i.test(file)) {
+          throw invalid(
+            '"file" is the path of the minified file, with no scheme, host, leading / or query',
+          )
+        }
+        if (typeof body.map !== 'string') throw invalid('"map" is the source map JSON text')
+        const mapError = checkSourceMap(body.map)
+        if (mapError) throw invalid(mapError)
+        await maps.putSourceMap(env, {
+          release: release!,
+          file,
+          map: body.map,
+          uploadedAt: new Date().toISOString(),
+        })
+        await config.write(
+          env,
+          { kind: 'sourceMap', release: release!, file },
+          auditInput(request, user, reason),
+        )
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/alerts$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config, user } = await observeConfig(request, env, 'viewer')
+        const { alerts } = await config.load(env)
+        // Only an admin sees the targets and the webhook secrets.
+        const admin = (await options.roleFor(user, env)) === 'admin'
+        return json({
+          ...alerts,
+          channels: admin ? alerts.channels : alerts.channels.map(c => publicChannel(c)!),
+          email: Boolean(options.sendEmail),
+        })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/alerts\/rules\/([^/]+)$/,
+      async (request, [id]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'editor')
+        const reason = readReason(body.reason)
+        const { alerts } = await config.load(env)
+        const problem = ruleProblem(
+          body.rule,
+          id!,
+          alerts.channels.map(c => c.id),
+        )
+        if (problem) throw invalid(problem)
+        const rule = { ...(body.rule as AlertRule), id: id! }
+        await config.write(env, { kind: 'alertRule', rule }, auditInput(request, user, reason))
+        return json(rule)
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/alerts\/channels\/([^/]+)$/,
+      async (request, [id]) => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'admin')
+        const reason = readReason(body.reason)
+        if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id!)) {
+          throw invalid('The id must be 1 to 64 lowercase letters, digits, _ and -')
+        }
+        const problem = channelProblem(body.channel, Boolean(options.sendEmail))
+        if (problem) throw invalid(problem)
+        const input = body.channel as AlertChannel
+        const old = (await config.load(env)).alerts.channels.find(c => c.id === id)
+        const channel: AlertChannel = {
+          id: id!,
+          name: input.name,
+          kind: input.kind,
+          target: input.target,
+          // A webhook keeps its key, so the receiver does not need a new one.
+          ...(input.kind === 'webhook' ? { secret: old?.secret ?? newWebhookSecret() } : {}),
+        }
+        await config.write(
+          env,
+          { kind: 'alertChannel', channel },
+          auditInput(request, user, reason),
+        )
+        return json(channel)
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/alerts\/test$/,
+      async request => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        await observeConfig(request, env, 'admin')
+        const problem = channelProblem(body.channel, Boolean(options.sendEmail))
+        if (problem) throw invalid(problem)
+        const input = body.channel as AlertChannel
+        const id = typeof input.id === 'string' ? input.id : ''
+        const saved = id
+          ? (await options.observeConfig!.load(env)).alerts.channels.find(c => c.id === id)
+          : undefined
+        try {
+          await deliver(
+            { ...input, ...(saved?.secret ? { secret: saved.secret } : {}) },
+            { id: 'test', name: 'Test' },
+            env,
+            [{ signal: 'test', message: 'This is a test alert from the Benchdog dashboard.' }],
+            delivery,
+          )
+        } catch (e) {
+          throw invalid(`The test alert failed: ${(e as Error).message}`)
+        }
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'POST',
+      /^\/observe\/alerts\/check$/,
+      async (_request, _params, url) => {
+        const secret = options.cronSecret
+        if (!secret || _request.headers.get('authorization') !== `Bearer ${secret}`) {
+          throw new Problem(401, 'UNAUTHENTICATED', 'The cron secret is wrong or not set')
+        }
+        const { observe, observeConfig: config } = options
+        if (!observe || !config) throw new Problem(404, 'NOT_FOUND', 'Observe is not configured')
+        const to = new Date(url.searchParams.get('to') ?? Date.now())
+        if (Number.isNaN(+to)) throw invalid('"to" must be an ISO 8601 time')
+        const fired: { environment: string; rule: string; signals: string[]; failed: string[] }[] =
+          []
+        for (const { name: env } of environments) {
+          const current = await config.load(env)
+          for (const rule of current.alerts.rules) {
+            if (!rule.enabled) continue
+            const lines = await alertLines(observe, env, current, rule, to)
+            const { fired: news, active } = alertTransition(
+              current.alerts.active[rule.id] ?? [],
+              lines.map(l => l.signal),
+            )
+            const before = current.alerts.active[rule.id] ?? []
+            if (news.length === 0 && active.join() === before.join()) continue
+            const failed: string[] = []
+            if (news.length) {
+              const sent = lines.filter(l => news.includes(l.signal))
+              for (const channelId of rule.channels) {
+                const channel = current.alerts.channels.find(c => c.id === channelId)
+                if (!channel) continue
+                try {
+                  await deliver(channel, rule, env, sent, delivery)
+                } catch (e) {
+                  failed.push(`${channel.id}: ${(e as Error).message}`)
+                }
+              }
+            }
+            await config.write(
+              env,
+              { kind: 'alertState', rule: rule.id, active, fired: news },
+              {
+                actor: { id: ALERTS_ACTOR },
+                source: 'worker',
+                reason: news.length
+                  ? `The alert "${rule.name}" fired: ${news.join(', ')}`
+                  : `The alert "${rule.name}" stopped firing`,
+              },
+            )
+            if (news.length) fired.push({ environment: env, rule: rule.id, signals: news, failed })
+          }
+        }
+        return json({ fired })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/events\/rejects$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        return json({ rejects: await observe.rejectCounts(env, readRange(url)) })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/config$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        return json(viewerConfig(await config.load(env)))
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/config\/audit$/,
+      async (request, _params, url) => {
+        const env = queryEnvironment(url)
+        const { config } = await observeConfig(request, env, 'viewer')
+        return json({ entries: await config.auditLog(env) })
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/rules$/,
+      async request => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'admin')
+        const reason = readReason(body.reason)
+        const rules = readRules(body.rules)
+        await config.write(env, { kind: 'rules', rules }, auditInput(request, user, reason))
+        await feed.publish(env)
+        return json(viewerConfig(await config.load(env)))
+      },
+    ],
+    [
+      'PUT',
+      /^\/observe\/events-schema$/,
+      async request => {
+        const body = await readBody(request)
+        const env = typeof body.environment === 'string' ? body.environment : ''
+        if (!env) throw invalid('"environment" is required')
+        const { config, user } = await observeConfig(request, env, 'admin')
+        const reason = readReason(body.reason)
+        if (!validateEventsFile(body.events)) {
+          const first = validateEventsFile.errors?.[0]
+          throw invalid(
+            `The events file is not valid: ${first?.instancePath || '/'} ${first?.message ?? ''}`.trim(),
+          )
+        }
+        const events = body.events as EventsFile
+        await config.write(env, { kind: 'events', events }, auditInput(request, user, reason))
+        return json(viewerConfig(await config.load(env)))
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/events$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readRange(url)
+        const interval = url.searchParams.get('interval') ?? 'day'
+        if (interval !== 'hour' && interval !== 'day')
+          throw invalid('"interval" must be hour or day')
+        const name = url.searchParams.get('name')
+        return json({
+          counts: await observe.eventCounts(env, {
+            ...range,
+            interval,
+            ...(name ? { name } : {}),
+          }),
+        })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/traces$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readRange(url)
+        const q = url.searchParams
+        const limit = Number(q.get('limit') ?? 50)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+          throw invalid('"limit" must be a whole number from 1 to 200')
+        }
+        const minMs = q.has('minDurationMs') ? Number(q.get('minDurationMs')) : undefined
+        if (minMs !== undefined && !(Number.isFinite(minMs) && minMs >= 0)) {
+          throw invalid('"minDurationMs" must be a number of 0 or more')
+        }
+        return json({
+          traces: await observe.searchTraces(env, {
+            ...range,
+            limit,
+            ...(q.get('service') ? { service: q.get('service')! } : {}),
+            ...(q.get('name') ? { name: q.get('name')! } : {}),
+            ...(q.get('errors') === 'true' ? { errors: true } : {}),
+            ...(minMs === undefined ? {} : { minDurationNs: Math.round(minMs * 1e6) }),
+          }),
+        })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/replays$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        return json({ replays: await observe.replays(env, readRange(url)) })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/replays\/([^/]+)$/,
+      async (request, [replayId], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const chunks = await observe.replayChunks(env, replayId!)
+        if (chunks.length === 0) {
+          throw new Problem(404, 'NOT_FOUND', `No replay "${replayId}" in ${env}`)
+        }
+        // A chunk that is not a JSON array adds no events.
+        const events = chunks.flatMap(c => {
+          try {
+            const list: unknown = JSON.parse(c.events)
+            return Array.isArray(list) ? (list as unknown[]) : []
+          } catch {
+            return []
+          }
+        })
+        return json({ replayId, chunks: chunks.length, events })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/ai$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        return json({ models: await observe.aiUsage(env, readRange(url)) })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/traces\/([^/]+)$/,
+      async (request, [traceId], url) => {
+        const { observe, env } = await observeQuery(request, url)
+        if (!/^[0-9a-f]{32}$/.test(traceId!))
+          throw invalid('A trace ID is 32 lowercase hex characters')
+        const spans = await observe.trace(env, traceId!)
+        if (spans.length === 0)
+          throw new Problem(404, 'NOT_FOUND', `No trace "${traceId}" in ${env}`)
+        return json({ spans })
+      },
+    ],
+    [
+      'GET',
+      /^\/observe\/logs$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readRange(url)
+        const q = url.searchParams
+        const limit = Number(q.get('limit') ?? 100)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+          throw invalid('"limit" must be a whole number from 1 to 500')
+        }
+        return json({
+          logs: await observe.logs(env, {
+            ...range,
+            limit,
+            ...(q.get('q') ? { q: q.get('q')! } : {}),
+            ...(q.get('traceId') ? { traceId: q.get('traceId')! } : {}),
+          }),
+        })
+      },
+    ],
+    [
       'GET',
       /^\/stream$/,
       async (_request, _params, url) =>
@@ -860,6 +2026,14 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     if (!url.pathname.startsWith(basePath))
       return problem(new Problem(404, 'NOT_FOUND', 'Not found'))
     const path = url.pathname.slice(basePath.length) || '/'
+    if (options.authz && (path === '/authz' || path.startsWith('/authz/'))) {
+      return options.authz.handle(
+        request,
+        path.slice('/authz'.length) || '/',
+        url,
+        authzContext(await options.authenticate(request)),
+      )
+    }
     try {
       for (const [method, pattern, handler] of routes) {
         const match = pattern.exec(path)

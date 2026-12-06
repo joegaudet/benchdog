@@ -22,6 +22,7 @@
     "@babel/runtime": "^7.29.15",
     "@benchdog-ts/client": "workspace:*",
     "@benchdog-ts/ember": "workspace:*",
+    "@ember-joinery/ember": "^1.0.1",
     "@ember/app-tsconfig": "^2.1.0",
     "@ember/optional-features": "^3.0.0",
     "@ember/test-helpers": "^5.8.0",
@@ -34,6 +35,9 @@
     "@embroider/router": "^3.0.6",
     "@embroider/vite": "^1.8.1",
     "@glimmer/component": "^2.2.1",
+    "@harnessed-ts/core": "0.10.0",
+    "@harnessed-ts/ember": "0.10.0",
+    "@jig-ts/core": "0.2.0",
     "@glimmer/tracking": "^1.1.2",
     "@glint/ember-tsc": "^1.14.4",
     "@glint/template": "^1.11.1",
@@ -61,6 +65,12 @@
     "qunit-dom": "^3.6.0",
     "testem": "^3.21.5",
     "typescript": "~6.0.3",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "@benchdog-ts/ember": "workspace:*",
+    "@benchdog-ts/client": "workspace:*",
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/admin-api": "workspace:^",
+    "@benchdog-ts/authz-elements": "workspace:^",
+    "@benchdog-ts/core": "workspace:^"
   }
 }

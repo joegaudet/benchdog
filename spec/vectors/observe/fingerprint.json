@@ -1,0 +1,173 @@
+{
+  "description": "fingerprintText(error) and fingerprint(error) = SHA-256 hex of the text (OBSERVE.md section 6).",
+  "cases": [
+    {
+      "name": "in-app frames, with the file in its normal form",
+      "error": {
+        "type": "TypeError",
+        "message": "Cannot read properties of undefined (reading 'id')",
+        "frames": [
+          {
+            "function": "renderCart",
+            "file": "https://shop.example/assets/app-3f9a2c1d.js?v=2#x",
+            "line": 10,
+            "column": 4,
+            "inApp": true
+          },
+          {
+            "function": "flush",
+            "module": "rsvp",
+            "inApp": false
+          },
+          {
+            "function": "main",
+            "file": "/assets/app-3f9a2c1d.js",
+            "inApp": true
+          }
+        ]
+      },
+      "text": "TypeError\n/assets/app.js|renderCart\n/assets/app.js|main",
+      "fingerprint": "48310c831427ed43414cf7ace650657c8f15a64508fa75ee36a86bae1a513bb5"
+    },
+    {
+      "name": "the message does not change the fingerprint when there are frames",
+      "error": {
+        "type": "TypeError",
+        "message": "another message",
+        "frames": [
+          {
+            "function": "renderCart",
+            "file": "http://localhost:4200/assets/app.js",
+            "line": 99,
+            "inApp": true
+          },
+          {
+            "function": "main",
+            "file": "/assets/app-0a1b2c3d4e.js",
+            "inApp": true
+          }
+        ]
+      },
+      "text": "TypeError\n/assets/app.js|renderCart\n/assets/app.js|main",
+      "fingerprint": "48310c831427ed43414cf7ace650657c8f15a64508fa75ee36a86bae1a513bb5"
+    },
+    {
+      "name": "no in-app frames uses all frames, and missing parts are ?",
+      "error": {
+        "frames": [
+          {
+            "module": "rsvp",
+            "function": "flush"
+          },
+          {}
+        ]
+      },
+      "text": "Error\nrsvp|flush\n?|?",
+      "fingerprint": "4737dce92727c0b8dbcd6c817a77b6e0000d75f50819d74df25f4a135a303f9a"
+    },
+    {
+      "name": "only the first 5 in-app frames",
+      "error": {
+        "type": "RuntimeError",
+        "frames": [
+          {
+            "function": "f0",
+            "module": "app",
+            "inApp": true
+          },
+          {
+            "function": "f1",
+            "module": "app",
+            "inApp": true
+          },
+          {
+            "function": "f2",
+            "module": "app",
+            "inApp": true
+          },
+          {
+            "function": "f3",
+            "module": "app",
+            "inApp": true
+          },
+          {
+            "function": "f4",
+            "module": "app",
+            "inApp": true
+          },
+          {
+            "function": "f5",
+            "module": "app",
+            "inApp": true
+          }
+        ]
+      },
+      "text": "RuntimeError\napp|f0\napp|f1\napp|f2\napp|f3\napp|f4",
+      "fingerprint": "4bc724183570218cae0b29b0bd9f0271c9a7f219b600d4a838e326c2adc0ccbd"
+    },
+    {
+      "name": "module comes before file",
+      "error": {
+        "type": "ValueError",
+        "frames": [
+          {
+            "module": "app.models.user",
+            "file": "/srv/app/models/user.py",
+            "function": "save",
+            "inApp": true
+          }
+        ]
+      },
+      "text": "ValueError\napp.models.user|save",
+      "fingerprint": "b1a9d9d03bb4bb0691b0990ecd1e6ba5d1ade98297d0a2c79cc774d78f4c045b"
+    },
+    {
+      "name": "file forms that keep their hash",
+      "error": {
+        "type": "Error",
+        "frames": [
+          {
+            "file": "/js/vendor.ABCDEF12.js",
+            "function": "a",
+            "inApp": true
+          },
+          {
+            "file": "/js/chunk.0a1b2c3d.min.js",
+            "function": "b",
+            "inApp": true
+          },
+          {
+            "file": "webpack:///src/app.ts",
+            "function": "c",
+            "inApp": true
+          },
+          {
+            "file": "/js/vendor.0a1b2c3d.js",
+            "function": "d",
+            "inApp": true
+          }
+        ]
+      },
+      "text": "Error\n/js/vendor.ABCDEF12.js|a\n/js/chunk.0a1b2c3d.min.js|b\n/src/app.ts|c\n/js/vendor.js|d",
+      "fingerprint": "80bf2bad17d4a71d29ee3a8fff1df0d3f5a7713cd5f0de858bb587e115b3733e"
+    },
+    {
+      "name": "no frames uses the message in its normal form",
+      "error": {
+        "type": "KeyError",
+        "message": "User 1234 not found in 550e8400-e29b-41d4-a716-446655440000 at deadbeef01",
+        "frames": []
+      },
+      "text": "KeyError\nUser <n> not found in <uuid> at <hex>",
+      "fingerprint": "8b9f3a3e929b0360713e8bd293d58d2d3b6f455f86de3bc98815cab33883589f"
+    },
+    {
+      "name": "no frames and no message",
+      "error": {
+        "type": "Error"
+      },
+      "text": "Error\n",
+      "fingerprint": "cd81d27b8db3fb3ef7ef2e9725a638fc423420387086ba280faa9330e913779b"
+    }
+  ]
+}

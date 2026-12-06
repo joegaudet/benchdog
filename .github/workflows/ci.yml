@@ -77,16 +77,18 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           working-directory: ruby/benchdog
-      # The contract runs use Vitest from the workspace. They import no built package.
+      # The contract runs use Vitest from the workspace. The authz host contract imports
+      # @benchdog-ts/authz, so the packages must be built.
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       - name: bundle install (the other gems and the Rails test app)
         run: |
-          for dir in ruby/benchdog-rails ruby/benchdog-flipper test-apps/rails; do
+          for dir in ruby/benchdog-rails ruby/benchdog-flipper ruby/benchdog-otel ruby/benchdog-authz ruby/benchdog-sidekiq test-apps/rails; do
             (cd "$dir" && bundle install)
           done
       - run: sh scripts/ruby-check.sh
@@ -110,6 +112,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The authz host contract imports @benchdog-ts/authz, so the packages must be built.
+      - run: pnpm build
       - run: sh scripts/python-check.sh
 
   # The store and cache tests that need real databases.
@@ -155,3 +159,91 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:databases
+
+  # ClickHouse and the OTel Collector of collector/docker-compose.yml (Benchdog Observe).
+  observe:
+    name: observe (clickhouse, collector)
+    runs-on: ubuntu-latest
+    env:
+      BENCHDOG_TEST_CLICKHOUSE_URL: http://benchdog:benchdog@127.0.0.1:8123
+      BENCHDOG_TEST_OTLP_URL: http://127.0.0.1:4318
+      BENCHDOG_TEST_COLLECTOR_IMAGE: otel/opentelemetry-collector-contrib:0.165.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The self-host stack: the same compose file that users run.
+      - run: docker compose -f collector/docker-compose.yml up -d --wait
+      - run: pnpm test:observe
+      - if: failure()
+        run: docker compose -f collector/docker-compose.yml logs
+
+  # The live IdP tests (ADR 0106). With no secrets, the test files are not included, and the
+  # job passes.
+  authz-live:
+    name: authz live IdPs (auth0, clerk, workos)
+    runs-on: ubuntu-latest
+    env:
+      BENCHDOG_LIVE_AUTH0_DOMAIN: ${{ secrets.BENCHDOG_LIVE_AUTH0_DOMAIN }}
+      BENCHDOG_LIVE_AUTH0_CLIENT_ID: ${{ secrets.BENCHDOG_LIVE_AUTH0_CLIENT_ID }}
+      BENCHDOG_LIVE_AUTH0_CLIENT_SECRET: ${{ secrets.BENCHDOG_LIVE_AUTH0_CLIENT_SECRET }}
+      BENCHDOG_LIVE_CLERK_DOMAIN: ${{ secrets.BENCHDOG_LIVE_CLERK_DOMAIN }}
+      BENCHDOG_LIVE_CLERK_CLIENT_SECRET: ${{ secrets.BENCHDOG_LIVE_CLERK_CLIENT_SECRET }}
+      BENCHDOG_LIVE_WORKOS_CLIENT_ID: ${{ secrets.BENCHDOG_LIVE_WORKOS_CLIENT_ID }}
+      BENCHDOG_LIVE_WORKOS_CLIENT_SECRET: ${{ secrets.BENCHDOG_LIVE_WORKOS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:authz-live
+
+  # The policy engines and the OIDC stand-in for the Authz tests (ADR 0106).
+  authz-services:
+    name: authz services (opa, cerbos, openfga, oidc)
+    runs-on: ubuntu-latest
+    env:
+      BENCHDOG_TEST_OPA_URL: http://127.0.0.1:8181
+      BENCHDOG_TEST_CERBOS_URL: http://127.0.0.1:3592
+      BENCHDOG_TEST_OPENFGA_URL: http://127.0.0.1:8080
+      BENCHDOG_TEST_OIDC_URL: http://127.0.0.1:8090
+    steps:
+      - uses: actions/checkout@v7
+      - name: start the servers
+        run: |
+          mkdir -p packages/authz-cerbos/policies
+          docker run -d --name opa -p 8181:8181 openpolicyagent/opa:1.23.0 run --server --addr 0.0.0.0:8181
+          docker run -d --name cerbos -p 3592:3592 -v "$PWD/packages/authz-cerbos/policies:/policies" ghcr.io/cerbos/cerbos:0.58.0 server --set=storage.disk.directory=/policies --set=storage.disk.watchForChanges=true
+          docker run -d --name openfga -p 8080:8080 openfga/openfga:v1.23.0 run
+          docker run -d --name oidc -p 8090:8080 ghcr.io/navikt/mock-oauth2-server:7.0.2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:authz-services
+      # The Ruby engines against the same servers.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: ruby/benchdog-authz
+      - run: bin/services
+        working-directory: ruby/benchdog-authz
+      # The Python engines against the same servers.
+      - uses: astral-sh/setup-uv@v10.4.1
+      - run: uv run pytest tests/services
+        working-directory: python/benchdog-authz
+      # The authz vectors against the independent Rego oracle (SPEC 11.9).
+      - run: sh spec/tools/authz-oracle.sh

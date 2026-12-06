@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from . import audit
+from . import audit, observe
 from .bucket import bucket
 from .client import Client, client_payload
 from .evaluate import Result, apply_schedule, evaluate
@@ -20,6 +20,7 @@ __all__ = [
     "bucket",
     "client_payload",
     "evaluate",
+    "observe",
 ]
 
 SPEC_VERSION: Final = "1"

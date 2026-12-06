@@ -1,0 +1,363 @@
+{
+  "description": "validateEvent(schema, name, properties) (OBSERVE.md section 1).",
+  "schema": {
+    "events": {
+      "checkout.completed": {
+        "description": "The user paid for an order.",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "plan": {
+            "enum": [
+              "free",
+              "pro"
+            ]
+          },
+          "level": {
+            "enum": [
+              1,
+              "x",
+              null
+            ]
+          },
+          "coupon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "additionalProperties": false
+          },
+          "a/b~c": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "order_id",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "page.opened": {}
+    }
+  },
+  "cases": [
+    {
+      "name": "all properties",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "items": [
+          1,
+          2
+        ],
+        "plan": "pro",
+        "level": "x",
+        "coupon": "SPRING",
+        "address": {
+          "city": "Paris"
+        },
+        "a/b~c": true
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "an integer with a .0 and a null in a type list",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10,
+        "items": [
+          2.0
+        ],
+        "coupon": null
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "1.0 is equal to the enum item 1, and null is an enum item",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "level": 1.0
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "an unknown event",
+      "event": "checkout.started",
+      "properties": {},
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "",
+            "code": "UNKNOWN_EVENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "missing required properties",
+      "event": "checkout.completed",
+      "properties": {
+        "plan": "free"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/order_id",
+            "code": "REQUIRED"
+          },
+          {
+            "path": "/total",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "wrong types, sorted by path",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": "10",
+        "items": [
+          1,
+          1.5,
+          true
+        ],
+        "coupon": 5
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/coupon",
+            "code": "TYPE"
+          },
+          {
+            "path": "/items/1",
+            "code": "TYPE"
+          },
+          {
+            "path": "/items/2",
+            "code": "TYPE"
+          },
+          {
+            "path": "/total",
+            "code": "TYPE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a boolean is not a number",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": true
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/total",
+            "code": "TYPE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a value that is not in the enum",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "plan": "team"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/plan",
+            "code": "ENUM"
+          }
+        ]
+      }
+    },
+    {
+      "name": "true is not equal to the enum item 1",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "level": true
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/level",
+            "code": "ENUM"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an additional property",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "extra": 1
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/extra",
+            "code": "ADDITIONAL"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a nested object with no required property",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "address": {}
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/address/city",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a nested object with a wrong type and an additional property",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "address": {
+          "city": 1,
+          "zip": "75001"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/address/city",
+            "code": "TYPE"
+          },
+          {
+            "path": "/address/zip",
+            "code": "ADDITIONAL"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a nested value that is not an object",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "address": "Paris"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/address",
+            "code": "TYPE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a name with / and ~ in the path",
+      "event": "checkout.completed",
+      "properties": {
+        "order_id": "o-1",
+        "total": 10.5,
+        "a/b~c": "yes"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "/a~1b~0c",
+            "code": "TYPE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty schema lets any property through",
+      "event": "page.opened",
+      "properties": {
+        "anything": [
+          1,
+          {
+            "a": null
+          }
+        ]
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "properties that are not an object",
+      "event": "page.opened",
+      "properties": [],
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "path": "",
+            "code": "TYPE"
+          }
+        ]
+      }
+    }
+  ]
+}

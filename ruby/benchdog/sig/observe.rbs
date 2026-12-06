@@ -1,0 +1,70 @@
+module Benchdog
+  module Observe
+    VERSION: String
+    TYPES: Hash[String, ^(json) -> bool]
+    CONSENT: Hash[String, [Array[String], String]]
+    SELECTOR: Regexp
+    PART: Regexp
+    UUID: Regexp
+    MASK: String
+    DROP: Object
+    DETECTORS: Hash[String, Regexp]
+
+    def self?.validate_event: (json_hash file, String name, json properties) -> json_hash
+    def self?.check: (json_hash schema, json value, String path, Array[Hash[String, String]] errors) -> void
+    def self?.value_error: (json_hash schema, json value) -> String?
+    def self?.check_object: (json_hash schema, json_hash value, String path, Array[Hash[String, String]] errors) -> void
+    def self?.pointer: (String path, String | Integer name) -> String
+    def self?.should_expose?: (Hash[String, bool] seen, json_hash evaluation) -> bool
+    def self?.consent_decision: (json_hash state, String kind) -> String
+    def self?.redact: (json_hash attributes, json_hash rules) -> json_hash
+    def self?.redact_object: (json_hash hash, Redactor redactor) -> json_hash
+    def self?.redact_value: (json value, Redactor redactor) -> json
+    def self?.luhn?: (String text) -> bool
+    def self?.replay_masked?: (Array[String] unmask, Array[json_hash] path) -> bool
+    def self?.selector_match?: (String selector, json_hash element) -> bool
+    def self?.part_match?: (Hash[String, String] attrs, untyped groups) -> bool
+    SAFE_INTEGER: Integer
+    def self?.initial_consent: (String mode, bool gpc) -> json_hash
+    def self?.consent_mode: (json_hash state) -> Hash[String, String]
+    def self?.event_record: (json_hash event) -> json_hash
+    def self?.otlp_attributes: (json_hash hash) -> Array[json_hash]
+    def self?.otlp_value: (json value) -> json_hash
+    def self?.otlp_number: (Integer | Float value) -> json_hash
+    def self?.fingerprint_text: (json_hash error) -> String
+    def self?.fingerprint: (json_hash error) -> String
+    def self?.normal_file: (String file) -> String
+    def self?.normal_message: (String message) -> String
+
+    class Redactor
+      @salt: String
+      @key_rules: Array[json_hash]
+      @value_rules: Array[[json_hash, Array[[Regexp, bool]]]]
+
+      def initialize: (String salt, Array[json_hash] list) -> void
+      def key_rule: (String key) -> json_hash?
+      def replace: (json_hash rule, String text) -> String
+      def text: (String value) -> json
+
+      private
+
+      def patterns: (json_hash rule) -> Array[[Regexp, bool]]
+      def apply: (json_hash rule, Regexp regexp, bool card, json text) -> json
+    end
+
+    class Tracker
+      @send: ^(json_hash) -> untyped
+      @schema: json_hash?
+      @rules: json_hash?
+      @identity: (^() -> json_hash)?
+      @clock: ^() -> Time
+      @rejects: Hash[String, Integer]
+      def initialize: (send: ^(json_hash) -> untyped, ?schema: json_hash?, ?rules: json_hash?, ?identity: (^() -> json_hash)?, ?clock: (^() -> Time)?) -> void
+      def track: (String name, ?json_hash properties) -> Symbol
+      def rejects: () -> Hash[String, Integer]
+      def track_event: (untyped event) -> Symbol
+      private def reject?: (String name, json_hash properties) -> bool
+      private def event: (String name, json_hash properties) -> json_hash
+    end
+  end
+end

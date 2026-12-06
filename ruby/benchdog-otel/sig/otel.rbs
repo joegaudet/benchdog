@@ -1,0 +1,65 @@
+module Benchdog
+  module Otel
+    TRACE_HEADERS: Array[String]
+    JOB_CONTEXT_KEY: String
+    def self?.configure: (service: String, environment: String, **untyped options) ?{ (untyped) -> void } -> void
+    def self?.span_processor: (Hash[Symbol, untyped] options) -> untyped
+    def self?.tracer: () -> untyped
+    def self?.flag_checked: (String key, String? variation) -> void
+    def self?.log_fields: () -> Hash[String, String]
+    def self?.log_tag: () -> String
+    def self?.cors_allow_headers: (Array[String] existing) -> Array[String]
+    def self?.with_incoming_context: [T] (Hash[untyped, untyped] headers) { (untyped) -> T } -> T
+    def self?.enqueue_job: [T] (String name, Hash[String, untyped] data) { (Hash[String, untyped]) -> T } -> T
+    def self?.run_job: [T] (String name, Hash[String, untyped] data) { (untyped) -> T } -> T
+
+    class RedactingExporter
+      @inner: untyped
+      @rules: json_hash
+      def initialize: (untyped inner, json_hash rules) -> void
+      def export: (Array[untyped] spans, ?timeout: Numeric?) -> untyped
+      def force_flush: (?timeout: Numeric?) -> untyped
+      def shutdown: (?timeout: Numeric?) -> untyped
+    end
+  end
+end
+
+# The parts of the OpenTelemetry gems that the layer uses. The gems ship no RBS.
+module OpenTelemetry
+  def self.tracer_provider: () -> untyped
+  def self.propagation: () -> untyped
+  module SDK
+    def self.configure: () { (untyped) -> void } -> void
+    module Resources
+      class Resource
+        def self.create: (Hash[String, String]) -> untyped
+      end
+    end
+    module Trace
+      module Export
+        class BatchSpanProcessor
+          def initialize: (untyped) -> void
+        end
+        class SimpleSpanProcessor
+          def initialize: (untyped) -> void
+        end
+      end
+    end
+  end
+  module Exporter
+    module OTLP
+      class Exporter
+        def initialize: (endpoint: String) -> void
+      end
+    end
+  end
+  module Trace
+    def self.current_span: (?untyped) -> untyped
+    class Link
+      def initialize: (untyped) -> void
+    end
+  end
+  class Context
+    def self.with_current: [T] (untyped) { (untyped) -> T } -> T
+  end
+end

@@ -1,0 +1,500 @@
+import '@harnessed-ts/should/register'
+
+import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import type { EnvConfig, Selector } from '@harnessed-ts/core'
+import type {
+  EventCountQuery,
+  LogQuery,
+  ObserveStore,
+  PrivacyStore,
+  SourceMapStore,
+  TimeRange,
+  TraceQuery,
+  AlertMetric,
+} from '@benchdog-ts/core'
+import { beforeAll, describe, it } from 'vitest'
+
+import type { OtlpLogsRequest, OtlpTracesRequest } from '../src/index.js'
+import { contractData } from './fixture.js'
+
+/** A store and a way to put OTLP data in it: the memory store, or the Collector and ClickHouse. */
+export interface ContractTarget {
+  store: ObserveStore & PrivacyStore & SourceMapStore
+  ingest(data: { logs: OtlpLogsRequest; traces: OtlpTracesRequest }): Promise<void>
+}
+
+/** An {@link ObserveStore} as a harness. The results are plain data for `should`. */
+export class ObserveStoreHarness extends ComponentHarness {
+  /** `run` is the prefix of the environment names of one contract run. */
+  static create(
+    store: ObserveStore & PrivacyStore & SourceMapStore,
+    run = '',
+  ): ObserveStoreHarness {
+    const harness = new ObserveStoreHarness({ driver: 'none' })
+    harness.store = store
+    harness.prefix = run ? `${run}-` : ''
+    return harness
+  }
+
+  store!: ObserveStore & PrivacyStore & SourceMapStore
+  prefix = ''
+
+  /**
+   * Each issue as `<fingerprint 1st char> <type> <message> <count> <first>-<last> <releases>`,
+   * with the times as `hh:mm:ss`.
+   */
+  async issues(range: TimeRange): Promise<string[]> {
+    const time = (iso: string) => iso.slice(11, 19)
+    return (await this.store.issues(this.prefix + 'errors', range)).map(
+      i =>
+        `${i.fingerprint[0]} ${i.type} ${i.message} ${i.count} ${time(i.firstSeen)}-${time(i.lastSeen)} ${i.releases.map(r => `${r.release}@${time(r.firstSeen)}-${time(r.lastSeen)}`).join(',')}`,
+    )
+  }
+
+  /** Each trace as `<trace id 4 chars> <root> <root service> <spans> <errors> <duration ms>`. */
+  async searchTraces(environment: string, query: TraceQuery): Promise<string[]> {
+    const traces = await this.store.searchTraces(this.prefix + environment, query)
+    return traces.map(
+      t =>
+        `${t.traceId.slice(0, 4)} ${t.rootName} ${t.rootService.replace(this.prefix, '')} ${t.spanCount} ${t.errorCount} ${t.durationNs / 1e6}`,
+    )
+  }
+
+  /** The value of an alert metric in an environment, or `null`. */
+  async alertMetric(environment: string, range: TimeRange, metric: AlertMetric) {
+    return this.store.alertMetric(this.prefix + environment, range, metric)
+  }
+
+  /** Each replay as `<id> <start>-<end> <chunks> <session> <user> <anonymous id>` (`-` for none). */
+  async replays(range: TimeRange): Promise<string[]> {
+    const time = (iso: string) => iso.slice(11, 19)
+    return (await this.store.replays(this.prefix + 'replay', range)).map(
+      r =>
+        `${r.replayId} ${time(r.start)}-${time(r.end)} ${r.chunks} ${r.sessionId || '-'} ${r.userId || '-'} ${r.anonymousId || '-'}`,
+    )
+  }
+
+  /** The `seq` of each chunk of a replay, and the `seq` in its events. */
+  async replayChunks(replayId: string): Promise<string[]> {
+    const chunks = await this.store.replayChunks(this.prefix + 'replay', replayId)
+    return chunks.map(c => {
+      const [event] = JSON.parse(c.events) as { data: { seq: number } }[]
+      return `${c.seq} ${event?.data.seq}`
+    })
+  }
+
+  /** Each model as `<provider> <model> <calls> <errors> <in> <out> <cost> <mean ms>`. */
+  async aiUsage(range: TimeRange): Promise<string[]> {
+    const usage = await this.store.aiUsage(this.prefix + 'ai', range)
+    return usage.map(
+      u =>
+        `${u.provider} ${u.model} ${u.calls} ${u.errors} ${u.inputTokens} ${u.outputTokens} ${u.costUsd.toFixed(5)} ${u.meanDurationNs / 1e6}`,
+    )
+  }
+
+  /** Each error record of an issue as `<hh:mm:ss> <release or -> <message> <trace id>`. */
+  async issueEvents(fingerprint: string, range: TimeRange, limit: number): Promise<string[]> {
+    const events = await this.store.issueEvents(this.prefix + 'errors', {
+      ...range,
+      fingerprint,
+      limit,
+    })
+    return events.map(
+      e =>
+        `${e.timestamp.slice(11, 19)} ${e.resource['service.version'] ?? '-'} ${e.attributes['exception.message']} ${e.traceId}`,
+    )
+  }
+
+  async putSourceMap(release: string, file: string, map: string, uploadedAt: string) {
+    await this.store.putSourceMap(this.prefix + 'errors', { release, file, map, uploadedAt })
+  }
+
+  /** The source maps of a release as `<file> <map>`. */
+  async sourceMaps(release: string): Promise<string[]> {
+    const maps = await this.store.sourceMaps(this.prefix + 'errors', release)
+    return maps.map(m => `${m.file} ${m.map}`).sort()
+  }
+
+  /** The releases with source maps as `<release> <files> <uploadedAt>`. */
+  async sourceMapReleases(): Promise<string[]> {
+    const releases = await this.store.sourceMapReleases(this.prefix + 'errors')
+    return releases.map(r => `${r.release} ${[...r.files].sort().join(',')} ${r.uploadedAt}`)
+  }
+
+  /** Records a consent choice and an alias for the actor. */
+  async recordFor(environment: string, actor: string, anonymousId: string): Promise<void> {
+    const env = this.prefix + environment
+    const at = new Date().toISOString()
+    await this.store.recordConsent({
+      environment: env,
+      at,
+      subject: actor,
+      actor,
+      anonymousId: null,
+      choice: { analytics: true },
+      gpc: false,
+      version: 'v1',
+    })
+    await this.store.alias({ environment: env, at, anonymousId, actor })
+  }
+
+  /** The export of a person: the ids, the event names in time order, and the counts. */
+  async exportOf(environment: string, subject: string) {
+    const found = await this.store.exportSubject(this.prefix + environment, subject)
+    return {
+      ids: found.ids,
+      events: found.events.map(e => e.eventName),
+      consent: found.consent.map(c => `${c.subject} ${c.version} ${JSON.stringify(c.choice)}`),
+      aliases: found.aliases.map(a => `${a.anonymousId} ${a.actor}`),
+    }
+  }
+
+  /** Each unit of the experiment `checkout` as `<unit> <variant> <value> <pre>`. */
+  async units(aggregate: 'count' | 'sum' | 'conversion', range: TimeRange): Promise<string[]> {
+    const units = await this.store.experimentUnits(this.prefix + 'experiment', {
+      ...range,
+      flag: 'checkout',
+      metric: {
+        id: 'm',
+        event: 'purchase',
+        aggregate,
+        ...(aggregate === 'sum' ? { property: 'total' } : {}),
+        windowDays: 1,
+        direction: 'increase',
+      },
+    })
+    return units.map(u => `${u.unit} ${u.variant} ${u.value} ${u.pre}`)
+  }
+
+  async deleteSubject(environment: string, subject: string): Promise<void> {
+    await this.store.deleteSubject(this.prefix + environment, subject)
+  }
+
+  /** Each count as `<bucket> <name> <count>`. */
+  async eventCounts(environment: string, query: EventCountQuery): Promise<string[]> {
+    const counts = await this.store.eventCounts(this.prefix + environment, query)
+    return counts.map(c => `${c.bucket} ${c.name} ${c.count}`)
+  }
+
+  /** Each reject count as `<name> <reason> <count>`. */
+  async rejectCounts(environment: string, query: TimeRange): Promise<string[]> {
+    const counts = await this.store.rejectCounts(this.prefix + environment, query)
+    return counts.map(c => `${c.name} ${c.reason} ${c.count}`)
+  }
+
+  /** Each span as `<parent or -> <id> <name> <kind> <status> <duration ns>`. */
+  async trace(environment: string, traceId: string): Promise<string[]> {
+    return (await this.store.trace(this.prefix + environment, traceId)).map(
+      s =>
+        `${s.parentSpanId || '-'} ${s.spanId} ${s.name} ${s.kind} ${s.statusCode} ${s.durationNs}`,
+    )
+  }
+
+  async spanAttributes(environment: string, traceId: string, spanId: string) {
+    const span = (await this.store.trace(this.prefix + environment, traceId)).find(
+      s => s.spanId === spanId,
+    )
+    return span ? { attributes: span.attributes, timestamp: span.timestamp } : null
+  }
+
+  /** Each log record as `<severity> <body>`. */
+  async logs(environment: string, query: LogQuery): Promise<string[]> {
+    return (await this.store.logs(this.prefix + environment, query)).map(
+      l => `${l.severityText} ${l.body}`,
+    )
+  }
+
+  async firstLog(environment: string, query: LogQuery) {
+    const [log] = await this.store.logs(this.prefix + environment, query)
+    return log
+      ? { traceId: log.traceId, attributes: log.attributes, timestamp: log.timestamp }
+      : null
+  }
+}
+Harness({ host: testId('benchdog-observe-store') as Selector })(
+  ObserveStoreHarness as abstract new (
+    env: EnvConfig,
+    parentScope?: readonly Selector[],
+  ) => unknown,
+  undefined as never,
+)
+
+// The data is from today, so that the TTL of ClickHouse keeps it.
+const DAY_MS = 86_400_000
+const day = Math.floor(Date.now() / DAY_MS) * DAY_MS
+const at = (hours: number, minutes = 0) =>
+  new Date(day + hours * 3_600_000 + minutes * 60_000).toISOString()
+const date = at(0).slice(0, 10)
+const range = { from: at(9), to: at(12) }
+
+/** The behavior that each {@link ObserveStore} must have. */
+export function observeStoreContract(
+  name: string,
+  makeTarget: () => Promise<ContractTarget>,
+): void {
+  describe(name, () => {
+    const run = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    let store: ObserveStoreHarness
+
+    beforeAll(async () => {
+      const target = await makeTarget()
+      await target.ingest(contractData(run, day + 10 * 3_600_000))
+      store = ObserveStoreHarness.create(target.store, run)
+    })
+
+    it('counts the events of an environment for each hour', async () => {
+      await store
+        .eventCounts('production', { ...range, interval: 'hour' })
+        .should.eql([
+          `${at(10)} cart.viewed 1`,
+          `${at(10)} checkout.completed 2`,
+          `${at(11)} checkout.completed 1`,
+        ])
+    })
+
+    it('counts the events for each day, and for one name', async () => {
+      await store
+        .eventCounts('production', { ...range, interval: 'day', name: 'checkout.completed' })
+        .should.eql([`${at(0)} checkout.completed 3`])
+    })
+
+    it('counts only the events in the time range', async () => {
+      await store
+        .eventCounts('production', {
+          from: at(10, 1),
+          to: at(11),
+          interval: 'hour',
+        })
+        .should.eql([`${at(10)} cart.viewed 1`, `${at(10)} checkout.completed 1`])
+    })
+
+    it('keeps the environments apart', async () => {
+      await store
+        .eventCounts('development', { ...range, interval: 'day' })
+        .should.eql([`${at(0)} checkout.completed 1`])
+      await store.eventCounts('staging', { ...range, interval: 'day' }).should.eql([])
+    })
+
+    it('counts the rejected events by name and reason, apart from the events', async () => {
+      await store
+        .rejectCounts('production', range)
+        .should.eql([
+          'checkout.completed REQUIRED /order_id 2',
+          'checkout.started UNKNOWN_EVENT  1',
+        ])
+      await store.rejectCounts('development', range).should.eql([])
+    })
+
+    it('gives the spans of a trace in start order', async () => {
+      await store
+        .trace('production', '0af7651916cd43dd8448eb211c80319c')
+        .should.eql([
+          '- b7ad6b7169203331 POST /checkout Server Error 250000000',
+          'b7ad6b7169203331 c8be7c827a314442 SELECT orders Client Unset 20000000',
+        ])
+    })
+
+    it('gives span attributes as strings, and the time with nanoseconds', async () => {
+      await store
+        .spanAttributes('production', '0af7651916cd43dd8448eb211c80319c', 'b7ad6b7169203331')
+        .should.eql({
+          attributes: { 'http.request.method': 'POST', 'http.response.status_code': '500' },
+          timestamp: `${date}T10:00:01.000000000Z`,
+        })
+    })
+
+    it('gives no spans for an unknown trace, or a trace of another environment', async () => {
+      await store.trace('production', 'ffffffffffffffffffffffffffffffff').should.eql([])
+      await store.trace('development', '0af7651916cd43dd8448eb211c80319c').should.eql([])
+    })
+
+    it('gives the log records, newest first, with no events', async () => {
+      await store
+        .logs('production', { ...range, limit: 50 })
+        .should.eql(['WARN Slow payment provider', 'INFO Payment accepted for order 42'])
+    })
+
+    it('finds log records by text in any letter case, and by trace', async () => {
+      await store
+        .logs('production', { ...range, q: 'PAYMENT ACCEPTED', limit: 50 })
+        .should.eql(['INFO Payment accepted for order 42'])
+      await store
+        .firstLog('production', {
+          ...range,
+          traceId: '0af7651916cd43dd8448eb211c80319c',
+          limit: 50,
+        })
+        .should.eql({
+          traceId: '0af7651916cd43dd8448eb211c80319c',
+          attributes: { 'order.id': '42' },
+          timestamp: `${date}T10:00:01.000000000Z`,
+        })
+    })
+
+    it('gives at most limit log records', async () => {
+      await store
+        .logs('production', { ...range, limit: 1 })
+        .should.eql(['WARN Slow payment provider'])
+    })
+
+    it('gives the units of an experiment: the first variation, the metric after and before', async () => {
+      await store
+        .units('sum', range)
+        .should.eql([
+          'anon-c treatment 7 0',
+          'user:a control 10 5',
+          'user:b treatment 50 0',
+          'user:d control 0 0',
+        ])
+      await store
+        .units('count', range)
+        .should.eql([
+          'anon-c treatment 1 0',
+          'user:a control 1 1',
+          'user:b treatment 2 0',
+          'user:d control 0 0',
+        ])
+      await store
+        .units('conversion', range)
+        .should.eql([
+          'anon-c treatment 1 0',
+          'user:a control 1 1',
+          'user:b treatment 1 0',
+          'user:d control 0 0',
+        ])
+    })
+
+    it('counts only the units with a first exposure in the range', async () => {
+      await store
+        .units('count', { from: at(10, 1), to: at(12) })
+        .should.eql(['anon-c treatment 1 0', 'user:b treatment 2 0', 'user:d control 0 0'])
+    })
+
+    // These change the data, so they come last.
+    it('groups the error records into issues by fingerprint, with their releases', async () => {
+      await store
+        .issues(range)
+        .should.eql([
+          'a TypeError No user 2 3 10:00:00-10:02:00 1.0@10:00:00-10:01:00,1.1@10:02:00-10:02:00',
+          'b RangeError Bad page 2 10:00:30-10:01:30 1.1@10:00:30-10:00:30',
+        ])
+      await store
+        .issues({ from: at(10, 1), to: at(10, 2) })
+        .should.eql([
+          'b RangeError Bad page 1 10:01:30-10:01:30 ',
+          'a TypeError No user 1 1 10:01:00-10:01:00 1.0@10:01:00-10:01:00',
+        ])
+    })
+
+    it('gives the error records of an issue, newest first', async () => {
+      await store
+        .issueEvents('a'.repeat(64), range, 2)
+        .should.eql([
+          '10:02:00 1.1 No user 2 1af7651916cd43dd8448eb211c80319c',
+          '10:01:00 1.0 No user 1 1af7651916cd43dd8448eb211c80319c',
+        ])
+      await store.issueEvents('c'.repeat(64), range, 10).should.eql([])
+    })
+
+    it('keeps the source maps of each release, and replaces a map of the same file', async () => {
+      await store.putSourceMap('1.0', 'assets/app.js', '{"v":0}', '2026-12-01T10:00:00.000Z')
+      await store.putSourceMap('1.1', 'assets/app.js', '{"v":1}', '2026-12-02T10:00:00.000Z')
+      await store.putSourceMap('1.1', 'assets/vendor.js', '{"v":2}', '2026-12-02T10:00:01.000Z')
+      await store.putSourceMap('1.1', 'assets/app.js', '{"v":3}', '2026-12-02T10:00:02.000Z')
+      await store
+        .sourceMaps('1.1')
+        .should.eql(['assets/app.js {"v":3}', 'assets/vendor.js {"v":2}'])
+      await store
+        .sourceMapReleases()
+        .should.eql([
+          '1.1 assets/app.js,assets/vendor.js 2026-12-02T10:00:02.000Z',
+          '1.0 assets/app.js 2026-12-01T10:00:00.000Z',
+        ])
+    })
+
+    it('finds the traces with a span that matches the search', async () => {
+      const limit = 10
+      await store
+        .searchTraces('production', { ...range, limit })
+        .should.eql(['0af7 POST /checkout shop 2 1 250'])
+      await store
+        .searchTraces('production', { ...range, name: 'select', limit })
+        .should.eql(['0af7 POST /checkout shop 2 1 250'])
+      await store
+        .searchTraces('production', { ...range, errors: true, service: `${run}-shop`, limit })
+        .should.eql(['0af7 POST /checkout shop 2 1 250'])
+      await store
+        .searchTraces('production', { ...range, minDurationNs: 300_000_000, limit })
+        .should.eql([])
+      await store.searchTraces('production', { ...range, service: 'other', limit }).should.eql([])
+      await store
+        .searchTraces('ai', { ...range, name: 'CHAT', limit })
+        .should.eql(['3af7 POST /chat shop 4 2 900'])
+    })
+
+    it('sums the AI spans for each provider and model', async () => {
+      await store
+        .aiUsage(range)
+        .should.eql([
+          'openai gpt-4o-2024-08-06 2 1 170 30 0.00080 350',
+          'openai text-embedding-3-small 1 0 8 0 0.00001 50',
+        ])
+      await store.aiUsage({ from: at(11), to: at(12) }).should.eql([])
+    })
+
+    it('keeps the replay chunks apart from the events, and gives each replay in order', async () => {
+      await store.eventCounts('replay', { ...range, interval: 'day' }).should.eql([])
+      await store
+        .replays(range)
+        .should.eql(['r2 10:01:00-10:01:00 1 - - anon-9', 'r1 10:00:00-10:00:10 3 s1 user:7 -'])
+      await store.replayChunks('r1').should.eql(['0 0', '1 1', '2 2'])
+      await store.replayChunks('nope').should.eql([])
+      await store.deleteSubject('replay', 'user:7')
+      await store.replays(range).should.eql(['r2 10:01:00-10:01:00 1 - - anon-9'])
+    })
+
+    it('gives the alert metrics: the errors, the p95 latency and the p75 of a vital', async () => {
+      await store.alertMetric('errors', range, { kind: 'errors' }).should.equal(5)
+      await store.alertMetric('production', range, { kind: 'errors' }).should.equal(0)
+      await store.alertMetric('production', range, { kind: 'latency' }).should.equal(250)
+      await store
+        .alertMetric('production', range, { kind: 'latency', span: 'SELECT orders' })
+        .should.equal(20)
+      await store
+        .alertMetric('production', range, { kind: 'latency', span: 'nope' })
+        .should.equal(null)
+      await store.alertMetric('vitals', range, { kind: 'vital', name: 'LCP' }).should.equal(2500)
+      await store.alertMetric('vitals', range, { kind: 'vital', name: 'CLS' }).should.equal(0.1)
+      await store.alertMetric('vitals', range, { kind: 'vital', name: 'INP' }).should.equal(null)
+    })
+
+    it('exports the events, the consent choices and the aliases of a person', async () => {
+      await store.recordFor('production', 'user:1', 'anon-1')
+      await store.exportOf('production', 'user:1').should.eql({
+        ids: ['anon-1', 'user:1'],
+        events: ['checkout.completed', 'cart.viewed'],
+        consent: ['user:1 v1 {"analytics":true}'],
+        aliases: ['anon-1 user:1'],
+      })
+      await store.exportOf('development', 'user:1').should.eql({
+        ids: ['user:1'],
+        events: [],
+        consent: [],
+        aliases: [],
+      })
+    })
+
+    it('deletes all that it keeps about a person', async () => {
+      await store.deleteSubject('production', 'user:1')
+      await store.exportOf('production', 'user:1').should.eql({
+        ids: ['user:1'],
+        events: [],
+        consent: [],
+        aliases: [],
+      })
+      await store
+        .eventCounts('production', { ...range, interval: 'day' })
+        .should.eql([`${at(0)} checkout.completed 2`])
+    })
+  })
+}

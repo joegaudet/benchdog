@@ -5,5 +5,5 @@ target :lib do
   check "lib"
   # The shared RSpec examples use the RSpec DSL, as the files in spec/ do.
   ignore "lib/benchdog/spec"
-  library "time", "json", "digest", "zlib", "securerandom", "uri", "pathname"
+  library "time", "json", "digest", "openssl", "zlib", "securerandom", "uri", "pathname"
 end

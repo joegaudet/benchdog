@@ -11,5 +11,14 @@
   "peerDependencies": {
     "vitest": "*",
     "@benchdog-ts/core": "workspace:*"
+  },
+  "dependencies": {
+    "@harnessed-ts/core": "^0.10.0",
+    "@harnessed-ts/should": "^0.10.0",
+    "@benchdog-ts/observe": "workspace:*"
+  },
+  "devDependencies": {
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-tests": "workspace:*"
   }
 }

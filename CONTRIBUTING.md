@@ -57,6 +57,45 @@ redis-server --port 16379 --save '' --appendonly no
 
 The tests create their tables with `prisma db push`. Use a database for tests only.
 
+## Observe
+
+`pnpm test:observe` runs the Observe tests that need ClickHouse, the OTel Collector and Docker:
+the schema, the store contract through the Collector, and the redaction vectors in a real
+Collector. Start the self-host stack first. It is the same stack that users run:
+
+```bash
+docker compose -f collector/docker-compose.yml up -d --wait
+export BENCHDOG_TEST_CLICKHOUSE_URL=http://benchdog:benchdog@127.0.0.1:8123
+export BENCHDOG_TEST_OTLP_URL=http://127.0.0.1:4318
+export BENCHDOG_TEST_COLLECTOR_IMAGE=otel/opentelemetry-collector-contrib:0.165.0
+pnpm build && pnpm test:observe
+```
+
+`collector/otelcol.yaml` is the output of `collectorYaml(COMPOSE_COLLECTOR)`. A test fails when
+it is old. To write it again: `node packages/cli/dist/bin.js collector-config >
+collector/otelcol.yaml`.
+
+## Authz servers
+
+The Authz engine and identity tests need OPA, Cerbos, OpenFGA and an OIDC stand-in
+(`mock-oauth2-server`). `pnpm test` does not need them. To run them:
+
+```bash
+sh scripts/authz-services.sh start
+eval "$(sh scripts/authz-services.sh env)"
+pnpm build && pnpm test:authz-services
+sh scripts/authz-services.sh stop
+```
+
+When `ghcr.io` is not available, set `BENCHDOG_CERBOS_IMAGE=cerbos/cerbos:0.58.0` (Docker Hub).
+`mock-oauth2-server` also runs from its Maven Central jars:
+`java -cp "lib/*" no.nav.security.mock.oauth2.StandaloneMockOAuth2ServerKt` with
+`SERVER_PORT=18090` (get `lib/` with `mvn dependency:copy-dependencies` for
+`no.nav.security:mock-oauth2-server:7.0.2`).
+
+The live IdP tests (Auth0, Clerk, WorkOS) need the `BENCHDOG_LIVE_<IDP>_*` secrets. With no
+secrets, they do not run.
+
 ## The spec and the vectors
 
 The specification is the PRD page `docs/prd/2026-12-01-benchdog-spec/index.html`.
@@ -78,6 +117,11 @@ The expected results in `spec/vectors/` do not come from Benchdog's own code:
 
 - `spec/tools/audit-vectors.py` writes `spec/vectors/audit.json` with the Python standard
   library: `python3 spec/tools/audit-vectors.py`.
+
+- `spec/tools/authz-oracle.rego` checks `spec/vectors/authz/{decide,plan,merge}.json` with OPA in
+  Docker. It is a separate statement of SPEC section 11 in Rego. Run it after a change to those
+  files: `sh spec/tools/authz-oracle.sh`. The `claims` vectors come from the vendor docs. Each
+  IdP in `claims.json` has the docs URL and the date.
 
 `scripts/spec.test.mjs` (in `pnpm test`) checks the vectors against the JSON Schemas, and checks
 `spec/openapi.yaml`.

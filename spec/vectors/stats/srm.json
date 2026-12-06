@@ -1,0 +1,84 @@
+{
+  "description": "srm(counts, weights): the sample ratio check (OBSERVE.md section 10.3).",
+  "cases": [
+    {
+      "name": "an even split",
+      "counts": [
+        5012,
+        4988
+      ],
+      "weights": [
+        50,
+        50
+      ],
+      "expect": {
+        "statistic": 0.0576,
+        "p": 0.8103302566044083
+      }
+    },
+    {
+      "name": "a mismatch",
+      "counts": [
+        5400,
+        4600
+      ],
+      "weights": [
+        50,
+        50
+      ],
+      "expect": {
+        "statistic": 64.0,
+        "p": 1.2441921148543513e-15
+      }
+    },
+    {
+      "name": "an uneven plan",
+      "counts": [
+        2010,
+        7990
+      ],
+      "weights": [
+        20,
+        80
+      ],
+      "expect": {
+        "statistic": 0.0625,
+        "p": 0.8025873486341526
+      }
+    },
+    {
+      "name": "three arms",
+      "counts": [
+        3300,
+        3350,
+        3350
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "expect": {
+        "statistic": 0.5,
+        "p": 0.7788007830714049
+      }
+    },
+    {
+      "name": "three arms with a mismatch",
+      "counts": [
+        3000,
+        3500,
+        3500
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "expect": {
+        "statistic": 50.0,
+        "p": 1.3887943864964021e-11
+      }
+    }
+  ]
+}
