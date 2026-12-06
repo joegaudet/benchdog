@@ -1,0 +1,225 @@
+{
+  "description": "Authz audit entries (SPEC 11.10): canonical JSON (RFC 8785), SHA-256 hashes and chains.",
+  "genesis": "0000000000000000000000000000000000000000000000000000000000000000",
+  "entries": [
+    {
+      "name": "authz entry 1",
+      "entry": {
+        "seq": 1,
+        "at": "2026-12-03T10:00:00Z",
+        "environment": "authz",
+        "action": "authz.role.create",
+        "actor": {
+          "id": "user:42",
+          "name": "Joe"
+        },
+        "source": "dashboard",
+        "reason": "Auditors read invoices",
+        "before": null,
+        "after": {
+          "name": "auditor",
+          "permissions": [
+            "invoice.read",
+            "audit.*"
+          ]
+        },
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "canonical": "{\"action\":\"authz.role.create\",\"actor\":{\"id\":\"user:42\",\"name\":\"Joe\"},\"after\":{\"name\":\"auditor\",\"permissions\":[\"invoice.read\",\"audit.*\"]},\"at\":\"2026-12-03T10:00:00Z\",\"before\":null,\"environment\":\"authz\",\"prevHash\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"reason\":\"Auditors read invoices\",\"seq\":1,\"source\":\"dashboard\"}",
+      "hash": "cbe990cdf1f55eed8d46785c0804a144ad063e3d763ff702abce70f39eb0ed2c"
+    },
+    {
+      "name": "authz entry 2",
+      "entry": {
+        "seq": 2,
+        "at": "2026-12-03T10:05:00Z",
+        "environment": "authz",
+        "action": "authz.grant.create",
+        "actor": {
+          "id": "user:42",
+          "name": "Joe"
+        },
+        "source": "dashboard",
+        "before": null,
+        "after": {
+          "subject": "auth0|65f0",
+          "role": "auditor",
+          "effect": "allow",
+          "tenant": "org_acme"
+        },
+        "prevHash": "cbe990cdf1f55eed8d46785c0804a144ad063e3d763ff702abce70f39eb0ed2c"
+      },
+      "canonical": "{\"action\":\"authz.grant.create\",\"actor\":{\"id\":\"user:42\",\"name\":\"Joe\"},\"after\":{\"effect\":\"allow\",\"role\":\"auditor\",\"subject\":\"auth0|65f0\",\"tenant\":\"org_acme\"},\"at\":\"2026-12-03T10:05:00Z\",\"before\":null,\"environment\":\"authz\",\"prevHash\":\"cbe990cdf1f55eed8d46785c0804a144ad063e3d763ff702abce70f39eb0ed2c\",\"seq\":2,\"source\":\"dashboard\"}",
+      "hash": "9950eee5385641c843e7b17086cbde6d0f9516fde5bbb9fdf0ac391c9974edfd"
+    },
+    {
+      "name": "authz entry 3",
+      "entry": {
+        "seq": 3,
+        "at": "2026-12-03T11:00:00Z",
+        "environment": "authz",
+        "action": "authz.grant.delete",
+        "actor": {
+          "id": "scim:workos"
+        },
+        "source": "external",
+        "reason": "Directory sync: user left the group",
+        "before": {
+          "subject": "auth0|65f0",
+          "role": "auditor",
+          "effect": "allow",
+          "tenant": "org_acme"
+        },
+        "after": null,
+        "prevHash": "9950eee5385641c843e7b17086cbde6d0f9516fde5bbb9fdf0ac391c9974edfd"
+      },
+      "canonical": "{\"action\":\"authz.grant.delete\",\"actor\":{\"id\":\"scim:workos\"},\"after\":null,\"at\":\"2026-12-03T11:00:00Z\",\"before\":{\"effect\":\"allow\",\"role\":\"auditor\",\"subject\":\"auth0|65f0\",\"tenant\":\"org_acme\"},\"environment\":\"authz\",\"prevHash\":\"9950eee5385641c843e7b17086cbde6d0f9516fde5bbb9fdf0ac391c9974edfd\",\"reason\":\"Directory sync: user left the group\",\"seq\":3,\"source\":\"external\"}",
+      "hash": "5d7e529342d92b911bd050069b4f9c61d4a1b67a7ea342c36a0f989e47adc909"
+    }
+  ],
+  "chains": [
+    {
+      "name": "a valid authz chain",
+      "entries": [
+        {
+          "seq": 1,
+          "at": "2026-12-03T10:00:00Z",
+          "environment": "authz",
+          "action": "authz.role.create",
+          "actor": {
+            "id": "user:42",
+            "name": "Joe"
+          },
+          "source": "dashboard",
+          "reason": "Auditors read invoices",
+          "before": null,
+          "after": {
+            "name": "auditor",
+            "permissions": [
+              "invoice.read",
+              "audit.*"
+            ]
+          },
+          "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash": "cbe990cdf1f55eed8d46785c0804a144ad063e3d763ff702abce70f39eb0ed2c"
+        },
+        {
+          "seq": 2,
+          "at": "2026-12-03T10:05:00Z",
+          "environment": "authz",
+          "action": "authz.grant.create",
+          "actor": {
+            "id": "user:42",
+            "name": "Joe"
+          },
+          "source": "dashboard",
+          "before": null,
+          "after": {
+            "subject": "auth0|65f0",
+            "role": "auditor",
+            "effect": "allow",
+            "tenant": "org_acme"
+          },
+          "prevHash": "cbe990cdf1f55eed8d46785c0804a144ad063e3d763ff702abce70f39eb0ed2c",
+          "hash": "9950eee5385641c843e7b17086cbde6d0f9516fde5bbb9fdf0ac391c9974edfd"
+        },
+        {
+          "seq": 3,
+          "at": "2026-12-03T11:00:00Z",
+          "environment": "authz",
+          "action": "authz.grant.delete",
+          "actor": {
+            "id": "scim:workos"
+          },
+          "source": "external",
+          "reason": "Directory sync: user left the group",
+          "before": {
+            "subject": "auth0|65f0",
+            "role": "auditor",
+            "effect": "allow",
+            "tenant": "org_acme"
+          },
+          "after": null,
+          "prevHash": "9950eee5385641c843e7b17086cbde6d0f9516fde5bbb9fdf0ac391c9974edfd",
+          "hash": "5d7e529342d92b911bd050069b4f9c61d4a1b67a7ea342c36a0f989e47adc909"
+        }
+      ],
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "a role with one more permission breaks its hash",
+      "entries": [
+        {
+          "seq": 1,
+          "at": "2026-12-03T10:00:00Z",
+          "environment": "authz",
+          "action": "authz.role.create",
+          "actor": {
+            "id": "user:42",
+            "name": "Joe"
+          },
+          "source": "dashboard",
+          "reason": "Auditors read invoices",
+          "before": null,
+          "after": {
+            "name": "auditor",
+            "permissions": [
+              "invoice.read",
+              "audit.*",
+              "*"
+            ]
+          },
+          "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash": "cbe990cdf1f55eed8d46785c0804a144ad063e3d763ff702abce70f39eb0ed2c"
+        },
+        {
+          "seq": 2,
+          "at": "2026-12-03T10:05:00Z",
+          "environment": "authz",
+          "action": "authz.grant.create",
+          "actor": {
+            "id": "user:42",
+            "name": "Joe"
+          },
+          "source": "dashboard",
+          "before": null,
+          "after": {
+            "subject": "auth0|65f0",
+            "role": "auditor",
+            "effect": "allow",
+            "tenant": "org_acme"
+          },
+          "prevHash": "cbe990cdf1f55eed8d46785c0804a144ad063e3d763ff702abce70f39eb0ed2c",
+          "hash": "9950eee5385641c843e7b17086cbde6d0f9516fde5bbb9fdf0ac391c9974edfd"
+        },
+        {
+          "seq": 3,
+          "at": "2026-12-03T11:00:00Z",
+          "environment": "authz",
+          "action": "authz.grant.delete",
+          "actor": {
+            "id": "scim:workos"
+          },
+          "source": "external",
+          "reason": "Directory sync: user left the group",
+          "before": {
+            "subject": "auth0|65f0",
+            "role": "auditor",
+            "effect": "allow",
+            "tenant": "org_acme"
+          },
+          "after": null,
+          "prevHash": "9950eee5385641c843e7b17086cbde6d0f9516fde5bbb9fdf0ac391c9974edfd",
+          "hash": "5d7e529342d92b911bd050069b4f9c61d4a1b67a7ea342c36a0f989e47adc909"
+        }
+      ],
+      "expect": {
+        "valid": false,
+        "seq": 1,
+        "error": "HASH_MISMATCH"
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+// A host model for the filter tests (A7). Not shipped.
+
+model BenchdogTestResource {
+  id         String   @id
+  tenant     String?
+  ownerId    String?  @map("owner_id")
+  amount     Float?
+  team       String?
+  archived   Boolean?
+  visibility String?
+
+  @@map("benchdog_test_resources")
+}

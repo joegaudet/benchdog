@@ -15,9 +15,13 @@ scripts/workbench-footer/
 docs/site/workbench-footer.css
 docs-app/app/styles/workbench-footer.css
 docs-app/app/components/workbench-footer.gts
-
-# skillsaw pages: built by the CLI, not formatted.
+# The skillsaw pages and the files that the skillsaw CLI writes. The CLI checks the bytes.
 docs/prd/
 docs/index.html
 docs/tree.json
+.skillsaw/
+# The Workbench release kit: a copy, locked by scripts/release-kit/lock.json, and the
+# workflow that it writes from release-kit.json (node scripts/release-kit/release-kit.mjs).
+scripts/release-kit/
+.github/workflows/release.yml
 docs/walkthroughs/
