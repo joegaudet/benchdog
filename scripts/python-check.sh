@@ -6,6 +6,8 @@ set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 for package in benchdog benchdog-authz benchdog-django benchdog-fastapi benchdog-flask benchdog-celery benchdog-otel; do
   cd "$root/python/$package"
+  # Each extra too, so that the optional modules are checked (for example benchdog-fastapi[jsonapi]).
+  uv sync --all-extras
   uv run ruff check
   uv run ruff format --check
   uv run mypy
