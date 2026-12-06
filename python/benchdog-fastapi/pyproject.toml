@@ -1,14 +1,20 @@
 [project]
 name = "benchdog-fastapi"
 version = "0.1.0"
-description = "Benchdog Authz for FastAPI: dependencies for the principal and the checks."
+description = "Feature flags and Authz for FastAPI: the SQLAlchemy store, admin API, dashboard and dependencies."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Joe Gaudet", email = "joe@joegaudet.com" }]
 requires-python = ">=3.11"
-dependencies = ["benchdog-authz==0.1.0", "fastapi>=0.115"]
+dependencies = ["benchdog==0.1.0", "benchdog-authz==0.1.0", "fastapi>=0.115"]
 classifiers = ["Framework :: FastAPI", "Typing :: Typed"]
+
+[project.optional-dependencies]
+# The store, the tables and the Authz filter (`benchdog_fastapi.store`, `.models`, `.query`).
+sqlalchemy = ["sqlalchemy>=2.0"]
+# `benchdog_fastapi.templating` needs it.
+jinja = ["jinja2>=3.1"]
 
 [project.urls]
 Homepage = "https://joegaudet.com/benchdog/"
@@ -21,13 +27,25 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/benchdog_fastapi"]
+# Git ignores the dashboard copy, so name it here, or the wheel leaves it out.
+artifacts = ["src/benchdog_fastapi/dashboard/**"]
 
 [tool.uv.sources]
 benchdog = { path = "../benchdog", editable = true }
 benchdog-authz = { path = "../benchdog-authz", editable = true }
 
 [dependency-groups]
-dev = ["httpx>=0.27", "uvicorn>=0.30", "mypy>=1.15", "pytest>=8.3", "ruff>=0.11"]
+dev = [
+  "alembic>=1.13",
+  "httpx>=0.27",
+  "jinja2>=3.1",
+  "mypy>=1.15",
+  "psycopg[binary]>=3.2",
+  "pytest>=8.3",
+  "ruff>=0.11",
+  "sqlalchemy>=2.0",
+  "uvicorn>=0.30",
+]
 
 [tool.ruff]
 target-version = "py311"
