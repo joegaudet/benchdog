@@ -1,0 +1,32 @@
+{
+  "repo": "joegaudet/benchdog",
+  "npm": {
+    "packages": "packages/*"
+  },
+  "pages": true,
+  "prebuild": "pnpm prepack:native",
+  "pypi": [
+    {
+      "dir": "python/benchdog",
+      "name": "benchdog"
+    },
+    {
+      "dir": "python/benchdog-django",
+      "name": "benchdog-django"
+    }
+  ],
+  "rubygems": [
+    {
+      "dir": "ruby/benchdog",
+      "name": "benchdog"
+    },
+    {
+      "dir": "ruby/benchdog-rails",
+      "name": "benchdog-rails"
+    },
+    {
+      "dir": "ruby/benchdog-flipper",
+      "name": "benchdog-flipper"
+    }
+  ]
+}

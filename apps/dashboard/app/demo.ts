@@ -1,6 +1,9 @@
 // The live demo: the real admin API and a store in memory, in the browser. The site and the guide
 // use it through `<meta name="benchdog-api" content="demo:memory">`. Nothing leaves the page.
 import { createAdminApi } from '@benchdog-ts/admin-api'
+import { authzAdmin } from '@benchdog-ts/admin-api/authz'
+import { MemoryGrantStore } from '@benchdog-ts/authz'
+import type { Policy } from '@benchdog-ts/authz'
 import { MemoryStore } from '@benchdog-ts/core'
 import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
 import type { ActorMatch, AudienceOptions, References } from '@benchdog-ts/admin-api'
@@ -31,6 +34,27 @@ const SEGMENTS: [string, Expression][] = [
     },
   ],
 ]
+
+const DEMO_POLICY: Policy = {
+  roles: {
+    viewer: { permissions: ['invoice.read', 'project.read'] },
+    accountant: { permissions: ['invoice.*'] },
+  },
+  rules: [
+    {
+      name: 'freeze-window',
+      effect: 'deny',
+      permissions: ['invoice.approve'],
+      when: { eq: [{ ref: 'context.freeze' }, true] },
+    },
+    {
+      name: 'owner-reads-own',
+      effect: 'allow',
+      permissions: ['invoice.read'],
+      when: { eq: [{ ref: 'resource.attributes.ownerId' }, { ref: 'principal.id' }] },
+    },
+  ],
+}
 
 const SEED: [string, Flag, string][] = [
   [
@@ -244,9 +268,15 @@ export async function demoFetch(
       { actor: { id: 'demo', name: 'Demo' }, source: 'code', reason },
     )
   }
+  // Authz for the Access pages: the roles of a sample invoicing app, and two grants.
+  const grants = new MemoryGrantStore()
+  const seed = { actor: { id: 'seed' }, source: 'code' as const, reason: 'Demo data' }
+  await grants.grant({ subject: 'auth0|ana', role: 'accountant', tenant: 'org_acme' }, seed)
+  await grants.grant({ subject: 'auth0|bo', role: 'viewer' }, seed)
   // The Observe data of the shop: traces, logs, RUM, events, an experiment, issues, replays.
   const { store: observe, config: observeConfig } = await seedObserve()
   const handle = createAdminApi({
+    authz: authzAdmin({ store: grants, policy: DEMO_POLICY }),
     store,
     observe,
     privacy: observe,
