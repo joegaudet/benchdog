@@ -196,8 +196,11 @@ export type BenchdogEvent =
       requestSize: number
       responseSize: number
       initiator: RequestInitiator
+      /** A `document` has the trace id and the span id of its Server-Timing `traceparent`. */
       traceId?: string
       spanId?: string
+      /** Why a `document` has no trace, for the Network tab: `No trace: <noTrace>`. */
+      noTrace?: string
       /** `recorded` when the URL is on the allow list, else `not-allowed`. */
       detail: 'recorded' | 'not-allowed'
       requestHeaders?: Record<string, string>

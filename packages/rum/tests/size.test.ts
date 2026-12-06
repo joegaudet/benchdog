@@ -13,6 +13,13 @@ import { it } from 'vitest'
 const BUDGET = 15 * 1024
 
 /**
+ * `createRum` before the document trace and the code origin of Phase 31d (WI-1 base), gzip
+ * bytes. They can add 600 bytes or less (NFR-2 of the trace and code links PRD).
+ */
+const RUM_BASE = 7_681
+const RUM_GROWTH = 600
+
+/**
  * The replay entry before the Replay Inspector (WI-2: rrweb and the masks, no capture), gzip
  * bytes on top of the RUM core. The capture of WI-3 can add 6 kB or less (NFR-2).
  */
@@ -69,4 +76,10 @@ it('the replay entry, with rrweb and the console plugin, grows by 6 kB gzip or l
   await BundleHarness.create()
     .replayGzipBytes()
     .should.be.below(REPLAY_BASE + REPLAY_GROWTH + 1)
+})
+
+it('the document trace and the code origin grow createRum by 600 bytes gzip or less', async () => {
+  await BundleHarness.create()
+    .gzipBytes()
+    .should.be.below(RUM_BASE + RUM_GROWTH + 1)
 })
