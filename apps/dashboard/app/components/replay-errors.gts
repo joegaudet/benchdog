@@ -75,7 +75,7 @@ export default class ReplayErrors extends Component<{
 
   get columns(): DataColumn<ReplayRow>[] {
     return [
-      { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 84, sort: false },
+      { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 96, sort: false },
       { id: 'error', header: 'Error', value: r => r.text, flex: 3, minSize: 200, sort: false },
       {
         id: 'issue',
@@ -121,6 +121,7 @@ export default class ReplayErrors extends Component<{
         @columns={{this.columns}}
         @rowId={{rowId}}
         @maxRows={{8}}
+        @fill={{true}}
         @rowTone={{this.tone}}
         @followIndex={{this.follow}}
         @onRowActivate={{this.activate}}
@@ -149,7 +150,7 @@ export default class ReplayErrors extends Component<{
             {{/each}}
           </dl>
           {{#if this.record.code}}
-            <div class="bd-code" role="region" aria-label="Code at {{this.record.code.file}} line {{this.record.code.hit}}" data-test-code>
+            <div class="bd-code" role="region" tabindex="0" aria-label="Code at {{this.record.code.file}} line {{this.record.code.hit}}" data-test-code>
               {{#each this.record.code.lines as |line i|}}
                 <div data-hit={{if (eq (plus this.record.code.start i) this.record.code.hit) "true"}}><span>{{plus this.record.code.start i}}</span><span>{{line}}</span></div>
               {{/each}}

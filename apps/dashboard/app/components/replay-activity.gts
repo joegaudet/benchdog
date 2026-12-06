@@ -29,7 +29,7 @@ const KIND_OF: Record<string, (r: ReplayRow) => boolean> = {
 }
 
 export const activityColumns: DataColumn<ReplayRow>[] = [
-  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 84, sort: false },
+  { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 96, sort: false },
   { id: 'event', header: 'Event', value: r => r.text, flex: 4, minSize: 200, sort: false },
   { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 104, sort: false },
 ]
@@ -76,6 +76,7 @@ export default class ReplayActivity extends Component<{ Args: PanelArgs }> {
         @columns={{activityColumns}}
         @rowId={{rowId}}
         @maxRows={{14}}
+        @fill={{true}}
         @rowTone={{this.tone}}
         @followIndex={{this.follow}}
         @onRowActivate={{this.activate}}
