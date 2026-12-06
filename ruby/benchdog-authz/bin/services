@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs the engine specs that need a server (spec/services). The default `rspec` run does not
+# include them (see .rspec). A spec file runs only when its server URL is set:
+#
+#   BENCHDOG_TEST_OPA_URL       for spec/services/benchdog/authz/opa_engine_spec.rb
+#   BENCHDOG_TEST_CERBOS_URL    for spec/services/benchdog/authz/cerbos_engine_spec.rb
+#   BENCHDOG_TEST_OPENFGA_URL   for spec/services/benchdog/authz/open_fga_engine_spec.rb
+#
+# The Cerbos spec writes policy files to the directory that the Cerbos server reads. Set
+# BENCHDOG_TEST_CERBOS_POLICIES to that directory (default: packages/authz-cerbos/policies).
+# scripts/authz-services.sh starts the servers. Extra arguments go to rspec.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+files=()
+[[ -n "${BENCHDOG_TEST_OPA_URL:-}" ]] && files+=(spec/services/benchdog/authz/opa_engine_spec.rb)
+[[ -n "${BENCHDOG_TEST_CERBOS_URL:-}" ]] && files+=(spec/services/benchdog/authz/cerbos_engine_spec.rb)
+[[ -n "${BENCHDOG_TEST_OPENFGA_URL:-}" ]] && files+=(spec/services/benchdog/authz/open_fga_engine_spec.rb)
+
+if [[ ${#files[@]} -eq 0 ]]; then
+  echo "Set BENCHDOG_TEST_OPA_URL, BENCHDOG_TEST_CERBOS_URL or BENCHDOG_TEST_OPENFGA_URL." >&2
+  exit 1
+fi
+
+LANG="${LANG:-C.UTF-8}" exec bundle exec rspec "$@" "${files[@]}"
