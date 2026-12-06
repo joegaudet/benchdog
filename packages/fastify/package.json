@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/fastify",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Benchdog for Fastify: the admin API as a plugin.",
   "keywords": [
     "feature-flags",
@@ -23,6 +23,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./authz": {
+      "types": "./dist/authz.d.ts",
+      "default": "./dist/authz.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -43,12 +47,20 @@
   },
   "peerDependencies": {
     "@benchdog-ts/admin-api": "workspace:^",
-    "@benchdog-ts/core": "workspace:^"
+    "@benchdog-ts/core": "workspace:^",
+    "@benchdog-ts/authz": "workspace:^"
   },
   "devDependencies": {
     "@benchdog-ts/admin-api": "workspace:^",
     "@benchdog-ts/api-tests": "workspace:*",
+    "@benchdog-ts/authz": "workspace:^",
+    "@benchdog-ts/authz-tests": "workspace:*",
     "@benchdog-ts/core": "workspace:^",
     "fastify": "^5.12.8"
+  },
+  "peerDependenciesMeta": {
+    "@benchdog-ts/authz": {
+      "optional": true
+    }
   }
 }
