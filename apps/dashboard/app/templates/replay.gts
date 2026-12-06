@@ -1,15 +1,186 @@
 import type { TOC } from '@ember/component/template-only'
+import Component from '@glimmer/component'
+import { tracked } from '@glimmer/tracking'
+import { hash } from '@ember/helper'
+import { on } from '@ember/modifier'
+import { LinkTo } from '@ember/routing'
+import { service } from '@ember/service'
+import type RouterService from '@ember/routing/router-service'
+import { Button } from '@ember-joinery/ember'
 
 import ReplayPlayer from '../components/replay-player.gts'
+import { clockText } from '../replay-index.ts'
+import type ReplayController from '../controllers/replay.ts'
+import { playNextOnOpen } from '../routes/replay.ts'
+import type { ReplayModel } from '../routes/replay.ts'
 
-const ReplayPage: TOC<{ Args: { model: { replayId: string; chunks: number; events: unknown[] } } }> = <template>
-  <div class="bd-page-header">
-    <div>
-      <h1>Replay</h1>
-      <p class="bd-subtitle bd-mono">{{@model.replayId}}</p>
+type Loaded = Extract<ReplayModel, { gone: false }>
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/**
+ * The replay page: the facts of the replay, the buttons for the page loads of its session, a
+ * link at the current time, and the player.
+ */
+class ReplayView extends Component<{ Args: { model: Loaded; controller: ReplayController } }> {
+  @service declare router: RouterService
+  @tracked copied = ''
+
+  get clock() {
+    return this.args.model.clock
+  }
+
+  get meta() {
+    return this.args.model.meta
+  }
+
+  get person() {
+    return this.meta?.userId || this.meta?.anonymousId || 'anonymous'
+  }
+
+  get started() {
+    const iso = new Date(this.clock.index.start).toISOString()
+    return `${iso.slice(0, 10)} ${iso.slice(11, 19)}`
+  }
+
+  get duration() {
+    return clockText(this.clock.duration).replace(/\.\d$/, '')
+  }
+
+  get pageLoads() {
+    return this.meta?.pageLoads ?? []
+  }
+
+  get position() {
+    const at = this.pageLoads.findIndex(p => p.replayId === this.args.model.replayId)
+    return at
+  }
+
+  get previous() {
+    return this.position > 0 ? this.pageLoads[this.position - 1] : undefined
+  }
+
+  get next() {
+    return this.position >= 0 ? this.pageLoads[this.position + 1] : undefined
+  }
+
+  get viewport() {
+    const v = this.clock.index.viewport
+    return v ? `${v.width}×${v.height}` : ''
+  }
+
+  get counts() {
+    const index = this.clock.index
+    const failed = index.network.filter(r => r.level).length
+    const rage = index.signals.filter(r => r.text.startsWith('Rage')).length
+    const dead = index.signals.filter(r => r.text.startsWith('Dead')).length
+    return [
+      index.errors.length ? { tone: 'error', text: plural(index.errors.length, 'error') } : null,
+      failed ? { tone: 'warn', text: plural(failed, 'failed request') } : null,
+      rage ? { tone: 'error', text: plural(rage, 'rage click') } : null,
+      dead ? { tone: 'warn', text: plural(dead, 'dead click') } : null,
+    ].filter(Boolean) as { tone: string; text: string }[]
+  }
+
+  get atEnd() {
+    return this.clock.duration > 0 && this.clock.time >= this.clock.duration
+  }
+
+  get copyText() {
+    return `Copy link at ${clockText(this.clock.time).replace(/\.\d$/, '')}`
+  }
+
+  /** A link to this replay at the time now, with the open tab (FR-5). */
+  copyLink = async () => {
+    const t = (Math.round(this.clock.time / 100) / 10).toString()
+    const tab = this.args.controller.tab
+    const path = this.router.urlFor('replay', this.args.model.replayId, {
+      queryParams: { t, tab: tab || null, row: null, at: null },
+    })
+    const base = window.location.href.split('#')[0]!
+    const link = window.location.hash ? `${base}#${path}` : `${window.location.origin}${path}`
+    try {
+      await navigator.clipboard.writeText(link)
+      this.copied = 'The link is copied.'
+    } catch {
+      this.copied = link
+    }
+  }
+
+  playNext = () => {
+    if (!this.next) return
+    playNextOnOpen()
+    void this.router.transitionTo('replay', this.next.replayId, {
+      queryParams: { t: null, tab: null, row: null, at: null },
+    })
+  }
+
+  <template>
+    <div class="bd-replay-page" data-test-replay-page>
+      <div class="bd-page-header bd-replay-head">
+        <div>
+          <LinkTo @route="replays" class="bd-back">← Replays</LinkTo>
+          <h1>Replay of <span class="bd-mono">{{this.person}}</span></h1>
+          <ul class="bd-replay-facts" aria-label="About this replay" data-test-replay-facts>
+            <li><b>{{this.started}}</b> · {{this.duration}}</li>
+            {{#if this.meta.pageLoad}}
+              <li data-test-fact="page-load">Page load <b>{{this.meta.pageLoad}} of {{this.pageLoads.length}}</b> in session <span class="bd-mono">{{this.meta.sessionId}}</span></li>
+            {{/if}}
+            {{#if this.meta.device}}
+              <li>{{this.meta.device}}{{#if this.viewport}} · {{this.viewport}}{{/if}}</li>
+            {{/if}}
+            {{#if this.meta.release}}
+              <li>Release <span class="bd-mono">{{this.meta.release}}</span></li>
+            {{/if}}
+            {{#if this.counts.length}}
+              <li>{{#each this.counts as |c|}}<span class="bd-signal" data-tone={{c.tone}}>{{c.text}}</span> {{/each}}</li>
+            {{/if}}
+          </ul>
+        </div>
+        <div class="bd-replay-actions">
+          {{#if this.previous}}
+            <LinkTo @route="replay" @model={{this.previous.replayId}} @query={{hash t=null tab=null row=null at=null}} class="bd-link-button" title="The previous page load in this session" data-test-previous-page>‹ Page load {{this.previous.pageLoad}}</LinkTo>
+          {{/if}}
+          {{#if this.next}}
+            <LinkTo @route="replay" @model={{this.next.replayId}} @query={{hash t=null tab=null row=null at=null}} class="bd-link-button" title="The next page load in this session" data-test-next-page>Page load {{this.next.pageLoad}} ›</LinkTo>
+          {{/if}}
+          <Button @variant="outline" data-test-copy-link {{on "click" this.copyLink}}>{{this.copyText}}</Button>
+          <span class="bd-muted" role="status" data-test-copied>{{this.copied}}</span>
+        </div>
+      </div>
+      <ReplayPlayer
+        @events={{@model.events}}
+        @gaps={{@model.gaps}}
+        @clock={{this.clock}}
+        @truncated={{@model.truncated}}
+        @onSelect={{@controller.select}}
+      />
+      {{#if this.atEnd}}
+        {{#if this.next}}
+          <p class="bd-replay-next"><Button @variant="default" data-test-play-next {{on "click" this.playNext}}>Play the next page load</Button></p>
+        {{/if}}
+      {{/if}}
     </div>
-  </div>
-  <ReplayPlayer @events={{@model.events}} />
+  </template>
+}
+
+/** The loaded replay, or `null` for a replay that is gone (404). */
+const loaded = (model: ReplayModel): Loaded | null => (model.gone ? null : model)
+
+const ReplayPage: TOC<{ Args: { model: ReplayModel; controller: ReplayController } }> = <template>
+  {{#let (loaded @model) as |replay|}}
+    {{#if replay}}
+      <ReplayView @model={{replay}} @controller={{@controller}} />
+    {{else}}
+      <div class="bd-page-header">
+        <div>
+          <h1>Replay</h1>
+          <p class="bd-subtitle bd-mono">{{@model.replayId}}</p>
+        </div>
+      </div>
+      <p class="bd-card bd-card-padded" data-test-stage-message>This replay was deleted or is older than 30 days</p>
+    {{/if}}
+  {{/let}}
 </template>
 
 export default ReplayPage

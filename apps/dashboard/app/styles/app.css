@@ -1948,22 +1948,433 @@ h3.bd-eyebrow {
   font-variant-numeric: tabular-nums;
 }
 
-/* The replay player: the controls, and the stage where rrweb puts its iframe. */
-.bd-replay-controls {
-  display: flex;
+/* The replay page (Phase 31c): the facts, the player with its stage, timeline and controls. */
+.bd-main:has(.bd-replay-page) {
+  max-width: none;
+}
+
+.bd-replay-page {
+  display: grid;
   gap: 0.75rem;
+}
+
+.bd-replay-head {
+  align-items: flex-start;
+}
+
+.bd-back {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.bd-replay-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.bd-replay-facts b {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.bd-replay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   align-items: center;
-  margin-bottom: 0.75rem;
+}
+
+.bd-link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.bd-signal {
+  display: inline-flex;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.bd-signal[data-tone='error'] {
+  border-color: var(--destructive);
+  color: var(--destructive);
+}
+
+.bd-signal[data-tone='warn'] {
+  border-color: var(--bd-amber);
+  color: var(--bd-amber-text);
+}
+
+.bd-replay {
+  overflow: hidden;
+  padding: 0;
+}
+
+.bd-replay:fullscreen {
+  overflow: auto;
+  background: var(--background);
+}
+
+.bd-replay-urlbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+
+.bd-replay-url {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--bd-canvas);
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bd-replay-stage {
-  overflow: auto;
-  border: 1px solid var(--input);
-  border-radius: var(--radius);
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 8rem;
+  background: var(--bd-canvas);
+  overflow: hidden;
 }
 
-.bd-replay-stage iframe {
+.bd-replay-box {
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-replay-frame {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+.bd-replay-frame iframe {
   border: 0;
+  background: #fff;
+}
+
+.bd-replay-masknote,
+.bd-replay-message {
+  position: absolute;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 0.75rem;
+}
+
+.bd-replay-masknote {
+  right: 0.5rem;
+  top: 0.5rem;
+}
+
+.bd-replay-message {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.375rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.bd-replay-empty {
+  margin: 2rem;
+  color: var(--muted-foreground);
+}
+
+.bd-replay-controls {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.bd-replay-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bd-replay-time {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-spacer {
+  flex: 1;
+}
+
+.bd-replay-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.bd-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bd-icon-button:hover {
+  background: var(--bd-canvas);
+}
+
+.bd-icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.bd-icon-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bd-timeline {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.bd-timeline-track {
+  position: relative;
+  height: 2.25rem;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.bd-timeline-rail,
+.bd-timeline-played,
+.bd-timeline-shade {
+  position: absolute;
+  top: 1.25rem;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.bd-timeline-rail {
+  left: 0;
+  right: 0;
+  background: var(--border);
+}
+
+.bd-timeline-played {
+  left: 0;
+  background: var(--primary);
+}
+
+.bd-timeline-shade {
+  background: repeating-linear-gradient(45deg, var(--input) 0 3px, transparent 3px 6px);
+}
+
+.bd-timeline-shade[data-kind='gap'] {
+  background: var(--muted-foreground);
+  opacity: 0.5;
+}
+
+.bd-timeline-shade[data-kind='hidden'] {
+  background: repeating-linear-gradient(-45deg, var(--bd-blue) 0 2px, transparent 2px 6px);
+  opacity: 0.6;
+}
+
+.bd-timeline-mark {
+  position: absolute;
+  top: 0.125rem;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.bd-timeline-mark[data-kind='navigation'] {
+  border-radius: 2px;
+  background: var(--bd-blue);
+}
+
+.bd-timeline-mark[data-kind='failed'] {
+  background: var(--bd-amber);
+}
+
+.bd-timeline-mark[data-kind='error'] {
+  border-radius: 2px;
+  background: var(--destructive);
+  transform: rotate(45deg) scale(0.85);
+}
+
+.bd-timeline-mark[data-kind='signal'] {
+  background: var(--bd-live);
+}
+
+.bd-timeline-mark:focus-visible,
+.bd-timeline-thumb:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.bd-timeline-thumb {
+  position: absolute;
+  top: calc(1.25rem - 5px);
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--background);
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-timeline-tip {
+  position: absolute;
+  bottom: 2.25rem;
+  z-index: 2;
+  max-width: 18rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.bd-timeline-end {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--destructive);
+  text-align: right;
+}
+
+.bd-timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.bd-timeline-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.bd-timeline-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.bd-timeline-legend i[data-kind='navigation'] {
+  border-radius: 1px;
+  background: var(--bd-blue);
+}
+
+.bd-timeline-legend i[data-kind='failed'] {
+  background: var(--bd-amber);
+}
+
+.bd-timeline-legend i[data-kind='error'] {
+  border-radius: 1px;
+  background: var(--destructive);
+}
+
+.bd-timeline-legend i[data-kind='signal'] {
+  background: var(--bd-live);
+}
+
+.bd-replay-next {
+  margin: 0;
+}
+
+.bd-dialog {
+  max-width: 32rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.bd-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.bd-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.bd-kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0.75rem 0;
+  font-size: 0.8125rem;
+}
+
+.bd-kv dd {
+  margin: 0;
+}
+
+@media (max-width: 64rem) {
+  .bd-replay-scale,
+  .bd-replay-speed [data-test-option='8'] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-replay-frame,
+  .bd-timeline-played,
+  .bd-timeline-thumb {
+    transition: none;
+  }
 }
 
 /* A form with two buttons, for example "Send a test" and the submit. */

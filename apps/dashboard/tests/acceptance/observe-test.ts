@@ -668,15 +668,15 @@ module('Acceptance | Observe', function (hooks) {
     await page().tableRows('Replays').should.eql(['replay-7 user:7 2 <time>'])
     await page().follow('replay-7')
     await page().player().ready().should.be.true()
-    await page().player().meta().should.equal('3 events · 3.2 s')
+    await page().player().time().should.equal('00:00.0 / 00:03.2')
     await page().player().page().textOf('price').should.equal('$42.00')
 
     await visit(`/issues/${'e'.repeat(64)}`)
     await page().follow('Watch the replay')
-    await page().heading().should.equal('Replay')
+    await page().heading().should.equal('Replay of user:7')
     await visit(`/traces/${trace}`)
     await page().follow('Watch the replay')
-    await page().player().meta().should.equal('3 events · 3.2 s')
+    await page().player().time().should.equal('00:00.0 / 00:03.2')
   })
 
   test('adds an alert channel after a test send, and a rule with condition rows', async function () {

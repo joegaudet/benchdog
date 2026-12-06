@@ -1,4 +1,5 @@
 import type { TOC } from '@ember/component/template-only'
+import { hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
 
@@ -10,6 +11,9 @@ import TraceWaterfall from '../components/trace-waterfall.gts'
 /** The replay of the trace: the `benchdog.replay.id` of its first span that has one. */
 const replayOf = (spans: SpanRecord[]) =>
   spans.find(s => s.attributes['benchdog.replay.id'])?.attributes['benchdog.replay.id'] ?? ''
+
+/** The start of the first span: "Watch the replay" opens 5 s before it (FR-5). */
+const startOf = (spans: SpanRecord[]) => spans[0]?.timestamp ?? ''
 
 const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 23)}`
 
@@ -29,7 +33,7 @@ const TracePage: TOC<{ Args: { model: { traceId: string; spans: SpanRecord[]; lo
   </div>
   {{#let (replayOf @model.spans) as |replay|}}
     {{#if replay}}
-      <p><LinkTo @route="replay" @model={{replay}}>Watch the replay</LinkTo></p>
+      <p><LinkTo @route="replay" @model={{replay}} @query={{hash at=(startOf @model.spans) t=null tab=null row=null}}>Watch the replay</LinkTo></p>
     {{/if}}
   {{/let}}
   {{#if @model.spans.length}}
