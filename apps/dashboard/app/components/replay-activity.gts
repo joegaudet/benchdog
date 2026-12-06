@@ -31,7 +31,7 @@ const KIND_OF: Record<string, (r: ReplayRow) => boolean> = {
 export const activityColumns: DataColumn<ReplayRow>[] = [
   { id: 'time', header: 'Time', value: r => r.time, format: v => clockText(Number(v)), mono: true, minSize: 96, sort: false },
   { id: 'event', header: 'Event', value: r => r.text, flex: 4, minSize: 200, sort: false },
-  { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 104, sort: false },
+  { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 124, sort: false },
 ]
 
 const rowId = (r: ReplayRow) => r.id

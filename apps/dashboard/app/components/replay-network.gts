@@ -99,7 +99,7 @@ const columns: DataColumn<ReplayRow>[] = [
   { id: 'type', header: 'Type', value: r => request(r).initiator, minSize: 64, sort: false },
   { id: 'duration', header: 'Duration', value: r => duration(request(r).duration), align: 'end', minSize: 76, sort: false },
   { id: 'waterfall', header: 'Waterfall', value: () => '', cell: Waterfall, minSize: 80, sort: false },
-  { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 104, sort: false },
+  { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 124, sort: false },
 ]
 
 const rowId = (r: ReplayRow) => r.id

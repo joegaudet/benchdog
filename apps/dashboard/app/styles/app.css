@@ -18,6 +18,8 @@
   --bd-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Joinery tokens: brand green for primary actions and focus. */
+  /* A link in a grid or a panel (FR-16): the accent, with an underline. */
+  --bd-link: var(--bd-green-text);
   --primary: var(--bd-green);
   --primary-foreground: #fff;
   --ring: var(--bd-green);
@@ -45,6 +47,7 @@
   --bd-live-soft: rgb(251 146 60 / 12%);
   --bd-shadow: 0 1px 2px rgb(0 0 0 / 40%);
 
+  --bd-link: var(--bd-green);
   --primary: var(--bd-green);
   --primary-foreground: #052e16;
   --ring: var(--bd-green);
@@ -2018,20 +2021,42 @@ h3.bd-eyebrow {
 
 /* The links between the replay and the trace viewer (FR-16). */
 .bd-trace-link {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--bd-link);
   font: inherit;
   font-size: 0.8125rem;
+  font-weight: 500;
   text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 
+/* A grey row (after the playhead) keeps the color of its link. */
+.bd-cell .bd-trace-link:not([aria-disabled='true']) {
+  color: var(--bd-link);
+}
+
+/* Off (FR-16): the muted color, no underline, an icon, and the reason in the tooltip. */
 .bd-trace-link[aria-disabled='true'] {
   color: var(--muted-foreground);
+  font-weight: 400;
   text-decoration: none;
   cursor: not-allowed;
+}
+
+.bd-trace-link svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .bd-waterfall-row[data-selected] {

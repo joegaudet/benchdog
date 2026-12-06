@@ -87,7 +87,7 @@ export default class ReplayErrors extends Component<{
         minSize: 96,
         sort: false,
       },
-      { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 104, sort: false },
+      { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 124, sort: false },
     ]
   }
 

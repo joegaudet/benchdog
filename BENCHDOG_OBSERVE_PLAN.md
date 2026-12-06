@@ -890,6 +890,20 @@ Done in `feature/joe/observe-31c-wi14-trace-panel` (WI-14, 2026-12-04):
 - `DataGrid` ignores a scroll across, and any scroll in the two frames after a resize, for
   "Follow playback".
 
+Done in `feature/joe/observe-31c-wi15-open-trace-fixes` (WI-15, 2026-12-04):
+
+- The token `--bd-link` (green text in light, green in dark) colors an "Open trace" that is on,
+  with an underline. One that is off is muted, with a crossed circle and the tooltip. The Trace
+  columns are 124 px, so the off state shows in full.
+- The cause of "the trace page does not select the span": the Stripe row of the hero replay
+  pointed at a span that the demo trace did not have. The demo now has that span, and the traces
+  of the cart, the address click, the quote and the 5 rage clicks. "Edit card" stays off. Page
+  loads 1 and 3 each have an API request with a kept trace. A demo test checks each link of each
+  replay. The newest demo trace is now the API trace of page load 3.
+- `DataGrid` counts a scroll as the user's only within 1 s of a wheel, touch, pointer or key in
+  the grid. A harness that reads a virtual grid scrolls it, and that turned "Follow playback" off
+  at random. `scrollGrid` of the inspector harness sends a wheel first, as a user does.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

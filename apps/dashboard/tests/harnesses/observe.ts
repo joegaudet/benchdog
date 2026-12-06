@@ -905,6 +905,44 @@ export class ReplayInspectorHarness extends GridHostHarness {
     await settled()
   }
 
+  /**
+   * How "Open trace" of a row looks (FR-16): its color (`accent` for the token `--bd-link`, `muted`
+   * for `--muted-foreground`, else the color), whether it has an underline and an icon, and its
+   * tooltip.
+   */
+  async traceLinkLook(
+    grid: string,
+    column: string,
+    value: string,
+  ): Promise<{ color: string; underline: boolean; icon: boolean; tooltip: string }> {
+    const row = await this.rowWith(grid, column, value)
+    const link = row?.querySelector<HTMLElement>(
+      '[data-test-open-trace], [data-test-open-trace-off]',
+    )
+    if (!link) throw new Error(`No "Open trace" in the row "${value}" of ${grid}`)
+    const resolve = (token: string) => {
+      const probe = document.createElement('span')
+      probe.style.color = `var(${token})`
+      link.parentElement!.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }
+    const style = getComputedStyle(link)
+    const color =
+      style.color === resolve('--bd-link')
+        ? 'accent'
+        : style.color === resolve('--muted-foreground')
+          ? 'muted'
+          : style.color
+    return {
+      color,
+      underline: style.textDecorationLine.includes('underline'),
+      icon: link.querySelector('svg') !== null,
+      tooltip: link.getAttribute('title') ?? '',
+    }
+  }
+
   /** "Open trace" of a row: `link`, `off: <tooltip>`, or `none` for a row with no trace. */
   async traceAction(grid: string, column: string, value: string): Promise<string> {
     const row = await this.rowWith(grid, column, value)
