@@ -1,0 +1,43 @@
+# The part of Sidekiq that the gem uses.
+module Sidekiq
+  module ClientMiddleware
+  end
+
+  module ServerMiddleware
+  end
+end
+
+module Benchdog
+  module Sidekiq
+    PAYLOAD_KEY: String
+    self.@config: Config?
+
+    class Denied < StandardError
+    end
+
+    class Config
+      attr_accessor authz: Benchdog::Authz::Facade?
+      attr_accessor current_principal: ^() -> Benchdog::Authz::json_hash?
+
+      def initialize: () -> void
+    end
+
+    def self?.config: () -> Config
+    def self?.configure: () { (Config config) -> void } -> void
+    def self?.principal: () -> Benchdog::Authz::json_hash?
+    def self?.with_principal: [T] (Benchdog::Authz::json_hash? principal) { () -> T } -> T
+    def self?.check: (untyped worker, Benchdog::Authz::json_hash? principal) -> void
+
+    class ClientMiddleware
+      include ::Sidekiq::ClientMiddleware
+
+      def call: (untyped worker_class, Benchdog::Authz::json_hash job, String queue, untyped redis_pool) { () -> untyped } -> untyped
+    end
+
+    class ServerMiddleware
+      include ::Sidekiq::ServerMiddleware
+
+      def call: (untyped worker, Benchdog::Authz::json_hash job, String queue) { () -> untyped } -> untyped
+    end
+  end
+end

@@ -777,40 +777,6 @@ body .site-nav :focus-visible {
   font-size: 0.78rem;
 }
 
-/* Code blocks: the editor-style surface of the sibling sites, in both schemes. Prism pads the
-   <pre> and Pico pads the <code>; only the <pre> pads here, so the indents do not double. */
-pre,
-pre[class*='language-'] {
-  margin: 0 0 var(--pico-typography-spacing-vertical);
-  padding: 1.25rem 1.5rem;
-  overflow-x: auto;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 12px;
-  background: #0d1117;
-  color: #e2e8f0;
-  font-size: clamp(0.75rem, 0.65rem + 0.35vw, 0.875rem);
-  line-height: 1.65;
-  tab-size: 2;
-}
-
-pre > code,
-pre > code[class*='language-'] {
-  display: block;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font-family: var(--pico-font-family-monospace);
-  font-size: inherit;
-  line-height: inherit;
-  text-shadow: none;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-:root:not([data-theme='dark']) pre {
-  border-color: transparent;
-}
-
 /* Comparison matrices: marks, not words, and the Benchdog column picked out. */
 .matrix {
   border-collapse: separate;

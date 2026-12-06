@@ -113,6 +113,35 @@ export interface AlertsView extends AlertsConfig {
   email: boolean
 }
 
+/** A role of the host app (SPEC 11.2). */
+export interface AuthzRole {
+  permissions: string[]
+  description?: string
+}
+
+export interface AuthzRoles {
+  code: Record<string, AuthzRole>
+  store: Record<string, AuthzRole>
+  roles: Record<string, AuthzRole>
+}
+
+/** A grant (SPEC 11.4). */
+export interface AuthzGrant {
+  subject: string
+  role: string
+  effect?: 'allow' | 'deny'
+  tenant?: string
+  resource?: { kind: string; id: string }
+}
+
+/** A decision with its explain trace (SPEC 11.5, 11.6). */
+export interface AuthzDecision {
+  allow: boolean
+  reason: string
+  policy?: string
+  trace?: { step: string; name: string; matched: boolean }[]
+}
+
 /** An error from the API (RFC 9457 problem). */
 export class ApiError extends Error {
   constructor(
@@ -222,6 +251,66 @@ export default class ApiService extends Service {
 
   async me() {
     return (await this.#call<Me>('GET', '/me')).data
+  }
+
+  // Authz (the Access pages, A8). A host with no Authz gives 404 on these routes.
+
+  /** The dashboard permissions of the user in each environment, or null with no Authz. */
+  async authzMe(): Promise<Record<string, string[]> | null> {
+    try {
+      return (await this.#call<{ permissions: Record<string, string[]> }>('GET', '/authz/me')).data
+        .permissions
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
+  async authzRoles() {
+    return (await this.#call<AuthzRoles>('GET', '/authz/roles')).data
+  }
+  async putAuthzRole(name: string, role: AuthzRole, reason: string) {
+    return (
+      await this.#call<unknown>('PUT', `/authz/roles/${encodeURIComponent(name)}`, {
+        ...role,
+        reason,
+      })
+    ).status
+  }
+  async deleteAuthzRole(name: string, reason: string) {
+    return (
+      await this.#call<unknown>('DELETE', `/authz/roles/${encodeURIComponent(name)}`, { reason })
+    ).status
+  }
+  async authzGrants(subject?: string) {
+    const q = subject ? `?subject=${encodeURIComponent(subject)}` : ''
+    return (await this.#call<{ grants: AuthzGrant[] }>('GET', `/authz/grants${q}`)).data.grants
+  }
+  async addGrant(grant: AuthzGrant, reason: string) {
+    return (await this.#call<unknown>('POST', '/authz/grants', { grant, reason })).status
+  }
+  async revokeGrant(grant: AuthzGrant, reason: string) {
+    return (await this.#call<unknown>('POST', '/authz/grants/revoke', { grant, reason })).status
+  }
+  async authzUsers() {
+    return (await this.#call<{ users: { id: string; name?: string }[] }>('GET', '/authz/users'))
+      .data.users
+  }
+  async effective(subject: string, tenant?: string) {
+    const q = tenant ? `?tenant=${encodeURIComponent(tenant)}` : ''
+    return (
+      await this.#call<{ roles: string[]; permissions: string[] }>(
+        'GET',
+        `/authz/subjects/${encodeURIComponent(subject)}/effective${q}`,
+      )
+    ).data
+  }
+  async explain(input: {
+    subject: string
+    action: string
+    resource: { kind: string; id?: string; tenant?: string; attributes: Record<string, unknown> }
+    context: Record<string, unknown>
+  }) {
+    return (await this.#call<AuthzDecision>('POST', '/authz/explain', input)).data
   }
   async environments() {
     return (await this.#call<{ environments: Environment[] }>('GET', '/environments')).data
