@@ -1124,6 +1124,23 @@ Done in `feature/joe/observe-31d-wi7-code-store` (WI-7, 2026-12-05):
   one file is 521 ms at p95. The list of all files is 1.5 s at p95 (`shortcut:`: the rollup table
   of DEC-7).
 
+Done in `feature/joe/observe-31d-wi8-trace-shell` (WI-8, 2026-12-05):
+
+- `TraceModel` (`app/trace-model.ts`, pure, with unit tests) builds the span tree, the depths, the
+  self times, the exec time of each service, the span groups, the hops and the clock skew. An
+  external call with no server child gets the host of its URL as its service (`api.stripe.com`).
+- The trace page uses the full width. `TraceHeader` shows the request of the trace (the first
+  server or client span: a browser trace starts with a click), its service and status, the time,
+  the counts, the start, the release with its commit link, the trace id, the replay and the
+  person. `ServiceLegend` shows the exec time of each service; `serviceColor` hashes a service
+  name into 8 tokens (`--bd-svc-0` to `--bd-svc-7`).
+- `SpanPanel` shows the selected span (else the root span) with the tabs Overview, Attributes,
+  Errors and Logs. The Overview shows only the sections with content. Below 64rem the panel goes
+  under the view.
+- `app/demo-trace.ts` is the 15-span trace of the PRD; the tests, the stories and later the demo
+  use it. The heading of the trace page is now the request of the trace, not "Trace": three old
+  tests changed that expectation.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

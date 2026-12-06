@@ -627,7 +627,7 @@ module('Acceptance | Observe', function (hooks) {
     await page().submit('Search')
     await page().tableRows('Logs').should.eql(['<time> INFO shop-api Answer sent trace'])
     await page().follow('Trace of Answer sent')
-    await page().heading().should.equal('Trace')
+    await page().heading().should.equal('POST /answer')
   })
 
   test('shows a summary for a RUM record that has no body', async function () {
