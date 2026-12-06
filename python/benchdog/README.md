@@ -9,9 +9,11 @@ Django and Node. It has:
 - The `Client`, which keeps a snapshot of one environment and evaluates with no I/O.
 - The scheduler (`benchdog.schedule.apply_due_schedules`).
 - The admin and client API as one handler with no web framework (`benchdog.admin_api`). A host
-  makes a `Request`, calls the handler and sends the `Response`. `benchdog-django` is a host.
+  makes a `Request`, calls the handler and sends the `Response`. `benchdog-django` and
+  `benchdog-fastapi` are hosts.
 
-For Django, use [`benchdog-django`](../benchdog-django/README.md).
+For Django, use [`benchdog-django`](../benchdog-django/README.md). For FastAPI, use
+[`benchdog-fastapi`](../benchdog-fastapi/README.md).
 
 ## The client
 

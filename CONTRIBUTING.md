@@ -57,6 +57,13 @@ redis-server --port 16379 --save '' --appendonly no
 
 The tests create their tables with `prisma db push`. Use a database for tests only.
 
+The SQLAlchemy store of `benchdog-fastapi` uses the same PostgreSQL URL. Each test makes a
+schema, and drops it at the end:
+
+```bash
+cd python/benchdog-fastapi && uv run pytest tests/test_store.py tests/test_query.py
+```
+
 ## Observe
 
 `pnpm test:observe` runs the Observe tests that need ClickHouse, the OTel Collector and Docker:
