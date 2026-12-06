@@ -14,7 +14,7 @@ HyperDX use them. Benchdog wins on integration:
 - A click is the root of one trace, through the backend and into its jobs.
 - Harnessed's stable selectors name the elements in spans and session replays.
 
-The decisions are in [BENCHDOG_PLAN.md](BENCHDOG_PLAN.md), section "Decisions (from the
+The decisions are in [the plan page](docs/prd/2026-12-01-benchdog-plan/index.html), section "Decisions (from the
 30-question intake, 2026-12-03)". This file has the design and the phases.
 
 ## Rules for every phase
@@ -1118,7 +1118,7 @@ machine, so all context is in the repo. The Phase 20 research is in
 
 **Rules for the remote session**
 
-- Read `CLAUDE.md`, `CONTRIBUTING.md`, the Observe decisions in `BENCHDOG_PLAN.md`, this file and
+- Read `CLAUDE.md`, `CONTRIBUTING.md`, the Observe decisions in `docs/prd/2026-12-01-benchdog-plan/index.html`, this file and
   `BENCHDOG_OBSERVE_RESEARCH.md` first. Then read the code that the phase touches, and reuse its
   patterns, helpers and names.
 - The token push command in `CLAUDE.md` is for Joe's machine only. In the cloud, push with the
@@ -1156,7 +1156,7 @@ machine, so all context is in the repo. The Phase 20 research is in
 **Launch brief** (paste into the remote session)
 
 > In `joegaudet/benchdog`, check out `feature/joe/observe-spec`. Read `CLAUDE.md`,
-> `CONTRIBUTING.md`, `BENCHDOG_PLAN.md`, `BENCHDOG_OBSERVE_PLAN.md` and
+> `CONTRIBUTING.md`, `docs/prd/2026-12-01-benchdog-plan/index.html`, `BENCHDOG_OBSERVE_PLAN.md` and
 > `BENCHDOG_OBSERVE_RESEARCH.md`. Do Phases 20 to 31 of `BENCHDOG_OBSERVE_PLAN.md` in order, with
 > no check-ins. Follow its "Rules for the remote session". Each phase is one stacked draft PR.
 > When all phases are done, reply with the PR list and the release command.
