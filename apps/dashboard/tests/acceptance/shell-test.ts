@@ -36,6 +36,7 @@ module('Acceptance | shell', function (hooks) {
         'Consent',
         'Data requests',
         'Audit log',
+        'Access',
       ])
     await shell().page().heading().should.equal('Flags')
     await auditA11y(assert)
