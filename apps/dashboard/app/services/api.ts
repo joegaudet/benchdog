@@ -713,6 +713,16 @@ export default class ApiService extends Service {
     return (await this.#call<ReplayData>('GET', `/observe/replays/${encodeURIComponent(id)}?${q}`))
       .data
   }
+  /** The ids of the traces of a replay that the backend kept (`GET /observe/replays/:id/traces`). */
+  async replayTraces(env: string, id: string): Promise<string[]> {
+    const q = new URLSearchParams({ environment: env })
+    return (
+      await this.#call<{ traces: string[] }>(
+        'GET',
+        `/observe/replays/${encodeURIComponent(id)}/traces?${q}`,
+      )
+    ).data.traces
+  }
   /** The errors of a replay with their mapped frames and code (`GET /observe/replays/:id/errors`). */
   async replayErrors(env: string, id: string): Promise<ReplayError[]> {
     const q = new URLSearchParams({ environment: env })

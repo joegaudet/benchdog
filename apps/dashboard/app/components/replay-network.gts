@@ -1,7 +1,8 @@
 import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
 import { on } from '@ember/modifier'
-import { fn } from '@ember/helper'
+import { fn, hash } from '@ember/helper'
+import { LinkTo } from '@ember/routing'
 import { htmlSafe } from '@ember/template'
 import { service } from '@ember/service'
 import { waitForPromise } from '@ember/test-waiters'
@@ -11,6 +12,7 @@ import type { LatticeCellSignature } from '@ember-lattice/ember'
 import type { TOC } from '@ember/component/template-only'
 
 import DataGrid from './data-grid.gts'
+import TraceLinkCell from './trace-link-cell.gts'
 import type { DataColumn } from './data-grid.gts'
 import Segmented from './segmented.gts'
 import TraceWaterfall from './trace-waterfall.gts'
@@ -97,6 +99,7 @@ const columns: DataColumn<ReplayRow>[] = [
   { id: 'type', header: 'Type', value: r => request(r).initiator, minSize: 72, sort: false },
   { id: 'duration', header: 'Duration', value: r => duration(request(r).duration), align: 'end', minSize: 80, sort: false },
   { id: 'waterfall', header: 'Waterfall', value: () => '', cell: Waterfall, minSize: 96, sort: false },
+  { id: 'trace', header: 'Trace', value: r => r.traceId ?? '', cell: TraceLinkCell, minSize: 104, sort: false },
 ]
 
 const rowId = (r: ReplayRow) => r.id
@@ -274,7 +277,7 @@ export default class ReplayNetwork extends Component<{ Args: PanelArgs }> {
                 <p class="bd-inspector-note" data-test-trace-note>The trace is older than the trace retention (14 days)</p>
               {{else if this.req.traceId}}
                 {{#if this.trace.spans.length}}
-                  <p class="bd-inspector-note">Trace <span class="bd-mono">{{this.req.traceId}}</span></p>
+                  <p class="bd-inspector-note">Trace <span class="bd-mono">{{this.req.traceId}}</span> · <LinkTo @route="trace" @model={{this.req.traceId}} @query={{hash span=this.req.spanId}} data-test-open-the-trace>Open the trace</LinkTo></p>
                   <TraceWaterfall @spans={{this.trace.spans}} aria-label="Trace of the request" />
                   {{#each this.trace.logs as |l|}}
                     <p class="bd-inspector-note" data-test-trace-log>Log: <span class="bd-mono">{{l.severityText}} {{l.body}}</span></p>

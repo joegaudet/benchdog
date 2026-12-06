@@ -59,6 +59,18 @@ export default class ReplayRoute extends Route {
     super.setupController(controller, model, transition as never)
     if (model.gone) return
     model.clock.time = openingTime(model.clock.index, controller.t, controller.at)
+    // A link with a row and no tab (from the trace page) opens the tab of the row (FR-16).
+    if (controller.row && !controller.tab) {
+      const index = model.clock.index
+      const has = (rows: { id: string }[]) => rows.some(r => r.id === controller.row)
+      controller.tab = has(index.network)
+        ? 'network'
+        : has(index.errors)
+          ? 'errors'
+          : has(index.activity)
+            ? 'activity'
+            : ''
+    }
     model.clock.playing = playOnOpen
     playOnOpen = false
   }

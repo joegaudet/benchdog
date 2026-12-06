@@ -1989,6 +1989,56 @@ h3.bd-eyebrow {
   align-items: center;
 }
 
+/* The links between the replay and the trace viewer (FR-16). */
+.bd-trace-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.bd-trace-link[aria-disabled='true'] {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.bd-waterfall-row[data-selected] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.bd-waterfall-pick {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bd-waterfall-watch {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 0.25rem;
+  color: var(--primary);
+  vertical-align: middle;
+}
+
+.bd-waterfall-watch svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentColor;
+}
+
 /* The Replays page (FR-14): the filters over the grid of sessions. */
 .bd-replay-filters {
   display: flex;

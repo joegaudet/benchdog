@@ -3,152 +3,19 @@ import { setupApplicationTest } from 'ember-qunit'
 import { visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 
-import {
-  HERO_CLICK_SPAN,
-  HERO_ORDER_SPAN,
-  HERO_TRACE,
-  heroReplayEvents,
-} from 'benchdog-dashboard/demo-replay'
+import { heroReplayEvents } from 'benchdog-dashboard/demo-replay'
 import { auditA11y, setupBackend } from '../helpers.ts'
-import type { Backend } from '../helpers.ts'
 import { DashboardPageHarness } from '../harnesses/observe.ts'
-import { ingestHeroSession, ingestReplay } from '../replay-fixture.ts'
+import {
+  ingestHeroError,
+  ingestHeroSession,
+  ingestOrderTrace,
+  ingestReplay,
+} from '../replay-fixture.ts'
 
 const page = () => new DashboardPageHarness(ember())
 const inspector = () => page().inspector()
 const player = () => page().player()
-
-const resource = (service: string) => ({
-  attributes: [
-    { key: 'deployment.environment.name', value: { stringValue: 'development' } },
-    { key: 'service.name', value: { stringValue: service } },
-    { key: 'service.version', value: { stringValue: '2026.12.4' } },
-  ],
-})
-const ns = (ms: number) => `${BigInt(Math.round(ms)) * 1_000_000n}`
-
-/** The backend of the failed POST /orders: the Rails span, the Stripe span and the log. */
-function ingestOrderTrace(backend: Backend, start: number) {
-  const at = start + 55_100
-  backend.observe.ingestTraces({
-    resourceSpans: [
-      {
-        resource: resource('shop-web'),
-        scopeSpans: [
-          {
-            spans: [
-              {
-                traceId: HERO_TRACE,
-                spanId: HERO_CLICK_SPAN,
-                name: 'click [data-test-place-order]',
-                startTimeUnixNano: ns(start + 53_000),
-                endTimeUnixNano: ns(start + 56_500),
-              },
-              {
-                traceId: HERO_TRACE,
-                spanId: HERO_ORDER_SPAN,
-                parentSpanId: HERO_CLICK_SPAN,
-                name: 'POST /orders',
-                kind: 3,
-                startTimeUnixNano: ns(at),
-                endTimeUnixNano: ns(at + 1290),
-                attributes: [
-                  { key: 'feature_flag.new-checkout', value: { stringValue: 'two-step' } },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        resource: resource('shop-api'),
-        scopeSpans: [
-          {
-            spans: [
-              {
-                traceId: HERO_TRACE,
-                spanId: 'b000000000000001',
-                parentSpanId: HERO_ORDER_SPAN,
-                name: 'OrdersController#create',
-                kind: 2,
-                startTimeUnixNano: ns(at + 20),
-                endTimeUnixNano: ns(at + 1270),
-              },
-              {
-                traceId: HERO_TRACE,
-                spanId: 'b000000000000002',
-                parentSpanId: 'b000000000000001',
-                name: 'Stripe charge',
-                kind: 3,
-                startTimeUnixNano: ns(at + 100),
-                endTimeUnixNano: ns(at + 1200),
-                status: { code: 2, message: 'card_declined' },
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  })
-  backend.observe.ingestLogs({
-    resourceLogs: [
-      {
-        resource: resource('shop-api'),
-        scopeLogs: [
-          {
-            logRecords: [
-              {
-                timeUnixNano: ns(at + 1210),
-                severityText: 'ERROR',
-                severityNumber: 17,
-                traceId: HERO_TRACE,
-                spanId: 'b000000000000002',
-                body: { stringValue: 'Stripe::CardError: Your card was declined.' },
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  })
-}
-
-/** The browser error record of the hero replay, with a minified stack. */
-function ingestHeroError(backend: Backend, start: number) {
-  backend.observe.ingestLogs({
-    resourceLogs: [
-      {
-        resource: resource('shop-web'),
-        scopeLogs: [
-          {
-            logRecords: [
-              {
-                timeUnixNano: ns(start + 56_400),
-                severityText: 'ERROR',
-                severityNumber: 17,
-                traceId: HERO_TRACE,
-                spanId: HERO_ORDER_SPAN,
-                attributes: [
-                  { key: 'exception.type', value: { stringValue: 'CardError' } },
-                  { key: 'exception.message', value: { stringValue: 'Your card was declined.' } },
-                  {
-                    key: 'exception.stacktrace',
-                    value: {
-                      stringValue:
-                        'CardError: Your card was declined.\n    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)',
-                    },
-                  },
-                  { key: 'benchdog.fingerprint', value: { stringValue: 'f'.repeat(64) } },
-                  { key: 'benchdog.replay.id', value: { stringValue: 'replay-checkout' } },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  })
-}
 
 /** Lines 1 to 100 of checkout.ts: line 88 throws. Column 101 of the bundle is 88:11. */
 const CHECKOUT_SOURCE = Array.from({ length: 100 }, (_, i) => {
@@ -172,7 +39,7 @@ module('Acceptance | replay inspector', function (hooks) {
     await inspector().openTab().should.equal('Activity')
     await inspector()
       .rows('Activity')
-      .should.include('00:53.0 Click [data-test-place-order] → 2 requests')
+      .should.include('00:53.0 Click [data-test-place-order] → 2 requests Open trace')
     await inspector().rows('Activity').should.include('00:56.4 State checkout: paying.failed')
     await inspector().currentRow('Activity').should.equal('00:56.4 State checkout: paying.failed')
     await inspector()
@@ -229,7 +96,7 @@ module('Acceptance | replay inspector', function (hooks) {
 
   test('the Network tab filters by status, and shows the backend trace of a request (FR-8)', async function (assert) {
     const start = ingestHeroSession(backend().observe)
-    ingestOrderTrace(backend(), start)
+    ingestOrderTrace(backend().observe, start)
     await visit('/replays/replay-checkout?tab=network')
     await inspector().search('Filter requests', 'status:402')
     await inspector().grid('Network').column('name').should.eql(['/orders'])
@@ -269,7 +136,7 @@ module('Acceptance | replay inspector', function (hooks) {
 
   test('the Errors tab shows the stack and the code of the frame with the source map (FR-9)', async function (assert) {
     const start = ingestHeroSession(backend().observe)
-    ingestHeroError(backend(), start)
+    ingestHeroError(backend().observe, start)
     await visit('/replays/replay-checkout?tab=errors')
     await inspector().clickRow('Errors', 'time', '00:56.4')
     await inspector().textOf('no-source-map').should.equal('No source map for release 2026.12.4')
