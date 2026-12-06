@@ -781,6 +781,20 @@ Done in `feature/joe/observe-31c-wi5-player` (WI-5, 2026-12-04):
   opens the 10-minute replay 20 times (first frame under 2 s at p95) and seeks to 09:00 in under
   300 ms.
 
+Done in `feature/joe/observe-31c-wi6-inspector` (WI-6, 2026-12-04):
+
+- `ReplayInspector` with the panels Activity, Console, Network, Errors and Info. Each list is a
+  `<DataGrid>` (Lattice, virtual rows). `<DataGrid>` takes `onRowActivate` (a click, or Enter
+  through `onCellActivate` of Lattice), `rowTone` (each cell gets `data-tone`; CSS marks the row),
+  `followIndex` and `onUserScroll`. Lattice did not change.
+- The Network detail reads the trace and its logs with the trace routes. A request older than 14
+  days says "The trace is older than the trace retention (14 days)".
+- The Errors tab reads `GET /observe/replays/:id/errors`, and shows the code of the top frame.
+- The meta event of the SDK has `platformVersion` (client hints), so Info says "macOS 15".
+- Not done: the web vitals of the page load in Info (the chunks do not carry them), and the
+  Network grid on a phone scrolls across in place of hiding the Type and Waterfall columns
+  (Lattice has no column visibility for a width).
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

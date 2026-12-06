@@ -165,6 +165,7 @@ const opening = (t: number, href: string, pageLoad: number, snapshot: Node) => [
     userAgent: HERO_USER_AGENT,
     release: '2026.12.4',
     viewport: { width: 1440, height: 900 },
+    platformVersion: '15.1.0',
   }),
 ]
 

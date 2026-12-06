@@ -2,6 +2,8 @@ import type { TOC } from '@ember/component/template-only'
 import Component from '@glimmer/component'
 import { cached } from '@glimmer/tracking'
 import { htmlSafe } from '@ember/template'
+import { on } from '@ember/modifier'
+import { modifier } from 'ember-modifier'
 import type { ComponentLike } from '@glint/template'
 import {
   columnSizingFeature,
@@ -52,6 +54,17 @@ interface Signature<T extends object> {
      * in view in the DOM (the virtual rows of Lattice). Default: 12.
      */
     maxRows?: number
+    /** Called with the id of a row on a click or on Enter in it. */
+    onRowActivate?: (id: string) => void
+    /**
+     * The tone of a row: `current` (the row at the playhead of a replay), `past`, `future`
+     * (after the playhead, grey) or `selected`. Each cell gets it as `data-tone`.
+     */
+    rowTone?: (row: T) => string | undefined
+    /** The index of a row to keep in view. A new value scrolls the grid to it. */
+    followIndex?: number | null
+    /** Called when the user scrolls the grid. A scroll of `followIndex` does not call it. */
+    onUserScroll?: () => void
   }
 }
 
@@ -68,6 +81,37 @@ const features = tableFeatures({
 
 const textOf = (column: GridColumn, value: unknown) =>
   column.columnDef.meta?.lattice?.format?.(value) ?? String(value ?? '')
+
+/** The grid of a column, so a cell can read the tone of its row. */
+interface ToneMeta {
+  grid?: { toneOf(row: unknown): string | undefined }
+  inner?: ComponentLike<LatticeCellSignature>
+}
+
+/** A cell with the tone of its row (`data-tone`), around the cell of the column. */
+class ToneCell extends Component<LatticeCellSignature> {
+  get meta() {
+    return (this.args.column.columnDef.meta as { bd?: ToneMeta } | undefined)?.bd ?? {}
+  }
+
+  get tone() {
+    return this.meta.grid?.toneOf(this.args.row.original)
+  }
+
+  get inner() {
+    return this.meta.inner
+  }
+
+  <template>
+    <span class="bd-cell" data-tone={{this.tone}}>
+      {{#if this.inner}}
+        <this.inner @cell={{@cell}} @row={{@row}} @value={{@value}} @column={{@column}} @state={{@state}} />
+      {{else}}
+        {{textOf @column @value}}
+      {{/if}}
+    </span>
+  </template>
+}
 
 /** A cell in the mono font, for code and IDs. */
 const MonoCell: TOC<LatticeCellSignature> = <template>
@@ -101,8 +145,15 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
           lattice: {
             ...(c.format ? { format: c.format } : {}),
             ...(c.align ? { align: c.align } : {}),
-            ...(c.cell ? { cell: c.cell } : c.mono ? { cell: MonoCell, cellKind: 'cheap' as const } : {}),
+            ...(this.args.rowTone
+              ? { cell: ToneCell }
+              : c.cell
+                ? { cell: c.cell }
+                : c.mono
+                  ? { cell: MonoCell, cellKind: 'cheap' as const }
+                  : {}),
           },
+          bd: { grid: this, inner: c.cell ?? (c.mono ? MonoCell : undefined) },
         },
       })),
     })
@@ -114,9 +165,47 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
     return htmlSafe(`block-size: ${(rows + 1) * ROW_PX + 2}px`)
   }
 
+  /** The tone of a row, for {@link ToneCell}. */
+  toneOf(row: unknown): string | undefined {
+    return this.args.rowTone?.(row as T)
+  }
+
+  /** A click on a row activates it. */
+  click = (event: MouseEvent) => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[role=row][data-row-id]')
+    if (row?.closest('[role=rowgroup]') && row.dataset.rowId) this.args.onRowActivate?.(row.dataset.rowId)
+  }
+
+  activate = ({ row }: { row: { id: string } }) => this.args.onRowActivate?.(row.id)
+
+  /** Scrolls to `followIndex`, and tells the owner when the user scrolls. */
+  follow = modifier((element: HTMLElement, [index]: [number | null | undefined]) => {
+    const scroller = element.querySelector<HTMLElement>('.lt-scroller')
+    if (!scroller) return
+    let mine = -1
+    if (index !== null && index !== undefined && index >= 0) {
+      const top = Math.max(0, (index + 1) * ROW_PX - scroller.clientHeight / 2)
+      if (Math.abs(scroller.scrollTop - top) > 1) {
+        mine = top
+        scroller.scrollTop = top
+      }
+    }
+    const onScroll = () => {
+      if (mine >= 0 && Math.abs(scroller.scrollTop - mine) <= 2) return
+      mine = -1
+      this.args.onUserScroll?.()
+    }
+    // The scroll event of the line above comes after this, so the listener waits a frame.
+    const frame = requestAnimationFrame(() => scroller.addEventListener('scroll', onScroll))
+    return () => {
+      cancelAnimationFrame(frame)
+      scroller.removeEventListener('scroll', onScroll)
+    }
+  })
+
   <template>
-    <div class="bd-grid" style={{this.style}} ...attributes>
-      <LatticeGrid @table={{this.table}} @label={{@label}} />
+    <div class="bd-grid" style={{this.style}} {{on "click" this.click}} {{this.follow @followIndex}} ...attributes>
+      <LatticeGrid @table={{this.table}} @label={{@label}} @onCellActivate={{this.activate}} />
     </div>
   </template>
 }
