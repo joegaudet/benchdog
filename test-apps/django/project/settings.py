@@ -44,3 +44,14 @@ LOGGING = {
     "disable_existing_loggers": False,
     "loggers": {"django.server": {"level": "ERROR"}},
 }
+
+# Authz (A11): the fixture of the authz host contract, in project/authz.py.
+BENCHDOG_AUTHZ = {
+    "authz": "project.authz.AUTHZ",
+    "principal": "project.authz.principal",
+}
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "UNAUTHENTICATED_USER": None,
+}
