@@ -7,6 +7,9 @@ gemspec
 gem "benchdog", path: "../benchdog"
 
 group :development do
+  gem "actionpack", ">= 7.1"
+  gem "opentelemetry-instrumentation-rails", "~> 0.42"
+  gem "railties", ">= 7.1"
   gem "rspec", "~> 3.13"
   gem "rubocop", "~> 1.71"
   gem "rubocop-rspec", "~> 3.4"

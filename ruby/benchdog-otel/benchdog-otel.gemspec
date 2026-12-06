@@ -9,7 +9,7 @@ Gem::Specification.new do |spec|
   spec.email = ["joe@joegaudet.com"]
 
   spec.summary = "A thin Benchdog layer on the OpenTelemetry Ruby SDK: OTLP export with redaction, " \
-                 "flag checks on spans, log tags, CORS headers and job context."
+                 "flag checks on spans, log tags, CORS headers, job context, code origin and exception issues."
   spec.homepage = "https://joegaudet.com/benchdog/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
@@ -23,5 +23,7 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "benchdog", Benchdog::VERSION
   spec.add_dependency "opentelemetry-exporter-otlp", "~> 0.30"
+  spec.add_dependency "opentelemetry-exporter-otlp-logs", "~> 0.7"
+  spec.add_dependency "opentelemetry-logs-sdk", "~> 0.8"
   spec.add_dependency "opentelemetry-sdk", "~> 1.8"
 end
