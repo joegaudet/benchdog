@@ -16,7 +16,7 @@ import { Flag, enabled, flagValue } from '@benchdog-ts/ember'
 </template>
 ```
 
-With no `<:off>` block, put the content straight inside `<Flag>`.
+With no `<:off>` block, put the content directly inside `<Flag>`.
 
 ## Routes
 
