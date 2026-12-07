@@ -11,6 +11,7 @@ import {
 } from '@ember/test-helpers'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { GridHarness } from '@ember-lattice/test-support'
+import { ListInspectorHarness } from './inspector.ts'
 
 type HarnessClass = abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown
 const host = (selector: Selector) => (Class: HarnessClass) =>
@@ -544,13 +545,20 @@ export class CodePageHarness extends ComponentHarness {
     return this.#rows('Lines')
   }
 
-  async openFile(file: string): Promise<void> {
+  /** Clicks the file: it shows in the inspector (FR-1 of the console PRD). */
+  async selectFile(file: string): Promise<void> {
     await settled()
     const link = [...document.querySelectorAll<HTMLElement>('[data-test-code-file]')].find(
       l => l.getAttribute('data-test-code-file') === file,
     )
     if (!link) throw new Error(`No file ${file}`)
     await click(link)
+  }
+
+  /** Selects the file, then shows its lines with "Open the file" in the inspector. */
+  async openFile(file: string): Promise<void> {
+    await this.selectFile(file)
+    await new ListInspectorHarness(this._env).clickInPane('Open the file')
   }
 
   async selectLine(line: number): Promise<void> {
@@ -602,6 +610,16 @@ export class TracesListHarness extends ComponentHarness {
         [...r.querySelectorAll('[role=gridcell]')].map(c => c.textContent ?? '').join(' '),
       ).replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'),
     )
+  }
+
+  /** Clicks the root span of a trace: the trace shows in the inspector (FR-1 of the console PRD). */
+  async select(rootName: string): Promise<void> {
+    await settled()
+    const link = [...document.querySelectorAll<HTMLElement>('[data-test-root-name]')].find(
+      l => l.textContent?.trim() === rootName,
+    )
+    if (!link) throw new Error(`No trace ${rootName}`)
+    await click(link)
   }
 
   /** The name of the time bar of the trace with the root span. */

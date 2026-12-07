@@ -217,7 +217,11 @@ export class DashboardPageHarness extends GridHostHarness {
   }
 
   async fill(fieldLabel: string, value: string): Promise<void> {
-    await this.elementBy(label(fieldLabel)).fill(value)
+    const field = this.elementBy(label(fieldLabel))
+    // A form in the inspector can have a field with the name of a grid of the list ("Channels").
+    const box =
+      (await field.count()) > 1 ? this.elementBy(role('textbox', { name: fieldLabel })) : field
+    await box.fill(value)
   }
 
   async select(fieldLabel: string, value: string): Promise<void> {
@@ -337,6 +341,9 @@ export class DashboardPageHarness extends GridHostHarness {
 
   async follow(linkText: string | RegExp): Promise<void> {
     await this.elementBy(role('link', { name: linkText })).click()
+    // The root span of the traces list selects the trace (the console PRD, FR-1): go on to its page.
+    if (/^\/traces\?(.*&)?sel=/.test(currentURL()))
+      await new ListInspectorHarness(this._env).clickInPane('Open the trace page')
   }
 
   async check(fieldLabel: string, on: boolean): Promise<void> {
