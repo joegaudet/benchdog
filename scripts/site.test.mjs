@@ -227,7 +227,7 @@ test('the hero is the dark band of the siblings, with a picture of a rollout', (
   const html = read('index.html')
   const css = read('site.css')
   assert.match(html, /<header class="hero-band">/)
-  assert.match(html, /<h1>[^<]*<span class="gradient-text">[^<]+<\/span>\.<\/h1>/)
+  assert.match(html, /<h1>[^<]*<span class="gradient-text">[^<]+<\/span>\.\s*<\/h1>/)
   assert.match(html, /<figure\s+class="hero-art"/)
   assert.match(html, /class="install"/)
   // The band is dark in both themes and has the faint grid of the siblings.
@@ -235,24 +235,98 @@ test('the hero is the dark band of the siblings, with a picture of a rollout', (
   assert.match(css, /\.hero-band::before\s*\{[^}]*background-size:\s*48px 48px/)
 })
 
-test('the landing page shows Observe as a key feature, above the demo', () => {
+/** The HTML of the section that the heading with this id starts, to the end of the section. */
+const sectionOf = (html, id) => {
+  const start = html.lastIndexOf('<section', html.indexOf(`id="${id}"`))
+  return html.slice(start, html.indexOf('</section>', start))
+}
+
+// Benchdog is four products: flags, experiments, Observe (APM) and Authz (RBAC, ABAC and user
+// management). The page says so from the first screen.
+const PRODUCTS = ['flags', 'experiments', 'observe', 'authz']
+
+test('the description, the hero and the nav name the four products', () => {
   const html = read('index.html')
+  const description = html.match(/<meta\s+name="description"\s+content="([^"]+)"/)?.[1] ?? ''
+  for (const word of [/flags/i, /experiments/i, /APM/, /RBAC/, /ABAC/, /user management/i])
+    assert.match(description, word)
   const hero = html.slice(html.indexOf('<header class="hero-band">'), html.indexOf('</header>'))
-  assert.match(hero, /experiments/i)
-  assert.match(hero, /traces/i)
-  assert.match(html, /<li><a href="#observe-title">Observe<\/a><\/li>/)
-  const observe = html.indexOf('id="observe-title"')
+  for (const word of [/flags?/i, /experiments?/i, /traces/i, /APM/, /RBAC/, /ABAC/, /users/i])
+    assert.match(hero, word)
+  const nav = html.slice(html.indexOf('<nav class="site-nav"'), html.indexOf('</nav>'))
+  for (const product of PRODUCTS) assert.match(nav, new RegExp(`href="#${product}-title"`))
+  assert.match(nav, /<li><a href="#observe-title">Observe<\/a><\/li>/)
+})
+
+test('an overview links each product to its section and to its guide', () => {
+  const html = read('index.html')
+  const overview = sectionOf(html, 'products-title')
+  assert.ok(overview, 'the products overview is missing')
   assert.ok(
-    observe > 0 && observe < html.indexOf('id="demo-title"'),
-    'Observe comes before the demo',
+    html.indexOf('id="products-title"') < html.indexOf('id="flags-title"'),
+    'the overview comes before the products',
   )
+  const cards = overview.match(/<article class="product[^"]*"/g) ?? []
+  assert.equal(cards.length, 4)
+  for (const product of PRODUCTS) assert.match(overview, new RegExp(`href="#${product}-title"`))
+  for (const guide of [
+    'guide/concepts/flags.md',
+    'guide/observe/experiments.md',
+    'guide/observe/overview.md',
+    'guide/authz/concepts.md',
+  ])
+    assert.match(overview, new RegExp(`href="${guide}"`))
+})
+
+test('the products come in order, each with a section, and all of them before the demo', () => {
+  const html = read('index.html')
+  const at = PRODUCTS.map(product => html.indexOf(`id="${product}-title"`))
+  for (const [index, position] of at.entries())
+    assert.ok(position > 0, `the ${PRODUCTS[index]} section is missing`)
+  assert.deepEqual(
+    [...at].sort((a, b) => a - b),
+    at,
+    'flags, experiments, Observe, then Authz',
+  )
+  assert.ok(at.at(-1) < html.indexOf('id="demo-title"'), 'the products come before the demo')
+})
+
+test('one release shows how the products work together', () => {
+  const html = read('index.html')
+  const release = sectionOf(html, 'together-title')
+  const steps = release.match(/<li class="step[ "]/g) ?? []
+  assert.equal(steps.length, 4)
+  for (const word of [/feature_flag\./, /guardrail/i, /approv/i, /audit/i])
+    assert.match(release, word)
+})
+
+test('the flags section shows the same flag in Node, Ember, Rails and Django', () => {
+  const flags = sectionOf(read('index.html'), 'flags-title')
+  for (const stack of ['Express', 'Prisma', 'Ember', 'Rails', 'Django'])
+    assert.match(flags, new RegExp(stack))
+  for (const lang of ['typescript', 'glimmer-ts', 'erb', 'python'])
+    assert.match(flags, new RegExp(`data-lang="${lang}"`))
+  assert.match(flags, /<table class="matrix">/, 'the flag comparison with Flipper and waffle')
+})
+
+test('the experiments section shows a result with guardrails, and the statistics', () => {
+  const experiments = sectionOf(read('index.html'), 'experiments-title')
+  assert.match(experiments, /<figure\s+class="experiment"/)
+  assert.match(experiments, /Guardrail/)
+  for (const feature of ['Always-valid', 'CUPED', 'Sample-ratio', 'Guardrails'])
+    assert.match(experiments, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
+  assert.match(experiments, /createExposureLogger/)
+})
+
+test('the Observe section is APM: one trace from the click to the job, and its cards', () => {
+  const observe = sectionOf(read('index.html'), 'observe-title')
+  assert.match(observe, /APM/)
   // The trace picture: one click, through the backend, into a job.
-  assert.match(html, /<figure\s+class="trace"/)
+  assert.match(observe, /<figure\s+class="trace"/)
   for (const span of ['click', 'POST /orders', 'OrdersController#create', 'ReceiptJob'])
-    assert.ok(html.includes(span), `the trace shows ${span}`)
+    assert.ok(observe.includes(span), `the trace shows ${span}`)
   for (const feature of [
     'Typed events',
-    'Experiments',
     'Consent',
     'Errors',
     'Session replay',
@@ -260,7 +334,31 @@ test('the landing page shows Observe as a key feature, above the demo', () => {
     'Alerts',
     'AI spans',
   ])
-    assert.match(html, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
+    assert.match(observe, new RegExp(`<h3>${feature}`), `a card for ${feature}`)
+})
+
+test('the Authz section covers RBAC, ABAC and the user management of the host app', () => {
+  const authz = sectionOf(read('index.html'), 'authz-title')
+  assert.match(authz, /RBAC/)
+  assert.match(authz, /ABAC/)
+  assert.match(authz, /<figure\s+class="access"/)
+  assert.match(authz, /<h3>User management/)
+  for (const word of [/invite/i, /block/i, /Directory Sync/, /member list/i, /role picker/i])
+    assert.match(authz, word)
+  for (const idp of ['Auth0', 'Clerk', 'WorkOS', 'Supabase', 'Firebase', 'OIDC'])
+    assert.match(authz, new RegExp(idp))
+  for (const filter of ['Prisma', 'Drizzle', 'Arel', 'Django'])
+    assert.match(authz, new RegExp(filter))
+})
+
+test('the page says what is released and what comes in the next release', () => {
+  const html = read('index.html')
+  const next = html.match(/class="status next"[^>]*>([\s\S]*?)<\/span/)?.[1] ?? ''
+  assert.match(next, /Observe/)
+  assert.match(next, /Authz/)
+  const released = sectionOf(html, 'stacks-title')
+  for (const part of ['Experiments', 'Observe', 'Authz'])
+    assert.match(released, new RegExp(`<td>[^<]*${part}[\\s\\S]*?<td>Next release</td>`))
 })
 
 test('the comparison tables are matrices with marks, and Benchdog is the first column', () => {
@@ -273,6 +371,22 @@ test('the comparison tables are matrices with marks, and Benchdog is the first c
     assert.doesNotMatch(table, /<td>(Yes|No|Partly)<\/td>/)
     assert.match(table, /<td class="yes"><span>Yes<\/span><\/td>/)
   }
+})
+
+test('the main comparison has a row for each product, and the date of our reading', () => {
+  const compare = sectionOf(read('index.html'), 'compare-title')
+  assert.match(compare, /<table class="matrix">/)
+  for (const row of [
+    'Feature flags',
+    'Experiments',
+    'Traces and logs',
+    'Error issues',
+    'Session replay',
+    'RBAC and ABAC',
+    'User management',
+  ])
+    assert.match(compare, new RegExp(`<th scope="row">${row}`), `a row for ${row}`)
+  assert.match(compare, /Our reading of each project on \d{4}-\d{2}-\d{2}/)
 })
 
 test('the landing page copy avoids the slogan patterns', () => {
@@ -317,7 +431,7 @@ const COLOUR = /color:light-dark\((#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\)/g
 
 test('the landing page highlights each code block with Shiki, for light and dark', () => {
   const blocks = codeBlocks(read('index.html'))
-  assert.equal(blocks.length, 5)
+  assert.equal(blocks.length, 9)
   for (const { attrs, body } of blocks) {
     assert.match(attrs, /^\s+data-lang="[\w-]+"\s*$/, 'each code block names its language')
     assert.match(body, /<span style="color:light-dark\(#/, textOf(body).slice(0, 40))

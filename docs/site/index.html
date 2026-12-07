@@ -6,15 +6,18 @@
     <title>Benchdog</title>
     <meta
       name="description"
-      content="Feature flags for Ember, Rails, Django and Node: Flipper-style gates, percentage rollouts, variants, an audit log with a hash chain, and a control dashboard. Part of Ember Workbench."
+      content="Feature flags, experiments, APM and access control for Ember, Rails, Django and Node: rollouts, always-valid experiments, traces, errors and session replay on OpenTelemetry, and RBAC, ABAC and user management for your app. One dashboard, on your own servers. Part of Ember Workbench."
     />
     <link rel="canonical" href="https://joegaudet.com/benchdog/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Benchdog" />
-    <meta property="og:title" content="Benchdog: feature flags for Ember, Rails, Django and Node" />
+    <meta
+      property="og:title"
+      content="Benchdog: flags, experiments, APM and access control for Ember, Rails, Django and Node"
+    />
     <meta
       property="og:description"
-      content="Gates, rollouts, variants, audit and a control dashboard, with the same results in each language."
+      content="Roll out a feature, measure it, follow each request and control who can do what. One dashboard and one spec for TypeScript, Ruby and Python, on your own servers."
     />
     <meta property="og:url" content="https://joegaudet.com/benchdog/" />
     <link
@@ -44,10 +47,13 @@
         </ul>
         <ul>
           <li><a href="guide/">Guide</a></li>
+          <li class="wide-only"><a href="#flags-title">Flags</a></li>
+          <li class="wide-only"><a href="#experiments-title">Experiments</a></li>
           <li><a href="#observe-title">Observe</a></li>
+          <li><a href="#authz-title">Authz</a></li>
           <li class="wide-only"><a href="#demo-title">Demo</a></li>
           <li class="wide-only"><a href="stories/">Stories</a></li>
-          <li><a href="https://github.com/joegaudet/benchdog">GitHub</a></li>
+          <li class="roomy-only"><a href="https://github.com/joegaudet/benchdog">GitHub</a></li>
         </ul>
       </div>
     </nav>
@@ -65,74 +71,89 @@
       </script>
       <div class="container hero">
         <div class="hero-copy">
-          <p class="eyebrow">
-            Flags, experiments and observability for Ember, Rails, Django and Node
-          </p>
-          <h1>Ship to some users, then <span class="gradient-text">see what it does</span>.</h1>
+          <p class="eyebrow">Flags · Experiments · APM · Authz</p>
+          <h1>
+            Flags, experiments, APM and access control
+            <span class="gradient-text">on one bench</span>.
+          </h1>
           <p class="hero-sub">
-            Turn a feature on for one actor, a group or a percentage of users. Measure it with
-            experiments, and follow each click through traces, logs, errors and session replays. One
-            dashboard, with an audit log, for each language.
+            Benchdog is one open-source platform for Ember, Rails, Django and Node apps. Roll out a
+            feature with a flag. Measure it with an experiment. Follow each request through traces,
+            logs, errors and session replays. Control who can do what with RBAC and ABAC, and manage
+            the users of your app. All of it runs on your own servers.
           </p>
           <div class="hero-actions">
             <a href="guide/" role="button">Read the guide</a>
-            <a href="#observe-title" role="button" class="ghost">See Observe</a>
+            <a href="#demo-title" role="button" class="ghost">Try the demo</a>
           </div>
           <div class="install">
             <span class="prompt" aria-hidden="true">$</span>
-            <code>pnpm add @benchdog-ts/core @benchdog-ts/ember @benchdog-ts/rum</code>
+            <code>pnpm add @benchdog-ts/core @benchdog-ts/ember</code>
           </div>
           <p class="install-note">
             <span class="status"
-              >Released: <a href="https://www.npmjs.com/package/@benchdog-ts/core">npm</a>,
+              >Flags are released:
+              <a href="https://www.npmjs.com/package/@benchdog-ts/core">npm</a>,
               <a href="https://rubygems.org/gems/benchdog-rails">RubyGems</a>,
               <a href="https://pypi.org/project/benchdog-django/">PyPI</a></span
             >
+            <span class="status next">Experiments, Observe and Authz: next release</span>
           </p>
         </div>
 
         <figure
           class="hero-art"
-          aria-label="A flag at 25% of actors in production, with its audit log"
+          aria-label="One feature in the dashboard: its flag, its experiment, its telemetry and who can change it"
         >
           <div class="flag">
             <div class="flag-head">
               <code>new-checkout</code>
               <span class="flag-on">On</span>
             </div>
-            <dl class="flag-envs">
-              <div>
-                <dt>development</dt>
-                <dd>100%</dd>
-              </div>
-              <div>
-                <dt>staging</dt>
-                <dd>100%</dd>
-              </div>
-              <div class="cur">
-                <dt>production</dt>
-                <dd>25%</dd>
-              </div>
-            </dl>
-            <p class="flag-label">Percentage of actors in production</p>
-            <div class="flag-bar" role="presentation"><i style="width: 25%"></i></div>
-            <ol class="flag-log">
-              <li><b>joe</b> set percentageOfActors to 25 <span>2 min</span></li>
-              <li><b>ana</b> added the group staff <span>1 h</span></li>
-              <li><b>joe</b> turned it on in staging <span>1 d</span></li>
-            </ol>
-            <p class="flag-chain">Audit chain: 3 of 3 hashes match</p>
-            <div class="flag-exp">
-              <p class="flag-label">Experiment: checkout conversion</p>
-              <p>
-                <b>+4.1%</b> <span>95% interval +1.2% to +7.0%</span>
+            <div class="panel">
+              <p class="panel-tag flags">Flag</p>
+              <dl class="flag-envs">
+                <div>
+                  <dt>development</dt>
+                  <dd>100%</dd>
+                </div>
+                <div>
+                  <dt>staging</dt>
+                  <dd>100%</dd>
+                </div>
+                <div class="cur">
+                  <dt>production</dt>
+                  <dd>25%</dd>
+                </div>
+              </dl>
+              <div class="flag-bar" role="presentation"><i style="width: 25%"></i></div>
+            </div>
+            <div class="panel">
+              <p class="panel-tag experiments">Experiment</p>
+              <p class="panel-line">
+                <b>+4.1%</b> <span>checkout conversion, 95% interval +1.2% to +7.0%</span>
                 <span class="flag-on">Significant</span>
               </p>
-              <p class="flag-exp-note">Always-valid p = 0.004 · guardrails OK · 18,240 exposures</p>
             </div>
+            <div class="panel">
+              <p class="panel-tag observe">Observe, spans with the flag on</p>
+              <ul class="vitals">
+                <li><span>p95 latency</span><b>412 ms</b></li>
+                <li><span>Error rate</span><b>0.21%</b></li>
+                <li><span>New issues</span><b>0</b></li>
+              </ul>
+            </div>
+            <div class="panel">
+              <p class="panel-tag authz">Access</p>
+              <ol class="flag-log">
+                <li><b>ana</b> asks to ramp to 50% <span class="wait">Needs approval</span></li>
+                <li><b>joe</b> can approve: release-manager, MFA <span>Allowed</span></li>
+              </ol>
+            </div>
+            <p class="flag-chain">Audit chain: 4 of 4 hashes match</p>
           </div>
           <figcaption>
-            A drawing of one flag and its experiment in the dashboard.
+            A drawing of one feature in the dashboard.
             <a href="#demo-title">The real dashboard</a> runs below, in your browser.
           </figcaption>
         </figure>
@@ -140,15 +161,444 @@
     </header>
 
     <main>
-      <section class="container observe" aria-labelledby="observe-title">
-        <p class="eyebrow">Benchdog Observe</p>
-        <h2 id="observe-title">Follow one click from the browser to the job</h2>
-        <p class="observe-lede">
-          Analytics, experiments, consent, RUM, traces, logs, errors, session replay and alerts, in
-          the same dashboard as your flags. It runs on the OpenTelemetry Collector and ClickHouse
-          that you host, so an app that already sends OTLP works with no new SDK.
+      <section class="container products" aria-labelledby="products-title">
+        <p class="eyebrow">What is in Benchdog</p>
+        <h2 id="products-title">Four tools that share one dashboard</h2>
+        <p class="lede">
+          A product team often needs a flag service, an experiment tool, an APM and an authorization
+          service. Benchdog gives you all four. They share one dashboard and one set of host
+          adapters, and they know about each other.
         </p>
+        <div class="product-grid">
+          <article class="product flags">
+            <p class="product-tag">Feature flags</p>
+            <h3><a href="#flags-title">Ship to some users first</a></h3>
+            <p>
+              Turn a feature on for one user, a group, a segment or a percentage. Schedule a change,
+              and protect production with approvals.
+            </p>
+            <ul>
+              <li>Flipper-style gates and buckets</li>
+              <li>Variants and JSON values</li>
+              <li>Environments, schedules and approvals</li>
+            </ul>
+            <a class="more" href="guide/concepts/flags.md">Flags guide</a>
+          </article>
+          <article class="product experiments">
+            <p class="product-tag">Experiments</p>
+            <h3><a href="#experiments-title">Measure each change</a></h3>
+            <p>
+              Test a variant flag against a primary metric and guardrails. Look at the results at
+              any time.
+            </p>
+            <ul>
+              <li>Always-valid p-values (mSPRT)</li>
+              <li>CUPED and a sample-ratio check</li>
+              <li>A harmful guardrail stops the flag</li>
+            </ul>
+            <a class="more" href="guide/observe/experiments.md">Experiments guide</a>
+          </article>
+          <article class="product observe">
+            <p class="product-tag">Observe: APM</p>
+            <h3><a href="#observe-title">See what each request does</a></h3>
+            <p>
+              Traces, logs, errors, RUM, session replay and alerts, on the OpenTelemetry Collector
+              and ClickHouse that you run.
+            </p>
+            <ul>
+              <li>One trace from the click to the job</li>
+              <li>Errors grouped into issues</li>
+              <li>Masked session replay, after consent</li>
+              <li>A link from each span and error to its line of code</li>
+            </ul>
+            <a class="more" href="guide/observe/overview.md">Observe guide</a>
+          </article>
+          <article class="product authz">
+            <p class="product-tag">Authz: RBAC and ABAC</p>
+            <h3><a href="#authz-title">Control who can do what</a></h3>
+            <p>
+              Access control for the resources of your app, and user management for its users. Your
+              auth library keeps the login.
+            </p>
+            <ul>
+              <li>Built-in engine, Casbin, OPA, Cerbos or OpenFGA</li>
+              <li>Auth0, Clerk, WorkOS, Supabase, Firebase or OIDC</li>
+              <li>Invite, block and remove users</li>
+            </ul>
+            <a class="more" href="guide/authz/concepts.md">Authz guide</a>
+          </article>
+        </div>
+      </section>
 
+      <section class="container together" aria-labelledby="together-title">
+        <p class="eyebrow">How they work together</p>
+        <h2 id="together-title">One release, from the first user to all users</h2>
+        <ol class="steps">
+          <li class="step flags">
+            <p class="step-tag">Flags</p>
+            <h3>Gate it</h3>
+            <p>
+              Turn on <code>new-checkout</code> for the group <code>staff</code>. Then ramp it to
+              25% of actors in production.
+            </p>
+          </li>
+          <li class="step observe">
+            <p class="step-tag">Observe</p>
+            <h3>Watch it</h3>
+            <p>
+              Each span records the flag value as <code>feature_flag.*</code>. Compare the errors
+              and the latency of the two variants.
+            </p>
+          </li>
+          <li class="step experiments">
+            <p class="step-tag">Experiments</p>
+            <h3>Measure it</h3>
+            <p>
+              The experiment reads the exposures and your typed events. A harmful guardrail sets the
+              flag back to the control.
+            </p>
+          </li>
+          <li class="step authz">
+            <p class="step-tag">Authz</p>
+            <h3>Guard it</h3>
+            <p>
+              Only a release manager can ramp production. A second person approves, and the audit
+              log keeps each step.
+            </p>
+          </li>
+        </ol>
+        <div class="features shared">
+          <article>
+            <h3>One dashboard</h3>
+            <p>
+              Flags, experiments, traces, issues, replays, users and roles are pages of one app.
+              Mount it in Rails, Django or a Node server.
+            </p>
+          </article>
+          <article>
+            <h3>A hash-chained audit log</h3>
+            <p>
+              Changes to flags, roles and grants record who, when and why, in a SHA-256 hash chain.
+              An experiment stop is a flag change, so it is in the chain. The dashboard checks the
+              chain.
+            </p>
+          </article>
+          <article>
+            <h3>One spec, three languages</h3>
+            <p>
+              The TypeScript, Ruby and Python cores pass the same test vectors for flags and for
+              Authz. A check gives the same answer in each language.
+            </p>
+          </article>
+          <article>
+            <h3>Your own servers</h3>
+            <p>
+              Flags and grants stay in your database. Telemetry goes to your Collector and
+              ClickHouse. Users stay in your IdP. The licence is MIT.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="container product-section" aria-labelledby="flags-title">
+        <p class="eyebrow flags">Feature flags</p>
+        <h2 id="flags-title">Ship to some users first</h2>
+        <p class="lede">
+          Turn a feature on for one actor, a group, a segment or a percentage of users. Promote it
+          from staging to production. In a protected environment, a second person approves each
+          change.
+        </p>
+        <div class="features">
+          <article>
+            <h3>Flipper-style gates</h3>
+            <p>
+              The gates are boolean, actors, groups, percentage of actors, percentage of time and
+              expressions. Benchdog uses the same buckets as Flipper, so a rollout that moves from
+              Flipper keeps the same actors.
+            </p>
+          </article>
+          <article>
+            <h3>Variants and JSON values</h3>
+            <p>
+              A flag can give a string, a number or JSON. Rules and segments select the variant.
+              OpenFeature providers are included.
+            </p>
+          </article>
+          <article>
+            <h3>Schedules and approvals</h3>
+            <p>
+              Set a change for a time. Make a flag wait for another flag. A protected environment
+              needs a second person for each change.
+            </p>
+          </article>
+          <article>
+            <h3>Stale flags</h3>
+            <p>
+              The dashboard marks a flag that gives one value to all actors, or that no one checks.
+              <code>benchdog refs</code> finds each flag in your code.
+            </p>
+          </article>
+          <article>
+            <h3>Reads from memory</h3>
+            <p>
+              Each process keeps the flag set in memory, so a check does no I/O. Redis shares the
+              set, and pub/sub tells each process about a change.
+            </p>
+          </article>
+          <article>
+            <h3>The audience of your app</h3>
+            <p>
+              The dashboard knows the groups of your app. It finds actors by name through a lookup
+              function that your server gives.
+            </p>
+          </article>
+        </div>
+
+        <div class="code-tabs" role="group" aria-label="The same flag in each stack">
+          <input type="radio" name="flag-stack" id="stack-node" checked />
+          <label for="stack-node">Node</label>
+          <input type="radio" name="flag-stack" id="stack-ember" />
+          <label for="stack-ember">Ember</label>
+          <input type="radio" name="flag-stack" id="stack-rails" />
+          <label for="stack-rails">Rails</label>
+          <input type="radio" name="flag-stack" id="stack-django" />
+          <label for="stack-django">Django</label>
+          <div class="tab-panel node">
+            <p>Express and Prisma. Fastify, Hono, NestJS, Next.js and Remix work the same way.</p>
+            <pre
+              data-lang="typescript"
+            ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createBenchdog, defineFlags } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/core'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { PrismaStore } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/prisma'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { benchdog } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/express'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> flags</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> defineFlags</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'new-checkout'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: { type: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'boolean'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> } })</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> store</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> new</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> PrismaStore</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(prisma)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'/benchdog/api'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">benchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store, environments, authenticate, roleFor }))</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> flagsClient</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createBenchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store, environment: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'production'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, flags })</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">await</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> flagsClient.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">ready</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">()</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">flagsClient.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">enabled</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'new-checkout'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, { id: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">`user:${</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">user</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">.</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">id</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">}`</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> })</span></span></code></pre>
+          </div>
+          <div class="tab-panel ember">
+            <p>The Ember addon reads the flags that the server evaluated.</p>
+            <pre
+              data-lang="glimmer-ts"
+            ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { Flag } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/ember'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Flag</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">key</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"new-checkout"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>&#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">NewCheckout</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> />&#x3C;/</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">off</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>&#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">OldCheckout</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> />&#x3C;/</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">off</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;/</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Flag</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
+          </div>
+          <div class="tab-panel rails">
+            <p>The Rails engine, in a view. The engine also mounts the dashboard.</p>
+            <pre
+              data-lang="erb"
+            ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">&#x3C;%</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> if</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> benchdog_enabled?</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"new-checkout"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">) </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">%></span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">  &#x3C;%=</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> render </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"checkout/new"</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> %></span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">&#x3C;%</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> else</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> %></span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">  &#x3C;%=</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> render </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"checkout/old"</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> %></span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">&#x3C;%</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> end</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> %></span></span></code></pre>
+          </div>
+          <div class="tab-panel django">
+            <p>The Django app, in a view. The app also serves the dashboard.</p>
+            <pre
+              data-lang="python"
+            ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">def</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> checkout</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(request: BenchdogRequest):</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    actor </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">=</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> request.benchdog_actor</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">    if</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> request.benchdog.enabled(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"new-checkout"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, actor):</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">        return</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> new_checkout(request)</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">    return</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> old_checkout(request)</span></span></code></pre>
+          </div>
+        </div>
+
+        <h3>Flags compared</h3>
+        <div class="overflow-auto">
+          <table class="matrix">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col" class="us">Benchdog</th>
+                <th scope="col">Flipper</th>
+                <th scope="col">django-waffle</th>
+                <th scope="col">Hosted services</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Your own database</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Ruby, Python and TypeScript</th>
+                <td>One spec</td>
+                <td>Ruby</td>
+                <td>Python</td>
+                <td>SDKs</td>
+              </tr>
+              <tr>
+                <th scope="row">Variants and JSON values</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Hash-chained audit log</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td>Varies</td>
+              </tr>
+              <tr>
+                <th scope="row">First-class Ember</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <a href="guide/concepts/flags.md" role="button">Read the flags guide</a>
+          <a href="guide/more/from-flipper.md" role="button" class="secondary outline"
+            >Move from Flipper</a
+          >
+        </p>
+      </section>
+
+      <section class="container product-section" aria-labelledby="experiments-title">
+        <p class="eyebrow experiments">Experiments</p>
+        <h2 id="experiments-title">Measure the change, and stop a bad one</h2>
+        <p class="lede">
+          An experiment is a variant flag, a primary metric, guardrail metrics and a minimum effect.
+          Benchdog logs an exposure at each flag check. It reads the metrics from your typed events.
+        </p>
+        <div class="split">
+          <figure
+            class="experiment"
+            aria-label="The results of one experiment: a primary metric and two guardrails, each with its interval"
+          >
+            <div class="exp-head">
+              <code>new-checkout</code>
+              <span>on against off · day 9 · 18,240 exposures</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Metric</th>
+                  <th scope="col">Effect</th>
+                  <th scope="col">Interval</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <code>checkout.completed</code>
+                    <small>Primary · conversion</small>
+                  </th>
+                  <td>+4.1%</td>
+                  <td>
+                    <span class="ci" title="+1.2% to +7.0%"
+                      ><i style="--l: 56%; --w: 29%"></i
+                    ></span>
+                  </td>
+                  <td><span class="ok">Significant</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>checkout.failed</code>
+                    <small>Guardrail · conversion</small>
+                  </th>
+                  <td>−0.4%</td>
+                  <td>
+                    <span class="ci" title="−2.6% to +1.8%"
+                      ><i style="--l: 37%; --w: 22%"></i
+                    ></span>
+                  </td>
+                  <td><span class="ok">No harm</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>support.ticket_opened</code>
+                    <small>Guardrail · count</small>
+                  </th>
+                  <td>+0.9%</td>
+                  <td>
+                    <span class="ci" title="−1.9% to +3.7%"
+                      ><i style="--l: 40%; --w: 28%"></i
+                    ></span>
+                  </td>
+                  <td><span class="ok">No harm</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="exp-note">Always-valid p = 0.004 · CUPED on · sample ratio OK</p>
+            <figcaption>
+              A drawing of the results page. The line in each bar is zero. You can read the results
+              at any time.
+            </figcaption>
+          </figure>
+          <div class="features stacked">
+            <article>
+              <h3>Always-valid statistics</h3>
+              <p>
+                The test is the mSPRT. Its p-values and intervals stay valid at each look, so an
+                early look does not raise the false-positive rate.
+              </p>
+            </article>
+            <article>
+              <h3>CUPED</h3>
+              <p>
+                CUPED uses the same metric from the days before the exposure, so the intervals are
+                smaller and the test ends sooner.
+              </p>
+            </article>
+            <article>
+              <h3>Sample-ratio check</h3>
+              <p>
+                Benchdog compares the exposures with the planned split. When they do not agree, the
+                dashboard shows an alert.
+              </p>
+            </article>
+            <article>
+              <h3>Guardrails stop the flag</h3>
+              <p>
+                When a guardrail is harmful, Benchdog sets the flag back to the control. The stop
+                goes through approvals and into the audit log.
+              </p>
+            </article>
+          </div>
+        </div>
+        <h3 class="code-title">Log the exposures</h3>
+        <pre
+          data-lang="typescript"
+        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createBenchdog, createExposureLogger } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/core'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> expose</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createExposureLogger</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ tracker, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">identity</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: () </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">=></span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> consent.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">identity</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">() })</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> flags</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createBenchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store, environment: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'production'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, onEvaluation: expose })</span></span></code></pre>
+        <p>
+          <a href="guide/observe/experiments.md" role="button">Read the experiments guide</a>
+          <a href="guide/observe/events.md" role="button" class="secondary outline">Typed events</a>
+        </p>
+      </section>
+
+      <section class="container product-section" aria-labelledby="observe-title">
+        <p class="eyebrow observe">Benchdog Observe: APM, RUM and errors</p>
+        <h2 id="observe-title">Follow one click from the browser to the job</h2>
+        <p class="lede">
+          Observe is the APM of Benchdog: traces, logs, errors, front-end RUM, session replay,
+          product analytics and alerts. It runs on the OpenTelemetry Collector and ClickHouse that
+          you host. An app that already sends OTLP works with no new SDK.
+        </p>
         <figure
           class="trace"
           aria-label="One trace: a click in the browser, the Rails request, a model call and a Sidekiq job"
@@ -227,13 +677,6 @@
             </p>
           </article>
           <article>
-            <h3>Experiments on your flags</h3>
-            <p>
-              A variant flag, a primary metric and guardrails. Always-valid p-values with CUPED, so
-              you can look early. A bad guardrail stops the flag through approvals.
-            </p>
-          </article>
-          <article>
             <h3>Consent built in</h3>
             <p>
               Opt-in and opt-out, Global Privacy Control and Google Consent Mode. Before a choice,
@@ -248,10 +691,18 @@
             </p>
           </article>
           <article>
+            <h3>RUM and web vitals</h3>
+            <p>
+              A browser core of 15 kB records page views, LCP, CLS and INP, errors, and a span for
+              each click and fetch.
+            </p>
+          </article>
+          <article>
             <h3>Session replay, masked</h3>
             <p>
               rrweb loads only after consent. All text and inputs are masked. You unmask an element
-              by its Harnessed selector.
+              by its Harnessed selector. The Replay Inspector shows the console, the network
+              requests, the errors and the trace of each request beside the replay.
             </p>
           </article>
           <article>
@@ -290,7 +741,8 @@
             Each span, log line and stack frame knows its line of code. A link opens it on GitHub,
             GitLab or Bitbucket at the commit of the release, or in your editor. The Code page goes
             the other way: from a line to its spans, errors and logs. Benchdog never reads your
-            repository.
+            repository. Set the commit of each release from CI with
+            <code>benchdog releases set</code>.
           </p>
           <figure>
             <img
@@ -340,9 +792,9 @@
           </p>
         </div>
 
-        <div class="observe-code">
+        <div class="code-grid">
           <div>
-            <h3>In the browser</h3>
+            <h3 class="code-title">In the browser</h3>
             <pre
               data-lang="typescript"
             ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createRum } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/rum'</span></span>
@@ -355,7 +807,7 @@
 <span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">})</span></span></code></pre>
           </div>
           <div>
-            <h3>In Rails</h3>
+            <h3 class="code-title">In Rails</h3>
             <pre
               data-lang="ruby"
             ><code><span class="line"><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">Benchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">::</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">Otel</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">configure</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">service:</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "shop-api"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">) </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">do</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> |c|</span></span>
@@ -372,128 +824,234 @@
         </p>
       </section>
 
+      <section class="container product-section" aria-labelledby="authz-title">
+        <p class="eyebrow authz">Benchdog Authz: RBAC, ABAC and user management</p>
+        <h2 id="authz-title">Authz: who can do what in your app</h2>
+        <p class="lede">
+          Authz answers "can this user approve this invoice?" for the resources of your app. Roles
+          give RBAC, and conditions on attributes give ABAC. The login stays in your auth library.
+          The decision comes from a policy engine behind one port.
+        </p>
+
+        <figure
+          class="access"
+          aria-label="Two dashboard pages: the explain trace of one decision, and the members of one tenant"
+        >
+          <div class="access-card">
+            <p class="access-head">
+              Explain
+              <code>can(ana, "approve", invoice 42)</code>
+            </p>
+            <ol class="explain">
+              <li>
+                <span class="n">1</span>
+                <span
+                  >Deny rule <code>large-needs-mfa</code>: amount 12,400 is over 10,000, and MFA is
+                  yes</span
+                >
+                <span class="miss">No match</span>
+              </li>
+              <li>
+                <span class="n">2</span>
+                <span
+                  >Role <code>accountant</code> in tenant <code>acme</code> allows
+                  <code>invoice.*</code></span
+                >
+                <span class="hit">Match</span>
+              </li>
+            </ol>
+            <p class="decision">Allowed · policy <code>role:accountant</code> · 0.3 ms</p>
+          </div>
+          <div class="access-card">
+            <p class="access-head">
+              Members of acme
+              <span class="invite">Invite</span>
+            </p>
+            <ul class="members">
+              <li>
+                <b>Ana Ruiz</b><span class="role">accountant</span><span class="state">Active</span>
+              </li>
+              <li>
+                <b>Ben Okafor</b><span class="role">viewer</span
+                ><span class="state invited">Invited</span>
+              </li>
+              <li>
+                <b>Cy Park</b><span class="role">release-manager</span
+                ><span class="state">Active</span>
+              </li>
+              <li>
+                <b>Dee Lund</b><span class="role">admin</span
+                ><span class="state blocked">Blocked</span>
+              </li>
+            </ul>
+            <p class="decision">Users from Auth0 · roles from claims and grants · deny wins</p>
+          </div>
+          <figcaption>
+            A drawing of the Explain page and the member list of the dashboard. The member list is
+            also a component for your own admin pages.
+          </figcaption>
+        </figure>
+
+        <div class="features">
+          <article>
+            <h3>Roles in code</h3>
+            <p>
+              A permission is a name such as <code>invoice.approve</code>. A role is a set of
+              permissions. Your code declares the roles, and admins can add roles in the dashboard.
+            </p>
+          </article>
+          <article>
+            <h3>Conditions on attributes</h3>
+            <p>
+              A rule reads the principal, the resource and the context: the tenant, the owner, the
+              amount, the MFA level or the time. That is ABAC.
+            </p>
+          </article>
+          <article>
+            <h3>Five engines, one set of vectors</h3>
+            <p>
+              Use the built-in engine, Casbin, OPA, Cerbos or OpenFGA. Each engine passes the same
+              vectors, so you can change the engine and keep the policy.
+            </p>
+          </article>
+          <article>
+            <h3>Your IdP keeps the login</h3>
+            <p>
+              Adapters read Auth0, Clerk, WorkOS, Supabase, Firebase and OIDC tokens. The roles in
+              the claims and the grants of the dashboard merge, and deny wins.
+            </p>
+          </article>
+          <article>
+            <h3>User management</h3>
+            <p>
+              List, invite, block and remove users through your IdP, and set their roles. WorkOS
+              Directory Sync changes the grants. Put the member list and the role picker in your own
+              admin pages.
+            </p>
+          </article>
+          <article>
+            <h3>Lists show only what is allowed</h3>
+            <p>
+              A query plan becomes a Prisma, Drizzle, Arel or Django filter. A list route reads only
+              the rows that the user can see.
+            </p>
+          </article>
+          <article>
+            <h3>Explain each decision</h3>
+            <p>
+              The dashboard shows why a check allowed or denied, step by step. A sample of the
+              decisions can go to OpenTelemetry.
+            </p>
+          </article>
+          <article>
+            <h3>Grants in the audit log</h3>
+            <p>
+              Each role and grant change needs a reason and goes into the hash chain. In protected
+              mode, a second person approves the change.
+            </p>
+          </article>
+          <article>
+            <h3>Each server and front end</h3>
+            <p>
+              Express, Fastify, Hono, NestJS, Next.js, Remix, Rails, Django, FastAPI and Flask.
+              Ember, React, Vue and Svelte hide what a user cannot do, and the server checks again.
+            </p>
+          </article>
+        </div>
+
+        <h3 class="code-title">Check a request in Express</h3>
+        <pre
+          data-lang="typescript"
+        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createAuthz, memoryEngine, MemoryGrantStore } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/authz'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { authz, can } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/express/authz'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> checks</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createAuthz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ engine: </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">memoryEngine</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(policy), grants: </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">new</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> MemoryGrantStore</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">() })</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">authz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ authz: checks, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principal</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> identity.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principalFrom</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req) }))</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">post</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'/invoices/:id/approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">can</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> invoice</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req.params.id)), approve)</span></span></code></pre>
+        <h3 class="code-title">Manage the users of your IdP</h3>
+        <pre
+          data-lang="typescript"
+        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { authzAdmin } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/admin-api/authz'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { auth0Directory } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/directory-auth0'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> directory</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> auth0Directory</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ domain, clientId, clientSecret, connection })</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> api</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createAdminApi</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  store,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  environments,</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  authz: </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">authzAdmin</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store: grants, policy, directory, protected: </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">true</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> }),</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">})</span></span></code></pre>
+        <p>
+          <a href="guide/authz/concepts.md" role="button">Read the Authz guide</a>
+          <a href="guide/authz/identity.md" role="button" class="secondary outline"
+            >Identity and users</a
+          >
+        </p>
+      </section>
+
       <section class="container bd-demo" aria-labelledby="demo-title">
         <h2 id="demo-title">Try the dashboard</h2>
         <p>
           The demo below is the real dashboard and the real admin API. Its store is in memory, in
-          your browser. You can ramp a flag, kill a flag or promote a flag to production. Then read
-          the audit log. Nothing leaves the page.
+          your browser. Ramp, kill or promote a flag. Read an experiment, open a trace or an issue,
+          and change a grant on the Access pages. Then read the audit log. Nothing leaves the page.
         </p>
         <iframe src="demo/" title="Benchdog dashboard demo" loading="lazy"></iframe>
       </section>
 
-      <section class="features container" aria-label="What Benchdog does">
-        <article>
-          <h3>Flipper-style gates</h3>
-          <p>
-            The gates are boolean, actors, groups, percentage of actors, percentage of time and
-            expressions. Benchdog uses the same buckets as Flipper, so a rollout that moves from
-            Flipper keeps the same actors. The dashboard knows your groups and finds actors by name.
-          </p>
-        </article>
-        <article>
-          <h3>The same answer in each language</h3>
-          <p>
-            Benchdog has one spec and shared test vectors. The real Flipper gem checks the vectors.
-            Each core must pass all of them.
-          </p>
-        </article>
-        <article>
-          <h3>A hash-chained audit log</h3>
-          <p>
-            Each change records who, when, why and from where, in a SHA-256 hash chain. The
-            dashboard checks the chain.
-          </p>
-        </article>
-        <article>
-          <h3>Reads from memory</h3>
-          <p>
-            Each process keeps the flag set in memory. Redis shares it, and pub/sub tells each
-            process about a change.
-          </p>
-        </article>
-      </section>
-
-      <section class="container bd-code" aria-labelledby="code-title">
-        <h2 id="code-title">Node: Express and Prisma</h2>
-        <pre
-          data-lang="typescript"
-        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createBenchdog, defineFlags } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/core'</span></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { PrismaStore } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/prisma'</span></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { benchdog } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/express'</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> flags</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> defineFlags</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'new-checkout'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: { type: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'boolean'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> } })</span></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> store</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> new</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> PrismaStore</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(prisma)</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'/benchdog/api'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">benchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store, environments, authenticate, roleFor }))</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> flagsClient</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createBenchdog</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ store, environment: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'production'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, flags })</span></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">await</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> flagsClient.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">ready</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">()</span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">flagsClient.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">enabled</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'new-checkout'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, { id: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">`user:${</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">user</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">.</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">id</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">}`</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> })</span></span></code></pre>
-
-        <h2>Ember</h2>
-        <pre
-          data-lang="glimmer-ts"
-        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { Flag, enabled } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/ember'</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Flag</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">key</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"new-checkout"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>&#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">NewCheckout</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> />&#x3C;/</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">off</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>&#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">OldCheckout</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> />&#x3C;/</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-weight:bold;--shiki-dark:#F0F3F6;--shiki-dark-font-weight:bold">:</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">off</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;/</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Flag</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
-      </section>
-
-      <section class="container" aria-labelledby="observe-compare-title">
-        <h2 id="observe-compare-title">Observe and the other tools</h2>
+      <section class="container" aria-labelledby="compare-title">
+        <h2 id="compare-title">How it compares</h2>
+        <p class="lede">
+          Each of these tools does some of the work well. Benchdog does all four parts in one
+          dashboard, and you run it.
+        </p>
         <div class="overflow-auto">
           <table class="matrix">
             <thead>
               <tr>
                 <th scope="col"></th>
                 <th scope="col" class="us">Benchdog</th>
-                <th scope="col">Sentry</th>
+                <th scope="col">LaunchDarkly</th>
                 <th scope="col">PostHog</th>
-                <th scope="col">SigNoz</th>
-                <th scope="col">HyperDX</th>
                 <th scope="col">GrowthBook</th>
+                <th scope="col">Sentry</th>
+                <th scope="col">Permit.io</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row">OpenTelemetry in, ClickHouse to store</th>
+                <th scope="row">Feature flags</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
                 <td class="yes"><span>Yes</span></td>
                 <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
-                <td class="yes"><span>Yes</span></td>
-                <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Feature flags in the same tool</th>
-                <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="yes"><span>Yes</span></td>
               </tr>
               <tr>
                 <th scope="row">Experiments</th>
                 <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
                 <td class="yes"><span>Yes</span></td>
                 <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Traces and logs (APM)</th>
                 <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
               </tr>
               <tr>
                 <th scope="row">Error issues</th>
                 <td class="yes"><span>Yes</span></td>
                 <td class="yes"><span>Yes</span></td>
                 <td class="yes"><span>Yes</span></td>
-                <td class="partly"><span>Partly</span></td>
-                <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
                 <td class="no"><span>No</span></td>
               </tr>
               <tr>
@@ -506,21 +1064,57 @@
                 <td class="no"><span>No</span></td>
               </tr>
               <tr>
-                <th scope="row">Flag checks on each span</th>
+                <th scope="row">RBAC and ABAC for your app</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+              </tr>
+              <tr>
+                <th scope="row">User management for your app</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Flag values on traces and errors</th>
+                <td class="yes"><span>Yes</span></td>
                 <td class="yes"><span>Yes</span></td>
                 <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="no"><span>No</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Runs on your own servers</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
+                <td class="partly"><span>Partly</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="yes"><span>Yes</span></td>
+                <td class="partly"><span>Partly</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Hash-chained audit log</th>
+                <td class="yes"><span>Yes</span></td>
+                <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
               </tr>
               <tr>
-                <th scope="row">One audit log for flags and Observe settings</th>
+                <th scope="row">First-class Ember</th>
                 <td class="yes"><span>Yes</span></td>
                 <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
                 <td class="no"><span>No</span></td>
-                <td class="no"><span>No</span></td>
+                <td class="yes"><span>Yes</span></td>
                 <td class="no"><span>No</span></td>
               </tr>
             </tbody>
@@ -528,31 +1122,11 @@
         </div>
         <p>
           <small>
-            Our reading of each project on 2026-12-03. Products change; if a cell is wrong, open an
-            issue.
+            Our reading of each project on 2026-12-06. PostHog tracing is in beta. Permit.io runs
+            its decision point on your servers, and its control plane is a hosted service. Products
+            change; if a cell is wrong, open an issue.
           </small>
         </p>
-      </section>
-
-      <section class="container bd-code" aria-labelledby="authz-title">
-        <h2 id="authz-title">Authz: who can do what</h2>
-        <p>
-          Benchdog Authz gives RBAC and ABAC checks to your own resources: "can this user approve
-          this invoice?". The login stays in your auth library (Auth0, Clerk, WorkOS, Supabase,
-          Firebase or any OIDC). The decision comes from an engine behind one port: the built-in
-          engine, Casbin, OPA, Cerbos or OpenFGA. The same vectors check each engine and each
-          language. List routes get a query plan that becomes a Prisma, Drizzle, Arel or Django
-          filter. Grant changes go to an audit hash chain, with an optional second approval.
-        </p>
-        <pre
-          data-lang="typescript"
-        ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createAuthz, memoryEngine, MemoryGrantStore } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/authz'</span></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { authz, can } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@benchdog-ts/express/authz'</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> checks</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createAuthz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ engine: </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">memoryEngine</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(policy), grants: </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">new</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> MemoryGrantStore</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">() })</span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">use</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">authz</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ authz: checks, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principal</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> identity.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">principalFrom</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req) }))</span></span>
-<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">app.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">post</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'/invoices/:id/approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">can</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'approve'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">req</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =></span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> invoice</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(req.params.id)), approve)</span></span></code></pre>
-        <p><a href="guide/authz/concepts.md">Read the Authz guide</a></p>
       </section>
 
       <section class="container" aria-labelledby="stacks-title">
@@ -571,101 +1145,52 @@
                 <td>Written</td>
               </tr>
               <tr>
-                <td>TypeScript core, Express, Prisma (PostgreSQL, MySQL, SQLite), Redis</td>
+                <td>
+                  Flags: TypeScript core; Express, Fastify, Hono, NestJS, Next.js, Remix; Prisma
+                  (PostgreSQL, MySQL, SQLite) and Redis
+                </td>
                 <td>On npm</td>
-              </tr>
-              <tr>
-                <td>Ember addon, browser client, dashboard</td>
-                <td>On npm</td>
-              </tr>
-              <tr>
-                <td>Schedules, approvals, prerequisites, stale flags</td>
-                <td>On npm</td>
-              </tr>
-              <tr>
-                <td>Fastify, Hono, NestJS, Next.js, Remix; React, Vue, Svelte; OpenFeature</td>
-                <td>On npm</td>
-              </tr>
-              <tr>
-                <td>Rails engine, ActiveRecord store; Flipper store, importer and HTTP API</td>
-                <td>On RubyGems</td>
-              </tr>
-              <tr>
-                <td>Django app, Python core</td>
-                <td>On PyPI</td>
               </tr>
               <tr>
                 <td>
-                  Observe: RUM, replay, OpenTelemetry for Node, Ruby and Python, the Collector
-                  config
+                  Flags: Ember addon, browser client, React, Vue, Svelte, OpenFeature and the
+                  dashboard; schedules, approvals, prerequisites, stale flags
                 </td>
-                <td>In review</td>
+                <td>On npm</td>
+              </tr>
+              <tr>
+                <td>
+                  Flags: Rails engine, ActiveRecord store; Flipper store, importer and HTTP API
+                </td>
+                <td>On RubyGems</td>
+              </tr>
+              <tr>
+                <td>Flags: Django app, Python core</td>
+                <td>On PyPI</td>
+              </tr>
+              <tr>
+                <td>Experiments: exposures, the statistics package, the experiment pages</td>
+                <td>Next release</td>
+              </tr>
+              <tr>
+                <td>
+                  Observe: RUM, replay, errors, traces and logs; OpenTelemetry for Node, Ruby and
+                  Python; the Collector config
+                </td>
+                <td>Next release</td>
               </tr>
               <tr>
                 <td>
                   Authz: TypeScript, Ruby and Python cores; Casbin, OPA, Cerbos, OpenFGA; IdP
                   identity and directory adapters; host, ORM and front-end adapters
                 </td>
-                <td>Built, first release next</td>
+                <td>Next release</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="container" aria-labelledby="compare-title">
-        <h2 id="compare-title">How it compares</h2>
-        <div class="overflow-auto">
-          <table class="matrix">
-            <thead>
-              <tr>
-                <th scope="col"></th>
-                <th scope="col" class="us">Benchdog</th>
-                <th scope="col">Flipper</th>
-                <th scope="col">django-waffle</th>
-                <th scope="col">Hosted services</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Your own database</th>
-                <td class="yes"><span>Yes</span></td>
-                <td class="yes"><span>Yes</span></td>
-                <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Ruby, Python and TypeScript</th>
-                <td>One spec</td>
-                <td>Ruby</td>
-                <td>Python</td>
-                <td>SDKs</td>
-              </tr>
-              <tr>
-                <th scope="row">Variants and JSON values</th>
-                <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="yes"><span>Yes</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Hash-chained audit log</th>
-                <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="no"><span>No</span></td>
-                <td>Varies</td>
-              </tr>
-              <tr>
-                <th scope="row">First-class Ember</th>
-                <td class="yes"><span>Yes</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="no"><span>No</span></td>
-                <td class="no"><span>No</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
       <section class="container" aria-labelledby="name-title">
         <h2 id="name-title">The name</h2>
         <p>
