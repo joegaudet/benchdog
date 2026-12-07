@@ -4104,3 +4104,13 @@ h3.bd-eyebrow {
 .bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
   border-inline-start: 1px solid var(--border);
 }
+
+/* Console WI-3: the Events and Experiments inspectors. */
+.bd-inspector-heading {
+  margin: 1rem 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}

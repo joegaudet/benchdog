@@ -153,8 +153,27 @@ export class EventsSummaryHarness extends GridHostHarness {
   async rejects(): Promise<string[]> {
     return this.gridRows('Rejected events')
   }
+
+  /** Clicks the event `name`: it shows in the inspector (the console workspace PRD, FR-1). */
+  async select(name: string): Promise<void> {
+    await this.elementBy(role('link', { name })).click()
+  }
 }
 host(role('region', { name: 'Event summary' }))(EventsSummaryHarness)
+
+/** `<ExperimentList>`: a region named "Experiments", with a table of experiments. */
+export class ExperimentListHarness extends GridHostHarness {
+  /** Each experiment as `<key> <flag> <primary metric> <status>`. */
+  async rows(): Promise<string[]> {
+    return this.grid('Experiments').rowTexts()
+  }
+
+  /** Clicks the experiment `key`: it shows in the inspector (the console workspace PRD, FR-1). */
+  async select(key: string): Promise<void> {
+    await this.elementBy(role('link', { name: key })).click()
+  }
+}
+host(role('region', { name: 'Experiments' }))(ExperimentListHarness)
 
 /** A form in a region of its own: the Releases page has two forms with the same labels. */
 abstract class RegionFormHarness extends ComponentHarness {
@@ -264,6 +283,10 @@ export class DashboardPageHarness extends GridHostHarness {
     return this.childHarness(ExperimentResultsHarness)
   }
 
+  experiments(): ExperimentListHarness {
+    return this.childHarness(ExperimentListHarness)
+  }
+
   waterfall(): TraceWaterfallHarness {
     return this.childHarness(TraceWaterfallHarness)
   }
@@ -335,8 +358,17 @@ export class DashboardPageHarness extends GridHostHarness {
     )
   }
 
+  /**
+   * Clicks a link. A link in a list selects its row (the console workspace PRD, FR-1): then this
+   * opens the full page from the inspector, as the link did before.
+   */
   async follow(linkText: string | RegExp): Promise<void> {
     await this.elementBy(role('link', { name: linkText })).click()
+    if (!/[?&]sel=/.test(currentURL())) return
+    const open = [...document.querySelectorAll<HTMLElement>('[data-jn-inspector-pane] a')].find(a =>
+      /^Open the .+ page$/.test(squash(a.textContent ?? '')),
+    )
+    if (open) await click(open)
   }
 
   async check(fieldLabel: string, on: boolean): Promise<void> {
