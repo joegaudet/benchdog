@@ -524,12 +524,13 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h2>User interface and prior art</h2>
   <p>Every page in the sidebar changes. The canvas has a mock-up of each page and a clickable walkthrough.</p>
   <a class="walkthrough" href="https://claude.ai/artifact/HkHdQAPktfxQvc2RZea3rE#play-A-Start">Walkthrough <span>A rollout breaks checkout: from the flag to the fix.</span></a>
-  <figure class="screen" id="ui-main" data-title="Flags with the inspector" data-reqs="FR-1 FR-5" data-where="Flags, the first page of the RELEASE group, for each role">
-    <span class="screen-title">Flags with the inspector</span>
+  <figure class="screen" id="ui-main" data-title="Issues with the inspector" data-reqs="FR-1 FR-2 FR-5" data-where="Issues, in the OBSERVE group, for each role">
+    <span class="screen-title">Issues with the inspector</span>
     <div class="screen-states">
-      <div class="screen-state" data-state="proposed"><iframe src="https://claude.ai/artifact/HkHdQAPktfxQvc2RZea3rE#artboard-A1-Flags" title="The Flags list with new-checkout in the inspector" loading="lazy"></iframe></div>
+      <div class="screen-state" data-state="current"><img src="screens/issues-before.png" alt="The Issues list today: each row links to the issue page, and the state filter shows its labels run together."></div>
+      <div class="screen-state" data-state="proposed"><img src="screens/issues-inspector.png" alt="The Issues list in the centre, with the selected issue tinted, and the issue in the inspector at the right: state, events, first and last seen, releases and a link to the issue page."></div>
     </div>
-    <ol class="pins"><li>The selected row has a green edge and a tint.</li><li>The inspector shows the state, the rules, the usage and the related issues of the flag.</li><li>J and K move the selection. Esc closes the inspector.</li></ol>
+    <ol class="pins"><li>The selected row has a green edge and a tint.</li><li>The inspector shows the state, the counts and the releases of the issue, and a link to the issue page.</li><li>J and K move the selection. Esc closes the inspector.</li></ol>
   </figure>
   <h3 id="ui-prior">Prior art</h3>
   <div class="priors">

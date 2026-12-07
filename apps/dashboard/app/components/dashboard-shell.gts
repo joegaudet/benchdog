@@ -6,6 +6,7 @@ import { modifier } from 'ember-modifier'
 import { AppShell, Badge, Collapsible, SidebarProvider } from '@ember-joinery/ember'
 
 import type { NavGroup } from '../navigation.ts'
+import CommandMenu from './command-menu.gts'
 
 /** The browser keeps the rail (FR-20) under this key, and the open groups under `.groups`. */
 const RAIL_KEY = 'benchdog.sidebar'
@@ -48,6 +49,33 @@ function readGroups(): Record<string, boolean> {
     return {}
   }
 }
+
+/**
+ * F6 and Shift+F6 move the focus between the panes (NFR-1 of the console workspace PRD): the
+ * sidebar, the main content and the inspector of a list page, when it is open.
+ */
+const paneKeys = modifier((root: HTMLElement) => {
+  const keydown = (event: KeyboardEvent) => {
+    if (event.key !== 'F6') return
+    const main = root.querySelector<HTMLElement>('main')
+    // The panes do not overlap: the list of a list page is beside its inspector, both in main.
+    const panes = [
+      root.querySelector<HTMLElement>('[data-sidebar="sidebar"]'),
+      root.querySelector<HTMLElement>('[data-jn-inspector-content]') ?? main,
+      root.querySelector<HTMLElement>('[data-jn-inspector-pane]'),
+    ].filter((pane): pane is HTMLElement => Boolean(pane?.checkVisibility()))
+    if (panes.length < 2) return
+    event.preventDefault()
+    const at = panes.findIndex(pane => pane.contains(document.activeElement))
+    const next = panes[(at + (event.shiftKey ? -1 : 1) + panes.length) % panes.length]!
+    const target = next.matches('[data-jn-inspector-pane]')
+      ? next
+      : (next.querySelector<HTMLElement>('[aria-current="page"], [role="grid"], a[href], button') ?? main)
+    target?.focus()
+  }
+  document.addEventListener('keydown', keydown)
+  return () => document.removeEventListener('keydown', keydown)
+})
 
 /** `data-test-nav-<id>` on a link, as the tests of the pages before FR-20 find it. */
 const testNav = modifier((element: Element, [id]: [string]) => {
@@ -125,7 +153,7 @@ export default class DashboardShell extends Component<{
       class="bd-sidebar-provider"
       as |s|
     >
-      <AppShell @layout="alt" @fullscreen={{true}} @name="dashboard" class="bd-shell" data-live={{if @live "true"}} ...attributes as |shell|>
+      <AppShell @layout="alt" @fullscreen={{true}} @name="dashboard" class="bd-shell" data-live={{if @live "true"}} {{paneKeys}} ...attributes as |shell|>
         {{#if @live}}
           <shell.Header @material={{false}} @scrollEdge="none" class="bd-live-banner" data-test-live-banner>{{@environment}}</shell.Header>
         {{/if}}
@@ -217,6 +245,7 @@ export default class DashboardShell extends Component<{
         <shell.Main class="bd-content">
           <div class="bd-main">{{yield}}</div>
         </shell.Main>
+        <CommandMenu @groups={{@groups}} />
       </AppShell>
     </SidebarProvider>
   </template>

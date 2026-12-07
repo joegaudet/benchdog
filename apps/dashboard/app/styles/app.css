@@ -4035,3 +4035,72 @@ h3.bd-eyebrow {
   border-top: 1px solid var(--border);
   font-size: 0.875rem;
 }
+
+/*
+ * The list and its inspector (the console workspace PRD, FR-1): the list takes the padding of a
+ * page, and the pane runs the full height at the right edge of Main. Main still scrolls; the pane
+ * stays in view.
+ */
+.bd-main:has(> .bd-list-inspector) {
+  max-width: none;
+  padding: 0;
+}
+
+.bd-list-inspector {
+  min-height: 100%;
+  align-items: flex-start;
+}
+
+.bd-list-inspector-content {
+  min-width: 0;
+  padding: 2rem 2.5rem 4rem;
+}
+
+.bd-list-inspector-content > * {
+  max-width: 68rem;
+  margin-inline: auto;
+}
+
+.bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
+  position: sticky;
+  top: 0;
+  max-height: 100dvh;
+  overflow: auto;
+}
+
+/* A filter of links, such as the issue states: as the buttons of a segmented control. */
+.bd-segmented a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted-foreground);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.bd-segmented a.active {
+  background: var(--bd-pressed);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--bd-shadow);
+}
+
+/* The row in the inspector: the cells paint over the row, so they take the tint and the edge. */
+.bd-grid .lt-row[data-tone='selected'] > [role='gridcell'] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--background));
+}
+
+.bd-grid .lt-row[data-tone='selected'] > [role='gridcell']:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
+  min-height: 100dvh;
+  background: var(--background);
+}
+
+.bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
+  border-inline-start: 1px solid var(--border);
+}
