@@ -21,7 +21,7 @@ module('Integration | codeCopy', function (hooks) {
     )
     const buttons = ScribeHarness.at(ember(), role('button'))
     assert.strictEqual(await buttons.count(), 1, 'one button: not the example, not a bare <pre>')
-    await ScribeHarness.at(ember(), role('button', { name: 'Copy' })).should.be.present()
+    await ScribeHarness.at(ember(), role('button')).text.should.equal('Copy')
   })
 
   test('a click copies the code, not the text of the button', async function (assert) {
@@ -39,7 +39,7 @@ module('Integration | codeCopy', function (hooks) {
       )
       await ScribeHarness.at(ember(), role('button', { name: 'Copy' })).self.click()
       assert.deepEqual(copied, ['pnpm add @benchdog-ts/core'])
-      await ScribeHarness.at(ember(), role('button', { name: 'Copied' })).should.be.present()
+      await ScribeHarness.at(ember(), role('button')).text.should.equal('Copied')
     } finally {
       delete (navigator as { clipboard?: unknown }).clipboard
     }
