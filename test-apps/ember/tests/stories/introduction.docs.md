@@ -17,4 +17,4 @@ values in memory and send no request.
 Each story names a harness from `@benchdog-ts/ember/test-support`. Its play function drives the
 component through that harness, and the same story runs as a test.
 
-The [guide](https://joegaudet.com/benchdog/guide/) shows how to install and use each package.
+The [guide](https://ember-workbench.dev/benchdog/guide/) shows how to install and use each package.

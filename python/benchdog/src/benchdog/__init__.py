@@ -1,4 +1,4 @@
-"""Feature flags for Python. See https://joegaudet.com/benchdog/."""
+"""Feature flags for Python. See https://ember-workbench.dev/benchdog/."""
 
 from typing import Final
 

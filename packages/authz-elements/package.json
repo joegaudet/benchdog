@@ -16,7 +16,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/authz-elements"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

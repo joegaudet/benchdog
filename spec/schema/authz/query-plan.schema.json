@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/authz/query-plan.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/query-plan.schema.json",
   "title": "Query plan (SPEC 11.7)",
   "anyOf": [
     {

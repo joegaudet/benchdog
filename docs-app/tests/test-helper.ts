@@ -3,15 +3,19 @@ import config from 'docs-app/config/environment'
 import * as QUnit from 'qunit'
 import { setApplication } from '@ember/test-helpers'
 import { setup } from 'qunit-dom'
-import { start as qunitStart, setupEmberOnerrorValidation } from 'ember-qunit'
 import { configure } from '@harnessed-ts/core'
+import { install } from '@harnessed-ts/qunit'
 import '@harnessed-ts/should/register'
+import { start as qunitStart, setupEmberOnerrorValidation } from 'ember-qunit'
+
+// The harnessed matchers and the `should` assertions, once for all test files.
+// `testId('x')` finds `data-test-x`.
+install(QUnit)
+configure({ testIdAttribute: 'data-test-*' })
 
 export function start() {
   setApplication(Application.create(config.APP))
   setup(QUnit.assert)
-  // The guide names its test elements `data-test-<name>`, so `testId('actor')` finds them.
-  configure({ testIdAttribute: 'data-test-*' })
   // A `.should` check throws when it fails, but it does not count as a QUnit assertion when it
   // passes. Thus a test with only `.should` checks must accept zero QUnit assertions.
   QUnit.hooks.afterEach(function (assert) {

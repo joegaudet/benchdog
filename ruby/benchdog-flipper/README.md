@@ -1,6 +1,6 @@
 # benchdog-flipper
 
-[Benchdog](https://joegaudet.com/benchdog/) on [Flipper](https://www.flippercloud.io/) data. The
+[Benchdog](https://ember-workbench.dev/benchdog/) on [Flipper](https://www.flippercloud.io/) data. The
 gem has:
 
 - `Benchdog::Flipper::Store`: a Benchdog store that reads and writes through a Flipper adapter.

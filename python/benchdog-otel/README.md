@@ -78,4 +78,4 @@ benchdog_otel.flask.code_origin(app)
 app.wsgi_app = benchdog_otel.server_timing(app.wsgi_app)
 ```
 
-The full guide is at <https://joegaudet.com/benchdog/observe/backend>.
+The full guide is at <https://ember-workbench.dev/benchdog/observe/backend>.

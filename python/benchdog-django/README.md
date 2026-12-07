@@ -1,6 +1,6 @@
 # benchdog-django
 
-[Benchdog](https://joegaudet.com/benchdog/) feature flags for Django 4.2 and later. The app has:
+[Benchdog](https://ember-workbench.dev/benchdog/) feature flags for Django 4.2 and later. The app has:
 
 - A flag store on the Django ORM, with migrations.
 - The admin API and the dashboard, at one mount point.

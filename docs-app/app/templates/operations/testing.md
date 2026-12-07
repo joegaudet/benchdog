@@ -16,7 +16,7 @@ const flagsClient = createBenchdog({ store, environment: 'test', flags })
 `setupBenchdog` gives each test a Benchdog with the values that you give it, and no network.
 `setFlag` changes one value in a test, and the templates render again.
 
-The tests use [Harnessed](https://joegaudet.com/harnessed/guide/) harnesses and the
+The tests use [Harnessed](https://ember-workbench.dev/harnessed/guide/) harnesses and the
 `@harnessed-ts/should` checks. Install them. Then import the checks one time in
 `tests/test-helper.ts`:
 
@@ -108,7 +108,7 @@ module('Acceptance | checkout', function (hooks) {
 ```gts
 import { render } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { BenchdogToolbar } from '@benchdog-ts/ember'
+import { BenchdogToolbar } from '@benchdog-ts/ember/toolbar'
 import { ToolbarHarness, setupBenchdog } from '@benchdog-ts/ember/test-support'
 
 module('Integration | toolbar', function (hooks) {
@@ -151,7 +151,7 @@ module('Integration | toolbar', function (hooks) {
 `<Flag>` renders no element of its own, so it has no harness. Use the harness of the content
 that it shows.
 
-The [stories](https://joegaudet.com/benchdog/stories/) show each component, with its harness.
+The [stories](https://ember-workbench.dev/benchdog/stories/) show each component, with its harness.
 
 ## Other front ends
 

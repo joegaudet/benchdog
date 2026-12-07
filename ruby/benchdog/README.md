@@ -1,6 +1,6 @@
 # benchdog (Ruby)
 
-The Ruby core of [Benchdog](https://joegaudet.com/benchdog/), feature flags for Ember, Rails,
+The Ruby core of [Benchdog](https://ember-workbench.dev/benchdog/), feature flags for Ember, Rails,
 Django and Node. The gem has no Rails dependency. It has:
 
 - The evaluator, which passes the shared vectors in `spec/vectors/`.

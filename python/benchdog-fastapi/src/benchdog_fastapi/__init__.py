@@ -9,7 +9,7 @@ setup_authz(app, authz, principal=lambda request: principal_from_token(request))
 def show(id: str, decision: Annotated[Decision, Depends(require_can("read", invoice))]): ...
 ```
 
-See https://joegaudet.com/benchdog/.
+See https://ember-workbench.dev/benchdog/.
 """
 
 import inspect

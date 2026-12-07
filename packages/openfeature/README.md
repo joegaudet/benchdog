@@ -1,6 +1,6 @@
 # @benchdog-ts/openfeature
 
-[OpenFeature](https://openfeature.dev) providers for [Benchdog](https://joegaudet.com/benchdog/).
+[OpenFeature](https://openfeature.dev) providers for [Benchdog](https://ember-workbench.dev/benchdog/).
 
 ```ts
 import { OpenFeature } from '@openfeature/server-sdk'
