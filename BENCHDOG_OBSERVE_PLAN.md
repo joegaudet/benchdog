@@ -986,6 +986,28 @@ Done in `feature/joe/observe-31d-l1-lattice-1-1` (L-1, 2026-12-05):
 - The dashboard uses `@ember-lattice/*` 1.1.0. The packages are less than one day old, so
   `pnpm-workspace.yaml` excludes them from `minimumReleaseAge`, as it did for 1.0.0.
 
+Done in `feature/joe/observe-31d-l2-lattice-template` (L-2, 2026-12-05):
+
+- `<DataGrid>` renders `<LatticeGrid @data>` in the template form and yields its declarations:
+  `<DataGrid @label @rows … as |g|>` with `<g.Column @id @label @value>` and `<:cell as |c|>`
+  blocks (`c.data` is the row, `c.text` the formatted value). The column objects (`DataColumn`)
+  and `constructTable` are gone. No Benchdog grid has generated columns, so none keeps the
+  engine form. `scripts/lattice-template.test.mjs` fails on a `constructTable(` call, a
+  `DataColumn` or a `<DataGrid @columns>`.
+- In the template form a column sorts only with `@sortable={{true}}`. `<DataGrid>` gives the
+  other defaults of the old column objects as `defaultColumn` (flex 1, min width 96, the
+  `basic` sort) and `sortDescFirst: false`.
+- A cell component of the dashboard gets the data row (`DataCellSignature<T>`), not the Lattice
+  cell args. `LevelColumn` is a shared declaration: `<LevelColumn @g={{g}} />`.
+- The tone of a replay row (`current`, `past`, `future`, `selected`, `failed`) is now
+  `data-tone` on the row element, set by a modifier of `<DataGrid>`. With no `ToneCell` around
+  each cell, the cells are the cell blocks of the template. The inspector harness reads the tone
+  of the row; the tests did not change.
+- The Network waterfall bar reads the replay length from its component. The module variable
+  (a `shortcut:`) is gone.
+- Found on the way: in a `.gts` template, a module constant with the name of an HTML element
+  (`p`) makes `<p>` a component call. The p-value function is now `pOf`.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

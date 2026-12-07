@@ -1,33 +1,32 @@
 import type { TOC } from '@ember/component/template-only'
 import type { AiModelUsage } from '@benchdog-ts/core'
-import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 
 import DataGrid from './data-grid.gts'
-import type { DataColumn } from './data-grid.gts'
 
 const ms = (ns: unknown) => `${(Number(ns) / 1e6).toFixed(0)} ms`
 const usd = (n: unknown) => `$${Number(n).toFixed(4)}`
-const usage = (row: GridRow) => row.original as AiModelUsage
-
-/** The provider, and the model in the mono font. */
-const ModelCell: TOC<LatticeCellSignature> = <template>
-  {{#let (usage @row) as |m|}}<span>{{m.provider}} <span class="bd-mono">{{m.model}}</span></span>{{/let}}
-</template>
-
-const columns: DataColumn<AiModelUsage>[] = [
-  { id: 'model', header: 'Model', value: m => `${m.provider} ${m.model}`, cell: ModelCell, flex: 2, minSize: 160 },
-  { id: 'calls', header: 'Calls', value: m => m.calls, align: 'end' },
-  { id: 'errors', header: 'Errors', value: m => m.errors, align: 'end' },
-  { id: 'input', header: 'Input tokens', value: m => m.inputTokens, align: 'end', minSize: 112 },
-  { id: 'output', header: 'Output tokens', value: m => m.outputTokens, align: 'end', minSize: 120 },
-  { id: 'cost', header: 'Cost', value: m => m.costUsd, format: usd, align: 'end' },
-  { id: 'latency', header: 'Mean latency', value: m => m.meanDurationNs, format: ms, align: 'end', minSize: 112 },
-]
+const model = (m: AiModelUsage) => `${m.provider} ${m.model}`
+const calls = (m: AiModelUsage) => m.calls
+const errors = (m: AiModelUsage) => m.errors
+const input = (m: AiModelUsage) => m.inputTokens
+const output = (m: AiModelUsage) => m.outputTokens
+const cost = (m: AiModelUsage) => m.costUsd
+const latency = (m: AiModelUsage) => m.meanDurationNs
 
 /** The AI spans for each provider and model: calls, errors, tokens, cost and mean latency. */
 const AiUsage: TOC<{ Element: HTMLElement; Args: { models: AiModelUsage[] } }> = <template>
   <section class="bd-card" role="region" aria-label="AI models" ...attributes>
-    <DataGrid @label="AI models" @rows={{@models}} @columns={{columns}} @rowId={{modelId}} />
+    <DataGrid @label="AI models" @rows={{@models}} @rowId={{modelId}} as |g|>
+      <g.Column @id="model" @label="Model" @value={{model}} @sortable={{true}} @flex={{2}} @minSize={{160}}>
+        <:cell as |c|><span>{{c.data.provider}} <span class="bd-mono">{{c.data.model}}</span></span></:cell>
+      </g.Column>
+      <g.Column @id="calls" @label="Calls" @value={{calls}} @sortable={{true}} @align="end" />
+      <g.Column @id="errors" @label="Errors" @value={{errors}} @sortable={{true}} @align="end" />
+      <g.Column @id="input" @label="Input tokens" @value={{input}} @sortable={{true}} @align="end" @minSize={{112}} />
+      <g.Column @id="output" @label="Output tokens" @value={{output}} @sortable={{true}} @align="end" @minSize={{120}} />
+      <g.Column @id="cost" @label="Cost" @value={{cost}} @format={{usd}} @sortable={{true}} @align="end" />
+      <g.Column @id="latency" @label="Mean latency" @value={{latency}} @format={{ms}} @sortable={{true}} @align="end" @minSize={{112}} />
+    </DataGrid>
   </section>
 </template>
 

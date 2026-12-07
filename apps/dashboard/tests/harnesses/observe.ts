@@ -757,7 +757,7 @@ export class ReplayInspectorHarness extends GridHostHarness {
     await settled()
     const row = [
       ...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`),
-    ].find(r => r.querySelector('.bd-cell[data-tone~="current"]'))
+    ].find(r => r.matches('[data-tone~="current"]'))
     return row ? squash(row.textContent ?? '') : ''
   }
 
@@ -766,7 +766,7 @@ export class ReplayInspectorHarness extends GridHostHarness {
     await settled()
     const row = [
       ...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`),
-    ].find(r => r.querySelector('.bd-cell[data-tone="selected"]'))
+    ].find(r => r.matches('[data-tone="selected"]'))
     return row ? squash(row.textContent ?? '') : ''
   }
 
@@ -776,7 +776,7 @@ export class ReplayInspectorHarness extends GridHostHarness {
     return [
       ...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`),
     ]
-      .filter(r => r.querySelector('.bd-cell[data-tone~="future"]'))
+      .filter(r => r.matches('[data-tone~="future"]'))
       .map(r => squash(r.textContent ?? ''))
   }
 

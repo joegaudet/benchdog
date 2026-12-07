@@ -1,45 +1,19 @@
-import type { TOC } from '@ember/component/template-only'
 import Component from '@glimmer/component'
 import { cached } from '@glimmer/tracking'
 import { htmlSafe } from '@ember/template'
 import { on } from '@ember/modifier'
 import { modifier } from 'ember-modifier'
-import type { ComponentLike } from '@glint/template'
 import {
-  columnSizingFeature,
-  constructTable,
   createExpandedRowModel,
-  createSortedRowModel,
-  emberReactivityBindings,
   rowExpandingFeature,
-  rowSortingFeature,
   sortFn_basic,
-  tableFeatures,
 } from '@ember-lattice/core'
 import { LatticeGrid } from '@ember-lattice/ember'
-import type { GridColumn, LatticeCellSignature } from '@ember-lattice/ember'
+import type { GridColumns } from '@ember-lattice/ember'
 
-/** One column of a `<DataGrid>`. */
-export interface DataColumn<T extends object> {
-  /** The `data-column-id` of the cells. Tests find a column by it. */
-  id: string
-  header: string
-  /** The value of the cell. The grid sorts on it, so give a number for a number. */
-  value: (row: T) => string | number
-  /** The text of the cell. Default: the value as text. */
-  format?: (value: unknown) => string
-  /** A component for the cell: a link or a pill. It gets `@row`, `@value` and `@column`. */
-  cell?: ComponentLike<LatticeCellSignature>
-  /** The text is code or an ID: it shows in the mono font. */
-  mono?: boolean
-  /** Numbers align at the end of the cell. */
-  align?: 'start' | 'end'
-  /** The share of the free width. Default: 1. */
-  flex?: number
-  /** The smallest width in px. On a phone the grid scrolls across. Default: 96. */
-  minSize?: number
-  /** `false` for a column with no order. Default: the column sorts. */
-  sort?: boolean
+/** What a cell component of the dashboard gets: the data row of its cell. */
+export interface DataCellSignature<T> {
+  Args: { row: T }
 }
 
 interface Signature<T extends object> {
@@ -48,7 +22,6 @@ interface Signature<T extends object> {
     /** The accessible name of the grid. */
     label: string
     rows: readonly T[]
-    columns: readonly DataColumn<T>[]
     /** The ID of a row. Default: its index. */
     rowId?: (row: T, index: number) => string
     /**
@@ -60,7 +33,7 @@ interface Signature<T extends object> {
     onRowActivate?: (id: string) => void
     /**
      * The tone of a row: `current` (the row at the playhead of a replay), `past`, `future`
-     * (after the playhead, grey) or `selected`. Each cell gets it as `data-tone`.
+     * (after the playhead, grey) or `selected`. The row element gets it as `data-tone`.
      */
     rowTone?: (row: T) => string | undefined
     /** The index of a row to keep in view. A new value scrolls the grid to it. */
@@ -78,123 +51,99 @@ interface Signature<T extends object> {
      */
     fill?: boolean
   }
+  /**
+   * The template form of Lattice 1.1 (Lattice ADR 0028): the block declares the columns with
+   * `<g.Column>`, and a `<:cell>` block gives the content of a cell. A column sorts only with
+   * `@sortable={{true}}`.
+   */
+  Blocks: { default: [GridColumns<T>] }
 }
 
 /** The row height of the Lattice theme (`--lt-row-height`) at the default density. */
 const ROW_PX = 32
 
-const features = tableFeatures({
-  coreReactivityFeature: emberReactivityBindings(),
-  columnSizingFeature,
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: { basic: sortFn_basic },
-})
+/** The sort functions of the grid: `basic` sorts numbers as numbers and text as text. */
+const features = { sortFns: { basic: sortFn_basic } }
 
 /** The features of a grid with rows under rows (`@subRows`). */
-const treeFeatures = tableFeatures({
-  coreReactivityFeature: emberReactivityBindings(),
-  columnSizingFeature,
-  rowSortingFeature,
-  rowExpandingFeature,
-  sortedRowModel: createSortedRowModel(),
-  expandedRowModel: createExpandedRowModel(),
-  sortFns: { basic: sortFn_basic },
-})
-
-const textOf = (column: GridColumn, value: unknown) =>
-  column.columnDef.meta?.lattice?.format?.(value) ?? String(value ?? '')
-
-/** The grid of a column, so a cell can read the tone of its row. */
-interface ToneMeta {
-  grid?: { toneOf(row: unknown): string | undefined }
-  inner?: ComponentLike<LatticeCellSignature>
-}
-
-/** A cell with the tone of its row (`data-tone`), around the cell of the column. */
-class ToneCell extends Component<LatticeCellSignature> {
-  get meta() {
-    return (this.args.column.columnDef.meta as { bd?: ToneMeta } | undefined)?.bd ?? {}
-  }
-
-  get tone() {
-    return this.meta.grid?.toneOf(this.args.row.original)
-  }
-
-  get inner() {
-    return this.meta.inner
-  }
-
-  <template>
-    <span class="bd-cell" data-tone={{this.tone}}>
-      {{#if this.inner}}
-        <this.inner @cell={{@cell}} @row={{@row}} @value={{@value}} @column={{@column}} @state={{@state}} />
-      {{else}}
-        {{textOf @column @value}}
-      {{/if}}
-    </span>
-  </template>
-}
-
-/** A cell in the mono font, for code and IDs. */
-const MonoCell: TOC<LatticeCellSignature> = <template>
-  <span class="bd-mono">{{textOf @column @value}}</span>
-</template>
+const treeFeatures = { ...features, rowExpandingFeature, expandedRowModel: createExpandedRowModel() }
 
 /**
- * A data grid of the dashboard: a Lattice grid with the Joinery tokens. Each column sorts on a
- * click on its header. The grid is as high as its rows, up to `@maxRows`; it shows more rows
- * with a scroll, and puts only the rows in view in the DOM.
+ * The options of each column with no arg for them: the share of the free width, the smallest
+ * width (on a phone the grid scrolls across) and the sort function. A first click sorts a number
+ * column from the lowest, as a text column.
+ */
+const COLUMN_DEFAULTS = { flex: 1, minSize: 96, sortFn: 'basic' }
+
+/**
+ * A data grid of the dashboard: a Lattice grid in the template form, with the Joinery tokens.
+ * The grid is as high as its rows, up to `@maxRows`; it shows more rows with a scroll, and puts
+ * only the rows in view in the DOM.
  */
 export default class DataGrid<T extends object> extends Component<Signature<T>> {
-  /** A new table when the rows change, for example after a search or a refresh of the route. */
-  @cached
-  get table() {
-    const subRows = this.args.subRows
-    return constructTable({
-      // The tree features only for a tree: they give each row of the grid an `aria-level`.
-      features: (subRows ? treeFeatures : features) as typeof features,
-      ...(subRows ? { getSubRows: (row: T) => subRows(row) } : {}),
-      data: [...this.args.rows],
-      getRowId: (row: T, index: number) => this.args.rowId?.(row, index) ?? String(index),
-      columns: this.args.columns.map(c => ({
-        id: c.id,
-        header: c.header,
-        accessorFn: (row: T) => c.value(row),
-        flex: c.flex ?? 1,
-        minSize: c.minSize ?? 96,
-        enableSorting: c.sort ?? true,
-        sortFn: 'basic' as const,
-        // A first click sorts a number column from the lowest, as a text column.
-        sortDescFirst: false,
-        meta: {
-          lattice: {
-            ...(c.format ? { format: c.format } : {}),
-            ...(c.align ? { align: c.align } : {}),
-            ...(this.args.rowTone
-              ? { cell: ToneCell }
-              : c.cell
-                ? { cell: c.cell }
-                : c.mono
-                  ? { cell: MonoCell, cellKind: 'cheap' as const }
-                  : {}),
-          },
-          bd: { grid: this, inner: c.cell ?? (c.mono ? MonoCell : undefined) },
-        },
-      })),
-    })
+  get features() {
+    return this.args.subRows ? treeFeatures : features
   }
 
-  /** The height for the header row and the rows in view. */
+  @cached
+  get tableOptions() {
+    const subRows = this.args.subRows
+    return {
+      defaultColumn: COLUMN_DEFAULTS,
+      sortDescFirst: false,
+      getRowId: (row: T, index: number) => this.args.rowId?.(row, index) ?? String(index),
+      ...(subRows ? { getSubRows: (row: T) => subRows(row) } : {}),
+    }
+  }
+
+  /** A new array when the rows change, for example after a search or a refresh of the route. */
+  @cached
+  get rows() {
+    return [...this.args.rows]
+  }
+
+  /** The tone of each row by its ID, with the rows under rows. */
+  @cached
+  get tones(): Map<string, string> | null {
+    const tone = this.args.rowTone
+    if (!tone) return null
+    const map = new Map<string, string>()
+    // The same IDs as `getRowId` of the table.
+    const visit = (rows: readonly T[]) =>
+      rows.forEach((row, index) => {
+        const value = tone(row)
+        if (value) map.set(this.args.rowId?.(row, index) ?? String(index), value)
+        const under = this.args.subRows?.(row)
+        if (under) visit(under)
+      })
+    visit(this.args.rows)
+    return map
+  }
+
+  /**
+   * Puts `data-tone` on each rendered row. The grid recycles its row elements when it scrolls,
+   * so a new `data-row-id` sets the tone again.
+   */
+  tone = modifier((element: HTMLElement, [tones]: [Map<string, string> | null]) => {
+    if (!tones) return
+    const apply = () => {
+      for (const row of element.querySelectorAll<HTMLElement>('[role=row][data-row-id]')) {
+        const value = tones.get(row.dataset.rowId ?? '')
+        if (value) row.dataset.tone = value
+        else delete row.dataset.tone
+      }
+    }
+    apply()
+    const observer = new MutationObserver(apply)
+    observer.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-row-id'] })
+    return () => observer.disconnect()
+  })
+
+/** The height for the header row and the rows in view. */
   get style() {
     if (this.args.fill) return htmlSafe('')
     const rows = Math.max(1, Math.min(this.args.rows.length, this.args.maxRows ?? 12))
     return htmlSafe(`block-size: ${(rows + 1) * ROW_PX + 2}px`)
-  }
-
-  /** The tone of a row, for {@link ToneCell}. */
-  toneOf(row: unknown): string | undefined {
-    return this.args.rowTone?.(row as T)
   }
 
   /** A click on a row activates it. */
@@ -254,8 +203,17 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
   })
 
   <template>
-    <div class="bd-grid" data-fill={{if @fill "true"}} style={{this.style}} {{on "click" this.click}} {{this.follow @followIndex}} ...attributes>
-      <LatticeGrid @table={{this.table}} @label={{@label}} @onCellActivate={{this.activate}} />
+    <div class="bd-grid" data-fill={{if @fill "true"}} style={{this.style}} {{on "click" this.click}} {{this.follow @followIndex}} {{this.tone this.tones}} ...attributes>
+      <LatticeGrid
+        @data={{this.rows}}
+        @features={{this.features}}
+        @tableOptions={{this.tableOptions}}
+        @label={{@label}}
+        @onCellActivate={{this.activate}}
+        as |g|
+      >
+        {{yield g}}
+      </LatticeGrid>
     </div>
   </template>
 }

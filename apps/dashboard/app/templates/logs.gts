@@ -1,19 +1,15 @@
-import type { TOC } from '@ember/component/template-only'
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
 import { Form } from '@ember-formwright/ember'
 import type { LogRecord } from '@benchdog-ts/core'
-import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 
 import DataGrid from '../components/data-grid.gts'
-import type { DataColumn } from '../components/data-grid.gts'
-import { levelColumn } from '../components/log-level.gts'
+import LevelColumn from '../components/log-level.gts'
 import { LogSearch, validateLogSearch } from '../observe.ts'
 
 const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 23)}`
-const record = (row: GridRow) => row.original as LogRecord
 
 /** The body, or for a RUM record with no body (a page view, a web vital), its kind and values. */
 const message = (l: LogRecord) => {
@@ -22,22 +18,9 @@ const message = (l: LogRecord) => {
   return [a['benchdog.kind'], a['url.path'], a['web_vital.name'], a['web_vital.value']].filter(Boolean).join(' ')
 }
 
-/** A link to the trace of the log, if it has one. */
-const TraceCell: TOC<LatticeCellSignature> = <template>
-  {{#let (record @row) as |l|}}
-    {{#if l.traceId}}
-      <LinkTo @route="trace" @model={{l.traceId}} aria-label="Trace of {{message l}}">trace</LinkTo>
-    {{/if}}
-  {{/let}}
-</template>
-
-const columns: DataColumn<LogRecord>[] = [
-  { id: 'time', header: 'Time', value: l => l.timestamp, format: time, minSize: 240 },
-  levelColumn,
-  { id: 'service', header: 'Service', value: l => l.serviceName, minSize: 112 },
-  { id: 'message', header: 'Message', value: message, flex: 4, minSize: 240 },
-  { id: 'trace', header: 'Trace', value: l => (l.traceId ? 'trace' : ''), cell: TraceCell, sort: false, flex: 0, minSize: 72 },
-]
+const timestamp = (l: LogRecord) => l.timestamp
+const serviceName = (l: LogRecord) => l.serviceName
+const hasTrace = (l: LogRecord) => (l.traceId ? 'trace' : '')
 
 export default class LogsPage extends Component<{ Args: { model: { logs: LogRecord[]; q: string } } }> {
   @service declare router: RouterService
@@ -63,7 +46,20 @@ export default class LogsPage extends Component<{ Args: { model: { logs: LogReco
     </section>
     {{#if @model.logs.length}}
       <section class="bd-card">
-        <DataGrid @label="Logs" @rows={{@model.logs}} @columns={{columns}} @maxRows={{15}} />
+        <DataGrid @label="Logs" @rows={{@model.logs}} @maxRows={{15}} as |g|>
+          <g.Column @id="time" @label="Time" @value={{timestamp}} @format={{time}} @sortable={{true}} @minSize={{240}} />
+          <LevelColumn @g={{g}} />
+          <g.Column @id="service" @label="Service" @value={{serviceName}} @sortable={{true}} @minSize={{112}} />
+          <g.Column @id="message" @label="Message" @value={{message}} @sortable={{true}} @flex={{4}} @minSize={{240}} />
+          {{! A link to the trace of the log, if it has one. }}
+          <g.Column @id="trace" @label="Trace" @value={{hasTrace}} @flex={{0}} @minSize={{72}}>
+            <:cell as |c|>
+              {{#if c.data.traceId}}
+                <LinkTo @route="trace" @model={{c.data.traceId}} aria-label="Trace of {{message c.data}}">trace</LinkTo>
+              {{/if}}
+            </:cell>
+          </g.Column>
+        </DataGrid>
       </section>
     {{else}}
       <p class="bd-muted" data-test-no-logs>No logs match.</p>

@@ -2,7 +2,6 @@ import Component from '@glimmer/component'
 import type { EventCount, EventsFile, RejectCount } from '@benchdog-ts/core'
 
 import DataGrid from './data-grid.gts'
-import type { DataColumn } from './data-grid.gts'
 
 interface EventRow {
   name: string
@@ -10,17 +9,10 @@ interface EventRow {
   schema: string
 }
 
-const eventColumns: DataColumn<EventRow>[] = [
-  { id: 'name', header: 'Name', value: r => r.name, mono: true, flex: 2, minSize: 160 },
-  { id: 'count', header: 'Count', value: r => r.count, align: 'end' },
-  { id: 'schema', header: 'Schema', value: r => r.schema, minSize: 128 },
-]
-
-const rejectColumns: DataColumn<RejectCount>[] = [
-  { id: 'name', header: 'Name', value: r => r.name, mono: true, flex: 2, minSize: 160 },
-  { id: 'reason', header: 'Reason', value: r => r.reason, mono: true, flex: 2, minSize: 160 },
-  { id: 'count', header: 'Count', value: r => r.count, align: 'end' },
-]
+const name = (r: { name: string }) => r.name
+const count = (r: { count: number }) => r.count
+const schema = (r: EventRow) => r.schema
+const reason = (r: RejectCount) => r.reason
 
 interface Signature {
   Element: HTMLDivElement
@@ -59,7 +51,13 @@ export default class EventsSummary extends Component<Signature> {
       <section class="bd-card" aria-labelledby="bd-events-title">
         <div class="bd-card-head"><h2 id="bd-events-title">Events</h2></div>
         {{#if this.rows.length}}
-          <DataGrid @label="Events" @rows={{this.rows}} @columns={{eventColumns}} @maxRows={{15}} />
+          <DataGrid @label="Events" @rows={{this.rows}} @maxRows={{15}} as |g|>
+            <g.Column @id="name" @label="Name" @value={{name}} @sortable={{true}} @flex={{2}} @minSize={{160}} @cellKind="cheap">
+              <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+            </g.Column>
+            <g.Column @id="count" @label="Count" @value={{count}} @sortable={{true}} @align="end" />
+            <g.Column @id="schema" @label="Schema" @value={{schema}} @sortable={{true}} @minSize={{128}} />
+          </DataGrid>
         {{else}}
           <p class="bd-card-padded bd-muted">No events in this time. Send one with track().</p>
         {{/if}}
@@ -70,7 +68,15 @@ export default class EventsSummary extends Component<Signature> {
           <p class="bd-subtitle">The events that do not match the events file. They are not in the counts.</p>
         </div>
         {{#if @rejects.length}}
-          <DataGrid @label="Rejected events" @rows={{@rejects}} @columns={{rejectColumns}} />
+          <DataGrid @label="Rejected events" @rows={{@rejects}} as |g|>
+            <g.Column @id="name" @label="Name" @value={{name}} @sortable={{true}} @flex={{2}} @minSize={{160}} @cellKind="cheap">
+              <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+            </g.Column>
+            <g.Column @id="reason" @label="Reason" @value={{reason}} @sortable={{true}} @flex={{2}} @minSize={{160}} @cellKind="cheap">
+              <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+            </g.Column>
+            <g.Column @id="count" @label="Count" @value={{count}} @sortable={{true}} @align="end" />
+          </DataGrid>
         {{else}}
           <p class="bd-card-padded bd-muted">No rejected events.</p>
         {{/if}}

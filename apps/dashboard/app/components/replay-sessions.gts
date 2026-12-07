@@ -2,10 +2,8 @@ import type { TOC } from '@ember/component/template-only'
 import { hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type { ReplaySummary } from '@benchdog-ts/core'
-import type { GridRow, LatticeCellSignature } from '@ember-lattice/ember'
 
 import DataGrid from './data-grid.gts'
-import type { DataColumn } from './data-grid.gts'
 
 /** One row of the list: a session, or one page load of a session (FR-14). */
 export interface SessionRow {
@@ -102,31 +100,36 @@ const clock = (ms: unknown) => {
   const s = Math.round(Number(ms) / 1000)
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
-const sessionOf = (row: GridRow) => row.original as SessionRow
-
-/** The play link of a row: it opens the replay page. */
-const PlayCell: TOC<LatticeCellSignature> = <template>
-  {{#let (sessionOf @row) as |s|}}
-    <LinkTo @route="replay" @model={{s.replayId}} @query={{hash t=null tab=null row=null at=null}} aria-label={{s.playLabel}} data-test-play-link>▶ Play</LinkTo>
-  {{/let}}
-</template>
-
-const columns: DataColumn<SessionRow>[] = [
-  { id: 'play', header: 'Play', value: r => r.replayId, cell: PlayCell, minSize: 80, sort: false },
-  { id: 'person', header: 'Person', value: r => r.person, mono: true, flex: 2, minSize: 120, sort: false },
-  { id: 'url', header: 'Entry URL', value: r => r.entryUrl, mono: true, flex: 3, minSize: 180, sort: false },
-  { id: 'start', header: 'Start', value: r => r.start, format: time, minSize: 168 },
-  { id: 'duration', header: 'Duration', value: r => r.durationMs, format: clock, align: 'end', minSize: 96 },
-  { id: 'pages', header: 'Pages', value: r => r.pages, align: 'end', minSize: 72, sort: false },
-  { id: 'signals', header: 'Signals', value: r => r.signals, flex: 2, minSize: 160, sort: false },
-  { id: 'device', header: 'Device', value: r => r.device, minSize: 140, sort: false },
-]
+const replay = (r: SessionRow) => r.replayId
+const person = (r: SessionRow) => r.person
+const entryUrl = (r: SessionRow) => r.entryUrl
+const start = (r: SessionRow) => r.start
+const durationMs = (r: SessionRow) => r.durationMs
+const pages = (r: SessionRow) => r.pages
+const signals = (r: SessionRow) => r.signals
+const device = (r: SessionRow) => r.device
 const rowId = (r: SessionRow) => r.id
 const children = (r: SessionRow) => r.children
 
 /** The sessions of the replays as a grid: a session with more than one page load opens (FR-14). */
 const ReplaySessions: TOC<{ Element: HTMLDivElement; Args: { replays: readonly ReplaySummary[] } }> = <template>
-  <DataGrid @label="Replays" @rows={{sessionRows @replays}} @columns={{columns}} @rowId={{rowId}} @subRows={{children}} @maxRows={{15}} ...attributes />
+  <DataGrid @label="Replays" @rows={{sessionRows @replays}} @rowId={{rowId}} @subRows={{children}} @maxRows={{15}} ...attributes as |g|>
+    {{! The play link of a row: it opens the replay page. }}
+    <g.Column @id="play" @label="Play" @value={{replay}} @minSize={{80}}>
+      <:cell as |c|><LinkTo @route="replay" @model={{c.data.replayId}} @query={{hash t=null tab=null row=null at=null}} aria-label={{c.data.playLabel}} data-test-play-link>▶ Play</LinkTo></:cell>
+    </g.Column>
+    <g.Column @id="person" @label="Person" @value={{person}} @flex={{2}} @minSize={{120}} @cellKind="cheap">
+      <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+    </g.Column>
+    <g.Column @id="url" @label="Entry URL" @value={{entryUrl}} @flex={{3}} @minSize={{180}} @cellKind="cheap">
+      <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+    </g.Column>
+    <g.Column @id="start" @label="Start" @value={{start}} @format={{time}} @sortable={{true}} @minSize={{168}} />
+    <g.Column @id="duration" @label="Duration" @value={{durationMs}} @format={{clock}} @sortable={{true}} @align="end" @minSize={{96}} />
+    <g.Column @id="pages" @label="Pages" @value={{pages}} @align="end" @minSize={{72}} />
+    <g.Column @id="signals" @label="Signals" @value={{signals}} @flex={{2}} @minSize={{160}} />
+    <g.Column @id="device" @label="Device" @value={{device}} @minSize={{140}} />
+  </DataGrid>
 </template>
 
 export default ReplaySessions

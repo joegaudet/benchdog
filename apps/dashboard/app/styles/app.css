@@ -2132,7 +2132,7 @@ h3.bd-eyebrow {
 }
 
 /* A grey row (after the playhead) keeps the color of its link. */
-.bd-cell .bd-trace-link:not([aria-disabled='true']) {
+.bd-grid .bd-trace-link:not([aria-disabled='true']) {
   color: var(--bd-link);
 }
 
@@ -2804,28 +2804,20 @@ h3.bd-eyebrow {
   margin: 0;
 }
 
-.bd-cell {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bd-cell[data-tone~='future'] {
+.bd-grid .lt-row[data-tone~='future'] .lt-cell {
   color: var(--muted-foreground);
 }
 
-.bd-cell[data-tone~='failed'] {
+.bd-grid .lt-row[data-tone~='failed'] .lt-cell {
   color: var(--destructive);
 }
 
-.lt-row:has(.bd-cell[data-tone~='current']) {
+.bd-grid .lt-row[data-tone~='current'] {
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
-.lt-row:has(.bd-cell[data-tone='selected']) {
+.bd-grid .lt-row[data-tone='selected'] {
   background: color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
