@@ -75,7 +75,10 @@ describe('halt and roll back', () => {
   it('halts to 0 when the off variation of the flag is not "off"', () => {
     const flag: Flag = {
       key: 'f',
-      variations: [{ key: 'control' }, { key: 'new' }],
+      variations: [
+        { key: 'control', value: false },
+        { key: 'new', value: true },
+      ],
       offVariation: 'control',
       fallthrough: { variation: 'new' },
     }
