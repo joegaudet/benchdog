@@ -24,7 +24,10 @@
         "approval.request",
         "approval.approve",
         "approval.reject",
-        "schedule.apply"
+        "schedule.apply",
+        "rollout.step",
+        "rollout.halted",
+        "rollout.completed"
       ]
     },
     "actor": {

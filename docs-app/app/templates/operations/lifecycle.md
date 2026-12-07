@@ -30,6 +30,33 @@ const stop = startScheduler({ store, environments: ['staging', 'production'] })
 On a serverless host, set `cronSecret` on the admin API. Then call `POST /cron/schedules` from a
 cron job with `Authorization: Bearer <secret>`.
 
+## Rollout events
+
+The audit log keeps each step of a rollout. Each entry has the flag in `before` and `after`.
+
+- `rollout.step`: a change moves the exposure.
+- `rollout.halted`: a guard stops the rollout.
+- `rollout.completed`: the rollout ends.
+
+The exposure is the share of the actors that get the flag, from 0 to 1. A flag that is off gives 0.
+An open boolean gate gives 1. Named actors and groups do not count. Use `exposure` to read it, and
+`writeRolloutStep` to write a step:
+
+```ts
+import { exposure, writeRolloutStep } from '@benchdog-ts/core'
+
+const entry = await writeRolloutStep(store, 'production', nextFlag, {
+  actor: { id: 'user:42' },
+  source: 'dashboard',
+})
+exposure(entry.before) // 0.25
+exposure(entry.after) // 0.5
+```
+
+`writeRolloutStep` writes `rollout.step` when the exposure changes, else `flag.update`. To write
+`rollout.halted` or `rollout.completed`, give the action to `store.write`:
+`{ actor, source, action: 'rollout.halted' }`.
+
 ## Approvals
 
 In a protected environment, a change waits for a second person. The API answers `202`, and a
