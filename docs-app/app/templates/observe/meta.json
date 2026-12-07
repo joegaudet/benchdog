@@ -9,6 +9,7 @@
     "backends",
     "errors",
     "traces-and-logs",
+    "code-links",
     "replay",
     "alerts",
     "testing"

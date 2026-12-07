@@ -2,18 +2,67 @@
 
 ## Search the traces
 
-The Traces page finds the traces of the last 7 days with a span that matches: a part of the
-span name, the service, the error status, or a minimum duration. `GET /observe/traces` is the
-same search.
+The Traces page has one search field. Type the fields and text:
 
-The trace page shows the spans as a waterfall: each child under its parent, with a bar for its
-time in the trace. The logs of the trace are under it.
+| Field            | Example                                                | Finds                                                  |
+| ---------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| `service:`       | `service:shop-api`                                     | the traces with a span of the service                  |
+| `status:error`   | `status:error`                                         | the traces with an error span                          |
+| `duration:`      | `duration:>500ms`, `duration:<2s`, `duration:1s..2.5s` | a span of 500 ms or more; a trace of 2 s or less; both |
+| `release:`       | `release:1.2`                                          | the traces with a span of the release                  |
+| `name:` and text | `checkout`                                             | the traces with a span name that has the text          |
+
+The range buttons select 1 h, 24 h or 7 d. The facets count the traces of each service, status and
+release for the same search. Check a facet to add it to the search. The histogram shows the
+durations of the traces with p50, p95 and p99. Drag on it to set `duration:<from>..<to>`.
+
+The grid shows the start, the root span, the root service, the duration, the span and service
+counts, and a bar of the time of each service. `GET /observe/traces` gives the same traces and the
+facets.
+
+![The Traces page: the search field, the facets, the histogram and the grid](images/traces-list.png)
+
+## The trace page
+
+The header shows the name of the request, its status and error count, the total time, the span and
+service counts, the release, the trace id and "Watch the replay". The legend shows the exec time
+of each service. Each service has the same colour on each page.
+
+The trace page has three views. The browser keeps the view of your last visit.
+
+- **Flame graph** (the default): one row for each depth, and each span at its time. A double click
+  on a span zooms to it; a drag on the axis, Ctrl and the wheel, `+` and `-` zoom too. Escape
+  resets. The zoom is in the URL (`from` and `to`).
+- **Waterfall**: each child under its parent, with a time axis. Collapse a span, or use "Collapse
+  all" and "Expand all". Above 200 spans, only the rows in view are in the page.
+- **Span list**: one row for each service and span name, with the count, the mean and the exec
+  time.
+
+![The flame graph of the failed order trace: 16 spans in 6 services, with PaymentService.charge selected](images/trace-flame.png)
+
+"Find a span" takes text, `service:`, `status:error` and `duration:>100ms`. The other spans dim.
+"Errors only" keeps the error spans and their parents. "Critical path" outlines the longest
+path. In the flame graph, the arrow keys move to the parent, the children and the siblings, and
+Enter selects.
+
+The span panel shows the selected span: its service, kind, duration, self time and status, its
+code origin with a link to the line of code, its exception with the stack, its logs and its
+attributes. See [Code links](code-links.md).
+
+![The waterfall of the same trace](images/trace-waterfall.png)
 
 ## Search the logs
 
-The Logs page finds the log records by text in any letter case. A log with a trace id links to
-its trace. Add the trace ids to your logs with `traceFields` (Node), `log_tag` (Ruby) or
-`TraceFilter` (Python).
+The Logs page finds the log records by text in any letter case. It also reads the fields
+`trace:<id>`, `span:<id>` and `code:<file>[:<line>]`. A log with a trace id links to its trace.
+Add the trace ids to your logs with `traceFields` (Node), `log_tag` (Ruby) or `TraceFilter`
+(Python).
+
+The Code column links each record to the line of code that wrote it. A click on a record opens its
+detail: the body, the level, the service, the release, "Written by" with the code origin, the span
+and the trace, and the attributes.
+
+![The Logs page with the detail of "Card declined for order 10481"](images/log-detail.png)
 
 ## AI spans
 

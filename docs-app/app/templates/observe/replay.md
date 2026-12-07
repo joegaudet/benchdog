@@ -110,11 +110,22 @@ A click on a row goes to its time. "Copy link at mm:ss" copies a link with the t
 
 ## Replays and traces
 
-Each row with a trace (a request, a click or an error) has "Open trace". It opens the trace in a
-third panel beside the replay, at the span of the row, and the replay stays. In that panel, the
-span at the playhead has a highlight, and a click on a span goes to its start. "Open full page"
-opens the trace page at the span (`?span=<span id>`). Use "Show trace" in the inspector to show or
-hide the panel. It is off at first, and the browser keeps your choice.
+Turn on "Show trace" in the inspector to show the trace panel beside the replay. It is off at
+first, and the browser keeps your choice. The panel follows the selection:
+
+1. the trace that "Open trace" chose;
+2. else the trace of the selected row of the Activity, Network or Errors tab;
+3. else the newest kept trace that started before the playhead.
+
+The panel shows the flame graph of the trace, or its waterfall, and a compact span panel. A click
+on a span selects it and goes to its start. In the waterfall, the span at the playhead has a
+highlight. "Open full page" opens the trace page at the span (`?span=<span id>`).
+
+![The replay of user:1042 with the trace panel: the flame graph of POST /orders and its span](images/replay-trace.png)
+
+A document request with no trace says why in the Network tab, for example "No trace: the server
+sent no Server-Timing". Add the Server-Timing helper of your server SDK to link the page load to
+the server trace.
 
 On the trace page, "Watch the replay" opens the replay 5 s before the selected span, and each
 browser span of a replay has "Watch at this span". An issue event
