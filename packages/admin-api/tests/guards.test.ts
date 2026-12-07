@@ -80,6 +80,21 @@ describe('POST /metrics', () => {
     expect(totals).toEqual({ on: { count: 200, sum: 3 }, off: { count: 200, sum: 1 } })
   })
 
+  it('keeps no content: only the flag, the variation, the metric, the count and the sum (FR-3)', async () => {
+    const { call, metrics } = await setup()
+    const kept: unknown[] = []
+    const record = metrics.record.bind(metrics)
+    metrics.record = async (env, s) => (kept.push(...s), record(env, s))
+    const body = samples(3, 1)
+    body.samples = body.samples.map(s => ({ ...s, title: 'KLN-7', login: 'joe', token: 'ghp_x' }))
+    expect((await call('POST', '/metrics', body)).status).toBe(204)
+    for (const s of kept as Record<string, unknown>[]) {
+      expect(Object.keys(s).sort()).toEqual(['at', 'count', 'flag', 'metric', 'sum', 'variation'])
+      const strings = Object.entries(s).filter(([k, v]) => k !== 'at' && typeof v === 'string')
+      expect(strings.map(([, v]) => v).sort()).toEqual([FLAG, 'client.errors', s.variation].sort())
+    }
+  })
+
   it('refuses an unknown flag, an unknown variation and a bad number', async () => {
     const { call } = await setup()
     const one = (s: object) => ({
@@ -174,6 +189,18 @@ describe('POST /cron/rollouts', () => {
     await call('POST', '/metrics', samples(30, 10))
     await cron()
     expect((await store.load('production')).flags[FLAG]).toEqual({ key: FLAG })
+  })
+
+  it('does not halt a new step for a breach from before the step', async () => {
+    const { call, cron, metrics } = await setup({ hoursAgo: 1 })
+    await call('PUT', '/environments/production/guards/errors', { ...guard, windowMinutes: 180 })
+    // The step was 1 hour ago. These samples are from 90 minutes ago, inside the window.
+    const at = new Date(Date.now() - 1.5 * HOUR).toISOString()
+    await metrics.record(
+      'production',
+      samples(30, 10).samples.map(s => ({ ...s, at })),
+    )
+    expect((await (await cron()).json()).halted).toEqual([])
   })
 
   it('does not halt when the variation is inside the limit', async () => {
