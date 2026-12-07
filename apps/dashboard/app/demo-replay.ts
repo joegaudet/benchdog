@@ -280,7 +280,9 @@ export function heroReplayEvents(
   const ok = traces.success
   const events: unknown[] = [
     ...opening(s(0), 'https://shop.example/checkout', 2, n.snapshot),
-    request(s(0), 'GET', 'https://shop.example/checkout', 200, 184, 'document'),
+    request(s(0), 'GET', 'https://shop.example/checkout', 200, 184, 'document', {
+      noTrace: 'the server sent no Server-Timing',
+    }),
     request(s(0.2), 'GET', 'https://shop.example/assets/app-3f9a2c1d.js', 200, 96, 'script'),
     bd(s(0.4), {
       kind: 'navigation',

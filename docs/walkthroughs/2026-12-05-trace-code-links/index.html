@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distributed traces and code links</title>
+<!-- skillsaw:style --><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InQiPgogIDx0aXRsZSBpZD0idCI+QmVuY2hkb2c8L3RpdGxlPgogIDxzdHlsZT4KICAgIC5hIHsgc3RvcC1jb2xvcjogIzIyYzU1ZTsgfQogICAgLmIgeyBzdG9wLWNvbG9yOiAjMTQ1MzJkOyB9CiAgICAuZCB7IGNvbG9yOiAjMDUyZTE2OyB9CiAgICBAbWVkaWEgKHByZWZlcnMtY29sb3Itc2NoZW1lOiBkYXJrKSB7CiAgICAgIC5hIHsgc3RvcC1jb2xvcjogIzRhZGU4MDsgfQogICAgICAuYiB7IHN0b3AtY29sb3I6ICMxNTgwM2Q7IH0KICAgICAgLmQgeyBjb2xvcjogIzA3MzkxYzsgfQogICAgfQogIDwvc3R5bGU+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3AgY2xhc3M9ImEiIG9mZnNldD0iMCIvPgogICAgICA8c3RvcCBjbGFzcz0iYiIgb2Zmc2V0PSIxIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJoIiBjeD0iMTYiIGN5PSI0IiByPSI1NCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMC4yNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iciIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMC42NSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNCIgc3RvcC1jb2xvcj0iI2ZmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC42IiBzdG9wLWNvbG9yPSIjMDAwIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDAwIiBzdG9wLW9wYWNpdHk9IjAuMzQiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImYiIHgxPSIwIiB5MT0iMTIiIHgyPSIwIiB5Mj0iNTIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RjZmNlNyIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ibyIgeDE9IjAiIHkxPSIxMiIgeDI9IjAiIHkyPSI1MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZGU2OGEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZjU5ZTBiIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGZpbHRlciBpZD0icyIgeD0iLTIwJSIgeT0iLTIwJSIgd2lkdGg9IjE0MCUiIGhlaWdodD0iMTUwJSI+CiAgICAgIDxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxLjgiIHN0ZERldmlhdGlvbj0iMS41IiBmbG9vZC1jb2xvcj0iIzAwMCIgZmxvb2Qtb3BhY2l0eT0iMC4zIi8+CiAgICA8L2ZpbHRlcj4KICA8L2RlZnM+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNoKSIvPgogIDxyZWN0IHg9IjAuNzUiIHk9IjAuNzUiIHdpZHRoPSI2Mi41IiBoZWlnaHQ9IjYyLjUiIHJ4PSIxMy4yNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3IpIiBzdHJva2Utd2lkdGg9IjEuNSIvPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xLjUgLTEuNzUpIj4KICAgIDxnIGZpbHRlcj0idXJsKCNzKSI+CiAgICAgIDxnIGNsYXNzPSJkIiBvcGFjaXR5PSIwLjg4Ij48ZyBpZD0iZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuMjEgMC4yNSkiPgogICAgICA8cmVjdCB4PSIxNiIgeT0iMjIiIHdpZHRoPSI1LjUiIGhlaWdodD0iMjMuNSIgcng9IjEuMyIgZmlsbD0iY3VycmVudENvbG9yIi8+CiAgICAgIDxyZWN0IHg9IjQyLjUiIHk9IjIyIiB3aWR0aD0iNS41IiBoZWlnaHQ9IjIzLjUiIHJ4PSIxLjMiIGZpbGw9ImN1cnJlbnRDb2xvciIvPjwvZz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC40MyAwLjUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuNjQgMC43NSkiLz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC44NiAxKSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjA3IDEuMjUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEuMjkgMS41KSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjUgMS43NSkiLz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS43MSAyKSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjkzIDIuMjUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuMTQgMi41KSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyLjM2IDIuNzUpIi8+PHVzZSBocmVmPSIjZTAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuNTcgMykiLz48dXNlIGhyZWY9IiNlMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMi43OSAzLjI1KSIvPjx1c2UgaHJlZj0iI2UwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzIDMuNSkiLz48ZyBpZD0iZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuMjEgMC4yNSkiPgogICAgICA8cGF0aCBkPSJNMTIgMzJoM3YxMy41aC0zYTIuNSAyLjUgMCAwIDEtMi41LTIuNXYtOC41YTIuNSAyLjUgMCAwIDEgMi41LTIuNVpNMjIuNSAzMmgxOXYxMy41aC0xOVpNNDkgMzJoM2EyLjUgMi41IDAgMCAxIDIuNSAyLjV2OC41YTIuNSAyLjUgMCAwIDEtMi41IDIuNWgtM1oiIGZpbGw9ImN1cnJlbnRDb2xvciIvPgogICAgICA8cmVjdCB4PSIyMi41IiB5PSIyNC41IiB3aWR0aD0iMTkiIGhlaWdodD0iNi41IiByeD0iMS41IiBmaWxsPSJjdXJyZW50Q29sb3IiLz48L2c+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuNDMgMC41KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLjY0IDAuNzUpIi8+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAuODYgMSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS4wNyAxLjI1KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjI5IDEuNSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS41IDEuNzUpIi8+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEuNzEgMikiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS45MyAyLjI1KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyLjE0IDIuNSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMi4zNiAyLjc1KSIvPjx1c2UgaHJlZj0iI2UxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyLjU3IDMpIi8+PHVzZSBocmVmPSIjZTEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuNzkgMy4yNSkiLz48dXNlIGhyZWY9IiNlMSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMyAzLjUpIi8+PC9nPgogICAgICA8cmVjdCB4PSIxNiIgeT0iMjIiIHdpZHRoPSI1LjUiIGhlaWdodD0iMjMuNSIgcng9IjEuMyIgZmlsbD0idXJsKCNvKSIvPgogICAgICA8cmVjdCB4PSI0Mi41IiB5PSIyMiIgd2lkdGg9IjUuNSIgaGVpZ2h0PSIyMy41IiByeD0iMS4zIiBmaWxsPSJ1cmwoI28pIi8+CiAgICAgIDxwYXRoIGQ9Ik0xMiAzMmgzdjEzLjVoLTNhMi41IDIuNSAwIDAgMS0yLjUtMi41di04LjVhMi41IDIuNSAwIDAgMSAyLjUtMi41Wk0yMi41IDMyaDE5djEzLjVoLTE5Wk00OSAzMmgzYTIuNSAyLjUgMCAwIDEgMi41IDIuNXY4LjVhMi41IDIuNSAwIDAgMS0yLjUgMi41aC0zWiIgZmlsbD0idXJsKCNmKSIvPgogICAgICA8cmVjdCB4PSIyMi41IiB5PSIyNC41IiB3aWR0aD0iMTkiIGhlaWdodD0iNi41IiByeD0iMS41IiBmaWxsPSJ1cmwoI2YpIi8+CiAgICA8L2c+CiAgICA8cGF0aCBjbGFzcz0iZCIgZD0iTTI1LjUgMzZoMTNNMjcgMzloMTBNMjUgNDJoMTRNMjUuNSAyNy44aDEzIiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLW9wYWNpdHk9IjAuMjYiIHN0cm9rZS13aWR0aD0iMC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMTcuNCAyNC4yaDIuN000My45IDI0LjJoMi43IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1vcGFjaXR5PSIwLjciIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPC9nPgo8L3N2Zz4="><style>
+:root{--accent:#15803d;--font-sans:-apple-system, "Segoe UI", system-ui, sans-serif;--font-serif:"Iowan Old Style", Georgia, serif;--font-mono:ui-monospace, "SF Mono", Menlo, monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:color-mix(in oklab, #15803d 62%, #fff)}}
+:root[data-theme="dark"]{--accent:color-mix(in oklab, #15803d 62%, #fff)}
+/* skillsaw base styles. `skillsaw <kind> build` inlines this file into each artifact, after the
+   livery variables (--accent and the three font stacks). Each tint comes from --accent, so one
+   colour themes the page. Layout: a paper canvas, one document sheet, a sticky contents rail. */
+:root{
+  --paper:#f4f3f0;--surface:#ffffff;--surface-2:#faf9f7;--line:#eceae6;--line-strong:#dcdad5;
+  --muted:#5b5b5b;--text:#2e2e2e;--ink:#181818;
+  --accent-soft:color-mix(in oklab,var(--accent) 12%,var(--surface));
+  --accent-line:color-mix(in oklab,var(--accent) 38%,var(--surface));
+  --accent-strong:color-mix(in oklab,var(--accent) 86%,var(--ink));
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--ink));
+  --ok-bg:#e6f4ec;--ok:#157347;--warn-bg:#fbf1dd;--warn:#a05a12;--bad-bg:#fbeae8;--bad:#b42318;--info-bg:#e6eefb;--info:#1f5bb8;
+  --shadow-subtle:0 1px 0 rgba(24,24,24,.04),0 1px 2px rgba(24,24,24,.06);
+  --shadow-pop:0 1px 0 rgba(24,24,24,.06),0 12px 32px rgba(24,24,24,.12);
+  --focus-ring:0 0 0 2px var(--surface),0 0 0 4px var(--accent);
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
+  --radius-sm:4px;--radius-md:8px;--radius-pill:9999px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+
+.shell{max-width:1180px;margin:0 auto;padding-block:var(--space-10);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.shell.single{grid-template-columns:minmax(0,1fr)}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--space-6));display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - var(--space-12));overflow-y:auto}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);padding-block:var(--space-4)}.toc{display:none}}
+.toc .overline{margin-bottom:var(--space-2)}
+.toc a{font-size:14px;color:var(--text);text-decoration:none;padding:6px var(--space-3);border-radius:var(--radius-sm)}
+.toc a:hover{background:var(--accent-soft);color:var(--accent-strong)}
+.toc a.sub{padding-left:var(--space-6);font-size:13px}
+.toc a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.toc a:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle);padding:var(--space-12) var(--space-12) var(--space-10);min-width:0}
+@media (max-width:640px){.sheet{padding:var(--space-6) var(--space-4)}}
+.sheet section>*{max-width:740px}
+.sheet section>.wide,.sheet section>figure,.sheet section>.table-wrap,.sheet section>.grid,.sheet section>.tabs,.sheet section>.tab-panel{max-width:none}
+
+/* brand bar: the livery logo and the light / dark toggle */
+.brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-8);padding-bottom:var(--space-4);border-bottom:1px solid var(--line)}
+.brand-logo{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--ink);min-width:0}
+.brand-mark{display:inline-flex}
+.brand-mark svg,.brand-mark img{height:28px;width:auto;display:block}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-toggle{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+
+.overline{font:500 12px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:32px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:var(--space-2) 0 var(--space-3);text-wrap:balance}
+h2{font-size:24px;line-height:1.3;font-weight:600;color:var(--ink);margin:var(--space-12) 0 var(--space-3);padding-top:var(--space-8);border-top:1px solid var(--line);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h3{font-size:19px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-8) 0 var(--space-2);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h4{font-size:15px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-6) 0 var(--space-2)}
+p,li{margin:0 0 var(--space-4)}
+li{margin-bottom:var(--space-2)}
+strong{color:var(--ink);font-weight:600}
+a{color:var(--accent-strong)}
+a:hover{color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--radius-sm)}
+code{font:400 .86em/1.4 var(--font-mono);background:var(--line);color:var(--ink);padding:1px 5px;border-radius:var(--radius-sm);overflow-wrap:anywhere}
+pre{font:400 13px/1.5 var(--font-mono);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.lead{font-size:18px;color:var(--text)}
+.foot{margin-top:var(--space-12);padding-top:var(--space-4);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+
+/* header metadata */
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;padding:var(--space-4) 0 0;border-top:1px solid var(--line)}
+.meta div{min-width:0}
+.meta dt{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.meta dd{margin:2px 0 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.meta dd a{display:inline-block;margin-right:var(--space-2)}
+
+/* status tags: put data-status on the tag's parent */
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:1px 10px;border-radius:24px;white-space:nowrap;font-weight:600;background:var(--line);color:var(--text)}
+[data-status="in-review"] .tag,[data-status="proposed"] .tag,[data-status="open"] .tag{background:var(--info-bg);color:var(--info)}
+[data-status="approved"] .tag{background:var(--accent-soft);color:var(--accent-ink)}
+[data-status="building"] .tag,[data-status="warn"] .tag,[data-status="closed"] .tag{background:var(--warn-bg);color:var(--warn)}
+[data-status="shipped"] .tag,[data-status="accepted"] .tag,[data-status="applied"] .tag,[data-status="pass"] .tag,[data-status="up"] .tag{background:var(--ok-bg);color:var(--ok)}
+[data-status="superseded"] .tag,[data-status="fail"] .tag,[data-status="down"] .tag{background:var(--bad-bg);color:var(--bad)}
+
+/* callouts and state markers */
+.state{display:inline-block;font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-sm);vertical-align:2px;margin-right:var(--space-2)}
+.state.current{background:var(--line);color:var(--muted)}
+.state.proposed{background:var(--accent-soft);color:var(--accent-strong)}
+.callout{border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin:var(--space-4) 0;background:var(--surface-2)}
+.callout.warn{border-left-color:var(--warn)}
+.callout.bad{border-left-color:var(--bad)}
+.callout.ok{border-left-color:var(--ok)}
+.callout>:last-child{margin-bottom:0}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line-strong);border-radius:var(--radius-md);margin:var(--space-4) 0 var(--space-6)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--surface-2);color:var(--muted);font-weight:600;text-align:left;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);vertical-align:top;color:var(--text)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The interview record on a phone: each row is a small card, with the question, then the answer,
+   then the source. Three columns do not fit in 390 px. */
+@media (max-width:640px){
+  table.interview,table.interview tbody,table.interview tr,table.interview td{display:block}
+  table.interview thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.interview tr{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+  table.interview tr:last-child{border-bottom:0}
+  table.interview td{padding:0;border:0;overflow-wrap:anywhere}
+  table.interview td:first-child{font-weight:600;color:var(--ink);margin-bottom:var(--space-1)}
+  table.interview td:nth-child(3){margin-top:var(--space-2);font-size:13px;color:var(--muted)}
+  table.interview td:nth-child(3)::before{content:"Source: ";font-weight:600}
+}
+
+/* cards and grids */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.card{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);background:var(--surface);min-width:0;scroll-margin-top:var(--space-6)}
+.card>:last-child{margin-bottom:0}
+.card h3,.card h4{margin-top:0}
+.card:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.id{font:600 12px/1.5 var(--font-mono);background:var(--accent-soft);color:var(--accent-ink);padding:2px 8px;border-radius:var(--radius-sm);margin-right:var(--space-2);vertical-align:1px;white-space:nowrap}
+
+/* tabs: .tabs > button[data-tab="x"], then .tab-panel[data-tab="x"] */
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line-strong);margin:var(--space-6) 0 var(--space-4)}
+.tabs button{font:500 14px/1 var(--font-sans);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;margin-bottom:-1px;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--accent-ink);border-bottom-color:var(--accent);font-weight:600}
+
+/* form controls for filters */
+.filter,select.filter{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+
+figure{margin:var(--space-6) 0}
+figcaption{font-size:13px;color:var(--muted);margin-top:var(--space-2)}
+img{max-width:100%;height:auto}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media print{.toc,.theme-toggle,.tabs{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
+
+/* Styles of a walkthrough page. `skillsaw walkthrough build` inlines this file after base.css.
+   It uses the tokens of base.css only. */
+.wt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-2);margin:var(--space-4) 0}
+.wt-bar label{font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:var(--space-2)}
+.wt-bar .filter{padding:6px 10px;width:160px}
+.wt-count{font-size:14px;color:var(--text);margin-right:auto;font-variant-numeric:tabular-nums}
+.wt-buttons{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.wt-buttons button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:8px 12px;cursor:pointer}
+.wt-buttons button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+
+.wt-step{margin:var(--space-6) 0;scroll-margin-top:var(--space-6)}
+.wt-step h3{margin-top:0}
+.wt-step h4:first-child{margin-top:0}
+.wt-test .wt-step{border:1px solid var(--line-strong);border-left-width:4px;border-radius:var(--radius-md);padding:var(--space-4);background:var(--surface)}
+.wt-test .wt-step[data-result="pass"]{border-left-color:var(--ok)}
+.wt-test .wt-step[data-result="fail"]{border-left-color:var(--bad)}
+.wt-test .wt-step[data-result="blocked"]{border-left-color:var(--warn)}
+.wt-help .wt-step{padding-top:var(--space-6);border-top:1px solid var(--line)}
+.wt-help .wt-step:first-child{border-top:0;padding-top:0}
+.wt-help .wt-step>p,.wt-help .wt-step>.callout{max-width:740px}
+/* The test script is one column in the sequence of the capture: Do this, You see with the
+   screenshot, Then. The screenshot has the full width of the column, so its text is legible. */
+.wt-test .wt-step h4{margin:var(--space-4) 0 var(--space-2)}
+.wt-test .wt-step ol{padding-left:var(--space-6);margin:0}
+.wt-test .wt-figure{margin-top:var(--space-3)}
+.wt-expected-after{margin-top:var(--space-2)}
+.wt-mask{letter-spacing:.12em;color:var(--muted)}
+
+.wt-figure{margin:0}
+.wt-help .wt-figure{margin-top:var(--space-4)}
+.wt-shot{display:block;width:100%;padding:0;border:1px solid var(--line-strong);border-radius:var(--radius-md);overflow:hidden;background:var(--surface-2);cursor:zoom-in}
+.wt-shot:hover{border-color:var(--accent-line)}
+.wt-shot img{display:block;width:100%}
+/* Dark theme: the screenshot stays as captured. It is evidence of what the app shows, so the page
+   does not invert it or make it darker. A stronger border divides the light image from the dark page. */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wt-shot{border-color:var(--muted)}}
+:root[data-theme="dark"] .wt-shot{border-color:var(--muted)}
+.wt-missing{margin:0;padding:var(--space-8) var(--space-4);text-align:center;font-size:14px;color:var(--muted);border:1px dashed var(--line-strong);border-radius:var(--radius-md);background:var(--surface-2)}
+
+.wt-result{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-top:var(--space-4);padding-top:var(--space-3);border-top:1px solid var(--line)}
+.wt-result label{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;line-height:1;padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-pill);color:var(--text);cursor:pointer}
+.wt-result input[type="radio"]{margin:0;accent-color:currentColor}
+.wt-result label:has(input[value="pass"]:checked){background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.wt-result label:has(input[value="fail"]:checked){background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
+.wt-result label:has(input[value="blocked"]:checked){background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.wt-result label:has(input:focus-visible){box-shadow:var(--focus-ring)}
+.wt-result .filter{flex:1 1 180px;min-width:0;padding:6px 10px}
+
+.wt-lightbox{border:0;padding:0;background:transparent;max-width:96vw;max-height:96vh;cursor:zoom-out;overflow:visible}
+.wt-lightbox::backdrop{background:rgba(0,0,0,.82)}
+.wt-lightbox img{display:block;max-width:96vw;max-height:94vh;border-radius:var(--radius-md);box-shadow:var(--shadow-pop)}
+
+/* The Video tab. The player keeps the 16:9 frame of the video at each width. */
+.wt-player{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:var(--radius-md);margin-top:var(--space-4)}
+.wt-video-missing{margin:var(--space-4) 0 0;padding:var(--space-6) var(--space-4);border:1px dashed var(--line-strong);border-radius:var(--radius-md);background:var(--surface-2);color:var(--text)}
+.wt-video-meta{font-size:14px;color:var(--muted);margin:var(--space-2) 0 var(--space-4)}
+.wt-chapters{padding-left:var(--space-6)}
+.wt-chapters li.on button{color:var(--accent-ink);font-weight:600}
+.wt-chapters button,.wt-transcript button{display:flex;gap:var(--space-2);font:inherit;color:var(--text);background:none;border:0;padding:4px 0;text-align:left;cursor:pointer}
+.wt-chapters button:hover,.wt-transcript button:hover{color:var(--accent-strong);text-decoration:underline}
+.wt-transcript p{margin:0}
+.wt-time{flex:0 0 3.2em;font-variant-numeric:tabular-nums;color:var(--muted)}
+.wt-play{margin-top:var(--space-3);font:500 13px/1 var(--font-sans);color:var(--accent-ink);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:var(--radius-pill);padding:8px 12px;cursor:pointer}
+.wt-play:hover{color:var(--accent-strong)}
+
+@media print{
+  .wt-buttons,.wt-lightbox,.wt-play{display:none}
+  .wt-step{break-inside:avoid}
+  .wt-shot{cursor:auto}
+  .wt-result label:not(:has(input:checked)){opacity:.45}
+}
+</style><!-- /skillsaw:style -->
+</head>
+<body><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://ember-workbench.dev/knowledge-base/">Ember Workbench</a></li><li><a href="https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#group-observe">Observe</a></li><li><a href="https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d">Distributed Traces and Code Links</a></li><li><span aria-current="page">Distributed traces and code links</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"walkthrough/2026-12-05-trace-code-links","kb":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC","groups":[{"title":"Plan","projects":[{"title":"Benchdog: plan","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-01-benchdog-plan","docs":[{"key":"prd/2026-12-01-benchdog-plan","label":"PRD","title":"Benchdog: plan","href":"https://joegaudet.com/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html"},{"key":"prd/2026-12-01-benchdog-spec","label":"PRD","title":"Benchdog specification","href":"https://joegaudet.com/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html"}]}]},{"title":"Observe","projects":[{"title":"Replay Inspector","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-04-replay-inspector","docs":[{"key":"prd/2026-12-04-replay-inspector","label":"PRD","title":"Replay Inspector","href":"https://joegaudet.com/benchdog/docs/prd/2026-12-04-replay-inspector/index.html"},{"key":"walkthrough/2026-12-04-replay-inspector","label":"Walkthrough","title":"Replay Inspector","href":"https://joegaudet.com/benchdog/docs/walkthroughs/2026-12-04-replay-inspector/index.html"}]},{"title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-05-trace-code-links","docs":[{"key":"prd/2026-12-05-trace-code-links","label":"PRD","title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d"},{"key":"walkthrough/2026-12-05-trace-code-links","label":"Walkthrough","title":"Distributed traces and code links","href":"#"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"walkthrough/2026-12-05-trace-code-links","title":"Distributed traces and code links","publicBase":"https://joegaudet.com/benchdog","links":[{"kind":"public","url":"https://joegaudet.com/benchdog/docs/walkthroughs/2026-12-05-trace-code-links/index.html"}]}</script><!-- /skillsaw:crumbs -->
+<div class="shell">
+<nav class="toc" aria-label="Contents"></nav>
+<main class="sheet">
+<header>
+<div class="overline">Walkthrough</div>
+<h1>Distributed traces and code links</h1>
+<p class="lead">This walkthrough starts at a browser error. It follows the backend cause of the same trace to its line of code on GitHub, opens the trace as a flame graph, reads the code origin of a span, and opens the Code page of that file and line. It ends with the trace beside the replay, which follows the selected row, and the traces list with its facets. At the end, you know where the error starts in the code, and what else that line does.</p>
+<dl class="meta">
+<div><dt>Status</dt><dd data-meta="status" data-status="draft"><span class="tag">Draft</span></dd></div>
+<div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
+<div><dt>Captured</dt><dd data-meta="date">2026-12-05</dd></div>
+</dl>
+</header>
+
+<section id="before">
+<h2>Before you start</h2>
+<ul>
+<li>Use the demo dashboard (<code>/demo/</code> on the site, or <code>pnpm --filter @benchdog-ts/dashboard start</code>). The demo signs you in as an Admin. In a real environment, the Member role can see traces, issues and code links.</li>
+<li>Use the Staging environment. The demo data has the failed order trace <code>7bf92f35…4736</code>: 16 spans in 5 services and the Stripe API, with code origins. Release 1.2 of <code>shop-web</code> and <code>shop-api</code> has the repository <code>github.com/alder/shop</code>, a commit and path maps.</li>
+</ul>
+</section>
+
+<section id="steps">
+<h2>Steps</h2>
+<!-- `skillsaw walkthrough build` writes the steps between these markers, from steps.json and shots/. Do not edit between them. -->
+<!-- walkthrough:steps -->
+<div class="wt wide" data-walkthrough="2026-12-05-trace-code-links">
+<div class="tabs" data-group="doc"><button data-tab="test" type="button">Test script</button>
+<button data-tab="help" type="button">Help guide</button></div>
+<div class="wt-test tab-panel" data-group="doc" data-tab="test">
+<div class="wt-bar">
+<label>Tester <input type="text" class="filter" data-wt="tester" autocomplete="name"></label>
+<span class="wt-count" data-wt="count" aria-live="polite"></span>
+<span class="wt-buttons">
+<button type="button" data-wt="json">Export JSON</button>
+<button type="button" data-wt="text">Export text</button>
+<button type="button" data-wt="print">Print</button>
+<button type="button" data-wt="clear">Clear results</button>
+</span></div>
+<article class="wt-step" id="test-issue-stack" data-step="issue-stack">
+<h3><span class="id">1</span><span class="wt-title">Read the stack of the browser error</span></h3>
+<h4>Do this</h4>
+<ol><li>Go to <code>http://localhost:8791/demo/#/issues/f1c9a7e5d3b1f9e7c5a3b1d9f7e5c3a1b9d7f5e3c1a9b7d5f3e1c9a7b5d3f1e9</code>.</li><li>Make sure that the element <code>[data-test-stack-view]</code> shows.</li></ol>
+<h4>You see</h4>
+<div class="wt-expected"><p>The issue &quot;CardError: Your card was declined.&quot; shows its stack with &quot;In app&quot; pressed. The frame placeOrder links to web/src/checkout/checkout.ts:88 and shows lines 85 to 89, with line 88 marked.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 1: Read the stack of the browser error larger"><picture><img src="shots/01-issue-stack.png" alt="Screenshot of step 1: Read the stack of the browser error" loading="lazy"></picture></button></figure>
+<div class="wt-result" role="group" aria-label="Result of step 1">
+<label><input type="radio" name="r-issue-stack" value="pass"> Pass</label><label><input type="radio" name="r-issue-stack" value="fail"> Fail</label><label><input type="radio" name="r-issue-stack" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-issue-stack" placeholder="Note" aria-label="Note for step 1">
+</div>
+</article>
+<article class="wt-step" id="test-backend-cause" data-step="backend-cause">
+<h3><span class="id">2</span><span class="wt-title">Find the backend cause in the same trace</span></h3>
+<h4>Do this</h4>
+<p>No action. Look at the page.</p>
+<h4>You see</h4>
+<div class="wt-expected"><p>Under the browser frames, &quot;Caused by a backend error in the same trace: Stripe::CardError: Your card was declined. (shop-api)&quot; shows the frames PaymentService#charge and OrdersController#create, and 23 frames in gems.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 2: Find the backend cause in the same trace larger"><picture><img src="shots/02-backend-cause.png" alt="Screenshot of step 2: Find the backend cause in the same trace" loading="lazy"></picture></button></figure>
+<div class="wt-result" role="group" aria-label="Result of step 2">
+<label><input type="radio" name="r-backend-cause" value="pass"> Pass</label><label><input type="radio" name="r-backend-cause" value="fail"> Fail</label><label><input type="radio" name="r-backend-cause" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-backend-cause" placeholder="Note" aria-label="Note for step 2">
+</div>
+</article>
+<article class="wt-step" id="test-github-link" data-step="github-link">
+<h3><span class="id">3</span><span class="wt-title">Open the backend line on GitHub</span></h3>
+<h4>Do this</h4>
+<p>No action. Look at the page.</p>
+<h4>You see</h4>
+<div class="wt-expected"><p>The frame PaymentService#charge links to api/app/services/payment_service.rb:27. The link goes to github.com/alder/shop at commit 3f9a2c1d, at line 27. The path map of shop-api adds api/.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 3: Open the backend line on GitHub larger"><picture><img src="shots/03-github-link.png" alt="Screenshot of step 3: Open the backend line on GitHub" loading="lazy"></picture></button></figure>
+<div class="wt-result" role="group" aria-label="Result of step 3">
+<label><input type="radio" name="r-github-link" value="pass"> Pass</label><label><input type="radio" name="r-github-link" value="fail"> Fail</label><label><input type="radio" name="r-github-link" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-github-link" placeholder="Note" aria-label="Note for step 3">
+</div>
+</article>
+<article class="wt-step" id="test-trace-flame" data-step="trace-flame">
+<h3><span class="id">4</span><span class="wt-title">Open the trace as a flame graph</span></h3>
+<h4>Do this</h4>
+<ol><li>Go to <code>http://localhost:8791/demo/#/traces/7bf92f3577b34da6a3ce929d0e0e4736</code>.</li><li>Make sure that the element <code>[data-test-flame-bar][data-id=&quot;7a00000000000005&quot;]</code> shows.</li></ol>
+<h4>You see</h4>
+<div class="wt-expected"><p>The trace page shows 16 spans in 6 services. The flame graph has one row for each depth, in the colour of each service. The error spans have red stripes.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 4: Open the trace as a flame graph larger"><picture><img src="shots/04-trace-flame.png" alt="Screenshot of step 4: Open the trace as a flame graph" loading="lazy"></picture></button></figure>
+<h4>Then</h4>
+<ol><li>Click the element <code>[data-test-flame-bar][data-id=&quot;7a00000000000005&quot;]</code>.</li><li>Make sure that the element <code>[data-test-span-origin]</code> shows.</li></ol>
+<div class="wt-expected-after"><p>The span PaymentService.charge is selected, and the span panel shows it.</p></div>
+<div class="wt-result" role="group" aria-label="Result of step 4">
+<label><input type="radio" name="r-trace-flame" value="pass"> Pass</label><label><input type="radio" name="r-trace-flame" value="fail"> Fail</label><label><input type="radio" name="r-trace-flame" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-trace-flame" placeholder="Note" aria-label="Note for step 4">
+</div>
+</article>
+<article class="wt-step" id="test-span-origin" data-step="span-origin">
+<h3><span class="id">5</span><span class="wt-title">Read the code origin of the span</span></h3>
+<h4>Do this</h4>
+<p>No action. Look at the page.</p>
+<h4>You see</h4>
+<div class="wt-expected"><p>The Code origin of the span is PaymentService#charge, with the link api/app/services/payment_service.rb:20.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 5: Read the code origin of the span larger"><picture><img src="shots/05-span-origin.png" alt="Screenshot of step 5: Read the code origin of the span" loading="lazy"></picture></button></figure>
+<div class="wt-result" role="group" aria-label="Result of step 5">
+<label><input type="radio" name="r-span-origin" value="pass"> Pass</label><label><input type="radio" name="r-span-origin" value="fail"> Fail</label><label><input type="radio" name="r-span-origin" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-span-origin" placeholder="Note" aria-label="Note for step 5">
+</div>
+</article>
+<article class="wt-step" id="test-code-page" data-step="code-page">
+<h3><span class="id">6</span><span class="wt-title">Open the Code page of the file</span></h3>
+<h4>Do this</h4>
+<ol><li>Go to <code>http://localhost:8791/demo/#/code?file=app%2Fservices%2Fpayment_service.rb</code>.</li><li>Make sure that the &quot;Lines&quot; grid shows.</li></ol>
+<h4>You see</h4>
+<div class="wt-expected"><p>The Code page lists the lines of app/services/payment_service.rb with telemetry: line 20 with a span, line 26 with a log, and line 27 with an error.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 6: Open the Code page of the file larger"><picture><img src="shots/06-code-page.png" alt="Screenshot of step 6: Open the Code page of the file" loading="lazy"></picture></button></figure>
+<h4>Then</h4>
+<ol><li>Click the element <code>[data-test-code-line=&quot;27&quot;]</code>.</li><li>Make sure that the element <code>[data-test-line-detail]</code> shows.</li></ol>
+<div class="wt-expected-after"><p>Line 27 is selected, and its detail opens.</p></div>
+<div class="wt-result" role="group" aria-label="Result of step 6">
+<label><input type="radio" name="r-code-page" value="pass"> Pass</label><label><input type="radio" name="r-code-page" value="fail"> Fail</label><label><input type="radio" name="r-code-page" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-code-page" placeholder="Note" aria-label="Note for step 6">
+</div>
+</article>
+<article class="wt-step" id="test-line-detail" data-step="line-detail">
+<h3><span class="id">7</span><span class="wt-title">See the issue, the trace and the code of a line</span></h3>
+<h4>Do this</h4>
+<p>No action. Look at the page.</p>
+<h4>You see</h4>
+<div class="wt-expected"><p>The detail of line 27 has the code link, the links Issue and Newest trace, and lines 24 to 28 of the newest error, with line 27 marked.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 7: See the issue, the trace and the code of a line larger"><picture><img src="shots/07-line-detail.png" alt="Screenshot of step 7: See the issue, the trace and the code of a line" loading="lazy"></picture></button></figure>
+<div class="wt-result" role="group" aria-label="Result of step 7">
+<label><input type="radio" name="r-line-detail" value="pass"> Pass</label><label><input type="radio" name="r-line-detail" value="fail"> Fail</label><label><input type="radio" name="r-line-detail" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-line-detail" placeholder="Note" aria-label="Note for step 7">
+</div>
+</article>
+<article class="wt-step" id="test-replay-follow" data-step="replay-follow">
+<h3><span class="id">8</span><span class="wt-title">See the trace beside the replay follow the row</span></h3>
+<h4>Do this</h4>
+<ol><li>Go to <code>http://localhost:8791/demo/#/replays/replay-checkout?tab=network</code>.</li><li>Make sure that the &quot;Network&quot; grid shows.</li><li>Click the element <code>[data-test-show-trace]</code>.</li><li>Click the text &quot;402&quot;.</li><li>Make sure that the element <code>[data-test-trace-panel] [data-test-span-summary]</code> shows.</li></ol>
+<h4>You see</h4>
+<div class="wt-expected"><p>&quot;Show trace&quot; is on. The panel beside the replay shows the flame graph of the trace of POST /orders, and the span POST /orders, with no &quot;Open trace&quot; click.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 8: See the trace beside the replay follow the row larger"><picture><img src="shots/08-replay-follow.png" alt="Screenshot of step 8: See the trace beside the replay follow the row" loading="lazy"></picture></button></figure>
+<div class="wt-result" role="group" aria-label="Result of step 8">
+<label><input type="radio" name="r-replay-follow" value="pass"> Pass</label><label><input type="radio" name="r-replay-follow" value="fail"> Fail</label><label><input type="radio" name="r-replay-follow" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-replay-follow" placeholder="Note" aria-label="Note for step 8">
+</div>
+</article>
+<article class="wt-step" id="test-traces-list" data-step="traces-list">
+<h3><span class="id">9</span><span class="wt-title">Filter the traces list</span></h3>
+<h4>Do this</h4>
+<ol><li>Go to <code>http://localhost:8791/demo/#/traces</code>.</li><li>Make sure that the element <code>[data-test-histogram]</code> shows.</li></ol>
+<h4>You see</h4>
+<div class="wt-expected"><p>The traces list has one search field, the range buttons, the facets with counts, the duration histogram with p50, p95 and p99, and the grid with the time by service.</p></div>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: Filter the traces list larger"><picture><img src="shots/09-traces-list.png" alt="Screenshot of step 9: Filter the traces list" loading="lazy"></picture></button></figure>
+<h4>Then</h4>
+<ol><li>Click the element <code>[data-test-facet][data-value=&quot;Error&quot;] input</code>.</li><li>Make sure that the element <code>[data-test-facet][data-value=&quot;Error&quot;] input:checked</code> shows.</li></ol>
+<div class="wt-expected-after"><p>The search field has status:error. The grid, the histogram and the facets show the error traces only.</p></div>
+<div class="wt-result" role="group" aria-label="Result of step 9">
+<label><input type="radio" name="r-traces-list" value="pass"> Pass</label><label><input type="radio" name="r-traces-list" value="fail"> Fail</label><label><input type="radio" name="r-traces-list" value="blocked"> Blocked</label>
+<input type="text" class="filter" name="n-traces-list" placeholder="Note" aria-label="Note for step 9">
+</div>
+</article>
+</div>
+<div class="wt-help tab-panel" data-group="doc" data-tab="help">
+<article class="wt-step" id="help-issue-stack" data-step="issue-stack">
+<h3><span class="id">1</span><span class="wt-title">Read the stack of the browser error</span></h3>
+<p>Open the issue. The stack shows the frames of your app first. Each frame links to its line of code at the commit of the release.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 1: Read the stack of the browser error larger"><picture><img src="shots/01-issue-stack.png" alt="Screenshot of step 1: Read the stack of the browser error" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-backend-cause" data-step="backend-cause">
+<h3><span class="id">2</span><span class="wt-title">Find the backend cause in the same trace</span></h3>
+<p>Look under the stack. When the backend failed in the same trace, its error and its frames show here.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 2: Find the backend cause in the same trace larger"><picture><img src="shots/02-backend-cause.png" alt="Screenshot of step 2: Find the backend cause in the same trace" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-github-link" data-step="github-link">
+<h3><span class="id">3</span><span class="wt-title">Open the backend line on GitHub</span></h3>
+<p>Select the file link of a frame. GitHub opens the file at the commit of the release, at the line. The icon next to it opens the file in your editor.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 3: Open the backend line on GitHub larger"><picture><img src="shots/03-github-link.png" alt="Screenshot of step 3: Open the backend line on GitHub" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-trace-flame" data-step="trace-flame">
+<h3><span class="id">4</span><span class="wt-title">Open the trace as a flame graph</span></h3>
+<p>Open the trace. The flame graph shows where the time goes. Select a bar to see its span.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 4: Open the trace as a flame graph larger"><picture><img src="shots/04-trace-flame.png" alt="Screenshot of step 4: Open the trace as a flame graph" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-span-origin" data-step="span-origin">
+<h3><span class="id">5</span><span class="wt-title">Read the code origin of the span</span></h3>
+<p>The span panel shows the line of code where the span starts. Select it to open the file on GitHub.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 5: Read the code origin of the span larger"><picture><img src="shots/05-span-origin.png" alt="Screenshot of step 5: Read the code origin of the span" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-code-page" data-step="code-page">
+<h3><span class="id">6</span><span class="wt-title">Open the Code page of the file</span></h3>
+<p>Open Code, and type a file. The page shows each line of the file that has spans, errors or logs. In a terminal, benchdog code gives the same data.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 6: Open the Code page of the file larger"><picture><img src="shots/06-code-page.png" alt="Screenshot of step 6: Open the Code page of the file" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-line-detail" data-step="line-detail">
+<h3><span class="id">7</span><span class="wt-title">See the issue, the trace and the code of a line</span></h3>
+<p>Select a line. Its detail links to its issue and to its newest trace. The code comes from the error: Benchdog does not read the repository.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 7: See the issue, the trace and the code of a line larger"><picture><img src="shots/07-line-detail.png" alt="Screenshot of step 7: See the issue, the trace and the code of a line" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-replay-follow" data-step="replay-follow">
+<h3><span class="id">8</span><span class="wt-title">See the trace beside the replay follow the row</span></h3>
+<p>Turn on &quot;Show trace&quot;, and select a row. The panel shows the trace of the row. With no row selected, it shows the newest trace before the playhead.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 8: See the trace beside the replay follow the row larger"><picture><img src="shots/08-replay-follow.png" alt="Screenshot of step 8: See the trace beside the replay follow the row" loading="lazy"></picture></button></figure>
+</article>
+<article class="wt-step" id="help-traces-list" data-step="traces-list">
+<h3><span class="id">9</span><span class="wt-title">Filter the traces list</span></h3>
+<p>Check a facet, or type fields in the search: service:, status:error, duration:, release:. A drag on the histogram sets the duration.</p>
+<figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: Filter the traces list larger"><picture><img src="shots/09-traces-list.png" alt="Screenshot of step 9: Filter the traces list" loading="lazy"></picture></button></figure>
+</article>
+</div>
+</div>
+<!-- /walkthrough:steps -->
+</section>
+
+<section id="interview">
+<h2>Interview record</h2>
+<p>Each question for this document with its answer and its source. A fact from the code or a document, and an assumption, are rows too.</p>
+<div class="table-wrap"><table class="interview">
+<thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Which flow does the walkthrough show?</td><td>The flow of the PRD: issue, backend cause, trace flame graph, span code origin, GitHub, Code page. It adds the replay trace panel (FR-9) and the traces list (FR-10).</td><td>PRD 2026-12-05-trace-code-links</td></tr>
+<tr><td>Does the capture open GitHub?</td><td>No. The capture stays in the demo. The steps show the link and its target: the file at the commit of the release, at the line.</td><td>Assumption</td></tr>
+<tr><td>Where does the code of the Code page come from?</td><td>From the context lines of the newest error of the line. Benchdog does not read the repository (DEC-4).</td><td>PRD 2026-12-05-trace-code-links</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="changelog">
+<h2>Changelog</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>2026-12-05</td><td>Joe Gaudet</td><td>Made the first draft.</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<p class="foot">The screenshots come from <code>steps.json</code> in this folder. After a change of the app, run the capture again.</p>
+</main>
+</div>
+<!-- skillsaw:script --><script>
+window.SKILLSAW={"brand":"\u003cspan class=\"brand-mark\">\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" role=\"img\" aria-labelledby=\"t\">\n  \u003ctitle id=\"t\">Benchdog\u003c/title>\n  \u003cstyle>\n    .a { stop-color: #22c55e; }\n    .b { stop-color: #14532d; }\n    .d { color: #052e16; }\n    @media (prefers-color-scheme: dark) {\n      .a { stop-color: #4ade80; }\n      .b { stop-color: #15803d; }\n      .d { color: #07391c; }\n    }\n  \u003c/style>\n  \u003cdefs>\n    \u003clinearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      \u003cstop class=\"a\" offset=\"0\"/>\n      \u003cstop class=\"b\" offset=\"1\"/>\n    \u003c/linearGradient>\n    \u003cradialGradient id=\"h\" cx=\"16\" cy=\"4\" r=\"54\" gradientUnits=\"userSpaceOnUse\">\n      \u003cstop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0.26\"/>\n      \u003cstop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/>\n    \u003c/radialGradient>\n    \u003clinearGradient id=\"r\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n      \u003cstop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0.65\"/>\n      \u003cstop offset=\"0.4\" stop-color=\"#fff\" stop-opacity=\"0\"/>\n      \u003cstop offset=\"0.6\" stop-color=\"#000\" stop-opacity=\"0\"/>\n      \u003cstop offset=\"1\" stop-color=\"#000\" stop-opacity=\"0.34\"/>\n    \u003c/linearGradient>\n    \u003clinearGradient id=\"f\" x1=\"0\" y1=\"12\" x2=\"0\" y2=\"52\" gradientUnits=\"userSpaceOnUse\">\n      \u003cstop offset=\"0\" stop-color=\"#fff\"/>\n      \u003cstop offset=\"1\" stop-color=\"#dcfce7\"/>\n    \u003c/linearGradient>\n    \u003clinearGradient id=\"o\" x1=\"0\" y1=\"12\" x2=\"0\" y2=\"52\" gradientUnits=\"userSpaceOnUse\">\n      \u003cstop offset=\"0\" stop-color=\"#fde68a\"/>\n      \u003cstop offset=\"1\" stop-color=\"#f59e0b\"/>\n    \u003c/linearGradient>\n    \u003cfilter id=\"s\" x=\"-20%\" y=\"-20%\" width=\"140%\" height=\"150%\">\n      \u003cfeDropShadow dx=\"0\" dy=\"1.8\" stdDeviation=\"1.5\" flood-color=\"#000\" flood-opacity=\"0.3\"/>\n    \u003c/filter>\n  \u003c/defs>\n  \u003crect width=\"64\" height=\"64\" rx=\"14\" fill=\"url(#g)\"/>\n  \u003crect width=\"64\" height=\"64\" rx=\"14\" fill=\"url(#h)\"/>\n  \u003crect x=\"0.75\" y=\"0.75\" width=\"62.5\" height=\"62.5\" rx=\"13.25\" fill=\"none\" stroke=\"url(#r)\" stroke-width=\"1.5\"/>\n  \u003cg transform=\"translate(-1.5 -1.75)\">\n    \u003cg filter=\"url(#s)\">\n      \u003cg class=\"d\" opacity=\"0.88\">\u003cg id=\"e0\" transform=\"translate(0.21 0.25)\">\n      \u003crect x=\"16\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"currentColor\"/>\n      \u003crect x=\"42.5\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"currentColor\"/>\u003c/g>\u003cuse href=\"#e0\" transform=\"translate(0.43 0.5)\"/>\u003cuse href=\"#e0\" transform=\"translate(0.64 0.75)\"/>\u003cuse href=\"#e0\" transform=\"translate(0.86 1)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.07 1.25)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.29 1.5)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.5 1.75)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.71 2)\"/>\u003cuse href=\"#e0\" transform=\"translate(1.93 2.25)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.14 2.5)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.36 2.75)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.57 3)\"/>\u003cuse href=\"#e0\" transform=\"translate(2.79 3.25)\"/>\u003cuse href=\"#e0\" transform=\"translate(3 3.5)\"/>\u003cg id=\"e1\" transform=\"translate(0.21 0.25)\">\n      \u003cpath d=\"M12 32h3v13.5h-3a2.5 2.5 0 0 1-2.5-2.5v-8.5a2.5 2.5 0 0 1 2.5-2.5ZM22.5 32h19v13.5h-19ZM49 32h3a2.5 2.5 0 0 1 2.5 2.5v8.5a2.5 2.5 0 0 1-2.5 2.5h-3Z\" fill=\"currentColor\"/>\n      \u003crect x=\"22.5\" y=\"24.5\" width=\"19\" height=\"6.5\" rx=\"1.5\" fill=\"currentColor\"/>\u003c/g>\u003cuse href=\"#e1\" transform=\"translate(0.43 0.5)\"/>\u003cuse href=\"#e1\" transform=\"translate(0.64 0.75)\"/>\u003cuse href=\"#e1\" transform=\"translate(0.86 1)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.07 1.25)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.29 1.5)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.5 1.75)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.71 2)\"/>\u003cuse href=\"#e1\" transform=\"translate(1.93 2.25)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.14 2.5)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.36 2.75)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.57 3)\"/>\u003cuse href=\"#e1\" transform=\"translate(2.79 3.25)\"/>\u003cuse href=\"#e1\" transform=\"translate(3 3.5)\"/>\u003c/g>\n      \u003crect x=\"16\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"url(#o)\"/>\n      \u003crect x=\"42.5\" y=\"22\" width=\"5.5\" height=\"23.5\" rx=\"1.3\" fill=\"url(#o)\"/>\n      \u003cpath d=\"M12 32h3v13.5h-3a2.5 2.5 0 0 1-2.5-2.5v-8.5a2.5 2.5 0 0 1 2.5-2.5ZM22.5 32h19v13.5h-19ZM49 32h3a2.5 2.5 0 0 1 2.5 2.5v8.5a2.5 2.5 0 0 1-2.5 2.5h-3Z\" fill=\"url(#f)\"/>\n      \u003crect x=\"22.5\" y=\"24.5\" width=\"19\" height=\"6.5\" rx=\"1.5\" fill=\"url(#f)\"/>\n    \u003c/g>\n    \u003cpath class=\"d\" d=\"M25.5 36h13M27 39h10M25 42h14M25.5 27.8h13\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.26\" stroke-width=\"0.8\" stroke-linecap=\"round\"/>\u003cpath d=\"M17.4 24.2h2.7M43.9 24.2h2.7\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\"0.7\" stroke-width=\"1\" stroke-linecap=\"round\"/>\n  \u003c/g>\n\u003c/svg>\u003c/span>\u003cspan class=\"brand-name\">Benchdog\u003c/span>","name":"Benchdog"}</script>
+<script>
+// skillsaw base runtime. `skillsaw <kind> build` inlines this file into each artifact.
+// It adds the brand bar, the light / dark toggle, the contents rail and the tabs.
+// Data comes from window.SKILLSAW = { brand: "<html of the logo>", name: "<project name>" }.
+(() => {
+  const root = document.documentElement;
+  const data = window.SKILLSAW || {};
+
+  // ---------- theme ----------
+  const KEY = 'skillsaw-theme';
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+
+  function themeButton() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-toggle';
+    const label = () => {
+      btn.textContent = isDark() ? '☀ Light' : '☾ Dark';
+      btn.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      root.dataset.theme = next;
+      label();
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: next }));
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+    label();
+    return btn;
+  }
+
+  // ---------- brand bar ----------
+  function brandBar() {
+    const sheet = document.querySelector('main.sheet');
+    if (!sheet || sheet.querySelector(':scope > .brand')) return;
+    const bar = document.createElement('div');
+    bar.className = 'brand';
+    const logo = document.createElement('span');
+    logo.className = 'brand-logo';
+    logo.innerHTML = data.brand || ''; // built by the CLI from the livery; the logo SVG is sanitised there
+    bar.append(logo, themeButton());
+    sheet.prepend(bar);
+  }
+
+  // ---------- contents rail ----------
+  function contents() {
+    const nav = document.querySelector('nav.toc');
+    if (!nav || nav.children.length) return;
+    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
+    if (!heads.length) return;
+    const over = document.createElement('div');
+    over.className = 'overline';
+    over.textContent = 'Contents';
+    nav.append(over);
+    const links = heads.map((h) => {
+      const a = document.createElement('a');
+      a.href = '#' + h.parentElement.id;
+      a.textContent = h.textContent;
+      nav.append(a);
+      return a;
+    });
+    if (!('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = heads.findIndex((h) => seen.has(h.parentElement));
+      links.forEach((a, i) => a.classList.toggle('on', i === first));
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    heads.forEach((h) => io.observe(h.parentElement));
+  }
+
+  // ---------- tabs ----------
+  // <div class="tabs" data-group="g"><button data-tab="a">A</button>…</div>
+  // <div class="tab-panel" data-group="g" data-tab="a">…</div>
+  function tabs() {
+    document.querySelectorAll('.tabs').forEach((bar) => {
+      const group = bar.dataset.group || '';
+      const buttons = [...bar.querySelectorAll('button[data-tab]')];
+      const panels = [...document.querySelectorAll('.tab-panel')].filter((p) => (p.dataset.group || '') === group);
+      bar.setAttribute('role', 'tablist');
+      const show = (name) => {
+        buttons.forEach((b) => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+        panels.forEach((p) => { p.hidden = p.dataset.tab !== name; });
+      };
+      buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+      const start = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+      if (start) show(start.dataset.tab);
+    });
+  }
+
+  const start = () => { brandBar(); contents(); tabs(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script>
+// The runtime of a walkthrough page. `skillsaw walkthrough build` inlines this file.
+// It opens a screenshot in a lightbox, and it keeps the results of the test script in the
+// browser (localStorage) so that the tester can export them or print them.
+(() => {
+  const wt = document.querySelector('[data-walkthrough]');
+  if (!wt) return;
+
+  // ---------- lightbox ----------
+  const box = document.createElement('dialog');
+  box.className = 'wt-lightbox';
+  document.body.append(box);
+  box.addEventListener('click', () => box.close());
+  wt.addEventListener('click', (e) => {
+    const shot = e.target.closest('.wt-shot');
+    if (!shot || !box.showModal) return;
+    const img = shot.querySelector('img');
+    // The image is made here, with its source: an image with no source is a broken image.
+    const big = document.createElement('img');
+    big.src = img.currentSrc || img.src;
+    big.alt = img.alt;
+    box.replaceChildren(big);
+    box.showModal();
+  });
+
+  // ---------- video ----------
+  // The player has preload="none": it loads the MP4 only when the user plays it. Git does not keep
+  // the MP4, so when it is not there, the note with the command replaces the player.
+  const player = wt.querySelector('.wt-player');
+  const videoTab = wt.querySelector('.tabs button[data-tab="video"]');
+  if (player) {
+    const panel = wt.querySelector('.wt-video');
+    const chapters = [...panel.querySelectorAll('.wt-chapters li')];
+    player.addEventListener('error', () => {
+      player.hidden = true;
+      panel.querySelector('.wt-video-missing').hidden = false;
+    });
+    const play = (at) => {
+      player.currentTime = at;
+      const started = player.play();
+      if (started) started.catch(() => {});
+    };
+    panel.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-at]');
+      if (b) play(Number(b.dataset.at));
+    });
+    // The chapter of the current time is marked.
+    player.addEventListener('timeupdate', () => {
+      const now = player.currentTime;
+      let on = -1;
+      chapters.forEach((li, i) => { if (Number(li.querySelector('button').dataset.at) <= now + 0.05) on = i; });
+      chapters.forEach((li, i) => li.classList.toggle('on', i === on));
+    });
+    // "Play this step in the video" on a step of the help guide.
+    wt.addEventListener('click', (e) => {
+      const b = e.target.closest('.wt-play');
+      if (!b) return;
+      if (videoTab) videoTab.click();
+      const li = chapters.find((c) => c.dataset.step === b.dataset.step);
+      if (li) play(Number(li.querySelector('button').dataset.at));
+      panel.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  // ---------- results of the test script ----------
+  const test = wt.querySelector('.wt-test');
+  if (!test) return;
+  const KEY = 'skillsaw-walkthrough:' + wt.dataset.walkthrough;
+  let state = { tester: '', steps: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && typeof saved.steps === 'object' && saved.steps) state = { tester: String(saved.tester || ''), steps: saved.steps };
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+  const part = (name) => test.querySelector(`[data-wt="${name}"]`);
+  const steps = [...test.querySelectorAll('.wt-step')];
+  const entry = (id) => (state.steps[id] ||= { result: '', note: '' });
+
+  function show() {
+    const count = { pass: 0, fail: 0, blocked: 0 };
+    for (const el of steps) {
+      const { result, note } = entry(el.dataset.step);
+      el.dataset.result = result;
+      el.querySelectorAll('input[type="radio"]').forEach((r) => { r.checked = r.value === result; });
+      const field = el.querySelector('input[type="text"]');
+      if (field.value !== note) field.value = note;
+      if (result in count) count[result]++;
+    }
+    const done = count.pass + count.fail + count.blocked;
+    part('count').textContent = `${done} of ${steps.length} steps done: ${count.pass} pass, ${count.fail} fail, ${count.blocked} blocked`;
+    return count;
+  }
+
+  test.addEventListener('input', (e) => {
+    const el = e.target.closest('.wt-step');
+    if (e.target === part('tester')) state.tester = e.target.value;
+    else if (!el) return;
+    else if (e.target.type === 'radio') entry(el.dataset.step).result = e.target.value;
+    else entry(el.dataset.step).note = e.target.value;
+    save();
+    show();
+  });
+
+  const text = (el, sel) => (el.querySelector(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
+  function results() {
+    const count = show();
+    return {
+      walkthrough: wt.dataset.walkthrough,
+      title: document.title,
+      tester: state.tester,
+      exported: new Date().toISOString(),
+      summary: { ...count, open: steps.length - count.pass - count.fail - count.blocked },
+      steps: steps.map((el, i) => ({
+        n: i + 1,
+        id: el.dataset.step,
+        title: text(el, '.wt-title'),
+        expected: text(el, '.wt-expected'),
+        result: entry(el.dataset.step).result || 'open',
+        note: entry(el.dataset.step).note,
+      })),
+    };
+  }
+
+  function download(name, type, body) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type }));
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function asText(r) {
+    const s = r.summary;
+    return [
+      r.title,
+      `Tester: ${r.tester || '-'}`,
+      `Date: ${r.exported}`,
+      `Result: ${s.pass} pass, ${s.fail} fail, ${s.blocked} blocked, ${s.open} open`,
+      '',
+      ...r.steps.map((x) => `${x.n}. [${x.result.toUpperCase()}] ${x.title}${x.note ? `\n   Note: ${x.note}` : ''}`),
+      '',
+    ].join('\n');
+  }
+
+  const name = () => `${wt.dataset.walkthrough}-results`;
+  part('json').addEventListener('click', () => download(name() + '.json', 'application/json', JSON.stringify(results(), null, 2) + '\n'));
+  part('text').addEventListener('click', () => download(name() + '.txt', 'text/plain', asText(results())));
+  part('print').addEventListener('click', () => window.print());
+  part('clear').addEventListener('click', () => {
+    if (!window.confirm('Remove the result and the note of each step?')) return;
+    state = { tester: state.tester, steps: {} };
+    save();
+    show();
+  });
+
+  part('tester').value = state.tester;
+  show();
+})();
+</script><!-- /skillsaw:script -->
+</body>
+</html>

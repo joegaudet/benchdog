@@ -28,6 +28,9 @@
     },
     "prd/2026-12-05-trace-code-links": {
       "group": "observe"
+    },
+    "walkthrough/2026-12-05-trace-code-links": {
+      "parent": "prd/2026-12-05-trace-code-links"
     }
   },
   "published": {

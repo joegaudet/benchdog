@@ -80,7 +80,11 @@ module('Acceptance | trace beside the replay', function (hooks) {
     await visit('/replays/replay-checkout')
     await inspector().toggleTrace()
     await split().panelIds().should.eql(['player', 'inspector', 'trace'])
-    await panel().message().should.equal('Choose "Open trace" on a row to see its trace here.')
+    await panel()
+      .message()
+      .should.equal(
+        'No trace started before the playhead. Select a row with a trace to see it here.',
+      )
     await visit('/replays')
     await visit('/replays/replay-checkout')
     await inspector().traceShown().should.be.true()

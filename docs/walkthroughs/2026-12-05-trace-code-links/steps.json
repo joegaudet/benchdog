@@ -1,0 +1,208 @@
+{
+  "audience": "both",
+  "phone": false,
+  "allowOrigins": [],
+  "steps": [
+    {
+      "id": "issue-stack",
+      "title": "Read the stack of the browser error",
+      "actions": [
+        {
+          "goto": "#/issues/f1c9a7e5d3b1f9e7c5a3b1d9f7e5c3a1b9d7f5e3c1a9b7d5f3e1c9a7b5d3f1e9"
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-stack-view]"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "[data-test-stack-frames]"
+      },
+      "expected": "The issue \"CardError: Your card was declined.\" shows its stack with \"In app\" pressed. The frame placeOrder links to web/src/checkout/checkout.ts:88 and shows lines 85 to 89, with line 88 marked.",
+      "help": "Open the issue. The stack shows the frames of your app first. Each frame links to its line of code at the commit of the release."
+    },
+    {
+      "id": "backend-cause",
+      "title": "Find the backend cause in the same trace",
+      "actions": [
+        {
+          "waitFor": {
+            "css": "[data-test-cause]"
+          }
+        }
+      ],
+      "highlight": {
+        "css": "[data-test-cause]"
+      },
+      "expected": "Under the browser frames, \"Caused by a backend error in the same trace: Stripe::CardError: Your card was declined. (shop-api)\" shows the frames PaymentService#charge and OrdersController#create, and 23 frames in gems.",
+      "help": "Look under the stack. When the backend failed in the same trace, its error and its frames show here."
+    },
+    {
+      "id": "github-link",
+      "title": "Open the backend line on GitHub",
+      "actions": [],
+      "highlight": {
+        "role": "link",
+        "name": "api/app/services/payment_service.rb:27, at the commit on GitHub"
+      },
+      "expected": "The frame PaymentService#charge links to api/app/services/payment_service.rb:27. The link goes to github.com/alder/shop at commit 3f9a2c1d, at line 27. The path map of shop-api adds api/.",
+      "help": "Select the file link of a frame. GitHub opens the file at the commit of the release, at the line. The icon next to it opens the file in your editor."
+    },
+    {
+      "id": "trace-flame",
+      "title": "Open the trace as a flame graph",
+      "actions": [
+        {
+          "goto": "#/traces/7bf92f3577b34da6a3ce929d0e0e4736"
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-flame-bar][data-id=\"7a00000000000005\"]"
+          }
+        }
+      ],
+      "highlight": {
+        "css": ".bd-trace-main"
+      },
+      "after": [
+        {
+          "click": {
+            "css": "[data-test-flame-bar][data-id=\"7a00000000000005\"]"
+          }
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-span-origin]"
+          }
+        }
+      ],
+      "expected": "The trace page shows 16 spans in 6 services. The flame graph has one row for each depth, in the colour of each service. The error spans have red stripes.",
+      "expectedAfter": "The span PaymentService.charge is selected, and the span panel shows it.",
+      "help": "Open the trace. The flame graph shows where the time goes. Select a bar to see its span."
+    },
+    {
+      "id": "span-origin",
+      "title": "Read the code origin of the span",
+      "actions": [],
+      "highlight": {
+        "css": "[data-test-span-origin]"
+      },
+      "expected": "The Code origin of the span is PaymentService#charge, with the link api/app/services/payment_service.rb:20.",
+      "help": "The span panel shows the line of code where the span starts. Select it to open the file on GitHub."
+    },
+    {
+      "id": "code-page",
+      "title": "Open the Code page of the file",
+      "actions": [
+        {
+          "goto": "#/code?file=app%2Fservices%2Fpayment_service.rb"
+        },
+        {
+          "waitFor": {
+            "role": "grid",
+            "name": "Lines"
+          }
+        }
+      ],
+      "highlight": {
+        "role": "grid",
+        "name": "Lines"
+      },
+      "after": [
+        {
+          "click": {
+            "css": "[data-test-code-line=\"27\"]"
+          }
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-line-detail]"
+          }
+        }
+      ],
+      "expected": "The Code page lists the lines of app/services/payment_service.rb with telemetry: line 20 with a span, line 26 with a log, and line 27 with an error.",
+      "expectedAfter": "Line 27 is selected, and its detail opens.",
+      "help": "Open Code, and type a file. The page shows each line of the file that has spans, errors or logs. In a terminal, benchdog code gives the same data."
+    },
+    {
+      "id": "line-detail",
+      "title": "See the issue, the trace and the code of a line",
+      "actions": [],
+      "highlight": {
+        "css": "[data-test-line-detail]"
+      },
+      "expected": "The detail of line 27 has the code link, the links Issue and Newest trace, and lines 24 to 28 of the newest error, with line 27 marked.",
+      "help": "Select a line. Its detail links to its issue and to its newest trace. The code comes from the error: Benchdog does not read the repository."
+    },
+    {
+      "id": "replay-follow",
+      "title": "See the trace beside the replay follow the row",
+      "actions": [
+        {
+          "goto": "#/replays/replay-checkout?tab=network"
+        },
+        {
+          "waitFor": {
+            "role": "grid",
+            "name": "Network"
+          }
+        },
+        {
+          "click": {
+            "css": "[data-test-show-trace]"
+          }
+        },
+        {
+          "click": {
+            "text": "402",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-trace-panel] [data-test-span-summary]"
+          }
+        }
+      ],
+      "highlight": {
+        "role": "region",
+        "name": "Trace beside the replay"
+      },
+      "expected": "\"Show trace\" is on. The panel beside the replay shows the flame graph of the trace of POST /orders, and the span POST /orders, with no \"Open trace\" click.",
+      "help": "Turn on \"Show trace\", and select a row. The panel shows the trace of the row. With no row selected, it shows the newest trace before the playhead."
+    },
+    {
+      "id": "traces-list",
+      "title": "Filter the traces list",
+      "actions": [
+        {
+          "goto": "#/traces"
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-histogram]"
+          }
+        }
+      ],
+      "highlight": {
+        "css": ".bd-traces-layout"
+      },
+      "after": [
+        {
+          "click": {
+            "css": "[data-test-facet][data-value=\"Error\"] input"
+          }
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-facet][data-value=\"Error\"] input:checked"
+          }
+        }
+      ],
+      "expected": "The traces list has one search field, the range buttons, the facets with counts, the duration histogram with p50, p95 and p99, and the grid with the time by service.",
+      "expectedAfter": "The search field has status:error. The grid, the histogram and the facets show the error traces only.",
+      "help": "Check a facet, or type fields in the search: service:, status:error, duration:, release:. A drag on the histogram sets the duration."
+    }
+  ]
+}
