@@ -8,6 +8,15 @@ import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import {
   OBSERVE_VERSION,
   captureErrors,
+  codeOrigin,
+  contextWindow,
+  frameList,
+  hostLink,
+  httpsRemote,
+  inApp,
+  mapPath,
+  releaseCode,
+  sourcePath,
   captureHeaders,
   captureRules,
   clientPayload,
@@ -180,10 +189,41 @@ export class CaptureCoreHarness extends ComponentHarness {
   }
 }
 
+/** The functions of OBSERVE.md section 11 (code origin and code links), by name, for `code.json`. */
+const CODE_FUNCTIONS: Record<string, (...args: never[]) => unknown> = {
+  codeOrigin,
+  inApp,
+  frameList,
+  contextWindow,
+  sourcePath,
+  mapPath,
+  hostLink,
+  httpsRemote,
+  releaseCode,
+}
+
+/** The code links of the core as a harness: one call of a function of section 11 by its name. */
+export class CodeCoreHarness extends ComponentHarness {
+  static create(): CodeCoreHarness {
+    return new CodeCoreHarness({ driver: 'none' })
+  }
+
+  /** The result of the function `name` with `args`. */
+  async call(name: string, args: unknown[]): Promise<unknown> {
+    const fn = CODE_FUNCTIONS[name]
+    if (!fn) return `No code function ${name}`
+    return (fn as (...a: unknown[]) => unknown)(...args)
+  }
+}
+
 // The host is not used. A harness class must have one.
 const host: Selector = testId('benchdog-observe')
 Harness({ host })(
   CaptureCoreHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
+  undefined as never,
+)
+Harness({ host })(
+  CodeCoreHarness as abstract new (env: EnvConfig, parentScope?: readonly Selector[]) => unknown,
   undefined as never,
 )
 Harness({ host })(

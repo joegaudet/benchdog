@@ -99,4 +99,20 @@ RSpec.describe Benchdog::Observe do
       end
     end
   end
+
+  describe "code links (section 11)" do
+    def code_function(name)
+      {
+        "codeOrigin" => :code_origin, "inApp" => :in_app?, "frameList" => :frame_list,
+        "contextWindow" => :context_window, "sourcePath" => :source_path, "mapPath" => :map_path,
+        "hostLink" => :host_link, "httpsRemote" => :https_remote, "releaseCode" => :release_code
+      }.fetch(name)
+    end
+
+    vectors("code.json").fetch("cases").each do |c|
+      it "#{c.fetch('fn')}: #{c.fetch('name')}" do
+        expect(described_class.public_send(code_function(c.fetch("fn")), *c.fetch("args"))).to eq(c.fetch("expect"))
+      end
+    end
+  end
 end

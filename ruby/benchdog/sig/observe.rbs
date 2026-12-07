@@ -9,6 +9,13 @@ module Benchdog
     MASK: String
     DROP: Object
     DETECTORS: Hash[String, Regexp]
+    MAX_FRAMES: Integer
+    CONTEXT_FRAMES: Integer
+    CONTEXT_LINE_CHARS: Integer
+    COMMIT: Regexp
+    CODE_HOSTS: Hash[String, String]
+    LIBRARY_PARTS: Array[String]
+    URI_COMPONENT: Regexp
 
     def self?.validate_event: (json_hash file, String name, json properties) -> json_hash
     def self?.check: (json_hash schema, json value, String path, Array[Hash[String, String]] errors) -> void
@@ -33,6 +40,22 @@ module Benchdog
     def self?.otlp_number: (Integer | Float value) -> json_hash
     def self?.fingerprint_text: (json_hash error) -> String
     def self?.fingerprint: (json_hash error) -> String
+    def self?.code_origin: (json_hash attributes) -> json_hash?
+    def self?.in_app?: (String file) -> bool
+    def self?.frame_list: (Array[json_hash] frames) -> Array[json_hash]
+    def self?.context_window: (Array[String] lines, untyped hit) -> json_hash?
+    def self?.source_path: (String file) -> String
+    def self?.map_path: (String file, Array[Hash[String, String]] path_maps) -> String
+    def self?.code_host: (String repository_url, ?Hash[String, String] hosts) -> Hash[String, String]?
+    def self?.host_link: (String repository_url, String commit, String path, Integer line, ?Hash[String, String] hosts) -> String?
+    def self?.https_remote: (String remote) -> String?
+    def self?.release_code: (Hash[String, String?] env) -> Hash[String, String]
+    def self?.release_repository: (Hash[String, String?] env) -> String?
+    def self?.github_repository: (Hash[String, String?] env) -> String
+    def self?.encode_component: (String part) -> String
+    def self?.code_text: (untyped value) -> String?
+    def self?.whole: (untyped value) -> Integer?
+    def self?.trim_repository: (String path) -> String
     def self?.normal_file: (String file) -> String
     def self?.normal_message: (String message) -> String
 
