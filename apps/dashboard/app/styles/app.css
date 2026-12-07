@@ -4104,3 +4104,27 @@ h3.bd-eyebrow {
 .bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
   border-inline-start: 1px solid var(--border);
 }
+
+/* Console WI-6: the trust pages (Audit log, Access, Privacy) as a list and an inspector. */
+tr[data-selected] > *,
+.bd-redact-summary[data-selected] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--background));
+}
+
+tr[data-selected] > :first-child,
+.bd-redact-summary[data-selected] {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.bd-redact-summary {
+  display: grid;
+  grid-template-columns: 2rem minmax(6rem, 1fr) 6rem minmax(6rem, 2fr) 4rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0;
+}
+
+.bd-redact-fields {
+  display: grid;
+  gap: 0.5rem;
+}

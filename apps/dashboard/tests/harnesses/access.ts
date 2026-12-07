@@ -35,13 +35,17 @@ export const RolesPage = host(
       const index = (await this.names.texts()).indexOf(name)
       return this.elementBy(testId('role')).nth(index).text()
     }
+    /** Opens the form for a new role in the inspector, and saves it. */
     async add(name: string, permissions: string, reason: string) {
+      await this.elementBy(testId('role-new')).click()
       await this.elementBy(testId('role-name-field')).fill(name)
       await this.elementBy(testId('role-permissions-field')).fill(permissions)
       await this.reason.fill(reason)
       await this.elementBy(testId('role-save')).click()
     }
+    /** Selects the role, so the inspector shows it, and deletes it there. */
     async remove(name: string, reason: string) {
+      await this.elementBy(role('link', { name })).click()
       await this.reason.fill(reason)
       await this.elementBy(role('button', { name: `Delete ${name}` })).click()
     }
