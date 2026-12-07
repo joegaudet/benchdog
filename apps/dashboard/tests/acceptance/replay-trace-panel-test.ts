@@ -43,6 +43,17 @@ module('Acceptance | trace beside the replay', function (hooks) {
     await auditA11y(assert)
   })
 
+  test('"Open trace" at the playhead keeps "Follow playback" on', async function () {
+    const start = ingestHeroSession(backend().observe)
+    ingestOrderTrace(backend().observe, start)
+    await visit('/replays/replay-checkout?tab=activity&t=55.5')
+    await inspector().follow().should.be.true()
+    // The new panel makes the grid narrower and moves its rows: that scroll is not the user's.
+    await inspector().openTrace('Activity', 'event', 'POST /orders 402')
+    await panel().traceId().should.equal(HERO_TRACE)
+    await inspector().follow().should.be.true()
+  })
+
   test('the span at the playhead has a highlight, and a click on a span seeks the replay', async function () {
     const start = ingestHeroSession(backend().observe)
     ingestOrderTrace(backend().observe, start)

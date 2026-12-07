@@ -5,10 +5,12 @@ import { htmlSafe } from '@ember/template'
 import { waitForPromise } from '@ember/test-waiters'
 import { modifier } from 'ember-modifier'
 import type { Replayer } from '@rrweb/replay'
+// The cursor of the user, its click ripple and its trail (FR-4).
+import '@rrweb/replay/dist/style.css'
 
 import ReplayControls from './replay-controls.gts'
 import ReplayTimeline from './replay-timeline.gts'
-import { ReplayClock } from '../replay-clock.ts'
+import { MOUSE_TRAIL, ReplayClock } from '../replay-clock.ts'
 import { ReplayIndex } from '../replay-index.ts'
 import type { DataGap } from '../replay-index.ts'
 
@@ -137,7 +139,7 @@ export default class ReplayPlayer extends Component<{
         if (gone) return
         const replayer = new Player(this.args.events as ConstructorParameters<typeof Player>[0], {
           root: element,
-          mouseTail: false,
+          mouseTail: this.clock.trail ? MOUSE_TRAIL : false,
           showWarning: false,
           useVirtualDom: false,
           skipInactive: false,

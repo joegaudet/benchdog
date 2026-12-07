@@ -7,7 +7,23 @@ export interface ReplayDriver {
   play(timeOffset?: number): void
   pause(timeOffset?: number): void
   getCurrentTime(): number
-  setConfig(config: { speed?: number }): void
+  setConfig(config: { speed?: number; mouseTail?: false | MouseTrail }): void
+}
+
+/** How rrweb draws the trail of the mouse ("Mouse trail", FR-4): a short, thin line. */
+export interface MouseTrail {
+  duration: number
+  lineCap: string
+  lineWidth: number
+  strokeStyle: string
+}
+
+/** The trail of the mouse: 0.5 s, in the blue of the cursor ripple of rrweb. */
+export const MOUSE_TRAIL: MouseTrail = {
+  duration: 500,
+  lineCap: 'round',
+  lineWidth: 3,
+  strokeStyle: 'rgba(73, 80, 246, 0.6)',
 }
 
 /** The speeds of the player. */
@@ -16,6 +32,7 @@ export type Speed = (typeof SPEEDS)[number]
 
 const SPEED_KEY = 'benchdog.replay.speed'
 const SKIP_KEY = 'benchdog.replay.skip'
+const TRAIL_KEY = 'benchdog.replay.trail'
 
 /** The browser storage, or `null` when it fails (a private window, blocked site data). */
 const storage = (): Storage | null => {
@@ -37,6 +54,8 @@ export class ReplayClock {
   @tracked playing = false
   @tracked speed: Speed = 1
   @tracked skip = true
+  /** Draw the trail of the mouse on the stage. Off at first; the browser keeps the choice. */
+  @tracked trail = false
   /** A short message on the stage: "Skipping inactivity", or `''`. */
   @tracked message = ''
   /** The last seek, for the polite live region: one message for each seek, not each frame. */
@@ -59,6 +78,7 @@ export class ReplayClock {
       if ((SPEEDS as readonly number[]).includes(speed)) this.speed = speed as Speed
       const skip = store?.getItem(SKIP_KEY)
       if (skip === 'false') this.skip = false
+      this.trail = store?.getItem(TRAIL_KEY) === 'true'
     } catch {
       // No storage: the defaults.
     }
@@ -134,6 +154,17 @@ export class ReplayClock {
   shiftSpeed(by: 1 | -1): void {
     const at = SPEEDS.indexOf(this.speed) + by
     if (at >= 0 && at < SPEEDS.length) this.setSpeed(SPEEDS[at]!)
+  }
+
+  /** Turns the trail of the mouse on or off, and keeps the choice in the browser (FR-4). */
+  setTrail(on: boolean): void {
+    this.trail = on
+    this.driver?.setConfig({ mouseTail: on ? MOUSE_TRAIL : false })
+    try {
+      storage()?.setItem(TRAIL_KEY, String(on))
+    } catch {
+      // No storage: the choice does not stay.
+    }
   }
 
   setSkip(skip: boolean): void {
