@@ -397,7 +397,7 @@ test('the landing page copy avoids the slogan patterns', () => {
 test('pages.yml writes the skillsaw knowledge base as one bundle to docs/ of the site', async () => {
   const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8')
   const bundle = pages.indexOf(
-    'npx -y @skillsaw/cli@0.5 publish tree --assets files --out _site/docs',
+    'npx -y @skillsaw/cli@0.6 publish tree --assets files --out _site/docs',
   )
   assert.ok(
     bundle > pages.indexOf('pnpm site:build'),
