@@ -6,7 +6,7 @@ you remove the flag from the code.
 ## Schedules
 
 A flag can have a `schedule`: steps with a time (`at`) and the parts to set. The evaluator applies
-each due step when it reads the flag. Thus a step starts on time with no worker.
+each due step when it reads the flag. So a step starts on time with no worker.
 
 ```json
 {

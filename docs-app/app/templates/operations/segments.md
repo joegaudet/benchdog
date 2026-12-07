@@ -10,7 +10,7 @@ of segment.
 | Actor list | The actor id is in a list that the user keeps in the dashboard.                                         |
 
 An actor list is not a new type of data. The dashboard stores it as an expression on `flipper_id`,
-which is always the actor id. Thus the TypeScript, Ruby and Python cores evaluate an actor list
+which is always the actor id. So the TypeScript, Ruby and Python cores evaluate an actor list
 with no change.
 
 ```json
