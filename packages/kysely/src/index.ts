@@ -344,8 +344,8 @@ export class KyselyMetricStore implements MetricStore {
       .where('environment', '=', environment)
       .where('flag', '=', query.flag)
       .where('metric', '=', query.metric)
-      .where('minute', '>=', from)
-      .where('minute', '<', new Date(query.to).toISOString())
+      .where('minute', '>=', sql<Date>`${from}`)
+      .where('minute', '<', sql<Date>`${new Date(query.to).toISOString()}`)
       .groupBy('variation')
       .execute()
     return Object.fromEntries(

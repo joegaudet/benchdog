@@ -1,5 +1,6 @@
 import {
   MemoryApprovalStore,
+  MemoryMetricStore,
   MemoryObserveConfigStore,
   MemoryStore,
   MemoryUsageStore,
@@ -42,6 +43,10 @@ export interface Backend {
   alertsSent: string[]
   /** The authz store of the `/authz` routes (A8). */
   authzStore: MemoryGrantStore
+  /** The metric samples and the guards of the Health page (Kiln Tracker WI-17). */
+  metrics: MemoryMetricStore
+  /** Set it before `visit` for a backend with no metric store. */
+  noMetrics?: boolean
   /** Set it before `visit` for a backend that does not have Authz. */
   noAuthz?: boolean
   seed(env: string, flag: Flag): Promise<void>
@@ -99,6 +104,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       observeConfig: new MemoryObserveConfigStore(),
       alertsSent: [],
       authzStore: new MemoryGrantStore(),
+      metrics: new MemoryMetricStore(),
       seed: async (env, flag) => {
         await store.write(
           env,
@@ -116,6 +122,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
     }
     const options = {
       store,
+      metrics: backend.metrics,
       environments: [
         { name: 'development', promotesTo: 'production' },
         { name: 'production' },
@@ -152,6 +159,8 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
     api.use(async (url, init) => {
       const path = new URL(url).pathname
       if (backend.noAudience && /\/(audience|actors|check)$/.test(path))
+        return new Response(null, { status: 404 })
+      if (backend.noMetrics && /\/(guards|metrics)$/.test(path))
         return new Response(null, { status: 404 })
       if (backend.noAuthz && path.includes('/api/authz/'))
         return new Response(null, { status: 404 })
