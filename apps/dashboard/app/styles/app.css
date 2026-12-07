@@ -4104,3 +4104,26 @@ h3.bd-eyebrow {
 .bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
   border-inline-start: 1px solid var(--border);
 }
+
+/* Console WI-2: the RELEASE pages (Flags, New flag, Segments, Audience, Approvals) in the inspector. */
+.bd-selectable-row {
+  cursor: pointer;
+}
+
+.bd-selectable-row[data-selected] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--background));
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.bd-who-lines,
+.bd-actor-ids {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-actor-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
