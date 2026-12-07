@@ -2,7 +2,7 @@
    the palette of the Benchdog site (docs/site/site.css and logo.svg). */
 :root {
   --g-font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --g-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --g-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --g-bg: #ffffff;
   --g-surface: #f5f7f5;
   --g-fg: #1a1f1c;
@@ -13,8 +13,11 @@
   /* Amber-700: the brand amber (#f59e0b) is too light for small text on white. */
   --g-amber: #a16207;
   --g-coral: #b91c1c;
-  --g-code-bg: #f7f8f7;
   --g-gutter: 16px;
+  /* The GitHub high-contrast pair (BRAND.md section 11). light-dark() follows color-scheme. */
+  --code-bg: light-dark(#ffffff, #0a0c10);
+  --code-fg: light-dark(#0e1116, #f0f3f6);
+  --code-line: light-dark(#d1d9e0, #3d444d);
   color-scheme: light dark;
 }
 
@@ -29,7 +32,6 @@
     --g-accent-soft: rgb(74 222 128 / 0.12);
     --g-amber: #f59e0b;
     --g-coral: #fb7185;
-    --g-code-bg: #111612;
   }
 }
 
@@ -53,6 +55,9 @@
   --border: var(--g-border);
   --input: var(--g-border);
   --ring: var(--g-accent);
+  /* A Joinery part that sets font-sans or font-mono (the palette, Kbd) takes the page fonts. */
+  --font-sans: var(--g-font);
+  --font-mono: var(--g-mono);
 }
 
 /* The tests audit the light colours (tests/helpers). */
@@ -82,6 +87,8 @@ html {
 
 /* ---- header and layout --------------------------------------------------------------- */
 
+/* The bar of the landing page (BRAND.md sections 2 and 12): dark in both themes, 56px high and
+   the 1px line, with the same colours and type. Pixels, as on the landing page. */
 .guide-header {
   position: sticky;
   top: 0;
@@ -90,46 +97,65 @@ html {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.7rem clamp(var(--g-gutter), 3vw, 2rem);
-  background: color-mix(in srgb, var(--g-bg) 85%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--g-border);
+  min-height: 57px;
+  padding: 0 clamp(var(--g-gutter), 3vw, 2rem);
+  background: #0b0b14;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  color: #f8fafc;
+  color-scheme: dark;
 }
 
 .guide-brand {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: inherit;
+  color: #f8fafc;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
   text-decoration: none;
 }
 
+.guide-brand strong {
+  font-weight: 800;
+}
+
+/* The light green of Benchdog: it reads on the dark bar in both themes. */
 .guide-tag {
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  background: var(--g-accent-soft);
-  color: var(--g-accent);
-  font-size: 0.75rem;
+  background: rgb(74 222 128 / 0.12);
+  color: #4ade80;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0;
 }
 
 .guide-header nav {
   display: flex;
+  align-items: center;
   gap: 1.25rem;
 }
 
 .guide-header nav a {
-  color: var(--g-muted);
+  color: #cbd5e1;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
 }
 
 .guide-header nav a:hover {
-  color: var(--g-fg);
+  color: #f8fafc;
 }
 
-.guide-header nav {
-  align-items: center;
+.guide-header :focus-visible {
+  outline-color: #f8fafc;
+}
+
+@media (max-width: 575px) {
+  .guide-header nav a {
+    font-size: 14px;
+  }
 }
 
 /* ---- the Scribe palette (guide-palette.gts) ------------------------------------------- */
@@ -150,14 +176,19 @@ html {
   --ring: var(--g-accent);
 }
 
-/* The header's backdrop-filter holds fixed children in its box: let the backdrop cover the page. */
-.guide-header:has(.scribe-palette-backdrop) {
-  backdrop-filter: none;
-}
-
+/* The search button is in the dark bar: it takes the colours of the bar, in both themes. */
 .guide-search {
   gap: 0.75rem;
-  color: var(--g-muted);
+  --background: rgb(255 255 255 / 0.08);
+  --foreground: #f8fafc;
+  --accent: rgb(255 255 255 / 0.14);
+  --accent-foreground: #f8fafc;
+  --muted: rgb(255 255 255 / 0.12);
+  --muted-foreground: #cbd5e1;
+  --border: rgb(255 255 255 / 0.12);
+  --input: rgb(255 255 255 / 0.12);
+  --ring: #f8fafc;
+  color: #cbd5e1;
 }
 
 .guide-search-keys {
@@ -288,8 +319,9 @@ html {
 
 /* ---- prose --------------------------------------------------------------------------- */
 
+/* The text of a page is 46rem wide or less (BRAND.md section 12). */
 .guide-prose {
-  max-width: 50rem;
+  max-width: 46rem;
 }
 
 /* A screenshot in a guide page fits the column. */
@@ -303,9 +335,10 @@ html {
 
 .guide-prose h1 {
   margin: 0.5rem 0 0.75rem;
-  font-size: clamp(2rem, 4vw, 2.6rem);
+  /* The type scale of BRAND.md section 10: 45px on a wide screen. */
+  font-size: clamp(2rem, 5vw, 2.8rem);
   font-weight: 800;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
@@ -318,7 +351,7 @@ html {
   margin: 3rem 0 0.75rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--g-border);
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -354,6 +387,7 @@ html {
   border-radius: 5px;
   background: var(--g-accent-soft);
   font: 0.88em var(--g-mono);
+  font-variant-ligatures: none;
 }
 
 .guide-prose pre:not(.example pre) {
@@ -362,8 +396,30 @@ html {
   overflow-x: auto;
   border: 1px solid var(--g-border);
   border-radius: 12px;
-  background: var(--g-code-bg) !important;
-  font: 0.86rem/1.6 var(--g-mono);
+  background: var(--code-bg) !important;
+  color: var(--code-fg);
+  border-color: var(--code-line);
+  font: 0.82rem/1.7 var(--g-mono);
+  font-variant-ligatures: none;
+}
+
+/* The copy button of a code block (code-copy.ts): on its own line, so it covers no code. */
+.guide-prose pre > .code-copy {
+  display: block;
+  width: 4.5rem;
+  margin: -0.4rem -0.6rem 0.3rem auto;
+  padding: 0.2rem 0;
+  border: 1px solid var(--code-line);
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font: 500 0.75rem var(--g-font);
+  cursor: pointer;
+}
+
+.guide-prose pre > .code-copy:focus-visible {
+  outline: 2px solid var(--g-accent);
+  outline-offset: 2px;
 }
 
 .guide-prose table {
@@ -435,6 +491,7 @@ html {
 .example-note {
   color: var(--g-amber);
   font: 600 0.78rem var(--g-mono);
+  font-variant-ligatures: none;
 }
 
 .example-stage {
@@ -474,6 +531,7 @@ html {
   background: var(--g-bg);
   color: var(--g-fg);
   font: 0.9rem var(--g-mono);
+  font-variant-ligatures: none;
 }
 
 .example-preview input:focus-visible {
@@ -519,6 +577,7 @@ html {
   margin: 0 0 0.9rem;
   overflow: auto;
   font: 0.78rem/1.5 var(--g-mono);
+  font-variant-ligatures: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -538,7 +597,7 @@ html {
 .example-code {
   max-height: 34rem;
   overflow: auto;
-  background: var(--g-code-bg);
+  background: var(--code-bg);
 }
 
 .example-code pre {
@@ -546,4 +605,13 @@ html {
   padding: 1rem 1.25rem;
   background: transparent !important;
   font: 0.84rem/1.6 var(--g-mono);
+  font-variant-ligatures: none;
+}
+
+/* JetBrains Mono joins => and |> into one glyph. Code must show each character (BRAND.md
+   section 10). A rule with a font shorthand sets the property again after the shorthand. */
+code,
+pre,
+kbd {
+  font-variant-ligatures: none;
 }
