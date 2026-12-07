@@ -4104,3 +4104,12 @@ h3.bd-eyebrow {
 .bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
   border-inline-start: 1px solid var(--border);
 }
+
+/* Console WI-5: the time by service of a trace in the inspector. */
+.bd-trace-services {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
