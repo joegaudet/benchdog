@@ -12,7 +12,7 @@ test('index.html has a title, a description and the canonical URL', () => {
   const html = read('index.html')
   assert.match(html, /<title>Benchdog<\/title>/)
   assert.match(html, /<meta\s+name="description"\s+content="[^"]+"/)
-  assert.match(html, /<link rel="canonical" href="https:\/\/joegaudet\.com\/benchdog\/" \/>/)
+  assert.match(html, /<link rel="canonical" href="https:\/\/ember-workbench\.dev\/benchdog\/" \/>/)
 })
 
 test('index.html links the favicon and shows the logo', () => {
@@ -91,7 +91,7 @@ test('the landing page has the sibling nav and the Ember Workbench footer', () =
   assert.match(html, /<footer class="wb-footer">/)
   assert.match(html, /Part of Ember Workbench/)
   assert.match(html, /<link rel="stylesheet" href="workbench-footer\.css"/)
-  assert.match(html, /href="https:\/\/joegaudet\.com\/benchdog\/" aria-current="page">/)
+  assert.match(html, /href="https:\/\/ember-workbench\.dev\/benchdog\/" aria-current="page">/)
   for (const sibling of [
     'harnessed',
     'real-enums',
@@ -99,7 +99,7 @@ test('the landing page has the sibling nav and the Ember Workbench footer', () =
     'ember-joinery',
     'switchyard',
   ])
-    assert.match(html, new RegExp(`href="https://joegaudet\\.com/${sibling}/"`))
+    assert.match(html, new RegExp(`href="https://ember-workbench\\.dev/${sibling}/"`))
 })
 
 // The guide is the docs-app (Kolay), as in the sibling projects. Its build writes

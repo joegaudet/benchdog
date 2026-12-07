@@ -1,6 +1,6 @@
 # @benchdog-ts/core
 
-The TypeScript core of [Benchdog](https://joegaudet.com/benchdog/), feature flags for Ember,
+The TypeScript core of [Benchdog](https://ember-workbench.dev/benchdog/), feature flags for Ember,
 Rails, Django and Node. It runs in Node, browsers and edge runtimes. It passes every shared
 vector in `spec/vectors`.
 

@@ -1,6 +1,6 @@
 # @benchdog-ts/admin-api
 
-The [Benchdog](https://joegaudet.com/benchdog/) admin and client HTTP API (`spec/openapi.yaml`)
+The [Benchdog](https://ember-workbench.dev/benchdog/) admin and client HTTP API (`spec/openapi.yaml`)
 as one Fetch handler: `(request: Request) => Promise<Response>`. Express, plain Node, Hono,
 Next.js route handlers and edge runtimes can all serve it. The Benchdog dashboard uses only this
 API.

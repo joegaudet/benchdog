@@ -79,7 +79,9 @@ export class ObserveCoreHarness extends ComponentHarness {
 
   /** The errors of a value against `spec/schema/<name>.schema.json`, or `''` when it is valid. */
   async schemaErrors(name: string, value: unknown): Promise<string> {
-    const validate = ajv.getSchema(`https://joegaudet.com/benchdog/schema/${name}.schema.json`)
+    const validate = ajv.getSchema(
+      `https://ember-workbench.dev/benchdog/schema/${name}.schema.json`,
+    )
     if (!validate) return `No schema ${name}`
     return validate(value) ? '' : ajv.errorsText(validate.errors)
   }

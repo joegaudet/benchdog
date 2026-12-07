@@ -11,7 +11,7 @@ dependencies = ["benchdog-authz==0.1.0", "celery>=5.4"]
 classifiers = ["Framework :: Celery", "Typing :: Typed"]
 
 [project.urls]
-Homepage = "https://joegaudet.com/benchdog/"
+Homepage = "https://ember-workbench.dev/benchdog/"
 Source = "https://github.com/joegaudet/benchdog/tree/main/python/benchdog-celery"
 Issues = "https://github.com/joegaudet/benchdog/issues"
 

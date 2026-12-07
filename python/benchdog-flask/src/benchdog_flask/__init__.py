@@ -10,7 +10,7 @@ FlaskAuthz(app, authz, principal=lambda: principal_from_token(request))
 def show(id): ...
 ```
 
-See https://joegaudet.com/benchdog/.
+See https://ember-workbench.dev/benchdog/.
 """
 
 import functools

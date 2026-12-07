@@ -1,6 +1,6 @@
 # benchdog-celery
 
-[Benchdog](https://joegaudet.com/benchdog/) Authz for Celery. A task carries the principal of
+[Benchdog](https://ember-workbench.dev/benchdog/) Authz for Celery. A task carries the principal of
 the request that sent it. The worker puts that principal back before the task runs. Then the
 task checks with the same principal. It uses `benchdog-authz`.
 

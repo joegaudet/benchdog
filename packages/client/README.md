@@ -1,6 +1,6 @@
 # @benchdog-ts/client
 
-The [Benchdog](https://joegaudet.com/benchdog/) browser client. The server evaluates the flags
+The [Benchdog](https://ember-workbench.dev/benchdog/) browser client. The server evaluates the flags
 for the signed-in user and sends only the results, so rules and other users stay on the server.
 
 ```ts

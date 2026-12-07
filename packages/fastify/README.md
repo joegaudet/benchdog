@@ -12,7 +12,7 @@ await app.register(benchdog, {
 })
 ```
 
-It passes the same HTTP contract as every other Benchdog host. See the [guide](https://joegaudet.com/benchdog/guide/).
+It passes the same HTTP contract as every other Benchdog host. See the [guide](https://ember-workbench.dev/benchdog/guide/).
 
 ## Authz
 

@@ -1,6 +1,6 @@
 # benchdog-authz (Python)
 
-The Python authz core of [Benchdog](https://joegaudet.com/benchdog/). Authz gives RBAC and ABAC
+The Python authz core of [Benchdog](https://ember-workbench.dev/benchdog/). Authz gives RBAC and ABAC
 checks to the host app. It is a port of the TypeScript core `@benchdog-ts/authz`. It passes the
 shared vectors in `spec/vectors/authz/` (SPEC section 11).
 

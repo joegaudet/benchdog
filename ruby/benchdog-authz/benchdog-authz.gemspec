@@ -9,7 +9,7 @@ Gem::Specification.new do |spec|
   spec.email = ["joe@joegaudet.com"]
 
   spec.summary = "RBAC and ABAC for the host app: one contract, policy engines and identity providers."
-  spec.homepage = "https://joegaudet.com/benchdog/"
+  spec.homepage = "https://ember-workbench.dev/benchdog/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
 

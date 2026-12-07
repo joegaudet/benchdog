@@ -12,7 +12,7 @@
     {
       "type": "gts",
       "file": "docs-app/app/components/workbench-footer.gts",
-      "base": "https://joegaudet.com/benchdog/",
+      "base": "https://ember-workbench.dev/benchdog/",
       "css": "docs-app/app/styles/workbench-footer.css"
     }
   ]
