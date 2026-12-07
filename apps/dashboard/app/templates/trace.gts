@@ -12,6 +12,7 @@ import SpanPanel from '../components/span-panel.gts'
 import TraceHeader from '../components/trace-header.gts'
 import TraceWaterfall from '../components/trace-waterfall.gts'
 import FlameGraph from '../components/flame-graph.gts'
+import SpanList from '../components/span-list.gts'
 import Segmented from '../components/segmented.gts'
 import { TraceModel, errorPaths, matchSpans } from '../trace-model.ts'
 import type TraceController from '../controllers/trace.ts'
@@ -26,6 +27,7 @@ const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(
 const VIEWS = [
   { value: 'flame', label: 'Flame graph' },
   { value: 'waterfall', label: 'Waterfall' },
+  { value: 'list', label: 'Span list' },
 ]
 /** The view of the last visit stays in the browser (DEC-1). */
 const VIEW_KEY = 'benchdog.trace.view'
@@ -152,8 +154,10 @@ class TraceView extends Component<{
                 @dimmed={{this.kept}}
                 @critical={{this.critical}}
               />
+            {{else if (eq this.view "list")}}
+              <SpanList @trace={{this.trace}} @onSelect={{this.select}} />
             {{else}}
-              <TraceWaterfall @spans={{@model.spans}} @selected={{this.selected.spanId}} @onSelect={{this.select}} @replayLinks={{true}} />
+              <TraceWaterfall @spans={{@model.spans}} @selected={{this.selected.spanId}} @onSelect={{this.select}} @replayLinks={{true}} @critical={{this.critical}} @controls={{true}} />
             {{/if}}
           </div>
           {{#if this.panelNode}}

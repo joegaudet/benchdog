@@ -6,6 +6,7 @@ import { ember } from '@harnessed-ts/ember'
 import type { SpanRecord } from '@benchdog-ts/core'
 
 import FlameGraph from 'benchdog-dashboard/components/flame-graph'
+import TraceWaterfall from 'benchdog-dashboard/components/trace-waterfall'
 import { TraceModel } from 'benchdog-dashboard/trace-model'
 
 import { auditA11y } from '../helpers.ts'
@@ -100,5 +101,13 @@ module('Integration | flame graph', function (hooks) {
     times.sort((a, b) => a - b)
     const p95 = times[9]!
     assert.true(p95 <= 300, `p95 ${p95.toFixed(0)} ms (runs: ${times.map(t => t.toFixed(0)).join(', ')})`)
+  })
+
+  test('the waterfall of more than 200 spans puts only the rows in view in the DOM (NFR-1)', async function (assert) {
+    const spans = bigTrace(500)
+    await render(<template><div style="height: 600px"><TraceWaterfall @spans={{spans}} @controls={{true}} /></div></template>)
+    const rows = document.querySelectorAll('.bd-waterfall-row').length
+    assert.true(rows > 10 && rows < 100, `${rows} rows in the DOM`)
+    await auditA11y(assert)
   })
 })
