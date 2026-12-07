@@ -67,13 +67,14 @@ const IssueEventView: TOC<{
     {{/if}}
     <h3>Trace <span class="bd-mono">{{@event.traceId}}</span></h3>
     {{#if @event.spans.length}}
+      {{! Small minimum widths: all four columns fit in the inspector (console WI-4). }}
       <DataGrid @label="Trace" @rows={{@event.spans}} as |g|>
-        <g.Column @id="span" @label="Span" @value={{spanName}} @sortable={{true}} @flex={{3}} @minSize={{176}} @cellKind="cheap">
+        <g.Column @id="span" @label="Span" @value={{spanName}} @sortable={{true}} @flex={{3}} @minSize={{112}} @cellKind="cheap">
           <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
         </g.Column>
-        <g.Column @id="service" @label="Service" @value={{service}} @sortable={{true}} @flex={{2}} @minSize={{120}} />
-        <g.Column @id="duration" @label="Duration" @value={{duration}} @format={{ms}} @sortable={{true}} @align="end" @minSize={{104}} />
-        <g.Column @id="status" @label="Status" @value={{status}} @sortable={{true}} />
+        <g.Column @id="service" @label="Service" @value={{service}} @sortable={{true}} @flex={{2}} @minSize={{88}} />
+        <g.Column @id="duration" @label="Duration" @value={{duration}} @format={{ms}} @sortable={{true}} @align="end" @minSize={{88}} />
+        <g.Column @id="status" @label="Status" @value={{status}} @sortable={{true}} @minSize={{72}} />
       </DataGrid>
     {{else}}
       <p class="bd-muted" data-test-no-trace>The trace is not kept (sampling or retention).</p>

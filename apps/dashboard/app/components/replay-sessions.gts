@@ -22,7 +22,7 @@ export interface SessionRow {
   children?: SessionRow[]
 }
 
-const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 19)}`
+export const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 19)}`
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -96,7 +96,7 @@ export function sessionRows(replays: readonly ReplaySummary[]): SessionRow[] {
   return rows.sort((a, b) => (a.start > b.start ? -1 : a.start < b.start ? 1 : 0))
 }
 
-const clock = (ms: unknown) => {
+export const clock = (ms: unknown) => {
   const s = Math.round(Number(ms) / 1000)
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
@@ -111,15 +111,40 @@ const device = (r: SessionRow) => r.device
 const rowId = (r: SessionRow) => r.id
 const children = (r: SessionRow) => r.children
 
-/** The sessions of the replays as a grid: a session with more than one page load opens (FR-14). */
-const ReplaySessions: TOC<{ Element: HTMLDivElement; Args: { replays: readonly ReplaySummary[] } }> = <template>
-  <DataGrid @label="Replays" @rows={{sessionRows @replays}} @rowId={{rowId}} @subRows={{children}} @maxRows={{15}} ...attributes as |g|>
+/** `selected` for the row in the inspector. */
+const toneOf = (selected: string | undefined) => (r: SessionRow) =>
+  selected && r.id === selected ? 'selected' : undefined
+
+/**
+ * The sessions of the replays as a grid: a session with more than one page load opens (FR-14).
+ * The person links to the row in the inspector of the Replays page (console WI-4).
+ */
+const ReplaySessions: TOC<{
+  Element: HTMLDivElement
+  Args: {
+    replays: readonly ReplaySummary[]
+    /** The id of the row in the inspector, or `''`. */
+    selected?: string
+    onSelect?: (id: string) => void
+  }
+}> = <template>
+  <DataGrid
+    @label="Replays"
+    @rows={{sessionRows @replays}}
+    @rowId={{rowId}}
+    @subRows={{children}}
+    @maxRows={{15}}
+    @onRowActivate={{@onSelect}}
+    @rowTone={{toneOf @selected}}
+    ...attributes
+    as |g|
+  >
     {{! The play link of a row: it opens the replay page. }}
     <g.Column @id="play" @label="Play" @value={{replay}} @minSize={{80}}>
       <:cell as |c|><LinkTo @route="replay" @model={{c.data.replayId}} @query={{hash t=null tab=null row=null at=null}} aria-label={{c.data.playLabel}} data-test-play-link>▶ Play</LinkTo></:cell>
     </g.Column>
-    <g.Column @id="person" @label="Person" @value={{person}} @flex={{2}} @minSize={{120}} @cellKind="cheap">
-      <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+    <g.Column @id="person" @label="Person" @value={{person}} @flex={{2}} @minSize={{120}}>
+      <:cell as |c|><LinkTo @route="replays" @query={{hash sel=c.data.id}} class="bd-mono">{{c.text}}</LinkTo></:cell>
     </g.Column>
     <g.Column @id="url" @label="Entry URL" @value={{entryUrl}} @flex={{3}} @minSize={{180}} @cellKind="cheap">
       <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>

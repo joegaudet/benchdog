@@ -178,6 +178,14 @@ host(role('region', { name: 'Set the code links' }))(ReleaseCodeFormHarness)
 /** The form that uploads a source map (the Releases page). */
 export class SourceMapFormHarness extends RegionFormHarness {
   protected readonly button = 'Upload the source map'
+
+  /** The form is in the inspector (console WI-4): "Upload a source map" opens it first. */
+  async fill(fieldLabel: string, value: string): Promise<void> {
+    if (!document.querySelector('[data-test-source-map-form]')) {
+      await click('[data-test-upload-source-map]')
+    }
+    await super.fill(fieldLabel, value)
+  }
 }
 host(role('region', { name: 'Upload a source map' }))(SourceMapFormHarness)
 

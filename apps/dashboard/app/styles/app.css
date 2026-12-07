@@ -4104,3 +4104,18 @@ h3.bd-eyebrow {
 .bd-list-inspector-pane[data-jn-inspector-pane='inline'] {
   border-inline-start: 1px solid var(--border);
 }
+
+/* Console WI-4: the issue page, Releases and Replays in the inspector. */
+/* The pane is the card: the event in it has no second border or padding. */
+.bd-list-inspector-pane .bd-issue-event {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.bd-inspector-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
