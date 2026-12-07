@@ -36,7 +36,8 @@
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
-    "test:observe": "vitest run --config vitest.databases.config.ts"
+    "test:observe": "vitest run --config vitest.databases.config.ts",
+    "load:code": "node scripts/load-code.mjs"
   },
   "publishConfig": {
     "access": "public"

@@ -258,6 +258,205 @@ const SESSION_LOGS = {
   ],
 }
 
+/** The trace of the code links: a failed checkout in the browser and its backend cause. */
+export const CODE_TRACE = '7bf92f3577b34da6a3ce929d0e0e4736'
+/** The fingerprints of the browser error and of the backend exception of {@link CODE_TRACE}. */
+export const BROWSER_ISSUE = '1'.repeat(64)
+export const BACKEND_ISSUE = '2'.repeat(64)
+/** A trace of more than 20,000 spans, in `regulated` on 2026-12-01 (NFR-1 of the code PRD). */
+export const LARGE_TRACE = '8bf92f3577b34da6a3ce929d0e0e4736'
+const PAY = 'app/services/payment_service.rb'
+const COMMIT = '3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c'
+
+const strings = (attributes: Record<string, string | number>) =>
+  Object.entries(attributes).map(([key, value]) => ({
+    key,
+    value: typeof value === 'number' ? { intValue: String(value) } : { stringValue: value },
+  }))
+/** A service in production on 2026-12-04, with its release and resource attributes. */
+const codeResource = (service: string, release: string, extra: Record<string, string> = {}) => ({
+  attributes: strings({
+    'service.name': service,
+    'deployment.environment.name': 'production',
+    'service.version': release,
+    ...extra,
+  }),
+})
+const at = (ms: number) => ns('2026-12-04T10:00:00Z', ms)
+const origin = (file: string, line: number, fn: string) => ({
+  'code.file.path': file,
+  'code.line.number': line,
+  'code.function.name': fn,
+})
+const codeSpan = (
+  spanId: string,
+  parentSpanId: string,
+  name: string,
+  ms: number,
+  duration: number,
+  attributes: Record<string, string | number>,
+) => ({
+  traceId: CODE_TRACE,
+  spanId,
+  ...(parentSpanId ? { parentSpanId } : {}),
+  name,
+  kind: 2,
+  startTimeUnixNano: at(ms),
+  endTimeUnixNano: at(ms + duration),
+  attributes: strings(attributes),
+})
+const PAY_FRAMES = JSON.stringify([
+  {
+    function: 'PaymentService#charge',
+    file: PAY,
+    line: 27,
+    inApp: true,
+    context: {
+      start: 24,
+      hit: 27,
+      lines: [
+        '  def charge',
+        '    intent = create',
+        '    return if intent.ok?',
+        '    raise PaymentDeclined',
+        '  end',
+      ],
+    },
+  },
+  {
+    function: 'call',
+    file: '/usr/lib/ruby/gems/3.3.0/gems/stripe-12/lib/x.rb',
+    line: 9,
+    inApp: false,
+  },
+])
+const codeError = (
+  ms: number,
+  spanId: string,
+  print: string,
+  type: string,
+  message: string,
+  attributes: Record<string, string>,
+) => ({
+  timeUnixNano: at(ms),
+  severityText: 'ERROR',
+  severityNumber: 17,
+  body: { stringValue: `${type}: ${message}` },
+  traceId: CODE_TRACE,
+  spanId,
+  attributes: strings({
+    'exception.type': type,
+    'exception.message': message,
+    'benchdog.fingerprint': print,
+    ...attributes,
+  }),
+})
+
+/** The code links data: the browser (`shop-web` 1.1) and the backend (`shop-api` 1.2). */
+const CODE_LOGS = [
+  {
+    resource: codeResource('shop-web', '1.1'),
+    scopeLogs: [
+      {
+        logRecords: [
+          codeError(1000, 'a100000000000001', BROWSER_ISSUE, 'CardError', 'declined', {
+            'exception.stacktrace':
+              'CardError: declined\n    at a (https://shop.example/assets/app-3f9a2c1d.js:1:101)\n    at b (https://shop.example/assets/vendor.js:2:5)',
+          }),
+        ],
+      },
+    ],
+  },
+  {
+    resource: codeResource('shop-api', '1.2', {
+      'vcs.repository.url.full': 'https://github.com/alder/shop',
+      'vcs.ref.head.revision': COMMIT,
+    }),
+    scopeLogs: [
+      {
+        logRecords: [
+          {
+            timeUnixNano: at(400),
+            severityText: 'WARN',
+            severityNumber: 13,
+            body: { stringValue: 'Card declined' },
+            traceId: CODE_TRACE,
+            spanId: 'a200000000000002',
+            attributes: strings(origin(PAY, 26, 'PaymentService#charge')),
+          },
+          codeError(500, 'a200000000000002', BACKEND_ISSUE, 'PaymentDeclined', 'card_declined', {
+            'benchdog.frames': PAY_FRAMES,
+          }),
+        ],
+      },
+    ],
+  },
+]
+const CODE_SPANS = [
+  {
+    resource: codeResource('shop-web', '1.1'),
+    scopeSpans: [
+      {
+        spans: [
+          // The code origin of a browser span is a minified file (FR-5 of the code PRD).
+          codeSpan('a100000000000001', '', 'POST /orders', 0, 900, {
+            'code.file.path': 'https://shop.example/assets/app-3f9a2c1d.js',
+            'code.line.number': 1,
+            'code.column.number': 101,
+            'code.function.name': 'a',
+          }),
+        ],
+      },
+    ],
+  },
+  {
+    resource: codeResource('shop-api', '1.2', {
+      'vcs.repository.url.full': 'https://github.com/alder/shop',
+      'vcs.ref.head.revision': COMMIT,
+    }),
+    scopeSpans: [
+      {
+        spans: [
+          {
+            ...codeSpan(
+              'a200000000000001',
+              'a100000000000001',
+              'POST /orders',
+              100,
+              700,
+              origin('app/controllers/orders_controller.rb', 12, 'OrdersController#create'),
+            ),
+            status: { code: 2 },
+          },
+          codeSpan(
+            'a200000000000002',
+            'a200000000000001',
+            'PaymentService.charge',
+            150,
+            600,
+            origin(PAY, 18, 'PaymentService#charge'),
+          ),
+        ],
+      },
+    ],
+  },
+  {
+    resource: resource('regulated'),
+    scopeSpans: [
+      {
+        spans: Array.from({ length: 20_001 }, (_, i) => ({
+          traceId: LARGE_TRACE,
+          spanId: (i + 1).toString(16).padStart(16, '0'),
+          name: `span ${i}`,
+          kind: 1,
+          startTimeUnixNano: ns('2026-12-01T10:00:00Z', i),
+          endTimeUnixNano: ns('2026-12-01T10:00:00Z', i + 1),
+        })),
+      },
+    ],
+  },
+]
+
 /**
  * The OTLP data that a host MUST put in its Observe store for {@link observeApiContract}. The
  * environments are those of the admin API contract fixture.
@@ -339,10 +538,12 @@ export const OBSERVE_FIXTURE = {
           },
         ],
       },
+      ...CODE_LOGS,
     ],
   },
   traces: {
     resourceSpans: [
+      ...CODE_SPANS,
       {
         // The kept trace of the failed request of replay-checkout (FR-16).
         resource: resource('development'),
@@ -848,6 +1049,121 @@ export class ObserveApiHarness extends ComponentHarness {
     )
   }
 
+  /**
+   * `GET /observe/code`: with no file, one line for each file as `<file> <service> s<spans>
+   * e<errors> l<logs>`. With a file, `file <file> <service>` and one line for each line as
+   * `<line> <function> s<spans> p<p95> e<errors> [<issue first chars>] <logs> t<trace 4 chars>
+   * c<context start-hit>` (`-` for none). A problem is `<status> <code>: <title>`.
+   */
+  async code(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/code?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}: ${String(body.title)}`]
+    if (body.files) {
+      return (
+        body.files as {
+          file: string
+          service: string
+          spans: number
+          errors: number
+          logs: number
+        }[]
+      ).map(f => `${f.file} ${f.service} s${f.spans} e${f.errors} l${f.logs}`)
+    }
+    const lines = body.lines as {
+      line: number
+      function: string
+      spans: number
+      p95Ms: number
+      errors: number
+      issues: string[]
+      logs: Record<string, number>
+      newestTraceId?: string
+      context?: { start: number; hit: number }
+    }[]
+    return [
+      `file ${String(body.file)} ${String(body.service)}`,
+      ...lines.map(l =>
+        [
+          l.line,
+          l.function,
+          `s${l.spans}`,
+          `p${l.p95Ms}`,
+          `e${l.errors}`,
+          `[${l.issues.map(i => i[0]).join(',')}]`,
+          JSON.stringify(l.logs),
+          `t${l.newestTraceId?.slice(0, 4) ?? '-'}`,
+          `c${l.context ? `${l.context.start}-${l.context.hit}` : '-'}`,
+        ].join(' '),
+      ),
+    ]
+  }
+
+  /**
+   * The code links of a trace: `truncated`, `codeHosts`, the releases, the number of spans, and
+   * the code origin of each span with code as `<span name> <file>:<line>:<column> <function>`.
+   */
+  async traceCode(environment: string, traceId: string) {
+    const { status, body } = await this.get(`/observe/traces/${traceId}?environment=${environment}`)
+    if (status !== 200) return `${status} ${String(body.code)}`
+    const spans = body.spans as { name: string; attributes?: Record<string, string> }[]
+    return {
+      truncated: body.truncated,
+      codeHosts: body.codeHosts,
+      releases: body.releases,
+      spans: spans.length,
+      last: spans.at(-1)?.name,
+      code: spans
+        .filter(s => s.attributes?.['code.file.path'])
+        .map(s => {
+          const a = s.attributes!
+          return `${s.name} ${a['code.file.path']}:${a['code.line.number']}:${a['code.column.number'] ?? '-'} ${a['code.function.name']}`
+        }),
+    }
+  }
+
+  /**
+   * The events of an issue with their code: for each event, `<type> <release code JSON>`, its
+   * frames as `frame <function> <file>:<line> <app or lib> <context start-hit or ->`, and its
+   * causes as `cause <service> <type> <message> <span> <fingerprint 1st char> <first frame>`.
+   */
+  async issueCode(fingerprint: string, query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/issues/${fingerprint}?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    interface Frame {
+      function?: string
+      file?: string
+      line?: number
+      inApp: boolean
+      context?: { start: number; hit: number }
+    }
+    const frame = (f: Frame | undefined) =>
+      f
+        ? `${f.function ?? '-'} ${f.file ?? '-'}:${f.line ?? '-'} ${f.inApp ? 'app' : 'lib'} ${f.context ? `${f.context.start}-${f.context.hit}` : '-'}`
+        : '-'
+    const events = body.events as {
+      type: string
+      stack: string
+      releaseCode: unknown
+      frames: Frame[]
+      causes: {
+        service: string
+        type: string
+        message: string
+        spanId: string
+        fingerprint: string
+        frames: Frame[]
+      }[]
+    }[]
+    return events.flatMap(e => [
+      `${e.type} ${JSON.stringify(e.releaseCode)} stack=${e.stack.split('\n').length}`,
+      ...e.frames.map(f => `frame ${frame(f)}`),
+      ...e.causes.map(
+        c =>
+          `cause ${c.service} ${c.type} ${c.message} ${c.spanId} ${c.fingerprint[0]} ${frame(c.frames[0])}`,
+      ),
+    ])
+  }
+
   /** The `observe` field of `GET /capabilities`. */
   async observeCapability(): Promise<unknown> {
     return (await this.get('/capabilities')).body.observe
@@ -970,6 +1286,223 @@ export function observeApiContract(
         await as(host, 'val')
           .status(`/observe/traces/${'f'.repeat(32)}?environment=production`)
           .should.equal('404 NOT_FOUND')
+      }),
+    )
+
+    const CODE_RANGE = 'from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z'
+
+    it(
+      'lists the files with telemetry for the Code page, with filters',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const query = `environment=production&${CODE_RANGE}`
+        await api
+          .code(query)
+          .should.eql([
+            `${PAY} shop-api s1 e1 l1`,
+            'app/controllers/orders_controller.rb shop-api s1 e0 l0',
+            'https://shop.example/assets/app-3f9a2c1d.js shop-web s1 e0 l0',
+          ])
+        await api
+          .code(`${query}&service=shop-web`)
+          .should.eql(['https://shop.example/assets/app-3f9a2c1d.js shop-web s1 e0 l0'])
+        await api
+          .code(`${query}&release=1.2`)
+          .should.eql([
+            `${PAY} shop-api s1 e1 l1`,
+            'app/controllers/orders_controller.rb shop-api s1 e0 l0',
+          ])
+        await api.code(`environment=development&${CODE_RANGE}`).should.eql([])
+        await api.status('/observe/code?environment=production&days=14').should.equal('200')
+      }),
+    )
+
+    it(
+      'gives the lines of a file, or of one line, with the issues and the context lines',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const query = `environment=production&${CODE_RANGE}`
+        const lines = [
+          '18 PaymentService#charge s1 p600 e0 [] {} t7bf9 c-',
+          '26 PaymentService#charge s0 p0 e0 [] {"WARN":1} t7bf9 c-',
+          '27 PaymentService#charge s0 p0 e1 [2] {} t7bf9 c24-27',
+        ]
+        await api.code(`${query}&file=${PAY}`).should.eql([`file ${PAY} shop-api`, ...lines])
+        await api
+          .code(`${query}&file=services/payment_service.rb`)
+          .should.eql(['file services/payment_service.rb shop-api', ...lines])
+        await api
+          .code(`${query}&file=${PAY}&line=27`)
+          .should.eql([`file ${PAY} shop-api`, lines[2]])
+        await api.code(`${query}&file=app/none.rb`).should.eql(['file app/none.rb '])
+      }),
+    )
+
+    it(
+      'refuses a code query that is not valid, and needs the viewer role',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        await api
+          .code('environment=production&days=2')
+          .should.eql(['422 INVALID: "days" must be 1, 7 or 14'])
+        await api
+          .code(`environment=production&file=${PAY}&line=0`)
+          .should.eql(['422 INVALID: "line" must be a whole number of 1 or more'])
+        await api
+          .code(`environment=production&file=${PAY}&line=2.5`)
+          .should.eql(['422 INVALID: "line" must be a whole number of 1 or more'])
+        await api
+          .code('environment=production&line=3')
+          .should.eql(['422 INVALID: "line" needs "file"'])
+        await as(host, 'amy')
+          .status('/observe/code?environment=production')
+          .should.equal('403 FORBIDDEN')
+        await as(host, null)
+          .status('/observe/code?environment=production')
+          .should.equal('401 UNAUTHENTICATED')
+      }),
+    )
+
+    it(
+      'gives 404 for the code route with no Observe store',
+      withHost(false, async host => {
+        await as(host, 'val')
+          .status('/observe/code?environment=production')
+          .should.equal('404 NOT_FOUND')
+      }),
+    )
+
+    it(
+      'finds log records by span, code file and code line',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const path = `/observe/logs?environment=production&${CODE_RANGE}`
+        await api.logs(`${path}&codeFile=${PAY}&codeLine=26`).should.eql(['WARN Card declined'])
+        await api
+          .logs(`${path}&codeFile=${PAY}&codeLine=27`)
+          .should.eql(['ERROR PaymentDeclined: card_declined'])
+        await api
+          .logs(`${path}&spanId=a200000000000002`)
+          .should.eql(['ERROR PaymentDeclined: card_declined', 'WARN Card declined'])
+        await api.status(`${path}&codeLine=0`).should.equal('422 INVALID')
+      }),
+    )
+
+    it(
+      'gives the code metadata of the releases of a trace: a stored value wins over the spans',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const fromSpans = {
+          'shop-api@1.2': {
+            repositoryUrl: 'https://github.com/alder/shop',
+            commit: COMMIT,
+            pathMaps: [],
+          },
+        }
+        await api.traceCode('production', CODE_TRACE).should.eql({
+          truncated: false,
+          codeHosts: {},
+          releases: fromSpans,
+          spans: 3,
+          last: 'PaymentService.charge',
+          code: [
+            'POST /orders https://shop.example/assets/app-3f9a2c1d.js:1:101 a',
+            'POST /orders app/controllers/orders_controller.rb:12:- OrdersController#create',
+            'PaymentService.charge app/services/payment_service.rb:18:- PaymentService#charge',
+          ],
+        })
+        await as(host, 'alice')
+          .put('/observe/releases/1.2', {
+            environment: 'production',
+            service: 'shop-api',
+            commit: 'abcdef1',
+            pathMaps: [{ from: '/app/', to: 'api/' }],
+            reason: 'Link api frames',
+          })
+          .should.equal('200')
+        await as(host, 'alice')
+          .put('/observe/releases/1.1/sourcemaps', {
+            environment: 'production',
+            file: 'assets/app-3f9a2c1d.js',
+            map: CHECKOUT_MAP,
+            reason: 'Release 1.1',
+          })
+          .should.equal('204')
+        await api.traceCode('production', CODE_TRACE).should.eql({
+          truncated: false,
+          codeHosts: {},
+          releases: {
+            'shop-api@1.2': {
+              repositoryUrl: 'https://github.com/alder/shop',
+              commit: 'abcdef1',
+              pathMaps: [{ from: '/app/', to: 'api/' }],
+            },
+          },
+          spans: 3,
+          last: 'PaymentService.charge',
+          code: [
+            // The source map of the release maps the code origin of the browser span.
+            'POST /orders app/checkout/checkout.ts:10:3 placeOrder',
+            'POST /orders app/controllers/orders_controller.rb:12:- OrdersController#create',
+            'PaymentService.charge app/services/payment_service.rb:18:- PaymentService#charge',
+          ],
+        })
+      }),
+    )
+
+    it(
+      'gives the first 20,000 spans of a larger trace, and says that it is truncated',
+      withHost(true, async host => {
+        await as(host, 'val').traceCode('regulated', LARGE_TRACE).should.eql({
+          truncated: true,
+          codeHosts: {},
+          releases: {},
+          spans: 20_000,
+          last: 'span 19999',
+          code: [],
+        })
+      }),
+    )
+
+    it(
+      'gives the frames of each issue event, its release code, and the causes in other services',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const query = `environment=production&${CODE_RANGE}`
+        const cause =
+          'cause shop-api PaymentDeclined card_declined a200000000000002 2 PaymentService#charge app/services/payment_service.rb:27 app 24-27'
+        await api
+          .issueCode(BROWSER_ISSUE, query)
+          .should.eql([
+            'CardError null stack=3',
+            'frame a assets/app-3f9a2c1d.js:1 app -',
+            'frame b assets/vendor.js:2 app -',
+            cause,
+          ])
+        await api
+          .issueCode(BACKEND_ISSUE, query)
+          .should.eql([
+            `PaymentDeclined {"repositoryUrl":"https://github.com/alder/shop","commit":"${COMMIT}","pathMaps":[]} stack=1`,
+            'frame PaymentService#charge app/services/payment_service.rb:27 app 24-27',
+            'frame call /usr/lib/ruby/gems/3.3.0/gems/stripe-12/lib/x.rb:9 lib -',
+            'cause shop-web CardError declined a100000000000001 1 a assets/app-3f9a2c1d.js:1 app -',
+          ])
+        await as(host, 'alice')
+          .put('/observe/releases/1.1/sourcemaps', {
+            environment: 'production',
+            file: 'assets/app-3f9a2c1d.js',
+            map: CHECKOUT_MAP,
+            reason: 'Release 1.1',
+          })
+          .should.equal('204')
+        await api
+          .issueCode(BROWSER_ISSUE, query)
+          .should.eql([
+            'CardError null stack=3',
+            'frame placeOrder app/checkout/checkout.ts:10 app 7-10',
+            'frame b assets/vendor.js:2 app -',
+            cause,
+          ])
       }),
     )
 

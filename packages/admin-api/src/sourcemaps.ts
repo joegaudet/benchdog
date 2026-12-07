@@ -16,12 +16,21 @@ const GECKO = /^(.*?)@(.+):(\d+):(\d+)$/
 const pathOf = (url: string) =>
   url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '').replace(/[?#].*$/, '')
 
+/** A position in the original source: the source path, the line and the column (from 1). */
+export interface OriginalPosition {
+  source: string
+  line: number
+  column: number
+  name: string | null
+}
+
 /**
- * Applies the source maps to each frame of a JavaScript stack (V8, Firefox and Safari formats).
- * A frame uses the map of the file that its URL path ends with. A frame with no map, or no
- * mapping at its position, stays as it is.
+ * A function that gives the original position of a position (line and column from 1) in a
+ * minified file, or `null`. The file uses the map of the file that its URL path ends with.
  */
-export function applySourceMaps(stack: string, maps: StackMap[]): string {
+export function positionMapper(
+  maps: StackMap[],
+): (url: string, line: number, column: number) => OriginalPosition | null {
   const traces = new Map<string, TraceMap>()
   const traceOf = (url: string): TraceMap | null => {
     const path = pathOf(url)
@@ -30,13 +39,26 @@ export function applySourceMaps(stack: string, maps: StackMap[]): string {
     if (!traces.has(found.file)) traces.set(found.file, new TraceMap(found.map))
     return traces.get(found.file)!
   }
-  const original = (url: string, line: string, column: string) => {
+  return (url, line, column) => {
     const trace = traceOf(url)
     if (!trace) return null
-    const at = originalPositionFor(trace, { line: Number(line), column: Number(column) - 1 })
+    const at = originalPositionFor(trace, { line, column: column - 1 })
     return at.source === null || at.line === null || at.column === null
       ? null
-      : { where: `${at.source}:${at.line}:${at.column + 1}`, name: at.name }
+      : { source: at.source, line: at.line, column: at.column + 1, name: at.name }
+  }
+}
+
+/**
+ * Applies the source maps to each frame of a JavaScript stack (V8, Firefox and Safari formats).
+ * A frame uses the map of the file that its URL path ends with. A frame with no map, or no
+ * mapping at its position, stays as it is.
+ */
+export function applySourceMaps(stack: string, maps: StackMap[]): string {
+  const mapper = positionMapper(maps)
+  const original = (url: string, line: string, column: string) => {
+    const at = mapper(url, Number(line), Number(column))
+    return at ? { where: `${at.source}:${at.line}:${at.column}`, name: at.name } : null
   }
   return stack
     .split('\n')

@@ -7,6 +7,8 @@
  * routes apply to the query routes.
  */
 
+import type { FrameContext } from './code-links.js'
+
 /** A time range. Each time is an ISO 8601 string. `from` is in the range, `to` is not. */
 export interface TimeRange {
   from: string
@@ -87,6 +89,11 @@ export interface LogQuery extends TimeRange {
   /** Text that the body must contain, in any letter case. */
   q?: string
   traceId?: string
+  spanId?: string
+  /** The code file of the record: the same file, or a path that ends with `/` and the file. */
+  codeFile?: string
+  /** The code line of the record. */
+  codeLine?: number
   /** 1 through 500. */
   limit: number
 }
@@ -152,6 +159,77 @@ export interface TraceSummary {
   spanCount: number
   errorCount: number
 }
+
+/**
+ * The counts of the traces that a search finds (the filters of {@link TraceQuery}, with no
+ * limit), for the facets of the trace list.
+ */
+export interface TraceFacets {
+  /** For each service, the traces with a span of it. */
+  services: Record<string, number>
+  /** The traces with no error span, and with one or more. */
+  status: { ok: number; error: number }
+  /** For each release (`service.version`), the traces with a span of it. */
+  releases: Record<string, number>
+  /** The durations of the traces in ms, for the histogram, at most 1,000 (a sample). */
+  durationsMs: number[]
+  /** The nearest-rank quantiles of the durations in ms, or 0 with no trace. */
+  p50Ms: number
+  p95Ms: number
+  p99Ms: number
+}
+
+/**
+ * The query of the Code page (FR-18 of the code links PRD). A file matches the code file of a
+ * record when it is the same, or when the code file ends with `/` and the file. Thus a path in
+ * the repository finds a path of a deploy (`app/x.rb` finds `/srv/app/x.rb`).
+ */
+export interface CodeQuery extends TimeRange {
+  /** `service.version` of the record. */
+  release?: string
+  /** `service.name` of the record. */
+  service?: string
+  file?: string
+}
+
+/** One file of one service with telemetry: its spans, error records and other log records. */
+export interface CodeFile {
+  file: string
+  service: string
+  spans: number
+  /** The error records (the records of the issues). */
+  errors: number
+  /** The log records that are not error records. */
+  logs: number
+}
+
+/** One line of a file with telemetry. */
+export interface CodeLine {
+  line: number
+  /** The code function of the newest record of the line. */
+  function: string
+  /** The service of the newest record of the line. */
+  service: string
+  spans: number
+  /** The nearest-rank p95 of the span durations in ms, or 0 with no span. */
+  p95Ms: number
+  errors: number
+  /** The fingerprints of the issues of the error records of the line. */
+  issues: string[]
+  /** The log records of the line by level (severityText), not the error records of issues. */
+  logs: Record<string, number>
+  newestTraceId?: string
+  newestReplayId?: string
+  /** The context lines of the newest error record of the line (from benchdog.frames). */
+  context?: FrameContext
+}
+
+/** The most files that {@link ObserveStore.codeFiles} gives. */
+export const MAX_CODE_FILES = 200
+/** The most lines that {@link ObserveStore.codeLines} gives. */
+export const MAX_CODE_LINES = 500
+/** The most durations in {@link TraceFacets.durationsMs}. */
+export const MAX_FACET_DURATIONS = 1000
 
 /** The AI spans (OTel GenAI conventions) of one provider and model. */
 export interface AiModelUsage {
@@ -282,6 +360,18 @@ export interface ObserveStore {
   issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]>
   /** The traces with a span that matches, the newest start first. */
   searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]>
+  /** The facets of the traces that the search finds, with no limit. */
+  traceFacets(environment: string, query: TraceQuery): Promise<TraceFacets>
+  /**
+   * The files with a span or a log record in the range, for each service: the most errors first,
+   * then the most spans, then by file and service. At most {@link MAX_CODE_FILES}.
+   */
+  codeFiles(environment: string, query: CodeQuery): Promise<CodeFile[]>
+  /**
+   * Each line of the file with a span or a log record in the range, in line order. At most
+   * {@link MAX_CODE_LINES}. The issues are the most error records first.
+   */
+  codeLines(environment: string, query: CodeQuery & { file: string }): Promise<CodeLine[]>
   /**
    * The AI spans in the range, for each provider and model, the most calls first. An AI span has
    * `gen_ai.operation.name` or `gen_ai.request.model`.

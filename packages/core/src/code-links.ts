@@ -78,6 +78,78 @@ export function codeOrigin(attributes: Record<string, unknown>): CodeOrigin | nu
   }
 }
 
+/** The log attribute with the frame list of an exception record (section 11.3). */
+export const FRAMES_ATTRIBUTE = 'benchdog.frames'
+
+const isContext = (value: unknown): value is FrameContext => {
+  if (typeof value !== 'object' || value === null) return false
+  const { start, hit, lines } = value as Record<string, unknown>
+  return (
+    whole(start) !== undefined &&
+    whole(hit) !== undefined &&
+    Array.isArray(lines) &&
+    lines.every(line => typeof line === 'string')
+  )
+}
+
+/**
+ * The frames of a `benchdog.frames` value (section 11.3), or `[]` when it is not a JSON list.
+ * A value of the wrong type is dropped. A frame with no `inApp` gets `inApp(file)`.
+ */
+export function readFrames(value: string | undefined): CodeFrame[] {
+  let list: unknown
+  try {
+    list = JSON.parse(value ?? '')
+  } catch {
+    return []
+  }
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map(item => {
+      const file = text(item.file)
+      const line = whole(item.line)
+      const column = whole(item.column)
+      return {
+        ...(text(item.function) ? { function: text(item.function) } : {}),
+        ...(file ? { file } : {}),
+        ...(text(item.module) ? { module: text(item.module) } : {}),
+        ...(line ? { line } : {}),
+        ...(column ? { column } : {}),
+        inApp: typeof item.inApp === 'boolean' ? item.inApp : inApp(file ?? ''),
+        ...(isContext(item.context)
+          ? {
+              context: {
+                start: item.context.start,
+                hit: item.context.hit,
+                lines: item.context.lines,
+              },
+            }
+          : {}),
+      }
+    })
+}
+
+/**
+ * The code of a stored span or log record: its code origin (section 11.1), else the first in-app
+ * frame with a file of its `benchdog.frames`. The stores index this (schema 007), so the Code page
+ * finds an exception record of an SDK that sets no `code.*` attributes on it.
+ */
+export function recordCode(attributes: Record<string, unknown>): CodeOrigin | null {
+  const origin = codeOrigin(attributes)
+  if (origin) return origin
+  const value = attributes[FRAMES_ATTRIBUTE]
+  const frame = readFrames(typeof value === 'string' ? value : undefined).find(
+    f => f.inApp && f.file,
+  )
+  if (!frame?.file) return null
+  return {
+    ...(frame.function ? { function: frame.function } : {}),
+    file: frame.file,
+    ...(frame.line ? { line: frame.line } : {}),
+  }
+}
+
 const LIBRARY_PARTS = [
   'node_modules/',
   'site-packages/',

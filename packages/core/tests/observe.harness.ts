@@ -15,6 +15,8 @@ import {
   httpsRemote,
   inApp,
   mapPath,
+  readFrames,
+  recordCode,
   releaseCode,
   sourcePath,
   captureHeaders,
@@ -200,6 +202,8 @@ const CODE_FUNCTIONS: Record<string, (...args: never[]) => unknown> = {
   hostLink,
   httpsRemote,
   releaseCode,
+  readFrames,
+  recordCode,
 }
 
 /** The code links of the core as a harness: one call of a function of section 11 by its name. */

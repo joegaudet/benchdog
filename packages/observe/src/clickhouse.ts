@@ -2,6 +2,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 
 import {
   FINGERPRINT_ATTRIBUTE,
+  FRAMES_ATTRIBUTE,
+  MAX_CODE_FILES,
+  MAX_CODE_LINES,
+  MAX_FACET_DURATIONS,
   REPLAY_ID_ATTRIBUTE,
   applyObserveChange,
   deviceName,
@@ -9,6 +13,10 @@ import {
 } from '@benchdog-ts/core'
 import type {
   AuditInput,
+  CodeFile,
+  CodeLine,
+  CodeQuery,
+  TraceFacets,
   EventCount,
   EventCountQuery,
   LogQuery,
@@ -45,6 +53,7 @@ import type {
 } from '@benchdog-ts/core'
 
 import { isoToNanos, nanosToIso } from './otlp.js'
+import { byErrorsAndSpans, lineContext } from './code.js'
 
 /** How to reach ClickHouse over its HTTP interface (port 8123). */
 export interface ClickHouseOptions {
@@ -188,6 +197,44 @@ const rangeParams = (query: { from: string; to: string }) => ({
   from: isoToNanos(query.from),
   to: isoToNanos(query.to),
 })
+
+/** A code file that is the file of the query, or ends with `/` and it (schema 007). */
+const FILE_MATCH = '(CodeFile = {file:String} OR endsWith(CodeFile, {suffix:String}))'
+const fileParams = (file: string) => ({ file, suffix: `/${file}` })
+
+/**
+ * The level of `quantileExact` that gives the nearest rank: the value at place `ceil(q * n)`
+ * (from 1). `quantileExact(q)` gives the value at index `floor(q * n)` (from 0).
+ */
+const NEAREST_RANK = (q: number) => String(q - 1e-9)
+
+/** The newest record of a group of a code line query. */
+interface LineRow {
+  line: string | number
+  newest: string
+  fn: string
+  service: string
+  traceAt: string
+  trace: string
+  replayAt: string
+  replay: string
+}
+
+/** The span filters of a trace search, and their parameters. */
+function traceFilters(query: TraceQuery) {
+  const filters = [
+    query.service === undefined ? '' : 'AND ServiceName = {service:String}',
+    query.name === undefined ? '' : 'AND positionCaseInsensitiveUTF8(SpanName, {name:String}) > 0',
+    query.errors ? "AND StatusCode = 'Error'" : '',
+    query.minDurationNs === undefined ? '' : 'AND Duration >= {min:UInt64}',
+  ].join(' ')
+  const params = {
+    ...(query.service === undefined ? {} : { service: query.service }),
+    ...(query.name === undefined ? {} : { name: query.name }),
+    ...(query.minDurationNs === undefined ? {} : { min: query.minDurationNs }),
+  }
+  return { filters, params }
+}
 
 interface SpanRow {
   nanos: string
@@ -388,6 +435,9 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
        WHERE Environment = {env:String} AND ${RANGE}
          ${query.q === undefined ? '' : 'AND positionCaseInsensitiveUTF8(Body, {q:String}) > 0'}
          ${query.traceId === undefined ? '' : 'AND TraceId = {trace:String}'}
+         ${query.spanId === undefined ? '' : 'AND SpanId = {span:String}'}
+         ${query.codeFile === undefined ? '' : `AND ${FILE_MATCH}`}
+         ${query.codeLine === undefined ? '' : 'AND CodeLine = {line:UInt32}'}
        ORDER BY Timestamp DESC
        LIMIT {limit:UInt32}`,
       {
@@ -396,9 +446,233 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
         limit: query.limit,
         ...(query.q === undefined ? {} : { q: query.q }),
         ...(query.traceId === undefined ? {} : { trace: query.traceId }),
+        ...(query.spanId === undefined ? {} : { span: query.spanId }),
+        ...(query.codeFile === undefined ? {} : fileParams(query.codeFile)),
+        ...(query.codeLine === undefined ? {} : { line: query.codeLine }),
       },
     )
     return rows.map(logRecord)
+  }
+
+  /** The filters and the parameters of a code query on a table with `CodeFile` (schema 007). */
+  private codeWhere(environment: string, query: CodeQuery, attributes: string) {
+    const where = [
+      `Environment = {env:String} AND ${RANGE} AND CodeFile != ''`,
+      query.release === undefined
+        ? ''
+        : `AND ResourceAttributes['service.version'] = {release:String}`,
+      query.service === undefined ? '' : 'AND ServiceName = {service:String}',
+      query.file === undefined ? '' : `AND ${FILE_MATCH}`,
+      attributes === 'LogAttributes' ? "AND EventName = ''" : '',
+    ].join(' ')
+    const params = {
+      env: environment,
+      ...rangeParams(query),
+      ...(query.release === undefined ? {} : { release: query.release }),
+      ...(query.service === undefined ? {} : { service: query.service }),
+      ...(query.file === undefined ? {} : fileParams(query.file)),
+    }
+    return { where, params }
+  }
+
+  // shortcut: with no file, the list reads the code columns of each span and record in the range
+  // (1.5 s at p95 for 50 million spans on 4 cores). Upgrade to the rollup table of DEC-7 when the
+  // file list is too slow in a real deployment.
+  async codeFiles(environment: string, query: CodeQuery): Promise<CodeFile[]> {
+    const spans = this.codeWhere(environment, query, 'SpanAttributes')
+    const logs = this.codeWhere(environment, query, 'LogAttributes')
+    const [spanRows, logRows] = await Promise.all([
+      this.client.query<{ file: string; service: string; spans: string }>(
+        `SELECT CodeFile AS file, ServiceName AS service, count() AS spans
+         FROM ${this.db}.otel_traces WHERE ${spans.where}
+         GROUP BY file, service`,
+        spans.params,
+      ),
+      this.client.query<{ file: string; service: string; errors: string; logs: string }>(
+        `SELECT CodeFile AS file, ServiceName AS service,
+                countIf(LogAttributes['${FINGERPRINT_ATTRIBUTE}'] != '') AS errors,
+                countIf(LogAttributes['${FINGERPRINT_ATTRIBUTE}'] = '') AS logs
+         FROM ${this.db}.otel_logs WHERE ${logs.where}
+         GROUP BY file, service`,
+        logs.params,
+      ),
+    ])
+    const files = new Map<string, CodeFile>()
+    const fileOf = (file: string, service: string) => {
+      const key = `${file}\n${service}`
+      const found = files.get(key) ?? { file, service, spans: 0, errors: 0, logs: 0 }
+      files.set(key, found)
+      return found
+    }
+    for (const r of spanRows) fileOf(r.file, r.service).spans += Number(r.spans)
+    for (const r of logRows) {
+      const file = fileOf(r.file, r.service)
+      file.errors += Number(r.errors)
+      file.logs += Number(r.logs)
+    }
+    return [...files.values()].sort(byErrorsAndSpans).slice(0, MAX_CODE_FILES)
+  }
+
+  async codeLines(environment: string, query: CodeQuery & { file: string }): Promise<CodeLine[]> {
+    const spans = this.codeWhere(environment, query, 'SpanAttributes')
+    const logs = this.codeWhere(environment, query, 'LogAttributes')
+    // The newest record, the newest with a trace and the newest with a replay of each group.
+    const newest = (attributes: string) => `
+      toString(max(toUnixTimestamp64Nano(Timestamp))) AS newest,
+      argMax(CodeFunction, Timestamp) AS fn,
+      argMax(ServiceName, Timestamp) AS service,
+      toString(maxIf(toUnixTimestamp64Nano(Timestamp), TraceId != '')) AS traceAt,
+      argMaxIf(TraceId, Timestamp, TraceId != '') AS trace,
+      toString(maxIf(toUnixTimestamp64Nano(Timestamp), ${attributes}['${REPLAY_ID_ATTRIBUTE}'] != '')) AS replayAt,
+      argMaxIf(${attributes}['${REPLAY_ID_ATTRIBUTE}'], Timestamp, ${attributes}['${REPLAY_ID_ATTRIBUTE}'] != '') AS replay`
+    const [spanRows, logRows] = await Promise.all([
+      this.client.query<LineRow & { spans: string; p95: number }>(
+        `SELECT CodeLine AS line, count() AS spans,
+                quantileExact(${NEAREST_RANK(0.95)})(Duration) / 1e6 AS p95, ${newest('SpanAttributes')}
+         FROM ${this.db}.otel_traces WHERE ${spans.where} AND CodeLine > 0
+         GROUP BY line ORDER BY line LIMIT ${MAX_CODE_LINES}`,
+        spans.params,
+      ),
+      this.client.query<
+        LineRow & { print: string; level: string; n: string; frames: string; file: string }
+      >(
+        `SELECT CodeLine AS line, LogAttributes['${FINGERPRINT_ATTRIBUTE}'] AS print,
+                if(print = '', SeverityText, '') AS level, count() AS n,
+                argMax(LogAttributes['${FRAMES_ATTRIBUTE}'], Timestamp) AS frames,
+                argMax(CodeFile, Timestamp) AS file,
+                ${newest('LogAttributes')}
+         FROM ${this.db}.otel_logs WHERE ${logs.where} AND CodeLine > 0
+         GROUP BY line, print, level`,
+        logs.params,
+      ),
+    ])
+    const lines = new Map<number, CodeLine & { at: bigint; traceAt: bigint; replayAt: bigint }>()
+    const lineOf = (r: LineRow) => {
+      const number = Number(r.line)
+      const line = lines.get(number) ?? {
+        line: number,
+        function: '',
+        service: '',
+        spans: 0,
+        p95Ms: 0,
+        errors: 0,
+        issues: [],
+        logs: {},
+        at: -1n,
+        traceAt: -1n,
+        replayAt: -1n,
+      }
+      lines.set(number, line)
+      if (BigInt(r.newest) > line.at) {
+        line.at = BigInt(r.newest)
+        line.function = r.fn
+        line.service = r.service
+      }
+      if (r.trace && BigInt(r.traceAt) > line.traceAt) {
+        line.traceAt = BigInt(r.traceAt)
+        line.newestTraceId = r.trace
+      }
+      if (r.replay && BigInt(r.replayAt) > line.replayAt) {
+        line.replayAt = BigInt(r.replayAt)
+        line.newestReplayId = r.replay
+      }
+      return line
+    }
+    for (const r of spanRows) {
+      const line = lineOf(r)
+      line.spans = Number(r.spans)
+      line.p95Ms = Number(r.p95)
+    }
+    // The issues of each line with their counts, and the frames of the newest error record.
+    const issues = new Map<number, { print: string; n: number }[]>()
+    const errors = new Map<number, { at: bigint; frames: string; file: string }>()
+    for (const r of logRows) {
+      const line = lineOf(r)
+      const n = Number(r.n)
+      if (!r.print) {
+        line.logs[r.level] = (line.logs[r.level] ?? 0) + n
+        continue
+      }
+      line.errors += n
+      issues.set(line.line, [...(issues.get(line.line) ?? []), { print: r.print, n }])
+      const known = errors.get(line.line)
+      if (!known || BigInt(r.newest) > known.at) {
+        errors.set(line.line, { at: BigInt(r.newest), frames: r.frames, file: r.file })
+      }
+    }
+    return [...lines.values()]
+      .sort((a, b) => a.line - b.line)
+      .slice(0, MAX_CODE_LINES)
+      .map(({ at: _, traceAt: _t, replayAt: _r, ...line }) => {
+        const error = errors.get(line.line)
+        const context = error && lineContext(error.frames, error.file, line.line)
+        return {
+          ...line,
+          issues: (issues.get(line.line) ?? [])
+            .sort((a, b) => b.n - a.n || (a.print < b.print ? -1 : 1))
+            .map(i => i.print),
+          ...(context ? { context } : {}),
+        }
+      })
+  }
+
+  async traceFacets(environment: string, query: TraceQuery): Promise<TraceFacets> {
+    const { filters, params } = traceFilters(query)
+    const [row] = await this.client.query<{
+      n: string
+      errors: string
+      services: [string[], string[]]
+      releases: [string[], string[]]
+      sample: number[]
+      p50: number
+      p95: number
+      p99: number
+    }>(
+      `WITH t AS (
+         SELECT TraceId,
+                (max(toUnixTimestamp64Nano(Timestamp) + Duration) - min(toUnixTimestamp64Nano(Timestamp))) / 1e6 AS ms,
+                countIf(StatusCode = 'Error') > 0 AS failed,
+                groupUniqArray(toString(ServiceName)) AS services,
+                groupUniqArrayIf(ResourceAttributes['service.version'], ResourceAttributes['service.version'] != '') AS releases
+         FROM ${this.db}.otel_traces
+         WHERE Environment = {env:String} AND ${RANGE}
+           AND TraceId IN (SELECT TraceId FROM ${this.db}.otel_traces
+                           WHERE Environment = {env:String} AND ${RANGE} ${filters})
+         GROUP BY TraceId
+       )
+       SELECT count() AS n, countIf(failed) AS errors,
+              sumMap(services, arrayMap(x -> toUInt64(1), services)) AS services,
+              sumMap(releases, arrayMap(x -> toUInt64(1), releases)) AS releases,
+              arraySort(groupArraySample(${MAX_FACET_DURATIONS}, 1)(ms)) AS sample,
+              quantileExact(${NEAREST_RANK(0.5)})(ms) AS p50,
+              quantileExact(${NEAREST_RANK(0.95)})(ms) AS p95,
+              quantileExact(${NEAREST_RANK(0.99)})(ms) AS p99
+       FROM t`,
+      { env: environment, ...rangeParams(query), ...params },
+    )
+    const n = Number(row?.n ?? 0)
+    const counts = ([keys, values]: [string[], string[]]) =>
+      Object.fromEntries(keys.map((key, i) => [key, Number(values[i])]))
+    if (!row || n === 0) {
+      return {
+        services: {},
+        status: { ok: 0, error: 0 },
+        releases: {},
+        durationsMs: [],
+        p50Ms: 0,
+        p95Ms: 0,
+        p99Ms: 0,
+      }
+    }
+    return {
+      services: counts(row.services),
+      status: { ok: n - Number(row.errors), error: Number(row.errors) },
+      releases: counts(row.releases),
+      durationsMs: row.sample.map(Number),
+      p50Ms: Number(row.p50),
+      p95Ms: Number(row.p95),
+      p99Ms: Number(row.p99),
+    }
   }
 
   async recordConsent(entry: ConsentEntry): Promise<void> {
@@ -641,14 +915,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
   }
 
   async searchTraces(environment: string, query: TraceQuery): Promise<TraceSummary[]> {
-    const filters = [
-      query.service === undefined ? '' : 'AND ServiceName = {service:String}',
-      query.name === undefined
-        ? ''
-        : 'AND positionCaseInsensitiveUTF8(SpanName, {name:String}) > 0',
-      query.errors ? "AND StatusCode = 'Error'" : '',
-      query.minDurationNs === undefined ? '' : 'AND Duration >= {min:UInt64}',
-    ].join(' ')
+    const { filters, params } = traceFilters(query)
     const rows = await this.client.query<{
       TraceId: string
       start: string
@@ -678,9 +945,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
         env: environment,
         ...rangeParams(query),
         limit: query.limit,
-        ...(query.service === undefined ? {} : { service: query.service }),
-        ...(query.name === undefined ? {} : { name: query.name }),
-        ...(query.minDurationNs === undefined ? {} : { min: query.minDurationNs }),
+        ...params,
       },
     )
     return rows.map(r => ({
