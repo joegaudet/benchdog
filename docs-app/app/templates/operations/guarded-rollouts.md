@@ -25,14 +25,26 @@ const api = createAdminApi({
 
 Send counters and timings for each variation to `POST /metrics`. The user must have a role in the
 environment. A sample has no content: only a flag, a variation, a metric name, a count and a sum.
+Send this body:
 
-```http
-POST /metrics
+```json
 {
   "environment": "production",
   "samples": [
-    { "flag": "tracker.story-stick", "variation": "on", "metric": "client.errors", "count": 200, "sum": 3 },
-    { "flag": "tracker.story-stick", "variation": "on", "metric": "stick.render.ms", "count": 50, "sum": 6100 }
+    {
+      "flag": "tracker.story-stick",
+      "variation": "on",
+      "metric": "client.errors",
+      "count": 200,
+      "sum": 3
+    },
+    {
+      "flag": "tracker.story-stick",
+      "variation": "on",
+      "metric": "stick.render.ms",
+      "count": 50,
+      "sum": 6100
+    }
   ]
 }
 ```
@@ -47,8 +59,9 @@ time of each sample.
 
 ## Add a guard
 
-```http
-PUT /environments/production/guards/errors
+Send this body to `PUT /environments/production/guards/errors`:
+
+```json
 {
   "id": "errors",
   "flag": "tracker.story-stick",

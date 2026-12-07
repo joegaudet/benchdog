@@ -1,8 +1,9 @@
 import { MemoryMetricStore, MemoryStore, exposure } from '@benchdog-ts/core'
-import type { Flag, Guard, Role } from '@benchdog-ts/core'
+import type { Flag, Guard } from '@benchdog-ts/core'
 import { describe, expect, it } from 'vitest'
 
 import { GUARDS_ACTOR, createAdminApi } from '../src/index.js'
+import type { Role } from '../src/index.js'
 
 const HOUR = 3_600_000
 const SECRET = 'cron-secret'
