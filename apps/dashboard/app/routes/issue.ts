@@ -11,7 +11,7 @@ export default class IssueRoute extends Route {
   /** The issue, and its last 10 events, each one with the spans and the logs of its trace. */
   async model({ fingerprint }: { fingerprint: string }) {
     const env = this.session.environment
-    const { issue, events } = await this.api.issue(env, fingerprint)
+    const { issue, events, codeHosts } = await this.api.issue(env, fingerprint)
     const details = await Promise.all(
       events.map(async event => {
         if (!event.traceId) return { ...event, spans: [], logs: [] }
@@ -22,6 +22,6 @@ export default class IssueRoute extends Route {
         return { ...event, spans, logs }
       }),
     )
-    return { issue, events: details }
+    return { issue, events: details, codeHosts: codeHosts ?? {} }
   }
 }

@@ -2,11 +2,13 @@ import type { TOC } from '@ember/component/template-only'
 import { hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 
-import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
+import type { CodeHostKind, LogRecord, SpanRecord } from '@benchdog-ts/core'
 
 import type { IssueEventDetail } from '../services/api.ts'
 import DataGrid from './data-grid.gts'
+import CodeLinksBox from './code-links-box.gts'
 import LevelColumn from './log-level.gts'
+import StackView from './stack-view.gts'
 
 const ms = (ns: unknown) => `${(Number(ns) / 1e6).toFixed(1)} ms`
 const time = (iso: unknown) => String(iso).slice(11, 23)
@@ -25,7 +27,10 @@ const timestamp = (l: LogRecord) => l.timestamp
  * One error event of an issue: where and when, the stack trace (with the source maps applied),
  * the breadcrumbs before it, and the spans and the logs of its trace.
  */
-const IssueEventView: TOC<{ Element: HTMLElement; Args: { event: IssueEventDetail } }> = <template>
+const IssueEventView: TOC<{
+  Element: HTMLElement
+  Args: { event: IssueEventDetail; codeHosts?: Record<string, CodeHostKind> }
+}> = <template>
   <article class="bd-card bd-card-padded bd-issue-event" aria-label="Error event" ...attributes>
     <p class="bd-muted" data-test-event-meta>
       {{@event.timestamp}}
@@ -38,7 +43,20 @@ const IssueEventView: TOC<{ Element: HTMLElement; Args: { event: IssueEventDetai
       <p><LinkTo @route="replay" @model={{@event.replayId}} @query={{hash at=@event.timestamp tab="errors" t=null row=null}}>Watch the replay</LinkTo></p>
     {{/if}}
     <h3>Stack trace</h3>
-    <pre class="bd-stack" aria-label="Stack trace">{{@event.stack}}</pre>
+    <div class="bd-issue-code">
+      <StackView
+        @type={{@event.type}}
+        @message={{@event.message}}
+        @frames={{@event.frames}}
+        @raw={{@event.stack}}
+        @service={{@event.serviceName}}
+        @release={{@event.release}}
+        @releaseCode={{@event.releaseCode}}
+        @hosts={{@codeHosts}}
+        @causes={{@event.causes}}
+      />
+      <CodeLinksBox @releaseCode={{@event.releaseCode}} @release={{@event.release}} @hosts={{@codeHosts}} />
+    </div>
     <h3>Breadcrumbs</h3>
     {{#if @event.breadcrumbs.length}}
       <ol aria-label="Breadcrumbs">

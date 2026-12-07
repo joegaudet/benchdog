@@ -501,6 +501,10 @@ export interface IssueEvent {
 /** An exception record of another service in the trace of an issue event. */
 export interface IssueCause {
   service: string
+  /** `service.version` of the cause, or `''`. */
+  release: string
+  /** The code metadata of the service and release of the cause, so its frames link. */
+  releaseCode: ReleaseCodeInfo | null
   type: string
   message: string
   spanId: string
@@ -804,6 +808,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     observe: ObserveStore,
     env: string,
     record: LogRecord,
+    stored: ReleaseCodeRecord[],
     maps: (release: string) => Promise<StackMap[]>,
   ): Promise<IssueCause[]> => {
     if (!record.traceId) return []
@@ -821,6 +826,8 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     return Promise.all(
       others.map(async r => ({
         service: r.serviceName,
+        release: r.resource['service.version'] ?? '',
+        releaseCode: codeOfRelease(stored, r.serviceName, r.resource),
         type: r.attributes['exception.type'] ?? '',
         message: r.attributes['exception.message'] ?? '',
         spanId: r.spanId,
@@ -855,7 +862,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       code,
       frames,
       releaseCode: codeOfRelease(stored, record.serviceName, record.resource),
-      causes: await causesOf(observe, env, record, maps),
+      causes: await causesOf(observe, env, record, stored, maps),
     }
   }
 
@@ -1785,6 +1792,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         return json({
           issue: { ...group, state: issueState(group, status), status: status ?? null },
           events: await Promise.all(records.map(r => issueEvent(observe, env, r, stored, maps))),
+          codeHosts: options.codeHosts ?? {},
         })
       },
     ],

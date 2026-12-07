@@ -3,7 +3,8 @@ import Component from '@glimmer/component'
 import { cached, tracked } from '@glimmer/tracking'
 import { on } from '@ember/modifier'
 import { Input } from '@ember-joinery/ember'
-import type { LogRecord, SpanRecord } from '@benchdog-ts/core'
+import type { CodeHostKind, LogRecord, SpanRecord } from '@benchdog-ts/core'
+import type { ReleaseCode } from '../code-links.ts'
 
 import DataGrid from '../components/data-grid.gts'
 import LevelColumn from '../components/log-level.gts'
@@ -22,6 +23,16 @@ const replayOf = (spans: SpanRecord[]) =>
   spans.find(s => s.attributes['benchdog.replay.id'])?.attributes['benchdog.replay.id'] ?? ''
 
 const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 23)}`
+
+/** The data of the trace route. */
+interface TraceModelData {
+  traceId: string
+  spans: SpanRecord[]
+  logs: LogRecord[]
+  releases?: Record<string, ReleaseCode>
+  codeHosts?: Record<string, CodeHostKind>
+  truncated?: boolean
+}
 
 /** The views of a trace (DEC-1): the flame graph first. */
 const VIEWS = [
@@ -48,7 +59,7 @@ const body = (l: LogRecord) => l.body
 
 /** The trace page (FR-1 to FR-5): the header, the legend, the view and the span panel. */
 class TraceView extends Component<{
-  Args: { model: { traceId: string; spans: SpanRecord[]; logs: LogRecord[] }; controller: TraceController }
+  Args: { model: TraceModelData; controller: TraceController }
 }> {
   @tracked query = ''
   @tracked errorsOnly = false
@@ -161,7 +172,7 @@ class TraceView extends Component<{
             {{/if}}
           </div>
           {{#if this.panelNode}}
-            <SpanPanel @node={{this.panelNode}} @logs={{@model.logs}} @replayId={{this.replay}} />
+            <SpanPanel @node={{this.panelNode}} @logs={{@model.logs}} @replayId={{this.replay}} @releases={{@model.releases}} @hosts={{@model.codeHosts}} />
           {{/if}}
         </div>
       {{else}}
@@ -191,7 +202,7 @@ class TraceView extends Component<{
 }
 
 const TracePage: TOC<{
-  Args: { model: { traceId: string; spans: SpanRecord[]; logs: LogRecord[] }; controller: TraceController }
+  Args: { model: TraceModelData; controller: TraceController }
 }> = <template><TraceView @model={{@model}} @controller={{@controller}} /></template>
 
 export default TracePage
