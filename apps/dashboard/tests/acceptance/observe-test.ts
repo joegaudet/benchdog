@@ -600,7 +600,7 @@ module('Acceptance | Observe', function (hooks) {
 
   test('shows a summary for a RUM record that has no body', async function () {
     const kind = (name: string) => ({ key: 'benchdog.kind', value: { stringValue: name } })
-    // One time for the two records: two calls of now() can be 1 ms apart, and change the order.
+    // One time for both records: two calls to now() can be 1 ms apart, and that changes the order.
     const at = now()
     backend().observe.ingestLogs({
       resourceLogs: [
