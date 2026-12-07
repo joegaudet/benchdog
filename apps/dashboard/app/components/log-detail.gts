@@ -20,7 +20,7 @@ export const logMessage = (l: LogRecord) =>
   [l.attributes['benchdog.kind'], l.attributes['url.path']].filter(Boolean).join(' ')
 
 interface Signature {
-  Element: HTMLElement
+  Element: HTMLDivElement
   Args: {
     record: LogRecord
     releaseCode: ReleaseCode | null
@@ -29,8 +29,9 @@ interface Signature {
 }
 
 /**
- * The detail of a log record (FR-17): the body, the level, the service, the release, "Written by"
- * with the code origin, the span and the trace, "Watch the replay at this log", and all attributes.
+ * The detail of a log record (FR-17), in the inspector of the Logs page: the level, the service,
+ * the release, "Written by" with the code origin, the span and the trace, "Watch the replay at
+ * this log", and all attributes.
  */
 export default class LogDetail extends Component<Signature> {
   @service declare api: ApiService
@@ -71,8 +72,8 @@ export default class LogDetail extends Component<Signature> {
   })
 
   <template>
-    <aside class="bd-card bd-card-padded bd-log-detail" aria-label="Log record" {{this.loadSpan @record}} ...attributes>
-      <h2 class="bd-mono" data-test-log-title>{{logMessage @record}}</h2>
+    {{! The inspector pane around it is the landmark, and its title is the message. }}
+    <div class="bd-log-detail" {{this.loadSpan @record}} ...attributes>
       <ul class="bd-trace-facts">
         <li data-test-log-fact><span class="bd-level" data-level={{@record.severityText}}>{{@record.severityText}}</span></li>
         <li data-test-log-fact>{{@record.serviceName}}</li>
@@ -99,6 +100,6 @@ export default class LogDetail extends Component<Signature> {
           <div data-test-log-attribute={{a.key}}><dt>{{a.key}}</dt> <dd>{{a.value}}</dd></div>
         {{/each}}
       </dl>
-    </aside>
+    </div>
   </template>
 }
