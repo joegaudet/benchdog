@@ -64,7 +64,7 @@ export function guardProblem(value: unknown, id: string, set: FlagSet): string |
   if (!variations.includes(g.control as string))
     return `The flag "${g.flag}" has no variation "${String(g.control)}"`
   // A halt serves the control: only the off variation gives an exposure of 0.
-  const off = set.flags[g.flag]!.offVariation ?? 'off'
+  const off = set.flags[g.flag as string]!.offVariation ?? 'off'
   if (g.control !== off) return `The control must be the off variation "${off}" of the flag`
   if (typeof g.metric !== 'string' || !METRIC.test(g.metric))
     return 'The metric must be 1 to 64 lowercase letters, digits, ".", "_" and "-"'
