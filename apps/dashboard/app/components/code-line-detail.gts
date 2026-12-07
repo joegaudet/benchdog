@@ -19,12 +19,13 @@ interface Signature {
 }
 
 /**
- * The detail of a line of the Code page (FR-18): its code link, its issues, its newest trace and
- * replay, and the context lines of its newest error. Benchdog does not read the repository (DEC-4).
+ * The detail of a line of the Code page (FR-18), in its inspector: its code link, its issues, its
+ * newest trace and replay, and the context lines of its newest error. Benchdog does not read the
+ * repository (DEC-4).
  */
 const CodeLineDetail: TOC<Signature> = <template>
-  <aside class="bd-card bd-card-padded bd-log-detail" aria-label="Line {{@line.line}}" data-test-line-detail>
-    <h2 class="bd-mono">Line {{@line.line}} <span class="bd-muted">{{@line.function}}</span></h2>
+  {{! The inspector pane around it is the landmark, and its title is the line. }}
+  <div class="bd-log-detail" data-test-line-detail>
     <p><CodeLink @file={{@file}} @line={{@line.line}} @release={{@releaseCode}} @hosts={{@hosts}} /></p>
     <p class="bd-span-links" data-test-line-links>
       {{#each @line.issues as |fp|}}
@@ -45,7 +46,7 @@ const CodeLineDetail: TOC<Signature> = <template>
       </div>
       <p class="bd-muted">The code comes from the context lines of the newest error. Benchdog does not read the repository.</p>
     {{/if}}
-  </aside>
+  </div>
 </template>
 
 export default CodeLineDetail
