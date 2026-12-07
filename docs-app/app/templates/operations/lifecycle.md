@@ -53,7 +53,8 @@ exposure(entry.before) // 0.25
 exposure(entry.after) // 0.5
 ```
 
-`writeRolloutStep` writes `rollout.step` when the exposure changes, else `flag.update`. To write
+`writeRolloutStep` writes `rollout.step` when the exposure of a flag that exists changes. Else the
+store writes `flag.create` or `flag.update`. An `action` that you give stays. To write
 `rollout.halted` or `rollout.completed`, give the action to `store.write`:
 `{ actor, source, action: 'rollout.halted' }`.
 

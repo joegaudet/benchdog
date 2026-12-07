@@ -27,7 +27,9 @@ export function exposure(state: Flag | { [key: string]: Json } | null | undefine
 
 /**
  * Writes a flag as one step of a rollout. The entry is `rollout.step` when the change moves the
- * exposure, else `flag.update`. Its `before` and `after` give the exposure on each side.
+ * exposure of a flag that exists. Else the store picks the action (`flag.create` or
+ * `flag.update`). An action in `audit` stays. Its `before` and `after` give the exposure on each
+ * side.
  */
 export async function writeRolloutStep(
   store: FlagStore,
@@ -36,6 +38,7 @@ export async function writeRolloutStep(
   audit: AuditInput,
 ): Promise<AuditEntry> {
   const before = (await store.load(environment)).flags[flag.key]
-  const action = exposure(before) === exposure(flag) ? 'flag.update' : 'rollout.step'
-  return store.write(environment, { kind: 'putFlag', flag }, { ...audit, action })
+  const step = before !== undefined && exposure(before) !== exposure(flag)
+  const input: AuditInput = step ? { action: 'rollout.step', ...audit } : audit
+  return store.write(environment, { kind: 'putFlag', flag }, input)
 }
