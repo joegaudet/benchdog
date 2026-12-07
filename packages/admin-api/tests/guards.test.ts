@@ -128,6 +128,8 @@ describe('the guard routes', () => {
       call('PUT', '/environments/production/guards/errors', { ...guard, ...g })
     expect((await put({ flag: 'nope' })).status).toBe(422)
     expect((await put({ control: 'blue' })).status).toBe(422)
+    // The control must be the off variation, so that a halt sets the exposure to 0.
+    expect((await put({ control: 'on' })).status).toBe(422)
     expect((await put({ maxIncrease: -1 })).status).toBe(422)
     expect((await put({ action: 'kill' })).status).toBe(422)
     expect((await put({ id: 'other' })).status).toBe(422)

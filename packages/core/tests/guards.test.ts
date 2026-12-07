@@ -72,6 +72,16 @@ describe('halt and roll back', () => {
     expect(halted.fallthrough).toEqual({ variation: 'off' })
   })
 
+  it('halts to 0 when the off variation of the flag is not "off"', () => {
+    const flag: Flag = {
+      key: 'f',
+      variations: [{ key: 'control' }, { key: 'new' }],
+      offVariation: 'control',
+      fallthrough: { variation: 'new' },
+    }
+    expect(exposure(haltedFlag(flag, 'control'))).toBe(0)
+  })
+
   it('rolls back to the flag before the last rise of the exposure', async () => {
     const store = new MemoryStore()
     await store.write('p', { kind: 'putFlag', flag: { key: 'f' } }, who)

@@ -92,8 +92,8 @@ Call `POST /cron/rollouts` from a cron job, for example each minute, with
 - `rollback`: it sets the flag as it was before the last step up. With no earlier step, it halts.
 
 The entry is `rollout.halted`, with the actor `benchdog:guards`. A halt does not wait for an
-approval, as the kill switch does not. Make the control the off variation of the flag. Then a halt
-sets the exposure to 0.
+approval, as the kill switch does not. The control must be the off variation of the flag, so a
+halt sets the exposure to 0.
 
 ## Complete a rollout
 
