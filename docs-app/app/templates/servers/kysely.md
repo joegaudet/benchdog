@@ -31,7 +31,7 @@ You can also add `benchdogMigrations` to the migrations of your app.
 
 Neon pools connections with PgBouncer in transaction mode (the host with `-pooler`). Supabase
 does the same with Supavisor on port 6543. The store keeps no session state outside a
-transaction: no `SET`, no `LISTEN` and no session lock. Thus the store runs through these
+transaction: no `SET`, no `LISTEN` and no session lock. For this reason, the store runs through these
 poolers.
 
 The Kysely `Migrator` takes a session lock. Run it on a direct connection:

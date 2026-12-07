@@ -1,7 +1,7 @@
 import { ALL_CAPABILITIES, nextAuditEntry } from '@benchdog-ts/core'
 import type { AuditEntry, AuditInput, Change, FlagSet, FlagStore } from '@benchdog-ts/core'
 import { sql } from 'kysely'
-import type { Kysely } from 'kysely'
+import type { ColumnType, Kysely } from 'kysely'
 import type { Migration } from 'kysely/migration'
 
 /**
@@ -15,7 +15,8 @@ export interface BenchdogTables {
     environment: string
     seq: number
     hash: string
-    at: Date
+    // Written as an ISO string: node-postgres writes a Date in the local zone, Prisma in UTC.
+    at: ColumnType<Date, string, string>
     flag: string | null
     data: string
   }
@@ -173,7 +174,7 @@ export class KyselyStore implements FlagStore {
         environment,
         seq: entry.seq,
         hash: entry.hash,
-        at: new Date(entry.at),
+        at: new Date(entry.at).toISOString(),
         flag: entry.flag ?? null,
         data: JSON.stringify(entry),
       })
