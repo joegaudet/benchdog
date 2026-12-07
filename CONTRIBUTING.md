@@ -128,9 +128,9 @@ The expected results in `spec/vectors/` do not come from Benchdog's own code:
 
 ## The website
 
-`docs/site` is the landing page. `pages.yml` publishes it to `joegaudet.com/benchdog/` after a
+`docs/site` is the landing page. `pages.yml` publishes it to `ember-workbench.dev/benchdog/` after a
 push to `main`, with the skillsaw knowledge base (`docs/prd/` and `docs/index.html`, see
-CLAUDE.md, "Plans and decisions") at `joegaudet.com/benchdog/docs/index.html`. To see it on your
+CLAUDE.md, "Plans and decisions") at `ember-workbench.dev/benchdog/docs/index.html`. To see it on your
 computer:
 
 ```bash

@@ -1,6 +1,6 @@
 # benchdog-flask
 
-[Benchdog](https://joegaudet.com/benchdog/) Authz for Flask. The package has an extension and
+[Benchdog](https://ember-workbench.dev/benchdog/) Authz for Flask. The package has an extension and
 view decorators. It uses `benchdog-authz`.
 
 Benchdog does not do the login flow. Your app checks the token or the session (for example with

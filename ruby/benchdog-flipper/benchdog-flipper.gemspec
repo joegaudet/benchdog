@@ -9,7 +9,7 @@ Gem::Specification.new do |spec|
   spec.email = ["joe@joegaudet.com"]
 
   spec.summary = "Benchdog on Flipper data: a Flipper backend, an importer, and the Flipper HTTP API."
-  spec.homepage = "https://joegaudet.com/benchdog/"
+  spec.homepage = "https://ember-workbench.dev/benchdog/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
 

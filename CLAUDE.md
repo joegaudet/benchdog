@@ -20,7 +20,7 @@ core in the same PR.
 ## Plans and decisions
 
 The plan and the specification are skillsaw pages: one HTML file for each, and the HTML is the
-source. They are on the site at https://joegaudet.com/benchdog/docs/index.html, the knowledge
+source. They are on the site at https://ember-workbench.dev/benchdog/docs/index.html, the knowledge
 base. Do not write a new plan, spec or ADR in Markdown.
 
 - To change the plan or the spec: edit the section of the page, add a row to its changelog, then

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/audit-entry.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/audit-entry.schema.json",
   "title": "Benchdog audit entry",
   "type": "object",
   "required": ["seq", "at", "environment", "action", "actor", "source", "prevHash", "hash"],

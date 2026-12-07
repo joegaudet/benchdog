@@ -1,6 +1,6 @@
 # @benchdog-ts/prisma
 
-A [Benchdog](https://joegaudet.com/benchdog/) flag store on Prisma 7: PostgreSQL, MySQL and
+A [Benchdog](https://ember-workbench.dev/benchdog/) flag store on Prisma 7: PostgreSQL, MySQL and
 SQLite (with Neon, PlanetScale and Turso through their Prisma driver adapters).
 
 1. Copy the models into your Prisma schema folder:

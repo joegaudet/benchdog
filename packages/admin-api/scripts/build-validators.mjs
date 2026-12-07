@@ -22,7 +22,7 @@ addFormats(ajv)
 for (const file of readdirSync(spec).filter(f => f.endsWith('.json')))
   ajv.addSchema(JSON.parse(readFileSync(new URL(file, spec), 'utf8')))
 
-const base = 'https://joegaudet.com/benchdog/schema/'
+const base = 'https://ember-workbench.dev/benchdog/schema/'
 const code = standalone(ajv, {
   validateFlag: `${base}flag.schema.json`,
   validateExpression: `${base}flag.schema.json#/$defs/expression`,

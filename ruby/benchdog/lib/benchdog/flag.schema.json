@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/flag.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/flag.schema.json",
   "title": "Benchdog flag",
   "type": "object",
   "required": ["key"],

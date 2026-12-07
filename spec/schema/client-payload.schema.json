@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/client-payload.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/client-payload.schema.json",
   "title": "Benchdog client payload",
   "type": "object",
   "required": ["flags"],

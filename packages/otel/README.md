@@ -88,4 +88,4 @@ hono.use(honoServerTiming())
 The middleware does not set `Timing-Allow-Origin`. When the page and the server have different
 origins, set `Timing-Allow-Origin` to the origin of the page. Else the browser hides the entry.
 
-The full guide is at <https://joegaudet.com/benchdog/observe/backend>.
+The full guide is at <https://ember-workbench.dev/benchdog/observe/backend>.

@@ -1,6 +1,6 @@
 """Authz for Python hosts: RBAC and ABAC checks, query plans, grants and their audit.
 
-See SPEC section 11 and https://joegaudet.com/benchdog/.
+See SPEC section 11 and https://ember-workbench.dev/benchdog/.
 """
 
 from typing import Final
