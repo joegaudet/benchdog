@@ -1,15 +1,25 @@
 # Introduction
 
-Benchdog is a feature flag system for Ember, Rails, Django and Node. You turn a feature on for one
-actor, a group or a percentage of users. Each change goes in an audit log. One dashboard controls
-all the flags.
+Benchdog is one platform for Ember, Rails, Django and Node apps. It has four parts:
+
+- **Feature flags.** Turn a feature on for one actor, a group, a segment or a percentage of
+  users. See [Flags](/concepts/flags.md).
+- **Experiments.** Test a variant flag against a primary metric and guardrails, with
+  always-valid statistics. See [Experiments](/observe/experiments.md).
+- **Observe, the APM.** Traces, logs, errors, front-end RUM, session replay and alerts, on the
+  OpenTelemetry Collector and ClickHouse that you run. See [Observe](/observe/overview.md).
+- **Authz.** RBAC, ABAC and user management for the resources and the users of your app. See
+  [Authz concepts](/authz/concepts.md).
+
+One dashboard controls the four parts. Flag, role and grant changes go in audit logs with a hash
+chain.
 
 This guide covers the TypeScript packages, the Ember addon, the Rails engine and the Django app. It
-also covers the Flipper backend and the dashboard. All of them follow the same spec. The TypeScript
-packages are on npm, the gems are on RubyGems and the Python packages are on PyPI. The versions are
-below 1.0, so an API can change before 1.0.
+also covers the Flipper backend and the dashboard. All of them follow the same spec. The flag
+packages are on npm, RubyGems and PyPI. Experiments, Observe and Authz come in the next release.
+The versions are below 1.0, so an API can change before 1.0.
 
-## How it works
+## How the flags work
 
 1. **The store** keeps the flags of each environment in your own database, with
    [Prisma](/servers/prisma.md). [Redis](/servers/redis.md) shares them between processes.
@@ -48,5 +58,31 @@ below 1.0, so an API can change before 1.0.
 | [`benchdog-flipper`](/more/from-flipper.md) (Ruby)       | The Flipper store, the importer and the Flipper HTTP API            |
 | [`benchdog`](/servers/django.md#without-django) (Python) | The Python core: the evaluator, the client and the admin API        |
 | [`benchdog-django`](/servers/django.md) (Python)         | The Django app: the ORM store, the API, middleware and template tag |
+
+## How the other parts connect
+
+- **Experiments** read the exposures of your flag checks and your typed events. A harmful
+  guardrail sets the flag back to the control, through approvals.
+- **Observe** SDKs send OTLP to your Collector, and the Collector writes to ClickHouse. Each flag
+  check is an attribute on the active span. The admin API reads ClickHouse for the dashboard.
+- **Authz** takes the signed-in user from your auth library, and a policy engine makes each
+  decision. The grants live in your database. The dashboard has the Access pages: users, roles,
+  grants and explain.
+
+## The packages of Experiments, Observe and Authz
+
+| Package                                                    | What it does                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------- |
+| [`@benchdog-ts/stats`](/observe/experiments.md)            | The experiment statistics: mSPRT, CUPED, sample-ratio check     |
+| [`@benchdog-ts/observe`](/observe/self-host.md)            | The ClickHouse schema and stores, and the Collector config      |
+| [`@benchdog-ts/rum`](/observe/rum.md)                      | The browser core: errors, vitals, spans, events and replay      |
+| [`@benchdog-ts/otel`](/observe/backends.md)                | OpenTelemetry for Node                                          |
+| [`benchdog-otel`](/observe/backends.md) (Ruby, Python)     | OpenTelemetry for Ruby and Python                               |
+| [`@benchdog-ts/authz`](/authz/concepts.md)                 | The Authz core: decisions, query plans, the memory engine       |
+| [`@benchdog-ts/authz-*`](/authz/engines.md)                | The engines (Casbin, OPA, Cerbos, OpenFGA) and the ORM stores   |
+| [`@benchdog-ts/identity-*`](/authz/identity.md)            | Principals from Auth0, Clerk, WorkOS, Supabase, Firebase, OIDC  |
+| [`@benchdog-ts/directory-*`](/authz/identity.md#directory) | User management through the IdP: list, invite, block and remove |
+| [`@benchdog-ts/authz-elements`](/authz/front-ends.md)      | A member list and a role picker for React apps                  |
+| [`benchdog-authz`](/authz/rails.md) (Ruby, Python)         | The Ruby and Python Authz cores, engines and directory adapters |
 
 Start with the [installation](/getting-started/installation.md).
