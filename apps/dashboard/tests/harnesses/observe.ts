@@ -79,6 +79,46 @@ export class RedactRulesHarness extends ComponentHarness {
 host(role('group', { name: 'Redaction rules' }))(RedactRulesHarness)
 
 /**
+ * The redaction rules of the Privacy page: a list of read-only rows, and the fields of the
+ * selected rule in the inspector (the console workspace PRD, WI-6). It has the API of
+ * `RedactRulesHarness`. `set` and `remove` select the rule first.
+ */
+export class PrivacyRulesHarness extends ComponentHarness {
+  /** Each rule as `<id> <matcher> <value> <action>`. */
+  async rules(): Promise<string[]> {
+    return (await this.elementBy(testId('redact-rule')).texts()).map(t =>
+      squash(t).replace(/^\d+ /, ''),
+    )
+  }
+
+  async add(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Add a rule' })).click()
+  }
+
+  private async select(n: number): Promise<void> {
+    await click(`[data-test-redact-rule="${n}"] a`)
+  }
+
+  /** Selects rule `n` (from 1) and sets its fields in the inspector. */
+  async set(n: number, values: RuleRowValues): Promise<void> {
+    await this.select(n)
+    if (values.id !== undefined) await this.elementBy(label(`Id of rule ${n}`)).fill(values.id)
+    if (values.kind !== undefined)
+      await this.elementBy(label(`Matcher of rule ${n}`)).selectOption(values.kind)
+    if (values.value !== undefined)
+      await this.elementBy(label(`Value of rule ${n}`)).fill(values.value)
+    if (values.action !== undefined)
+      await this.elementBy(label(`Action of rule ${n}`)).selectOption(values.action)
+  }
+
+  async remove(n: number): Promise<void> {
+    await this.select(n)
+    await this.elementBy(role('button', { name: `Remove rule ${n}` })).click()
+  }
+}
+host(testId('privacy'))(PrivacyRulesHarness)
+
+/**
  * A Lattice grid of the dashboard (`<DataGrid>`). It reads through `GridHarness` of
  * `@ember-lattice/test-support`, so a test reads the grid as a user does: by the ARIA roles.
  */
@@ -238,8 +278,9 @@ export class DashboardPageHarness extends GridHostHarness {
     return (await this.elementBy(testId(value)).count()) > 0
   }
 
-  rules(): RedactRulesHarness {
-    return this.childHarness(RedactRulesHarness)
+  /** The redaction rules of the Privacy page. */
+  rules(): PrivacyRulesHarness {
+    return this.childHarness(PrivacyRulesHarness)
   }
 
   /** The form "Upload a source map" of the Releases page. */

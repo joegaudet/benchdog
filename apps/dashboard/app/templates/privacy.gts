@@ -7,12 +7,26 @@ import type { ObserveConfig } from '@benchdog-ts/core'
 
 import { ConsoleLevelsControl, TextRowsControl } from '../components/capture-controls.gts'
 import { SwitchControl, SwitchLayout } from '../components/flag-controls.gts'
+import ListInspector from '../components/list-inspector.gts'
+import RedactRuleFields from '../components/redact-rule-fields.gts'
 import RedactRulesControl from '../components/redact-rules-control.gts'
+import type PrivacyController from '../controllers/privacy.ts'
 import { PrivacySettings, validatePrivacy } from '../observe.ts'
+import type { RuleRow } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
-export default class PrivacyPage extends Component<{ Args: { model: { config: ObserveConfig | null } } }> {
+const positions = (rows: RuleRow[]) => rows.map((_, i) => String(i + 1))
+const at = (rows: RuleRow[], sel: string) => rows[Number(sel) - 1]
+const toNumber = (sel: string) => Number(sel)
+
+/**
+ * The privacy settings. The redaction rules are a list, and the inspector shows the fields of
+ * the selected rule (the console workspace PRD, WI-6). The other settings stay on the page.
+ */
+export default class PrivacyPage extends Component<{
+  Args: { model: { config: ObserveConfig | null }; controller: PrivacyController }
+}> {
   @service declare api: ApiService
   @service declare session: SessionService
   @tracked error = ''
@@ -31,7 +45,21 @@ export default class PrivacyPage extends Component<{ Args: { model: { config: Ob
     }
   }
 
+  removeRule = (row: RuleRow) => {
+    this.model.rules = this.model.rules.filter(r => r !== row)
+    this.args.controller.close()
+  }
+
   <template>
+    <ListInspector
+      @label="Redaction rule"
+      @selected={{@controller.sel}}
+      @ids={{positions this.model.rules}}
+      @onSelect={{@controller.select}}
+      @onClose={{@controller.close}}
+      data-test-privacy
+    >
+    <:list>
     <div class="bd-page-header">
       <div>
         <h1>Privacy</h1>
@@ -47,7 +75,7 @@ export default class PrivacyPage extends Component<{ Args: { model: { config: Ob
     {{#if @model.config}}
       <section class="bd-card bd-card-padded">
         <Form @model={{this.model}} @name="privacy" @validator={{validatePrivacy}} @onSubmit={{this.save}} as |f|>
-          <f.Field @for="rules" @control={{RedactRulesControl}} @label="Redaction rules" @hint="They apply in this order. A key rule matches a key, or a key that ends with . and the key." />
+          <f.Field @for="rules" @control={{component RedactRulesControl route="privacy" selected=@controller.sel onSelect=@controller.select}} @label="Redaction rules" @hint="They apply in this order. A key rule matches a key, or a key that ends with . and the key." />
           <f.Field @for="salt" @label="Salt" @hint="For hash rules. Use 32 characters or more, or leave it empty and the server makes one. The browser gets it, so it is not a secret." />
           <f.Field @for="unmask" @control="textarea" @label="Replay unmask list" @hint="One selector on each line, for example [data-test-price]. Replay shows the text of these elements." />
           <fieldset class="bd-fieldset" role="group" aria-label="Capture rules" data-test-capture>
@@ -68,5 +96,23 @@ export default class PrivacyPage extends Component<{ Args: { model: { config: Ob
         <a.Description>Give createAdminApi an observeConfig store (see the guide, Observe).</a.Description>
       </Alert>
     {{/if}}
+    </:list>
+    <:pane as |pane|>
+      {{#let (at this.model.rules @controller.sel) as |row|}}
+        {{#if row}}
+          <pane.Header><pane.Title>Rule {{@controller.sel}}: <span class="bd-mono">{{row.id}}</span></pane.Title></pane.Header>
+          <pane.Body class="bd-inspector-body">
+            <div class="bd-redact-fields" role="group" aria-label="Rule {{@controller.sel}}">
+              <RedactRuleFields @row={{row}} @n={{toNumber @controller.sel}} @onRemove={{this.removeRule}} />
+            </div>
+            <p class="bd-muted">Save the rules with a reason on the page.</p>
+          </pane.Body>
+        {{else}}
+          <pane.Header><pane.Title>Redaction rule</pane.Title></pane.Header>
+          <pane.Body><p class="bd-muted" data-test-no-selection>This rule is not in the list.</p></pane.Body>
+        {{/if}}
+      {{/let}}
+    </:pane>
+    </ListInspector>
   </template>
 }
