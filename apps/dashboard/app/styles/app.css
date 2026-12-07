@@ -3836,3 +3836,46 @@ h3.bd-eyebrow {
   margin-top: 0.75rem;
   font-size: 0.8125rem;
 }
+
+/* ---- The log detail (FR-17) ---- */
+
+.bd-logs-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.bd-logs-split:has(.bd-log-detail) {
+  grid-template-columns: minmax(0, 1fr) 24rem;
+}
+
+@media (width < 64rem) {
+  .bd-logs-split:has(.bd-log-detail) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bd-log-detail h2 {
+  margin-top: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.bd-log-detail h3 {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bd-written-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.bd-trace-page > h2 {
+  margin-top: 1.5rem;
+}

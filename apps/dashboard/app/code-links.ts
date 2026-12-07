@@ -1,6 +1,6 @@
 // The code links of the dashboard (OBSERVE.md section 11.5, FR-15 of the code links PRD). The
 // browser builds each link: the server never calls the repository host (NFR-4).
-import { codeHost, hostLink, inApp, mapPath, sourcePath } from '@benchdog-ts/core'
+import { codeHost, hostLink, httpsRemote, inApp, mapPath, sourcePath } from '@benchdog-ts/core'
 import type { CodeHostKind, PathMap } from '@benchdog-ts/core'
 
 import { EDITORS, editorLink } from './editor-links.ts'
@@ -109,4 +109,61 @@ export function libraryName(file: string): string {
   const py = /(?:site|dist)-packages\/([^/]+)/.exec(file)
   if (py) return py[1]!
   return file.split('/').filter(Boolean)[0] ?? file
+}
+
+/** A stored code metadata record (`GET /observe/code/releases`). */
+export interface StoredReleaseCode extends ReleaseCode {
+  release: string
+  service: string
+}
+
+/**
+ * The code metadata of a service and release: the stored record, and else the `vcs.*` resource
+ * attributes of the span or the record. A stored value wins, as in the trace route (FR-11).
+ */
+export function releaseCodeOf(
+  stored: readonly StoredReleaseCode[],
+  service: string,
+  resource: Record<string, string>,
+): ReleaseCode | null {
+  const release = resource['service.version'] ?? ''
+  const own = stored.find(r => r.service === service && r.release === release)
+  const url = resource['vcs.repository.url.full']
+  const sha = resource['vcs.ref.head.revision']
+  const repositoryUrl = own?.repositoryUrl ?? (url ? (httpsRemote(url) ?? undefined) : undefined)
+  const commit =
+    own?.commit ?? (sha && /^[0-9a-fA-F]{7,40}$/.test(sha) ? sha.toLowerCase() : undefined)
+  if (!own && !repositoryUrl && !commit) return null
+  return {
+    ...(repositoryUrl ? { repositoryUrl } : {}),
+    ...(commit ? { commit } : {}),
+    pathMaps: own?.pathMaps ?? [],
+  }
+}
+
+/** The fields of a log search (FR-17): `trace:`, `span:`, `code:<file>[:<line>]` and text. */
+export interface LogSearchFields {
+  q: string
+  traceId?: string
+  spanId?: string
+  codeFile?: string
+  codeLine?: number
+}
+
+/** Reads the fields of a log search. The words with no field are the text. */
+export function parseLogSearch(text: string): LogSearchFields {
+  const fields: LogSearchFields = { q: '' }
+  const words: string[] = []
+  for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+    const [field, value = ''] = word.split(/:(.*)/s) as [string, string]
+    if (field === 'trace' && value) fields.traceId = value
+    else if (field === 'span' && value) fields.spanId = value
+    else if (field === 'code' && value) {
+      const m = /^(.*):(\d+)$/.exec(value)
+      fields.codeFile = m ? m[1] : value
+      if (m) fields.codeLine = Number(m[2])
+    } else words.push(word)
+  }
+  fields.q = words.join(' ')
+  return fields
 }
