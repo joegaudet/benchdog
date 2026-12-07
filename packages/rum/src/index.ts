@@ -1,4 +1,4 @@
-import { createTracker, fingerprint, otlpAttributes, redact } from '@benchdog-ts/core'
+import { createTracker, fingerprint, inApp, otlpAttributes, redact } from '@benchdog-ts/core'
 import type { EventRecord, EventsFile, IssueFrame, ObserveRules, Tracker } from '@benchdog-ts/core'
 import type { Consent } from '@benchdog-ts/client'
 
@@ -32,6 +32,11 @@ export interface RumOptions {
   random?: (bytes: number) => string
   /** Observes performance entries. Default: `PerformanceObserver` (buffered). */
   observe?: (type: string, report: (entries: Record<string, number>[]) => void) => void
+  /**
+   * Put the code origin of the handler (`code.*`) on each interaction span. Default `true`.
+   * `false` turns it off (FR-12).
+   */
+  codeOrigin?: boolean
 }
 
 /** A request that ended, for the replay (OBSERVE.md section 8.2). */
@@ -152,6 +157,14 @@ interface Span {
   attributes: Record<string, unknown>
   error?: boolean
   children: number
+  /** `true` when the code origin of the span was looked for. */
+  coded?: boolean
+}
+
+/** The trace id and the span id of a span: a parent. */
+export interface TraceRef {
+  traceId: string
+  spanId: string
 }
 
 type Log = Record<string, unknown>
@@ -187,6 +200,24 @@ export function parseStack(stack: string, origin: string): IssueFrame[] {
 }
 
 /**
+ * The server span of the document: the `traceparent` entry of the `serverTiming` of its
+ * navigation entry (FR-8), or `undefined`. A cross-origin document with no
+ * `Timing-Allow-Origin` has an empty `serverTiming`.
+ */
+export function serverTrace(entry: {
+  serverTiming?: readonly { name: string; description: string }[]
+}): TraceRef | undefined {
+  for (const t of entry.serverTiming ?? []) {
+    const m =
+      t.name === 'traceparent' &&
+      /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/.exec(t.description)
+    // An id of only zeros is not valid (W3C Trace Context).
+    if (m && /[^0]/.test(m[1]!) && /[^0]/.test(m[2]!)) return { traceId: m[1]!, spanId: m[2]! }
+  }
+  return undefined
+}
+
+/**
  * Starts the RUM core: page views, errors, web vitals, fetch and XHR spans, interaction spans,
  * breadcrumbs and typed events. It sends OTLP/HTTP JSON to the Collector, and applies consent
  * (OBSERVE.md section 3) and the redaction rules (section 4) before a record leaves the page.
@@ -197,6 +228,10 @@ export function createRum(options: RumOptions): Rum {
   const endpoint = options.endpoint.replace(/\/$/, '')
   const origin = win.location?.origin ?? ''
   const originalFetch = win.fetch?.bind(win)
+  // The file of the RUM core: its frames are not a code origin.
+  // shortcut: an app bundled in one file with the RUM core gets no code origin, upgrade with a
+  // column range of the core when an app needs it.
+  const own = parseStack(new Error().stack ?? '', origin)[0]?.file
   const resource = {
     attributes: otlpAttributes({
       'service.name': options.service,
@@ -279,8 +314,24 @@ export function createRum(options: RumOptions): Rum {
     name: string,
     kind: number,
     attributes: Record<string, unknown>,
-    parent = active(),
+    parent: (TraceRef & { children: number }) | null | undefined = active(),
   ): Span => {
+    // The code origin of an interaction (FR-12): the handler is on the stack when it starts the
+    // first child span. One stack capture for each interaction.
+    if (parent && parent === interaction && !interaction.coded && options.codeOrigin !== false) {
+      interaction.coded = true
+      const frame = parseStack(new Error().stack ?? '', origin).find(
+        f => f.file !== own && inApp(f.file!),
+      )
+      if (frame) {
+        Object.assign(interaction.attributes, {
+          ...(frame.function ? { 'code.function.name': frame.function } : {}),
+          'code.file.path': frame.file,
+          'code.line.number': frame.line,
+          'code.column.number': frame.column,
+        })
+      }
+    }
     const span: Span = {
       traceId: parent?.traceId ?? random(16),
       spanId: random(8),
@@ -571,6 +622,23 @@ export function createRum(options: RumOptions): Rum {
       }
     }
   }
+
+  // ---- The page load span, in the trace of the document (FR-8) ----
+  observe('navigation', entries => {
+    for (const e of entries as unknown as PerformanceNavigationTiming[]) {
+      const server = serverTrace(e)
+      const t0 = win.performance?.timeOrigin ?? 0
+      const span = startSpan(
+        `page load ${new URL(e.name, origin || 'http://localhost').pathname}`,
+        KIND_INTERNAL,
+        {},
+        server ? { ...server, children: 0 } : null,
+      )
+      span.start = t0 + e.startTime
+      endSpan(span)
+      if (e.loadEventEnd) span.end = t0 + e.loadEventEnd
+    }
+  })
 
   // ---- Page views and navigation ----
   const pageView = () => log('page_view', { 'url.path': win.location?.pathname ?? '' })

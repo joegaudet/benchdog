@@ -24,6 +24,7 @@ import type {
 } from '@benchdog-ts/core'
 
 import { elementName } from './element.js'
+import { serverTrace } from './index.js'
 import type { Rum, RumRequest, RumSignal } from './index.js'
 
 /** The options of rrweb's `record` that the replay sets. */
@@ -79,7 +80,10 @@ export interface ReplayOptions {
   id?: string
   /** The clock. Default `Date.now`. */
   now?: () => number
-  /** The Resource Timing entries of other resources. Default: a `PerformanceObserver`. */
+  /**
+   * The Resource Timing entries of other resources, and the navigation entry of the document.
+   * Default: a `PerformanceObserver`.
+   */
   observeResources?: (report: (entries: PerformanceResourceTiming[]) => void) => () => void
 }
 
@@ -535,7 +539,8 @@ export async function startReplay(rum: Rum, options: ReplayOptions = {}): Promis
     cleanups.push(() => mutations.disconnect())
   }
 
-  // Other resources (documents, scripts, CSS, images), from Resource Timing.
+  // The document (its navigation entry) and other resources (scripts, CSS, images), from
+  // Resource Timing.
   const observeResources =
     options.observeResources ??
     ((report: (entries: PerformanceResourceTiming[]) => void) => {
@@ -544,6 +549,7 @@ export async function startReplay(rum: Rum, options: ReplayOptions = {}): Promis
           report(list.getEntries() as PerformanceResourceTiming[]),
         )
         observer.observe({ type: 'resource', buffered: true })
+        observer.observe({ type: 'navigation', buffered: true })
         return () => observer.disconnect()
       } catch {
         return () => undefined
@@ -563,6 +569,9 @@ export async function startReplay(rum: Rum, options: ReplayOptions = {}): Promis
         if (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') continue
         if (rum.isCollector(e.name)) continue
         const start = performance.timeOrigin + e.startTime
+        // The document has the trace of its Server-Timing traceparent, or the reason (FR-8).
+        const isDocument = e.initiatorType === 'navigation'
+        const trace = isDocument ? serverTrace(e) : undefined
         push(
           cleanUrl(e.name).then(url => ({
             type: 5,
@@ -580,6 +589,7 @@ export async function startReplay(rum: Rum, options: ReplayOptions = {}): Promis
                 responseSize: e.encodedBodySize ?? 0,
                 initiator: INITIATORS[e.initiatorType] ?? 'other',
                 detail: 'not-allowed',
+                ...(trace ?? (isDocument ? { noTrace: 'the server sent no Server-Timing' } : {})),
               } satisfies BenchdogEvent,
             },
           })),

@@ -612,6 +612,63 @@
       }
     },
     {
+      "name": "summary: a document request with the trace of its Server-Timing, and one with the reason that it has none",
+      "fn": "replayChunkSummary",
+      "args": [
+        [
+          {
+            "type": 5,
+            "timestamp": 1000,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "request",
+                "method": "GET",
+                "url": "https://shop.example/checkout",
+                "status": 200,
+                "start": 1000,
+                "duration": 300,
+                "requestSize": 0,
+                "responseSize": 5000,
+                "initiator": "document",
+                "detail": "not-allowed",
+                "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                "spanId": "00f067aa0ba902b7"
+              }
+            }
+          },
+          {
+            "type": 5,
+            "timestamp": 1000,
+            "data": {
+              "tag": "benchdog",
+              "payload": {
+                "kind": "request",
+                "method": "GET",
+                "url": "https://shop.example/orders",
+                "status": 500,
+                "start": 1000,
+                "duration": 300,
+                "requestSize": 0,
+                "responseSize": 5000,
+                "initiator": "document",
+                "detail": "not-allowed",
+                "noTrace": "the server sent no Server-Timing"
+              }
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "errors": 0,
+        "failedRequests": 1,
+        "rageClicks": 0,
+        "deadClicks": 0,
+        "consoleErrors": 0,
+        "activeMs": 0
+      }
+    },
+    {
       "name": "summary: counts of each kind",
       "fn": "replayChunkSummary",
       "args": [

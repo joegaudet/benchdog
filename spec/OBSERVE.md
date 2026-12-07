@@ -660,23 +660,30 @@ of rrweb events. The SDK writes its own events into that stream as rrweb custom 
 `timestamp` is in ms since the Unix epoch, from the clock of the page. The `kind` of the
 payload gives its other fields:
 
-| `kind`            | Fields                                                                                                                                                                                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `meta`            | `sessionId`, `pageLoad` (1 for the first page load of the session), `userAgent`, and optionally `release`, `viewport` (`width`, `height`) and `platformVersion` (the OS version of the client hints)                                                      |
-| `request`         | `method`, `url`, `status` (0 with no answer), `start` (ms since the epoch), `duration` (ms), `requestSize`, `responseSize`, `initiator`, `detail`, and optionally `traceId`, `spanId`, `requestHeaders`, `responseHeaders`, `requestBody`, `responseBody` |
-| `navigation`      | `url`, and optionally `route` (the name of an Ember route)                                                                                                                                                                                                |
-| `interaction`     | `action` (`click` or `submit`), `selector`, `traceId`, `spanId`: the root span of the trace that the action started                                                                                                                                       |
-| `state`           | `machine`, `from`, `to`, and optionally `event`: a Switchyard state change                                                                                                                                                                                |
-| `flag`            | `key`, `value`, and optionally `variation` and `experiment`                                                                                                                                                                                               |
-| `error`           | `type`, `message`, and optionally `traceId` and `spanId`                                                                                                                                                                                                  |
-| `signal`          | `signal` (`rage`, `dead` or `error`), `selector`, `count` (section 8.3), and optionally `time` (the first click, in ms since the epoch)                                                                                                                   |
-| `visibility`      | `hidden`: `true` when the tab goes hidden, `false` when it shows again                                                                                                                                                                                    |
-| `console-dropped` | `count`: the console records that the limit of section 5.3 stopped                                                                                                                                                                                        |
-| `stop`            | `reason`: `consent` when the user took back replay consent, else `stop`                                                                                                                                                                                   |
+| `kind`            | Fields                                                                                                                                                                                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `meta`            | `sessionId`, `pageLoad` (1 for the first page load of the session), `userAgent`, and optionally `release`, `viewport` (`width`, `height`) and `platformVersion` (the OS version of the client hints)                                                                 |
+| `request`         | `method`, `url`, `status` (0 with no answer), `start` (ms since the epoch), `duration` (ms), `requestSize`, `responseSize`, `initiator`, `detail`, and optionally `traceId`, `spanId`, `noTrace`, `requestHeaders`, `responseHeaders`, `requestBody`, `responseBody` |
+| `navigation`      | `url`, and optionally `route` (the name of an Ember route)                                                                                                                                                                                                           |
+| `interaction`     | `action` (`click` or `submit`), `selector`, `traceId`, `spanId`: the root span of the trace that the action started                                                                                                                                                  |
+| `state`           | `machine`, `from`, `to`, and optionally `event`: a Switchyard state change                                                                                                                                                                                           |
+| `flag`            | `key`, `value`, and optionally `variation` and `experiment`                                                                                                                                                                                                          |
+| `error`           | `type`, `message`, and optionally `traceId` and `spanId`                                                                                                                                                                                                             |
+| `signal`          | `signal` (`rage`, `dead` or `error`), `selector`, `count` (section 8.3), and optionally `time` (the first click, in ms since the epoch)                                                                                                                              |
+| `visibility`      | `hidden`: `true` when the tab goes hidden, `false` when it shows again                                                                                                                                                                                               |
+| `console-dropped` | `count`: the console records that the limit of section 5.3 stopped                                                                                                                                                                                                   |
+| `stop`            | `reason`: `consent` when the user took back replay consent, else `stop`                                                                                                                                                                                              |
 
 - The `initiator` of a request is `fetch`, `xhr`, `document`, `script`, `css`, `img` or
-  `other`. Only `fetch` and `xhr` requests have `traceId` and `spanId`. The others come from
+  `other`. The `fetch` and `xhr` requests have `traceId` and `spanId`. The others come from
   Resource Timing.
+- The `document` request is the navigation entry of the page. When its `serverTiming` has an
+  entry `traceparent` with a valid W3C `traceparent` as its `description`, the request has
+  that `traceId`, and the server span as its `spanId`. An id of only zeros is not valid. Else
+  the request has `noTrace`: `the server sent no Server-Timing`. The dashboard shows
+  `No trace: <noTrace>`. The page load span of the SDK has the same trace, with the server
+  span as its parent. A cross-origin document with no `Timing-Allow-Origin` has an empty
+  `serverTiming`.
 - `detail` is `recorded` when the URL is on the network allow list (section 5.3), else
   `not-allowed`. Only a `recorded` request can have headers and bodies. A body that is a
   stream, a `Blob` or `FormData` is the text `[<type> <size> bytes]`.
