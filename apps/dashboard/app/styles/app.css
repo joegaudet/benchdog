@@ -16,6 +16,15 @@
   --bd-live-soft: #fff4ed;
   --bd-shadow: 0 1px 2px rgb(16 24 40 / 5%), 0 1px 3px rgb(16 24 40 / 6%);
   --bd-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  /* The 8 service colours of the trace views (FR-1): a hash of the service name picks one. */
+  --bd-svc-0: #64748b;
+  --bd-svc-1: #2563eb;
+  --bd-svc-2: #a16207;
+  --bd-svc-3: #15803d;
+  --bd-svc-4: #7c3aed;
+  --bd-svc-5: #c2410c;
+  --bd-svc-6: #0e7490;
+  --bd-svc-7: #be185d;
 
   /* Joinery tokens: brand green for primary actions and focus. */
   /* A link in a grid or a panel (FR-16): the accent, with an underline. */
@@ -46,6 +55,14 @@
   --bd-live: #fb923c;
   --bd-live-soft: rgb(251 146 60 / 12%);
   --bd-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  --bd-svc-0: #94a3b8;
+  --bd-svc-1: #60a5fa;
+  --bd-svc-2: #f59e0b;
+  --bd-svc-3: #4ade80;
+  --bd-svc-4: #c4b5fd;
+  --bd-svc-5: #fb923c;
+  --bd-svc-6: #22d3ee;
+  --bd-svc-7: #f472b6;
 
   --bd-link: var(--bd-green);
   --primary: var(--bd-green);
@@ -3087,6 +3104,280 @@ h3.bd-eyebrow {
 .bd-release-code > h2,
 .bd-release-code > p {
   margin: 0;
+}
+
+/* ---- The trace view (Phase 31d, FR-1 to FR-5 of the code links PRD) ---- */
+
+/* The trace page uses the full width of the main area. */
+.bd-main:has(.bd-trace-page) {
+  max-width: none;
+}
+
+.bd-trace-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+.bd-trace-title h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.bd-trace-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.bd-trace-facts b {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+/* A link in a line of text has an underline, so it does not depend on its color (WCAG 1.4.1). */
+.bd-trace-facts a,
+.bd-span-links a {
+  color: var(--bd-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bd-svc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.bd-svc i,
+.bd-svc-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.bd-pill[data-tone='error'] {
+  border-color: var(--destructive);
+  color: var(--destructive);
+}
+
+.bd-trace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 25rem;
+  min-height: 34rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card, #fff);
+  overflow: hidden;
+}
+
+.bd-trace-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+}
+
+.bd-trace-main > .bd-waterfall {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Below 64rem the span panel goes under the view (FR-5). */
+@media (width < 64rem) {
+  .bd-trace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bd-trace-main {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.bd-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-legend-bar {
+  display: flex;
+  height: 0.5rem;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bd-legend-bar span {
+  background: var(--c);
+}
+
+.bd-legend-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-legend-keys b {
+  color: var(--foreground);
+}
+
+.bd-span-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bd-span-head {
+  padding: 0.75rem 0.9rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-span-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.bd-span-head p {
+  margin: 0 0 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-span-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.bd-span-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-span-tabs [role='tab'] {
+  padding: 0.55rem 0.5rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.bd-span-tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--primary);
+  color: var(--foreground);
+}
+
+.bd-span-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+}
+
+.bd-span-sec h3 {
+  margin: 0 0 0.35rem;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bd-origin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bd-canvas);
+  font-size: 0.75rem;
+}
+
+.bd-kv {
+  display: grid;
+  grid-template-columns: minmax(7rem, 40%) minmax(0, 1fr);
+  gap: 0.2rem 0.5rem;
+  margin: 0;
+}
+
+.bd-kv > div {
+  display: contents;
+}
+
+.bd-kv dt {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-family: var(--bd-mono);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+}
+
+.bd-kv dd {
+  margin: 0;
+  font-family: var(--bd-mono);
+  font-size: 0.75rem;
+  word-break: break-all;
+}
+
+.bd-span-logs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-span-logs li {
+  padding: 0.2rem 0;
+}
+
+.bd-level {
+  display: inline-block;
+  min-width: 3rem;
+  font-family: var(--bd-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.bd-level[data-level='WARN'] {
+  color: var(--bd-amber-text);
+}
+
+.bd-level[data-level='ERROR'] {
+  color: var(--destructive);
+}
+
+.bd-level[data-level='INFO'] {
+  color: var(--bd-blue-text);
 }
 
 /* The Access pages (Authz, A8). */

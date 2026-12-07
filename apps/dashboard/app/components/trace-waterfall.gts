@@ -107,7 +107,7 @@ export default class TraceWaterfall extends Component<{
           <li class="bd-waterfall-row" data-status={{r.span.statusCode}} data-depth={{r.depth}} data-selected={{if (isSelected r.span @selected) "true"}} data-current={{if (isSelected r.span @current) "true"}} aria-current={{if (isSelected r.span @selected) "true"}}>
             <span class="bd-waterfall-name" style={{r.indent}}>
               {{#if @onSelect}}
-                <button type="button" class="bd-waterfall-pick bd-mono" aria-pressed={{if (isSelected r.span @selected) "true" "false"}} {{on "click" (fn this.pick r.span.spanId)}}>{{r.span.name}}</button>
+                <button type="button" class="bd-waterfall-pick bd-mono" data-test-pick-span={{r.span.name}} aria-pressed={{if (isSelected r.span @selected) "true" "false"}} {{on "click" (fn this.pick r.span.spanId)}}>{{r.span.name}}</button>
               {{else}}
                 <span class="bd-mono">{{r.span.name}}</span>
               {{/if}}
