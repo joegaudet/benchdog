@@ -4,6 +4,7 @@ import type { AuditInput } from './store.js'
 import type { AuditSource } from './audit.js'
 import type { Json } from './types.js'
 import type { Experiment, IssueGroup } from './observe-store.js'
+import type { PathMap } from './code-links.js'
 
 /** A condition of an alert rule. A rule sends an alert when one of its conditions holds. */
 export type AlertCondition =
@@ -66,6 +67,22 @@ export interface IssueStatus {
   release?: string
 }
 
+/**
+ * The code metadata of one service in one release (OBSERVE.md section 11.5): the repository, the
+ * commit and the path maps. An editor sets it with `benchdog releases set` or on the Releases
+ * page. It wins over the `vcs.*` resource attributes of the spans.
+ */
+export interface ReleaseCodeRecord {
+  release: string
+  service: string
+  /** The https URL of the repository. */
+  repositoryUrl?: string
+  /** 7 to 40 hex digits, in lowercase. */
+  commit?: string
+  pathMaps: PathMap[]
+  updatedAt: string
+}
+
 /** The Observe settings of one environment that the dashboard manages. */
 export interface ObserveConfig {
   /** The Observe rules for the SDKs and the Collector (OBSERVE.md section 7). */
@@ -82,6 +99,12 @@ export interface ObserveConfig {
   issues: IssueStatus[]
   /** The alert rules and channels. */
   alerts: AlertsConfig
+  /**
+   * The code metadata of each release and service.
+   * shortcut: one config row holds all of them. Upgrade to a table (`bd_releases`) when an
+   * environment keeps more than some hundred releases.
+   */
+  releases: ReleaseCodeRecord[]
 }
 
 /** One change to the Observe config. */
@@ -96,6 +119,8 @@ export type ObserveConfigChange =
   | { kind: 'sourceMap'; release: string; file: string }
   /** Adds an alert rule, or replaces the one with the same id. */
   | { kind: 'alertRule'; rule: AlertRule }
+  /** Sets the code metadata of a service in a release, or replaces it. */
+  | { kind: 'release'; release: ReleaseCodeRecord }
   /** Adds an alert channel, or replaces the one with the same id. */
   | { kind: 'alertChannel'; channel: AlertChannel }
   /** The signals of a rule that fire now, after a check. `fired` are the new ones. */
@@ -114,6 +139,7 @@ export interface ObserveAuditEntry {
     | 'observe.experiment'
     | 'observe.issue'
     | 'observe.sourcemap'
+    | 'observe.release'
     | 'observe.alert.rule'
     | 'observe.alert.channel'
     | 'observe.alert.fired'
@@ -147,7 +173,11 @@ const EMPTY: ObserveConfig = {
   experiments: [],
   issues: [],
   alerts: { rules: [], channels: [], active: {} },
+  releases: [],
 }
+
+const sameRelease = (a: ReleaseCodeRecord, b: ReleaseCodeRecord) =>
+  a.release === b.release && a.service === b.service
 
 /** The audit entry for a change. A store calls this inside its write. */
 export function observeAuditEntry(
@@ -173,7 +203,9 @@ export function observeAuditEntry(
                 ? publicChannel(config.alerts.channels.find(c => c.id === change.channel.id))
                 : change.kind === 'alertState'
                   ? (config.alerts.active[change.rule] ?? [])
-                  : null
+                  : change.kind === 'release'
+                    ? (config.releases.find(r => sameRelease(r, change.release)) ?? null)
+                    : null
   const after =
     change.kind === 'rules'
       ? change.rules
@@ -191,13 +223,16 @@ export function observeAuditEntry(
                   ? publicChannel(change.channel)
                   : change.kind === 'alertState'
                     ? { rule: change.rule, active: change.active, fired: change.fired }
-                    : { subject: change.subject }
+                    : change.kind === 'release'
+                      ? change.release
+                      : { subject: change.subject }
   const actions = {
     rules: 'observe.rules',
     events: 'observe.events',
     experiment: 'observe.experiment',
     issue: 'observe.issue',
     sourceMap: 'observe.sourcemap',
+    release: 'observe.release',
     alertRule: 'observe.alert.rule',
     alertChannel: 'observe.alert.channel',
     alertState: 'observe.alert.fired',
@@ -230,6 +265,10 @@ export function applyObserveChange(
   if (change.kind === 'issue') {
     const others = config.issues.filter(i => i.fingerprint !== change.issue.fingerprint)
     return { ...config, issues: [...others, change.issue] }
+  }
+  if (change.kind === 'release') {
+    const others = config.releases.filter(r => !sameRelease(r, change.release))
+    return { ...config, releases: [...others, change.release] }
   }
   const { alerts } = config
   if (change.kind === 'alertRule') {

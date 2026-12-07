@@ -3076,6 +3076,19 @@ h3.bd-eyebrow {
   align-items: center;
 }
 
+/* The code links of the releases (FR-11 of the code links PRD). */
+.bd-release-code {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.bd-release-code > h2,
+.bd-release-code > p {
+  margin: 0;
+}
+
 /* The Access pages (Authz, A8). */
 .bd-tabs {
   display: flex;

@@ -470,10 +470,10 @@ module('Acceptance | Observe', function (hooks) {
   test('uploads a source map for a release, and checks it first', async function () {
     await visit('/releases')
     await page().textOf('no-releases').should.equal('No source maps yet.')
-    await page().fill('Release', '1.4.2')
-    await page().fill('File', '/assets/app.js')
-    await page().fill('Source map', '{"version":2}')
-    await page().submit('Upload the source map')
+    await page().sourceMapForm().fill('Release', '1.4.2')
+    await page().sourceMapForm().fill('File', '/assets/app.js')
+    await page().sourceMapForm().fill('Source map', '{"version":2}')
+    await page().sourceMapForm().submit()
     await page()
       .fieldErrors()
       .should.eql([
@@ -481,12 +481,44 @@ module('Acceptance | Observe', function (hooks) {
         'Paste the .js.map file: a version 3 source map.',
         'Say why you upload this map. It goes in the audit log.',
       ])
-    await page().fill('File', 'assets/app.js')
-    await page().fill('Source map', '{"version":3,"mappings":""}')
-    await page().fill('Reason', 'Release 1.4.2')
-    await page().submit('Upload the source map')
+    await page().sourceMapForm().fill('File', 'assets/app.js')
+    await page().sourceMapForm().fill('Source map', '{"version":3,"mappings":""}')
+    await page().sourceMapForm().fill('Reason', 'Release 1.4.2')
+    await page().sourceMapForm().submit()
     await page().tableRows('Releases').should.eql([`1.4.2 assets/app.js <time>`])
     await StoredHarness.of(backend()).audit().should.eql(['observe.sourcemap Release 1.4.2'])
+  })
+
+  test('sets the code links of a service in a release, and checks them first (FR-11)', async function () {
+    const sha = '3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c'
+    await visit('/releases')
+    await page()
+      .textOf('no-code-links')
+      .should.equal('No code links yet. In CI, use benchdog releases set.')
+    await page().releaseCodeForm().fill('Release', '1.2')
+    await page().releaseCodeForm().fill('Repository URL', 'git@github.com:alder/shop.git')
+    await page().releaseCodeForm().fill('Commit', 'main')
+    await page().releaseCodeForm().fill('Path maps', '/app/ api/')
+    await page().releaseCodeForm().submit()
+    await page()
+      .fieldErrors()
+      .should.eql([
+        'Type the service, as the SDK sends it in service.name (for example shop-api).',
+        'Type the https URL of the repository (for example https://github.com/alder/shop).',
+        'Type the commit: 7 to 40 hex digits.',
+        'Type one map on each line, as from=to (for example /app/=api/).',
+        'Say why you set the code links. It goes in the audit log.',
+      ])
+    await page().releaseCodeForm().fill('Service', 'shop-api')
+    await page().releaseCodeForm().fill('Repository URL', 'https://github.com/alder/shop')
+    await page().releaseCodeForm().fill('Commit', sha)
+    await page().releaseCodeForm().fill('Path maps', '/app/=api/')
+    await page().releaseCodeForm().fill('Reason', 'Link api frames')
+    await page().releaseCodeForm().submit()
+    await page()
+      .tableRows('Code links')
+      .should.eql(['1.2 shop-api https://github.com/alder/shop 3f9a2c1 /app/ → api/'])
+    await StoredHarness.of(backend()).audit().should.eql(['observe.release Link api frames'])
   })
 
   test('searches the traces and the logs, and shows a trace as a waterfall with its AI span', async function () {

@@ -941,6 +941,7 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
       experiments: [],
       issues: [],
       alerts: { rules: [], channels: [], active: {} },
+      releases: [],
     }
     for (const row of rows) {
       if (row.Kind === 'experiments') {
@@ -950,6 +951,9 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
       if (row.Kind === 'alerts') config.alerts = JSON.parse(row.Value) as ObserveConfig['alerts']
       if (row.Kind === 'rules') config.rules = JSON.parse(row.Value) as ObserveConfig['rules']
       if (row.Kind === 'events') config.events = JSON.parse(row.Value) as ObserveConfig['events']
+      if (row.Kind === 'releases') {
+        config.releases = JSON.parse(row.Value) as ObserveConfig['releases']
+      }
     }
     return config
   }
@@ -981,7 +985,9 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
               ? ['issues', next.issues]
               : change.kind === 'experiment'
                 ? ['experiments', next.experiments]
-                : ['alerts', next.alerts]
+                : change.kind === 'release'
+                  ? ['releases', next.releases]
+                  : ['alerts', next.alerts]
       await this.client.insert('bd_config', [
         { Environment: environment, Kind: kind, Value: JSON.stringify(value), Version: entry.seq },
       ])

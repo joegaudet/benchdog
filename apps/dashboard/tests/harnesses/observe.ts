@@ -155,6 +155,49 @@ export class EventsSummaryHarness extends GridHostHarness {
 }
 host(role('region', { name: 'Event summary' }))(EventsSummaryHarness)
 
+/** A form in a region of its own: the Releases page has two forms with the same labels. */
+abstract class RegionFormHarness extends ComponentHarness {
+  protected abstract readonly button: string
+
+  async fill(fieldLabel: string, value: string): Promise<void> {
+    await this.elementBy(label(fieldLabel)).fill(value)
+  }
+
+  async submit(): Promise<void> {
+    await this.elementBy(role('button', { name: this.button })).click()
+  }
+}
+
+/** The form that sets the code links of a service in a release (the Releases page, FR-11). */
+export class ReleaseCodeFormHarness extends RegionFormHarness {
+  protected readonly button = 'Save the code links'
+}
+host(role('region', { name: 'Set the code links' }))(ReleaseCodeFormHarness)
+
+/** The form that uploads a source map (the Releases page). */
+export class SourceMapFormHarness extends RegionFormHarness {
+  protected readonly button = 'Upload the source map'
+}
+host(role('region', { name: 'Upload a source map' }))(SourceMapFormHarness)
+
+/** `<ReleaseCode>`: the code links of the releases, and the form that sets them (FR-11). */
+export class ReleaseCodeHarness extends GridHostHarness {
+  /** Each code link row as `<release> <service> <repository> <commit> <path maps>`. */
+  async rows(): Promise<string[]> {
+    return this.gridRows('Code links')
+  }
+
+  form(): ReleaseCodeFormHarness {
+    return this.childHarness(ReleaseCodeFormHarness)
+  }
+
+  /** The error messages of the form fields. */
+  async fieldErrors(): Promise<string[]> {
+    return this.elementBy(testId('fw-error')).texts()
+  }
+}
+host(role('region', { name: 'Code links' }))(ReleaseCodeHarness)
+
 /** The page that the app shows: the `main` element. */
 export class DashboardPageHarness extends GridHostHarness {
   async heading(): Promise<string> {
@@ -196,6 +239,16 @@ export class DashboardPageHarness extends GridHostHarness {
 
   rules(): RedactRulesHarness {
     return this.childHarness(RedactRulesHarness)
+  }
+
+  /** The form "Upload a source map" of the Releases page. */
+  sourceMapForm(): SourceMapFormHarness {
+    return this.childHarness(SourceMapFormHarness)
+  }
+
+  /** The form "Set the code links" of the Releases page. */
+  releaseCodeForm(): ReleaseCodeFormHarness {
+    return this.childHarness(ReleaseCodeFormHarness)
   }
 
   events(): EventsSummaryHarness {

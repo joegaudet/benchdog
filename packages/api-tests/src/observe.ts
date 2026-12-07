@@ -813,6 +813,41 @@ export class ObserveApiHarness extends ComponentHarness {
     )
   }
 
+  /**
+   * The code metadata of a release (`GET /observe/releases/:release`), one line for each service:
+   * `<service> <repository> <commit> <path maps>`, or the problem.
+   */
+  async releaseCode(environment: string, release: string): Promise<string[]> {
+    const { status, body } = await this.get(
+      `/observe/releases/${encodeURIComponent(release)}?environment=${environment}`,
+    )
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.services as {
+        service: string
+        repositoryUrl?: string
+        commit?: string
+        pathMaps: { from: string; to: string }[]
+      }[]
+    ).map(s =>
+      [
+        s.service,
+        s.repositoryUrl ?? '-',
+        s.commit ?? '-',
+        s.pathMaps.map(m => `${m.from}=${m.to}`).join(',') || '-',
+      ].join(' '),
+    )
+  }
+
+  /** All code metadata (`GET /observe/code/releases`): `<release> <service> <commit>` lines. */
+  async releaseCodes(environment: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/code/releases?environment=${environment}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (body.releases as { release: string; service: string; commit?: string }[]).map(
+      r => `${r.release} ${r.service} ${r.commit ?? '-'}`,
+    )
+  }
+
   /** The `observe` field of `GET /capabilities`. */
   async observeCapability(): Promise<unknown> {
     return (await this.get('/capabilities')).body.observe
@@ -1371,6 +1406,70 @@ export function observeApiContract(
     )
 
     it(
+      'sets the code metadata of a release with audit, and refuses unsafe values (FR-11)',
+      withHost(true, async host => {
+        const sha = '3f9a2c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c'
+        const body = {
+          environment: 'production',
+          service: 'shop-api',
+          repositoryUrl: 'https://github.com/alder/shop',
+          commit: sha,
+          pathMaps: [{ from: '/app/', to: 'api/' }],
+          reason: 'Link api frames',
+        }
+        const put = (user: User, change: Record<string, unknown>) =>
+          as(host, user).put('/observe/releases/1.2', { ...body, ...change })
+        await put('val', {}).should.match(/^403 FORBIDDEN: /)
+        await put('alice', { service: '' }).should.equal('422 INVALID: "service" is required')
+        await put('alice', { repositoryUrl: 'javascript:alert(1)' }).should.equal(
+          '422 INVALID: "repositoryUrl" must be an https URL',
+        )
+        await put('alice', { repositoryUrl: 'file:///srv/shop.git' }).should.equal(
+          '422 INVALID: "repositoryUrl" must be an https URL',
+        )
+        await put('alice', { commit: 'main' }).should.equal(
+          '422 INVALID: "commit" must be 7 to 40 hex digits',
+        )
+        await put('alice', {
+          pathMaps: Array.from({ length: 21 }, () => ({ from: '/a/', to: 'b/' })),
+        }).should.equal(
+          '422 INVALID: "pathMaps" has at most 20 maps, each with "from" and "to" of 200 characters or less',
+        )
+        await put('alice', { pathMaps: [{ from: 'x'.repeat(201), to: 'b/' }] }).should.equal(
+          '422 INVALID: "pathMaps" has at most 20 maps, each with "from" and "to" of 200 characters or less',
+        )
+        await as(host, 'val').releaseCode('production', '1.2').should.eql([])
+        await put('alice', {}).should.equal('200')
+        await as(host, 'val')
+          .releaseCode('production', '1.2')
+          .should.eql([`shop-api https://github.com/alder/shop ${sha} /app/=api/`])
+        await put('alice', {
+          service: 'shop-web',
+          repositoryUrl: undefined,
+          commit: 'ABCDEF0',
+          pathMaps: [],
+        }).should.equal('200')
+        await put('alice', { pathMaps: [] }).should.equal('200')
+        await as(host, 'val')
+          .releaseCode('production', '1.2')
+          .should.eql([`shop-api https://github.com/alder/shop ${sha} -`, 'shop-web - abcdef0 -'])
+        await as(host, 'val').releaseCode('production', '1.3').should.eql([])
+        await as(host, 'val').releaseCode('development', '1.2').should.eql([])
+        await as(host, 'val')
+          .releaseCodes('production')
+          .should.eql([`1.2 shop-api ${sha}`, '1.2 shop-web abcdef0'])
+        await as(host, 'val').releaseCodes('development').should.eql([])
+        await as(host, 'val')
+          .configAudit('production')
+          .should.eql([
+            '1 observe.release alice Link api frames',
+            '2 observe.release alice Link api frames',
+            '3 observe.release alice Link api frames',
+          ])
+      }),
+    )
+
+    it(
       'keeps the state of an issue with audit: resolved in a release, ignored, open again',
       withHost(true, async host => {
         const put = (body: Record<string, unknown>) =>
@@ -1428,6 +1527,7 @@ export function observeApiContract(
             experiments: [],
             issues: [],
             alerts: { rules: [], channels: [], active: {} },
+            releases: [],
           })
       }),
     )
@@ -1451,6 +1551,7 @@ export function observeApiContract(
             experiments: [],
             issues: [],
             alerts: { rules: [], channels: [], active: {} },
+            releases: [],
           })
         await as(host, 'val')
           .configAudit('production')
@@ -1573,6 +1674,7 @@ export function observeApiContract(
             experiments: [],
             issues: [],
             alerts: { rules: [], channels: [], active: {} },
+            releases: [],
           })
         await as(host, 'alice')
           .put('/observe/events-schema', {
