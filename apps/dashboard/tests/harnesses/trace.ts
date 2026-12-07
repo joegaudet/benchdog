@@ -1,6 +1,14 @@
 // The harnesses of the trace view (Phase 31d, the code links PRD).
 import { ComponentHarness, Harness, label, role, testId } from '@harnessed-ts/core'
-import { click, doubleClick, focus, settled, triggerKeyEvent } from '@ember/test-helpers'
+import {
+  click,
+  doubleClick,
+  fillIn,
+  focus,
+  settled,
+  triggerEvent,
+  triggerKeyEvent,
+} from '@ember/test-helpers'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { GridHarness } from '@ember-lattice/test-support'
 
@@ -581,3 +589,98 @@ export class CodePageHarness extends ComponentHarness {
   }
 }
 host(role('main'))(CodePageHarness)
+
+/** The traces list (FR-10): one search field, range buttons, facets, a histogram and a grid. */
+export class TracesListHarness extends ComponentHarness {
+  /** Each row of the grid in view, with ISO times as `<time>`. The time bar has no text. */
+  async rows(): Promise<string[]> {
+    await settled()
+    return [
+      ...document.querySelectorAll('[role=grid][aria-label="Traces"] [role=row][data-row-id]'),
+    ].map(r =>
+      squash(
+        [...r.querySelectorAll('[role=gridcell]')].map(c => c.textContent ?? '').join(' '),
+      ).replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'),
+    )
+  }
+
+  /** The name of the time bar of the trace with the root span. */
+  async timeBar(rootName: string): Promise<string> {
+    await settled()
+    const row = [
+      ...document.querySelectorAll('[role=grid][aria-label="Traces"] [role=row][data-row-id]'),
+    ].find(r => r.querySelector('[data-test-root-name]')?.textContent?.trim() === rootName)
+    return row?.querySelector('[data-test-time-bar]')?.getAttribute('aria-label') ?? ''
+  }
+
+  /** Each facet value: `<group> <value> <count>`, and ` checked` when it is checked. */
+  async facets(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll<HTMLElement>('[data-test-facet]')].map(f => {
+      const box = f.querySelector<HTMLInputElement>('input[type=checkbox]')
+      return `${f.dataset['group']} ${squash(f.textContent ?? '')}${box?.checked ? ' checked' : ''}`
+    })
+  }
+
+  async checkFacet(group: string, value: string): Promise<void> {
+    await settled()
+    const facet = [...document.querySelectorAll<HTMLElement>('[data-test-facet]')].find(
+      f => f.dataset['group'] === group && f.dataset['value'] === value,
+    )
+    const box = facet?.querySelector('input[type=checkbox]')
+    if (!box) throw new Error(`No facet ${group} ${value}`)
+    await click(box)
+  }
+
+  /** The summary of the histogram: the trace count and p50, p95 and p99. */
+  async histogram(): Promise<string> {
+    // No `settled()`: a Jig play waits for itself in `settled()`.
+    return squash(document.querySelector('[data-test-histogram-summary]')?.textContent ?? '')
+  }
+
+  /** A drag on the histogram from one fraction of its width to another (0 to 1). */
+  async drag(from: number, to: number): Promise<void> {
+    await settled()
+    const plot = document.querySelector<HTMLElement>('[data-test-histogram-plot]')
+    if (!plot) throw new Error('No histogram')
+    const box = plot.getBoundingClientRect()
+    const x = (f: number) => box.left + f * box.width
+    const y = box.top + box.height / 2
+    await triggerEvent(plot, 'pointerdown', { clientX: x(from), clientY: y, button: 0 })
+    await triggerEvent(plot, 'pointermove', { clientX: x(to), clientY: y })
+    await triggerEvent(plot, 'pointerup', { clientX: x(to), clientY: y })
+  }
+
+  async searchText(): Promise<string> {
+    await settled()
+    return document.querySelector<HTMLInputElement>('[data-test-fw-field="q"] input')?.value ?? ''
+  }
+
+  /** Types the text in the search field, and sends the search. */
+  async search(text: string): Promise<void> {
+    await fillIn('[data-test-fw-field="q"] input', text)
+    await this.elementBy(role('button', { name: 'Search' })).click()
+  }
+
+  async fieldErrors(): Promise<string[]> {
+    return (await this.elementBy(testId('fw-error')).texts()).map(squash)
+  }
+
+  /** The pressed range button. */
+  async range(): Promise<string> {
+    await settled()
+    return squash(
+      document.querySelector('[data-test-trace-range] [aria-pressed="true"]')?.textContent ?? '',
+    )
+  }
+
+  async setRange(label: string): Promise<void> {
+    await this.elementBy(role('button', { name: label })).click()
+  }
+
+  /** Follows "Related traces" of the span panel of the trace page. */
+  async followRelated(): Promise<void> {
+    await this.elementBy(role('link', { name: 'Related traces' })).click()
+  }
+}
+host(role('main'))(TracesListHarness)

@@ -2171,20 +2171,39 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
           throw invalid('"limit" must be a whole number from 1 to 200')
         }
-        const minMs = q.has('minDurationMs') ? Number(q.get('minDurationMs')) : undefined
-        if (minMs !== undefined && !(Number.isFinite(minMs) && minMs >= 0)) {
-          throw invalid('"minDurationMs" must be a number of 0 or more')
+        const durationMs = (key: string) => {
+          const raw = q.get(key)
+          if (raw === null) return undefined
+          const ms = Number(raw)
+          if (raw.trim() === '' || !Number.isFinite(ms) || ms < 0) {
+            throw invalid(`"${key}" must be a number of 0 or more`)
+          }
+          return ms
         }
-        return json({
-          traces: await observe.searchTraces(env, {
-            ...range,
-            limit,
-            ...(q.get('service') ? { service: q.get('service')! } : {}),
-            ...(q.get('name') ? { name: q.get('name')! } : {}),
-            ...(q.get('errors') === 'true' ? { errors: true } : {}),
-            ...(minMs === undefined ? {} : { minDurationNs: Math.round(minMs * 1e6) }),
-          }),
-        })
+        const minMs = durationMs('minDurationMs')
+        const maxMs = durationMs('maxDurationMs')
+        if (minMs !== undefined && maxMs !== undefined && minMs > maxMs) {
+          throw invalid('"minDurationMs" must not be more than "maxDurationMs"')
+        }
+        const release = q.get('release')
+        if (release !== null && (release.length < 1 || release.length > 200)) {
+          throw invalid('"release" must have 1 to 200 characters')
+        }
+        const query = {
+          ...range,
+          ...(q.get('service') ? { service: q.get('service')! } : {}),
+          ...(q.get('name') ? { name: q.get('name')! } : {}),
+          ...(q.get('errors') === 'true' ? { errors: true } : {}),
+          ...(minMs === undefined ? {} : { minDurationNs: Math.round(minMs * 1e6) }),
+          ...(maxMs === undefined ? {} : { maxDurationNs: Math.round(maxMs * 1e6) }),
+          ...(release === null ? {} : { release }),
+        }
+        // The facets count every trace of the search: the limit is only for the list.
+        const [traces, facets] = await Promise.all([
+          observe.searchTraces(env, { ...query, limit }),
+          observe.traceFacets(env, { ...query, limit: 200 }),
+        ])
+        return json({ traces, facets })
       },
     ],
     [

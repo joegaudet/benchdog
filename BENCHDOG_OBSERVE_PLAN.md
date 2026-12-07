@@ -1210,6 +1210,21 @@ Done in `feature/joe/observe-31d-wi13-code-page` (WI-13, 2026-12-05):
   outside it gives exit code 2. No telemetry prints the text of the page and exit code 0.
 - The sidebar has "Code" between Traces and Logs: four tests of the sidebar order changed.
 
+Done in `feature/joe/observe-31d-wi14-traces-list` (WI-14, 2026-12-05):
+
+- `GET /observe/traces` takes `release` and `maxDurationMs`, and gives the facets of the same
+  search with the traces. Each trace has its service count and, for each service, the sum of the
+  durations of its spans. That sum is not the exec time: a child span that overlaps its parent
+  counts twice. The exec time needs the span tree of each trace, and the list does not load it.
+- `release` matches a trace when one of its spans has that release. `maxDurationMs` compares
+  with the duration of the whole trace; `minDurationMs` still compares with one span.
+- The traces list has one search field (`parseTraceSearch`), range buttons (1 h, 24 h, 7 d),
+  facets with counts, a histogram of 20 bins with p50, p95 and p99 (a drag sets
+  `duration:<from>..<to>`), and a grid with the start, the root span, the root service, the
+  duration, the span and service counts, and a bar of the time by service.
+- The search takes `status:error` only: the store has no filter for traces with no error, so the
+  "Ok" facet shows its count with no checkbox.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
