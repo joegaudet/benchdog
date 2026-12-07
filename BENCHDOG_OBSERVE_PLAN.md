@@ -1141,6 +1141,25 @@ Done in `feature/joe/observe-31d-wi8-trace-shell` (WI-8, 2026-12-05):
   use it. The heading of the trace page is now the request of the trace, not "Trace": three old
   tests changed that expectation.
 
+Done in `feature/joe/observe-31d-wi9-flame-graph` (WI-9, 2026-12-05):
+
+- `FlameGraph` is the default view (DEC-1; the view of the last visit stays in
+  `benchdog.trace.view`). Each span is a button at its time (DEC-8), in rows by depth, with its
+  name and duration when they fit. A canvas minimap shows the zoom window. A double click, a drag
+  on the axis, Ctrl and the wheel, `+` and `-` zoom; Escape resets; the window is `from` and `to`
+  in the URL.
+- The arrow keys move to the parent, the first child and the siblings, Enter selects. The name of
+  a bar is its text with hidden parts ("SELECT products, shop-api, 9 ms"), not an `aria-label`,
+  so the name contains the visible text (WCAG 2.5.3).
+- Bars under 1 pixel next to each other merge into one bar "N small spans" that zooms in.
+- "Find a span" (`matchSpans`: text, `service:`, `status:`, `duration:`), "Errors only" and
+  "Critical path" dim the other spans. The critical path is the longest child at each level: the
+  PRD said "the child that ends last", but then a short span at the end (an audit insert, a job
+  send) hides the slow call.
+- A 2,000-span trace renders in about 130 to 300 ms in the development build of the test run
+  (NFR-1). The minimap draws after the render.
+- The old tests that use the waterfall of the trace page switch to it through the harness.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).

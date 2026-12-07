@@ -295,3 +295,56 @@ function criticalPath(roots: readonly TraceNode[]): Set<string> {
   }
   return path
 }
+
+/** A number of ms from `100ms`, `1.5s` or `100`. */
+const msOf = (text: string): number | null => {
+  const m = /^(\d+(?:\.\d+)?)(ms|s)?$/.exec(text)
+  if (!m) return null
+  return Number(m[1]) * (m[2] === 's' ? 1000 : 1)
+}
+
+/**
+ * The spans that a "Find a span" query keeps (FR-6). Each word must match: `service:<name>`,
+ * `status:error` (or `status:ok`), `duration:>100ms` (or `<`, `>=`, `<=`), or a text that is in the
+ * name, the service or a value of an attribute, in any letter case. An empty query keeps all.
+ */
+export function matchSpans(trace: TraceModel, query: string): Set<string> {
+  const words = query.trim().split(/\s+/).filter(Boolean)
+  const tests = words.map(word => {
+    const [field, value = ''] = word.includes(':')
+      ? (word.split(/:(.*)/s) as [string, string])
+      : ['', word]
+    if (field === 'service')
+      return (n: TraceNode) => n.service.toLowerCase() === value.toLowerCase()
+    if (field === 'status') return (n: TraceNode) => (value.toLowerCase() === 'error') === n.error
+    if (field === 'duration') {
+      const m = /^(>=|<=|>|<)?(.+)$/.exec(value)
+      const ms = msOf(m?.[2] ?? '')
+      if (ms === null) return () => false
+      const op = m?.[1] ?? '>='
+      return (n: TraceNode) =>
+        op === '>'
+          ? n.durationMs > ms
+          : op === '<'
+            ? n.durationMs < ms
+            : op === '<='
+              ? n.durationMs <= ms
+              : n.durationMs >= ms
+    }
+    const text = word.toLowerCase()
+    return (n: TraceNode) =>
+      n.name.toLowerCase().includes(text) ||
+      n.service.toLowerCase().includes(text) ||
+      Object.values(n.span.attributes).some(v => v.toLowerCase().includes(text))
+  })
+  return new Set(trace.nodes.filter(n => tests.every(t => t(n))).map(n => n.id))
+}
+
+/** The errors and their ancestors: "Errors only" keeps them (FR-6). */
+export function errorPaths(trace: TraceModel): Set<string> {
+  const keep = new Set<string>()
+  for (const node of trace.errors) {
+    for (let n: TraceNode | null = node; n && !keep.has(n.id); n = n.parent) keep.add(n.id)
+  }
+  return keep
+}
