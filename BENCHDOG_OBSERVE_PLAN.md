@@ -1076,6 +1076,23 @@ Done in `feature/joe/observe-31d-wi4-ruby-sdk` (WI-4, 2026-12-05):
   `PaymentService#charge`. The ActionPack instrumentation, not "Rails", installs the Rack span.
   No Sidekiq hook: jobs use `run_job`.
 
+Done in `feature/joe/observe-31d-wi5-python-sdk` (WI-5, 2026-12-05):
+
+- `benchdog_otel.configure` gets `code_origin`, `log_code_origin`, `context_lines`,
+  `repository_url`, `commit` and `project_root`. The resource gets the VCS attributes from
+  `release_code`. The OTel minimum version is now 1.45 (the logs SDK API changed after 1.30).
+- Server spans of Django views (`benchdog_otel.django.CodeOriginMiddleware`, in the wheel with
+  the extra `[django]`: `benchdog-django` is the flags app and has no OTel) and Flask views
+  (`benchdog_otel.flask.code_origin`), job spans and `traced()` spans get `code.*`.
+- `TraceFilter` adds the caller from `pathname`, `lineno` and `funcName`, with 0 extra stack
+  captures. `otel.log_handler()` exports the records with the relative path: the stock OTel
+  handler writes the absolute `pathname` over it.
+- An exception on a span (`traced`, `run_job`, a Django view) writes an error record with
+  `exception.*`, `benchdog.fingerprint` and `benchdog.frames`, innermost first, with 5 redacted
+  context lines.
+- `server_timing(wsgi_app)` and `ServerTimingMiddleware` add the Server-Timing header to HTML
+  responses. The NFR-2 benchmark gives about 11 µs at p50. No Celery hook: jobs use `run_job`.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
