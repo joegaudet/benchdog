@@ -2,16 +2,83 @@ module Benchdog
   module Otel
     TRACE_HEADERS: Array[String]
     JOB_CONTEXT_KEY: String
+    WARN_LEVELS: Array[String]
+    REPORTED: ObjectSpace::WeakMap[Exception, bool]
+    self.@settings: Settings?
+
+    # The settings of the code origin and of the error records.
+    class Settings
+      attr_reader code_origin: bool
+      attr_reader log_code_origin: Symbol | String | false
+      attr_reader context_lines: bool
+      attr_reader project_root: String
+      attr_reader rules: json_hash
+      def initialize: (code_origin: bool, log_code_origin: Symbol | String | false, context_lines: bool,
+                       project_root: String, rules: json_hash) -> void
+    end
+
+    type code_attributes = Hash[String, String | Integer]
+
     def self?.configure: (service: String, environment: String, **untyped options) ?{ (untyped) -> void } -> void
+    def self?.settings: () -> Settings
+    def self?.settings_for: (Hash[Symbol, untyped] options) -> Settings
+    def self?.resource_attributes: (String service, String environment, Hash[Symbol, untyped] options) -> Hash[String, String]
     def self?.span_processor: (Hash[Symbol, untyped] options) -> untyped
+    def self?.log_processor: (Hash[Symbol, untyped] options) -> untyped
+    def self?.endpoint: (Hash[Symbol, untyped] options) -> String
     def self?.tracer: () -> untyped
     def self?.flag_checked: (String key, String? variation) -> void
-    def self?.log_fields: () -> Hash[String, String]
-    def self?.log_tag: () -> String
+    def self?.log_fields: (?(Symbol | String | Integer)? level) -> Hash[String, untyped]
+    def self?.log_tag: (?(Symbol | String | Integer)? level) -> String
+    def self?.fields_at: ((Symbol | String | Integer)? level, Array[Thread::Backtrace::Location] locations) -> Hash[String, untyped]
+    def self?.log_level?: ((Symbol | String | Integer)? level) -> bool
+    def self?.caller_origin: () -> code_attributes
+    def self?.traced: [T] (String name, ?attributes: Hash[String, untyped], ?kind: Symbol) { (untyped) -> T } -> T
+    def self?.write_error_record: (Exception error, ?untyped span) -> void
+    def self?.with_error_record: [T] (untyped span) { () -> T } -> T
     def self?.cors_allow_headers: (Array[String] existing) -> Array[String]
     def self?.with_incoming_context: [T] (Hash[untyped, untyped] headers) { (untyped) -> T } -> T
     def self?.enqueue_job: [T] (String name, Hash[String, untyped] data) { (Hash[String, untyped]) -> T } -> T
     def self?.run_job: [T] (String name, Hash[String, untyped] data) { (untyped) -> T } -> T
+
+    module Code
+      SDK_DIRS: Array[String]
+      ORIGIN_DEPTH: Integer
+      BACKTRACE_LINE: Regexp
+
+      def self?.sdk_frame?: (String file) -> bool
+      def self?.in_app?: (String file) -> bool
+      def self?.relative: (String file, String root) -> String
+      def self?.attributes: (String function, String file, Integer line) -> code_attributes
+      def self?.origin: (Array[Thread::Backtrace::Location] locations, String root) -> code_attributes
+      def self?.file_of: (Thread::Backtrace::Location location) -> String
+      def self?.error_attributes: (Exception error, Settings settings) -> Hash[String, String]
+      def self?.frames_of: (Exception error, Settings settings) -> Array[json_hash]
+      def self?.backtrace: (Exception error) -> Array[[String, Integer, String]]
+      def self?.context_of: (Hash[String, Array[String]] files, String file, Integer line, json_hash rules) -> json_hash?
+    end
+
+    module Controllers
+      self.@installed: bool
+
+      def self?.install: () -> void
+      def self?.started: (Hash[Symbol, untyped] payload) -> void
+      def self?.processed: (Hash[Symbol, untyped] payload) -> void
+      def self?.action_origin: (String controller, String action) -> code_attributes
+      def self?.server_span: () -> untyped
+    end
+
+    class ServerTiming
+      @app: ^(Hash[String, untyped]) -> [Integer, Hash[String, untyped], untyped]
+      def initialize: (^(Hash[String, untyped]) -> [Integer, Hash[String, untyped], untyped] app) -> void
+      def call: (Hash[String, untyped] env) -> [Integer, Hash[String, untyped], untyped]
+
+      private
+
+      def html?: (Hash[String, untyped] headers) -> bool
+      def add_entry: (Hash[String, untyped] headers, untyped span) -> void
+      def header_key: (Hash[String, untyped] headers, String name) -> String?
+    end
 
     class RedactingExporter
       @inner: untyped
@@ -27,6 +94,7 @@ end
 # The parts of the OpenTelemetry gems that the layer uses. The gems ship no RBS.
 module OpenTelemetry
   def self.tracer_provider: () -> untyped
+  def self.logger_provider: () -> untyped
   def self.propagation: () -> untyped
   module SDK
     def self.configure: () { (untyped) -> void } -> void
@@ -45,21 +113,62 @@ module OpenTelemetry
         end
       end
     end
+    module Logs
+      module Export
+        class BatchLogRecordProcessor
+          def initialize: (untyped) -> void
+        end
+        class SimpleLogRecordProcessor
+          def initialize: (untyped) -> void
+        end
+      end
+    end
   end
   module Exporter
     module OTLP
       class Exporter
         def initialize: (endpoint: String) -> void
       end
+      module Logs
+        class LogsExporter
+          def initialize: (endpoint: String) -> void
+        end
+      end
+    end
+  end
+  module Instrumentation
+    module Rack
+      def self.current_span: () -> untyped
     end
   end
   module Trace
     def self.current_span: (?untyped) -> untyped
+    def self.context_with_span: (untyped) -> untyped
     class Link
       def initialize: (untyped) -> void
     end
   end
   class Context
     def self.with_current: [T] (untyped) { (untyped) -> T } -> T
+  end
+end
+
+# The parts of Rails that the layer uses, when the app has Rails.
+module Rails
+  def self.root: () -> untyped
+end
+
+module ActiveSupport
+  module Notifications
+    def self.subscribe: (String name) { (*untyped) -> void } -> untyped
+  end
+end
+
+# The RBS of Ruby has no ObjectSpace::WeakMap.
+module ObjectSpace
+  class WeakMap[K, V]
+    def initialize: () -> void
+    def key?: (K) -> bool
+    def []=: (K, V) -> V
   end
 end

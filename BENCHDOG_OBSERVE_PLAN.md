@@ -1056,6 +1056,26 @@ Done in `feature/joe/observe-31d-wi3-node-sdk` (WI-3, 2026-12-05):
   The NFR-2 benchmark (`pnpm --filter @benchdog-ts/otel bench`) gives a p50 difference of about
   19 µs; its test allows 90 µs (the lowest of 3 runs), because the GitHub runners measured 72 to 83 µs. Next.js and NestJS have no hook of their own.
 
+Done in `feature/joe/observe-31d-wi4-ruby-sdk` (WI-4, 2026-12-05):
+
+- `Benchdog::Otel.configure` takes `code_origin:`, `log_code_origin:` (`:warn`, `:all`, `false`),
+  `context_lines:`, `repository_url:`, `commit:` and `project_root:` (default `Rails.root`, else
+  the current folder). The resource gets the VCS attributes from the options or from
+  `Observe.release_code(ENV)`.
+- The server span of a Rails action gets the code origin from
+  `instance_method(action).source_location`, through `start_processing.action_controller`. The
+  consumer span of `run_job` and each span of the new `traced(name) { }` get the first in-app
+  caller. `log_fields(level)` and `log_tag(level)` add the caller at the levels of
+  `log_code_origin`.
+- An exception in `traced`, `run_job` or a controller action writes one error log record with
+  `benchdog.fingerprint`, `benchdog.frames` and redacted context lines. The records go out with
+  `opentelemetry-logs-sdk` and the OTLP logs exporter.
+- `Benchdog::Otel::ServerTiming` adds the Server-Timing header to HTML responses. The NFR-2
+  spec measures about 6 µs added at p50 for 10,000 `traced` calls.
+- Ruby 3.3 gives only the method name as the label (`charge`); Ruby 3.4 gives
+  `PaymentService#charge`. The ActionPack instrumentation, not "Rails", installs the Rack span.
+  No Sidekiq hook: jobs use `run_job`.
+
 ### Phase 32: IAB TCF v2.2
 
 - Only after Joe registers Benchdog as a CMP with IAB Europe (see Risks).
