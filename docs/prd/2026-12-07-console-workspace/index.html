@@ -607,8 +607,8 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   </article>
   <article class="req" id="NFR-3">
     <h3><span class="req-id">NFR-3</span>No new request on a selection</h3>
-    <p>A selection uses the data of the list. A request goes out only where the detail needs more data than the row has, as for an issue event.</p>
-    <ul class="ac"><li><b>Given</b> the Logs page<br><b>When</b> I select a log<br><b>Then</b> the dashboard sends no request<br></li></ul>
+    <p>A selection uses the data of the list. A request goes out only where the detail needs more data than the row has. Examples are an issue event, the results of an experiment, and the span name of a log.</p>
+    <ul class="ac"><li><b>Given</b> the Issues page<br><b>When</b> I select an issue<br><b>Then</b> the dashboard sends no request<br></li></ul>
   </article>
 </section>
 
@@ -822,7 +822,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>First draft, from the Option A canvas.</td></tr></tbody>
+    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>First draft, from the Option A canvas.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>NFR-3: the example is the Issues page. A log keeps its request for the span name.</td></tr></tbody>
   </table></div>
 </section>
 
