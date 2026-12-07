@@ -22,6 +22,7 @@ Router.map(function () {
   this.route('releases')
   this.route('traces')
   this.route('trace', { path: '/traces/:trace_id' })
+  this.route('code')
   this.route('logs')
   this.route('replays')
   this.route('alerts')
