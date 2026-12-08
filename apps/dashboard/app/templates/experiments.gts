@@ -221,7 +221,8 @@ const ExperimentsPage: TOC<{
                   <div class="bd-inspector-buttons">
                     {{#let (shipVariant experiment @model.results) as |variant|}}
                       {{#if variant}}
-                        <LinkTo @route="flag" @model={{experiment.flag}} class={{shipClass}} title="Open the flag to serve {{variant}}">Ship {{variant}}</LinkTo>
+                        {{! Ship only opens the flag: the rollout goes through the flag page (and Approvals). }}
+                        <LinkTo @route="flag" @model={{experiment.flag}} class={{shipClass}} title="Open the flag {{experiment.flag}} to serve {{variant}}" data-test-ship>Ship on the flag page</LinkTo>
                       {{/if}}
                     {{/let}}
                     {{#if (eq experiment.status "running")}}
