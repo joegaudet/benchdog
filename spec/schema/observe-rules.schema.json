@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/observe-rules.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/observe-rules.schema.json",
   "title": "Benchdog Observe rules",
   "description": "Redaction rules, the replay unmask list, the consent settings and the capture rules (OBSERVE.md sections 3.3, 4, 5 and 7).",
   "type": "object",

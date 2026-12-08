@@ -1,6 +1,6 @@
 # @benchdog-ts/dashboard
 
-The [Benchdog](https://joegaudet.com/benchdog/) control dashboard, built as static files. Every
+The [Benchdog](https://ember-workbench.dev/benchdog/) control dashboard, built as static files. Every
 Benchdog host serves these files at its mount path, next to the admin API:
 
 ```ts

@@ -9,7 +9,7 @@ Gem::Specification.new do |spec|
   spec.email = ["joe@joegaudet.com"]
 
   spec.summary = "Benchdog Authz for Sidekiq: the principal in the job payload, and a check in a server middleware."
-  spec.homepage = "https://joegaudet.com/benchdog/"
+  spec.homepage = "https://ember-workbench.dev/benchdog/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
 

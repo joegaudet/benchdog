@@ -1,6 +1,6 @@
 # @benchdog-ts/cli
 
-The [Benchdog](https://joegaudet.com/benchdog/) command line.
+The [Benchdog](https://ember-workbench.dev/benchdog/) command line.
 
 ```bash
 # Which flags does the code use? --check fails when a flag is not used.

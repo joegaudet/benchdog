@@ -18,7 +18,8 @@ for (const dir of ['schema/', 'schema/authz/']) {
     if (file.endsWith('.json')) ajv.addSchema(json(`${dir}${file}`))
   }
 }
-const schema = name => ajv.getSchema(`https://joegaudet.com/benchdog/schema/${name}.schema.json`)
+const schema = name =>
+  ajv.getSchema(`https://ember-workbench.dev/benchdog/schema/${name}.schema.json`)
 
 const valid = (name, value) => {
   const validate = schema(name)

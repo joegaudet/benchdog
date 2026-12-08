@@ -15,7 +15,7 @@ def approve_invoice(id):
     require_can(authz, "approve", invoice_resource(id))  # Raises AuthzDenied.
 ```
 
-See https://joegaudet.com/benchdog/.
+See https://ember-workbench.dev/benchdog/.
 """
 
 import json

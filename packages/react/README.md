@@ -1,6 +1,6 @@
 # @benchdog-ts/react
 
-[Benchdog](https://joegaudet.com/benchdog/) for React 18 and later.
+[Benchdog](https://ember-workbench.dev/benchdog/) for React 18 and later.
 
 ```tsx
 import { createClient, readPayload } from '@benchdog-ts/client'

@@ -9,7 +9,7 @@ Gem::Specification.new do |spec|
   spec.email = ["joe@joegaudet.com"]
 
   spec.summary = "Benchdog for Rails: an ActiveRecord store, the dashboard engine, a helper and a concern."
-  spec.homepage = "https://joegaudet.com/benchdog/"
+  spec.homepage = "https://ember-workbench.dev/benchdog/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
 

@@ -20,7 +20,7 @@ require_relative "benchdog/usage"
 require_relative "benchdog/approvals"
 require_relative "benchdog/admin_api"
 
-# Feature flags for Ruby. See https://joegaudet.com/benchdog/.
+# Feature flags for Ruby. See https://ember-workbench.dev/benchdog/.
 module Benchdog
   # The version of spec/VERSION that this gem follows. The TypeScript and Python cores have the
   # same constant, and each test suite checks it against that file.
