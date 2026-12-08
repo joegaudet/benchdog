@@ -132,6 +132,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'rails',
       'django',
       'prisma',
+      'kysely',
       'redis',
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],

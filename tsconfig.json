@@ -68,6 +68,9 @@
       "path": "./packages/prisma"
     },
     {
+      "path": "./packages/kysely"
+    },
+    {
       "path": "./packages/redis"
     },
     {
