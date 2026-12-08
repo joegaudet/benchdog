@@ -1,14 +1,18 @@
 import Component from '@glimmer/component'
-import { hash } from '@ember/helper'
+import { tracked } from '@glimmer/tracking'
+import { fn, hash } from '@ember/helper'
 import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
 import { service } from '@ember/service'
+import { waitForPromise } from '@ember/test-waiters'
 import type RouterService from '@ember/routing/router-service'
-import { Input } from '@ember-joinery/ember'
+import { Button, Input } from '@ember-joinery/ember'
 import type { TOC } from '@ember/component/template-only'
 
 import ListInspector from '../components/list-inspector.gts'
-import ReplaySessions, { clock, sessionRows, time } from '../components/replay-sessions.gts'
+import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
+import ReplayLinked from '../components/replay-linked.gts'
+import ReplaySessions, { clock, pathOf, sessionRows, time } from '../components/replay-sessions.gts'
 import type { SessionRow } from '../components/replay-sessions.gts'
 import Segmented from '../components/segmented.gts'
 import type ReplaysController from '../controllers/replays.ts'
@@ -27,6 +31,7 @@ const SIGNALS = [
   { value: 'dead', label: 'Dead clicks' },
 ]
 const RANGES = [
+  { value: '1h', label: '1 h' },
   { value: '1', label: '24 hours' },
   { value: '7', label: '7 days' },
   { value: '30', label: '30 days' },
@@ -41,10 +46,13 @@ const MIN_DURATIONS = [
 const eq = (a: unknown, b: unknown) => a === b
 const inc = (n: number) => n + 1
 const hasErrors = (r: SessionRow) => /\d+ errors?\b/.test(r.signals)
+/** The replays of a row: each page load of a session, or the one page load. */
+const replayIds = (r: SessionRow) => (r.children ?? [r]).map(c => c.replayId)
 
 /** The Replays page (FR-14): the sessions with their page loads, with filters. */
 class ReplaysView extends Component<{ Args: { model: ReplayListData; controller: ReplaysController } }> {
   @service declare router: RouterService
+  @tracked copied = ''
 
   get rows() {
     return sessionRows(this.args.model.replays)
@@ -75,7 +83,7 @@ class ReplaysView extends Component<{ Args: { model: ReplayListData; controller:
   }
 
   get rangeText() {
-    return { '1': 'the last 24 hours', '7': 'the last 7 days', '30': 'the last 30 days' }[
+    return { '1h': 'the last hour', '1': 'the last 24 hours', '7': 'the last 7 days', '30': 'the last 30 days' }[
       this.args.controller.days
     ] ?? 'the last 7 days'
   }
@@ -88,6 +96,21 @@ class ReplaysView extends Component<{ Args: { model: ReplayListData; controller:
   get matchText() {
     const n = this.args.model.sessions
     return `${this.rows.length} of ${n} session${n === 1 ? '' : 's'} match`
+  }
+
+  /** Copies the link of the replay page of a row (the first page load of a session). */
+  copyLink = (row: SessionRow) => waitForPromise(this.#copy(row))
+
+  async #copy(row: SessionRow) {
+    const path = this.router.urlFor('replay', row.replayId)
+    const base = window.location.href.split('#')[0]!
+    const link = window.location.hash ? `${base}#${path}` : `${window.location.origin}${path}`
+    try {
+      await navigator.clipboard.writeText(link)
+      this.copied = 'The link is copied.'
+    } catch {
+      this.copied = link
+    }
   }
 
   search = (event: Event) => this.args.controller.set('q', (event.target as HTMLInputElement).value)
@@ -105,12 +128,12 @@ class ReplaysView extends Component<{ Args: { model: ReplayListData; controller:
       @onOpen={{this.open}}
     >
       <:list>
-        <PageToolbar @title="Replays" @sub={{concat "sessions with a replay in " this.rangeText}} />
-        <p class="bd-muted bd-page-note">A page records only with replay consent and a sample hit. It masks all text and inputs except the unmask list.</p>
-        <section class="bd-card bd-replay-filters" aria-label="Filters">
-          <Input type="search" placeholder="Person, URL or replay id" aria-label="Search replays" value={{@controller.q}} {{on "change" this.search}} />
-          <Segmented aria-label="Signals" @value={{@controller.signal}} @options={{SIGNALS}} @onChange={{this.setSignal}} />
+        <PageToolbar @title="Replays" @sub={{concat "sessions with a replay in " this.rangeText}}>
           <Segmented aria-label="Time range" @value={{@controller.days}} @options={{RANGES}} @onChange={{this.setDays}} />
+        </PageToolbar>
+        <section class="bd-replay-filters" aria-label="Filters">
+          <Input type="search" placeholder="User, URL or replay id" aria-label="Search replays" value={{@controller.q}} {{on "change" this.search}} />
+          <Segmented aria-label="Signals" @value={{@controller.signal}} @options={{SIGNALS}} @onChange={{this.setSignal}} />
           <label class="bd-inline-field">
             <span class="bd-visually-hidden">Minimum duration</span>
             <select aria-label="Minimum duration" class="bd-select" {{on "change" this.setMin}}>
@@ -124,7 +147,7 @@ class ReplaysView extends Component<{ Args: { model: ReplayListData; controller:
           <p class="bd-muted" role="status" data-test-match-count>{{this.matchText}}</p>
         {{/if}}
         {{#if this.rows.length}}
-          <section class="bd-card">
+          <section class="bd-card bd-replay-list">
             <ReplaySessions @replays={{@model.replays}} @selected={{@controller.sel}} @onSelect={{@controller.select}} />
           </section>
         {{else if this.filtered}}
@@ -132,39 +155,49 @@ class ReplaysView extends Component<{ Args: { model: ReplayListData; controller:
         {{else}}
           <p class="bd-muted" data-test-no-replays>No replays in {{this.rangeText}}. <a href={{GUIDE}}>Read the Replay guide page</a> to record replays.</p>
         {{/if}}
+        <p class="bd-muted bd-page-note">A page records only with replay consent and a sample hit. It masks all text and inputs except the unmask list.</p>
+        <KeyHints @keys={{LIST_KEYS}} />
       </:list>
-      <:pane as |pane|>
+      <:pane as |pane Header|>
         {{#let this.selected as |row|}}
           {{#if row}}
-            <pane.Header>
-              <pane.Title>{{if row.children "Session" "Replay"}} of <span class="bd-mono">{{row.person}}</span></pane.Title>
-            </pane.Header>
+            <Header>
+              <:title>{{if row.children "Session" "Replay"}} of <span class="bd-mono">{{row.person}}</span></:title>
+            </Header>
             <pane.Body class="bd-inspector-body">
+              <p class="bd-muted bd-inspector-sub">{{row.device}} · {{row.pages}} page load{{if (eq row.pages 1) "" "s"}}</p>
+              {{#if row.children}}
+                <h3 class="bd-eyebrow">Page loads</h3>
+                <ol class="bd-page-loads" data-test-page-loads>
+                  {{#each row.children as |load i|}}
+                    <li>
+                      <LinkTo @route="replay" @model={{load.replayId}} @query={{hash t=null tab=null row=null at=null}}>Page load {{inc i}}</LinkTo>
+                      <span class="bd-mono">{{pathOf load.entryUrl}}</span>
+                      {{#each load.signalList as |sig|}}<span class="bd-signal" data-tone={{sig.tone}}>{{sig.text}}</span>{{/each}}
+                      <span class="bd-mono bd-muted">{{clock load.durationMs}}</span>
+                    </li>
+                  {{/each}}
+                </ol>
+              {{/if}}
               <dl class="bd-kv" data-test-replay-info>
                 <dt>Start</dt><dd>{{time row.start}}</dd>
                 <dt>Duration</dt><dd>{{clock row.durationMs}}</dd>
                 <dt>Entry URL</dt><dd class="bd-mono">{{row.entryUrl}}</dd>
-                <dt>Device</dt><dd>{{row.device}}</dd>
                 <dt>Signals</dt><dd data-test-replay-signals>{{if row.signals row.signals "None"}}</dd>
               </dl>
-              {{#if row.children}}
-                <h3>Page loads</h3>
-                <ol data-test-page-loads>
-                  {{#each row.children as |load i|}}
-                    <li><LinkTo @route="replay" @model={{load.replayId}} @query={{hash t=null tab=null row=null at=null}}>Page load {{inc i}}</LinkTo></li>
-                  {{/each}}
-                </ol>
-              {{/if}}
+              <ReplayLinked @replayIds={{replayIds row}} />
               <p class="bd-inspector-links">
-                <LinkTo @route="replay" @model={{row.replayId}} @query={{hash t=null tab=null row=null at=null}} class="bd-button-link">Open the replay</LinkTo>
+                <LinkTo @route="replay" @model={{row.replayId}} @query={{hash t=null tab=null row=null at=null}} class="bd-button-link bd-button-primary">Play</LinkTo>
+                <Button @variant="outline" type="button" {{on "click" (fn this.copyLink row)}}>Copy link</Button>
                 {{#if (hasErrors row)}}
                   <LinkTo @route="replay" @model={{row.replayId}} @query={{hash tab="errors" t=null row=null at=null}}>Open the errors</LinkTo>
                 {{/if}}
                 <LinkTo @route="replay" @model={{row.replayId}} @query={{hash tab="network" t=null row=null at=null}}>Open the requests and traces</LinkTo>
               </p>
+              <p class="bd-muted" role="status" data-test-copied>{{this.copied}}</p>
             </pane.Body>
           {{else}}
-            <pane.Header><pane.Title>Replay</pane.Title></pane.Header>
+            <Header @title="Replay" />
             <pane.Body><p class="bd-muted" data-test-no-selection>This replay is not in the list.</p></pane.Body>
           {{/if}}
         {{/let}}

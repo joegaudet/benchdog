@@ -193,7 +193,7 @@ module('Acceptance | console workspace WI-4', function (hooks) {
 
     await visit('/replays?sel=r-0')
     await inspector().title().should.equal('Replay of user:0')
-    await inspector().clickInPane('Open the replay')
+    await inspector().clickInPane('Play')
     assert.strictEqual(currentURL(), '/replays/r-0')
   })
 
@@ -201,7 +201,9 @@ module('Acceptance | console workspace WI-4', function (hooks) {
     ingestHeroSession(backend().observe)
     await visit('/replays?sel=s-81c2')
     await inspector().title().should.equal('Session of user:1042')
-    await inspector().textOf('page-loads').should.equal('Page load 1 Page load 2 Page load 3')
+    await inspector()
+      .textOf('page-loads')
+      .should.match(/^Page load 1 \/products\/oak-desk .*Page load 2 .*Page load 3 /)
     await inspector().clickInPane('Open the errors')
     assert.strictEqual(currentURL(), '/replays/replay-product?tab=errors')
 

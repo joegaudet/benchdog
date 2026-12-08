@@ -4590,3 +4590,99 @@ h1.bd-page-toolbar-title {
 .bd-issue-resolve {
   flex-basis: 100%;
 }
+
+/* Replays: the filters under the toolbar, the list from edge to edge, the inspector parts. */
+.bd-replay-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.625rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-list-inspector-content > .bd-replay-list {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bd-signals {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.bd-signal[data-tone] {
+  border-color: transparent;
+}
+
+.bd-signal[data-tone='error'] {
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-signal[data-tone='warn'] {
+  background: color-mix(in srgb, var(--bd-amber) 6%, var(--background));
+}
+
+.bd-inspector-sub {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.bd-page-loads,
+.bd-replay-linked ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-page-loads li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.bd-page-loads li > :last-child {
+  margin-left: auto;
+}
+
+.bd-replay-linked h3.bd-eyebrow {
+  margin: 1rem 0 0.5rem;
+}
+
+.bd-inspector-links .bd-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* The replay page: the toolbar from edge to edge, the rest with a gutter. The split view fills
+   the height of Main, so Main keeps a small padding at the bottom only. */
+.bd-main:has(> .bd-replay-page) {
+  padding: 0 0 1rem;
+}
+
+.bd-replay-page > :not(.bd-page-toolbar) {
+  margin-inline: 1.25rem;
+}
+
+.bd-replay-page .bd-replay-facts {
+  margin-block: 0;
+}
+
+/* The tabs of the replay inspector wrap, so each tab stays in view. */
+.bd-inspector > .bd-inspector-tabs {
+  flex-wrap: wrap;
+}
+
+/* An error in the activity: red, as the error row of the board. */
+.bd-activity-error {
+  color: var(--destructive);
+  font-weight: 600;
+}

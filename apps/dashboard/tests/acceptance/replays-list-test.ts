@@ -69,7 +69,8 @@ module('Acceptance | replays list', function (hooks) {
     await page()
       .tableRows('Replays')
       .should.eql([
-        '▶ Play user:1042 https://shop.example/products/oak-desk <time> 04:07 3 1 error · 1 failed request · 1 rage click Chrome 131 · macOS',
+        // The first page shows its path only, and the start its age (console WI-11).
+        '▶ Play user:1042 /products/oak-desk 04:07 3 1 error 1 failed request 1 rage click 1 h Chrome 131 · macOS',
       ])
     await page().tree('Replays').cell(0, 'play').toggleGroup()
     await page().tree('Replays').rowCount().should.equal(4)
