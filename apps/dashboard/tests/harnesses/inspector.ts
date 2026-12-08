@@ -105,6 +105,11 @@ export class ListInspectorHarness extends ComponentHarness {
       .map(e => `${e.tagName.toLowerCase()}.${e.classList[0] ?? ''}`)
   }
 
+  /** The accessible name of the image (`role="img"`) with `data-test-<id>` in the pane, or `''`. */
+  async imageOf(id: string): Promise<string> {
+    return this.joinery.pane?.querySelector(`[data-test-${id}]`)?.getAttribute('aria-label') ?? ''
+  }
+
   /** `true` when the list (the content of the inspector) is in the DOM and shows. */
   async listShows(): Promise<boolean> {
     return this.joinery.content.checkVisibility()
