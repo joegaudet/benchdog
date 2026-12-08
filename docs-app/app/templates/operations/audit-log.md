@@ -1,7 +1,7 @@
 # Audit Log
 
 Each change writes one entry: who, when, the action, the reason, the source, and the flag before and
-after. Each entry holds the SHA-256 hash of the entry before it. Thus a change to an old entry
+after. Each entry holds the SHA-256 hash of the entry before it. So a change to an old entry
 breaks the chain.
 
 ## Verify the chain

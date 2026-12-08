@@ -30,7 +30,7 @@ id to see the percentage gate stop. With no actor, there is no bucket.
 ## The bucket
 
 The percentage-of-actors gate uses Flipper's bucket function: `crc32(key + id) % 100000`. The bucket
-of an actor does not change. Thus a ramp from 10% to 25% keeps the first 10% of actors.
+of an actor does not change. So a ramp from 10% to 25% keeps the first 10% of actors.
 
 ## Without a client
 

@@ -389,6 +389,20 @@ test('the main comparison has a row for each product, and the date of our readin
   assert.match(compare, /Our reading of each project on \d{4}-\d{2}-\d{2}/)
 })
 
+test('the site and the guide use Inter and JetBrains Mono, with no ligatures in code', () => {
+  // BRAND.md section 10: the two fonts of each Workbench site, and code shows each character.
+  const fonts = /family=Inter:wght@400;500;600;700;800&family=JetBrains\+Mono:wght@400;600/
+  assert.match(read('index.html'), fonts)
+  assert.match(readFileSync(new URL('../docs-app/index.html', import.meta.url), 'utf8'), fonts)
+  for (const css of [
+    read('site.css'),
+    readFileSync(new URL('../docs-app/app/styles/app.css', import.meta.url), 'utf8'),
+  ]) {
+    assert.match(css, /'JetBrains Mono', ui-monospace/)
+    assert.match(css, /font-variant-ligatures:\s*none/)
+  }
+})
+
 test('the landing page copy avoids the slogan patterns', () => {
   const text = read('index.html').replace(/<[^>]+>/g, ' ')
   assert.doesNotMatch(text, /Audit you can trust|Same answer everywhere|Every change/)
@@ -461,11 +475,13 @@ test('scripts/site-highlight.mjs highlights a block from its text, and a second 
   )
 })
 
-test('each colour of the code meets WCAG AA on the code background of Pico, light and dark', () => {
+test('each colour of the code meets WCAG AA on the code background, light and dark', () => {
   const html = read('index.html')
-  // --pico-code-background-color of Pico 2.0.6, which the page loads, in light and in dark.
-  assert.match(html, /cdn\.jsdelivr\.net\/npm\/@picocss\/pico@2\.0\.6\/css\/pico\.min\.css/)
-  const background = { light: '#f3f5f7', dark: '#1a1f28' }
+  // The code background of the GitHub high-contrast pair (BRAND.md section 11), in site.css.
+  const [, light, dark] =
+    read('site.css').match(/--code-bg:\s*light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)/) ?? []
+  assert.deepEqual([light, dark], ['#ffffff', '#0a0c10'])
+  const background = { light, dark }
   const luminance = hex =>
     [1, 3, 5]
       .map(at => parseInt(hex.slice(at, at + 2), 16) / 255)

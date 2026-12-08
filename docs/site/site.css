@@ -9,8 +9,13 @@
   --brand-amber: #f59e0b;
   /* Amber-700: the brand amber is too light for small text on white. */
   --eyebrow-color: #a16207;
-  --pico-font-family-sans-serif:
+  /* BRAND.md section 10: Inter for text, JetBrains Mono for code. */
+  --font-sans:
     Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --pico-font-family-sans-serif: var(--font-sans);
+  --pico-font-family-monospace: var(--font-mono);
+  --pico-font-family: var(--pico-font-family-sans-serif);
   --space-gutter: clamp(1rem, 4vw, 2rem);
   --space-section: clamp(3rem, 8vw, 6rem);
   --measure: 42rem;
@@ -19,6 +24,58 @@
   --c-experiments: #a16207;
   --c-observe: #1d4ed8;
   --c-authz: #6d28d9;
+  /* The GitHub high-contrast pair (BRAND.md section 11). The Shiki colours of the page are
+     light-dark() pairs too, so a code block follows the theme of the page. */
+  --code-bg: light-dark(#ffffff, #0a0c10);
+  --code-fg: light-dark(#0e1116, #f0f3f6);
+  --code-line: light-dark(#d1d9e0, #3d444d);
+  color-scheme: light dark;
+}
+
+/* The type scale of BRAND.md section 10. */
+body {
+  font: 400 1rem/1.65 var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+main > section > h2 {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+pre {
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  border: 1px solid var(--code-line);
+  border-radius: 0.7rem;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-size: 0.82rem;
+  line-height: 1.7;
+}
+
+/* Pico pads the inner <code> too: only the <pre> pads, so the indents do not double. */
+pre > code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+  /* JetBrains Mono joins => and |> into one glyph. Code must show each character. */
+  font-variant-ligatures: none;
 }
 
 /* Same selectors as Pico so these win by source order. Light values, and the values that both
@@ -220,7 +277,8 @@
 
 .hero h1 {
   margin-bottom: 1.25rem;
-  font-size: clamp(2.25rem, 4.4vw, 3.25rem);
+  /* 68px is the BRAND size. Pico makes rem larger on a wide screen, so the cap is in pixels. */
+  font-size: clamp(2.4rem, 6vw, 68px);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.03em;

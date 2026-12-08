@@ -111,5 +111,5 @@ for other Python frameworks. `MemoryStore` keeps the flags in memory, for tests.
 ## Limits
 
 - The dashboard stream holds one worker while a dashboard tab is open. Use a threaded or an
-  async server for the dashboard, not a few sync workers.
+  async server for the dashboard.
 - Nothing records the usage counts on the flag page yet.

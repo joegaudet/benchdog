@@ -44,12 +44,12 @@ Benchdog::Rails.configure do |config|
 end
 ```
 
-Flipper keeps only the gates. Thus the store has these capabilities: `boolean`, `actors`,
+Flipper keeps only the gates. So the store has these capabilities: `boolean`, `actors`,
 `groups`, `percentageOfActors`, `percentageOfTime`, `expressions` and `write`. A write that needs
 more fails with the code `CAPABILITY_MISSING` (status `422`). Variants, rules, prerequisites,
 schedules, segments, the kill switch, tags, owners and a second environment need more.
 
-Flipper has no audit log. Thus the store keeps the Benchdog audit entries in a side store, the
+Flipper has no audit log. So the store keeps the Benchdog audit entries in a side store, the
 `audit:` option. The default, `Benchdog::Flipper::MemoryAuditLog`, is in memory only.
 
 ## The importer
@@ -67,7 +67,7 @@ import.
 
 ## The Flipper HTTP API
 
-`Benchdog::Flipper::Api` serves the Flipper HTTP API on a Benchdog store. Thus an app that uses
+`Benchdog::Flipper::Api` serves the Flipper HTTP API on a Benchdog store. So an app that uses
 `Flipper::Adapters::Http` can keep its code and read its flags from Benchdog. Mount one app for
 each environment.
 
@@ -104,7 +104,7 @@ each gate. Each write makes a Benchdog audit entry with the actor `flipper-api`.
 
 Flipper cannot show variants, rules, prerequisites, a schedule, segments or the kill switch. A
 Benchdog flag with one of these is not in the features list. A Flipper client sees the flag as off.
-A read or a write of that flag gives `422` with the code `100`. Thus a Flipper client never gets
+A read or a write of that flag gives `422` with the code `100`. So a Flipper client never gets
 wrong data.
 
 ## Not yet
