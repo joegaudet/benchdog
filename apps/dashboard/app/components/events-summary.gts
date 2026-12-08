@@ -4,17 +4,32 @@ import { LinkTo } from '@ember/routing'
 import type { EventCount, EventsFile, RejectCount } from '@benchdog-ts/core'
 
 import DataGrid from './data-grid.gts'
+import Sparkline from './sparkline.gts'
+
+const DAY = 86_400_000
 
 export interface EventRow {
   name: string
   count: number
   schema: string
+  /** The count on each of the 7 days from `from`, oldest first. `[]` with no `from`. */
+  days: number[]
 }
 
-/** The total of each event name, with the names of the events file that have no event, by name. */
-export function eventRows(counts: EventCount[], events: EventsFile | null): EventRow[] {
+/**
+ * The total of each event name, with the names of the events file that have no event, by name.
+ * With `from` (the start of the 7 days, ISO 8601), each row also has its count on each day.
+ */
+export function eventRows(counts: EventCount[], events: EventsFile | null, from?: string): EventRow[] {
   const totals = new Map<string, number>()
-  for (const c of counts) totals.set(c.name, (totals.get(c.name) ?? 0) + c.count)
+  const days = new Map<string, number[]>()
+  const start = from ? Date.parse(from) : NaN
+  const series = (name: string) => days.get(name) ?? days.set(name, [0, 0, 0, 0, 0, 0, 0]).get(name)!
+  for (const c of counts) {
+    totals.set(c.name, (totals.get(c.name) ?? 0) + c.count)
+    const day = Math.floor((Date.parse(c.bucket) - start) / DAY)
+    if (day >= 0 && day < 7) series(c.name)[day]! += c.count
+  }
   for (const name of Object.keys(events?.events ?? {})) {
     if (!totals.has(name)) totals.set(name, 0)
   }
@@ -25,8 +40,13 @@ export function eventRows(counts: EventCount[], events: EventsFile | null): Even
       name,
       count,
       schema: known === null ? 'No events file' : Object.hasOwn(known, name) ? 'In the file' : 'Not in the file',
+      days: Number.isNaN(start) ? [] : series(name),
     }))
 }
+
+/** The tone of the badge of a schema state. */
+export const schemaTone = (schema: string) =>
+  schema === 'In the file' ? 'on' : schema === 'Not in the file' ? 'warn' : 'off'
 
 const name = (r: { name: string }) => r.name
 const count = (r: { count: number }) => r.count
@@ -41,6 +61,10 @@ interface Signature {
     rejects: RejectCount[]
     /** The events file, or `null` when none is uploaded. */
     events: EventsFile | null
+    /** The start of the 7 days (ISO 8601), for the "Last 7 days" sparkline. */
+    from?: string
+    /** Keeps only the rows that it gives `true` for: the query and the chip of the page. */
+    keep?: (row: EventRow) => boolean
     /** The name of the event in the inspector, or `''`. */
     selected?: string
     onSelect?: (name: string) => void
@@ -59,7 +83,8 @@ export default class EventsSummary extends Component<Signature> {
   }
 
   get rows(): EventRow[] {
-    return eventRows(this.args.counts, this.args.events)
+    const rows = eventRows(this.args.counts, this.args.events, this.args.from)
+    return this.args.keep ? rows.filter(this.args.keep) : rows
   }
 
   <template>
@@ -80,8 +105,15 @@ export default class EventsSummary extends Component<Signature> {
             <g.Column @id="name" @label="Name" @value={{name}} @sortable={{true}} @flex={{2}} @minSize={{160}}>
               <:cell as |c|><LinkTo @route="events" @query={{hash sel=c.data.name}} class="bd-mono">{{c.data.name}}</LinkTo></:cell>
             </g.Column>
+            {{#if @from}}
+              <g.Column @id="days" @label="Last 7 days" @value={{count}} @minSize={{120}}>
+                <:cell as |c|><Sparkline @label="Last 7 days" @values={{c.data.days}} data-test-sparkline /></:cell>
+              </g.Column>
+            {{/if}}
             <g.Column @id="count" @label="Count" @value={{count}} @sortable={{true}} @align="end" />
-            <g.Column @id="schema" @label="Schema" @value={{schema}} @sortable={{true}} @minSize={{128}} />
+            <g.Column @id="schema" @label="In the file" @value={{schema}} @sortable={{true}} @minSize={{144}}>
+              <:cell as |c|><span class="bd-badge" data-tone={{schemaTone c.data.schema}}>{{c.text}}</span></:cell>
+            </g.Column>
           </DataGrid>
         {{else}}
           <p class="bd-card-padded bd-muted">No events in this time. Send one with track().</p>

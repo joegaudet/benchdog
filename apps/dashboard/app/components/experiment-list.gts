@@ -3,21 +3,29 @@ import { LinkTo } from '@ember/routing'
 import type { TOC } from '@ember/component/template-only'
 import type { Experiment } from '@benchdog-ts/core'
 
+import { experimentState, liftOf } from '../experiment-state.ts'
+import type { ExperimentResults } from '../services/api.ts'
 import DataGrid from './data-grid.gts'
+
+type Results = Record<string, ExperimentResults>
 
 const flag = (e: Experiment) => e.flag
 const primary = (e: Experiment) => e.primary.id
-const status = (e: Experiment) => e.status
 const experimentKey = (e: Experiment) => e.key
+const liftBy = (results: Results | undefined) => (e: Experiment) => liftOf(results?.[e.key], e.primary.direction)
+const stateBy = (results: Results | undefined) => (e: Experiment) => experimentState(e, results?.[e.key]).label
+const badgeTone = (e: Experiment, results: Results | undefined) => experimentState(e, results?.[e.key]).tone
 
 /**
- * The experiments: the key (a link that selects it), the flag, the primary metric and the
- * status. The Experiments page and the New experiment page show it.
+ * The experiments: the key (a link that selects it), the flag, the primary metric, the lift so
+ * far and the status badge (the console workspace PRD, WI-13). The Experiments page and the New
+ * experiment page show it. `@results` has the results by key; with none, the lift is `—`.
  */
 const ExperimentList: TOC<{
   Element: HTMLElement
   Args: {
     experiments: Experiment[]
+    results?: Results
     /** The key of the experiment in the inspector, or `''`. */
     selected?: string
     onSelect?: (key: string) => void
@@ -42,7 +50,12 @@ const ExperimentList: TOC<{
       <g.Column @id="primary" @label="Primary metric" @value={{primary}} @sortable={{true}} @flex={{2}} @minSize={{144}} @cellKind="cheap">
         <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
       </g.Column>
-      <g.Column @id="status" @label="Status" @value={{status}} @sortable={{true}} />
+      <g.Column @id="lift" @label="Lift so far" @value={{liftBy @results}} @sortable={{true}} @cellKind="cheap">
+        <:cell as |c|><span class="bd-lift" data-sign={{c.text}}>{{c.text}}</span></:cell>
+      </g.Column>
+      <g.Column @id="status" @label="Status" @value={{stateBy @results}} @sortable={{true}} @minSize={{144}}>
+        <:cell as |c|><span class="bd-badge" data-tone={{badgeTone c.data @results}}>{{c.text}}</span></:cell>
+      </g.Column>
     </DataGrid>
   </section>
 </template>

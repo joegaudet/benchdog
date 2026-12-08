@@ -7,12 +7,17 @@ import { Alert } from '@ember-joinery/ember'
 import type { Experiment } from '@benchdog-ts/core'
 
 import ExperimentList from '../components/experiment-list.gts'
+import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
 import MetricRowsControl from '../components/metric-rows-control.gts'
+import PageToolbar from '../components/page-toolbar.gts'
 import { ExperimentDraft, validateExperiment } from '../observe.ts'
 import type ApiService from '../services/api.ts'
+import type { ExperimentResults } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
+/** The form has no open page, so ↵ is not a key here. */
+const NEW_KEYS = LIST_KEYS.filter(k => k.does !== 'open')
 const keys = (experiments: Experiment[] | null) => (experiments ?? []).map(e => e.key)
 
 /**
@@ -20,7 +25,7 @@ const keys = (experiments: Experiment[] | null) => (experiments ?? []).map(e => 
  * PRD, FR-6). A selection goes to the Experiments page with that experiment in the inspector.
  */
 export default class NewExperimentPage extends Component<{
-  Args: { model: { experiments: Experiment[] | null } }
+  Args: { model: { experiments: Experiment[] | null; results: Record<string, ExperimentResults> } }
 }> {
   @service declare api: ApiService
   @service declare session: SessionService
@@ -55,17 +60,13 @@ export default class NewExperimentPage extends Component<{
       @onClose={{this.close}}
     >
       <:list>
-        <div class="bd-page-header">
-          <div>
-            <h1>Experiments</h1>
-            <p class="bd-subtitle">A variant flag, a primary metric and guardrails. The results are valid at each look.</p>
-          </div>
-        </div>
+        <PageToolbar @title="Experiments" @sub="a variant flag, a primary metric and guardrails · the results are valid at each look" />
         {{#if @model.experiments.length}}
-          <ExperimentList @experiments={{@model.experiments}} @onSelect={{this.select}} />
+          <ExperimentList @experiments={{@model.experiments}} @results={{@model.results}} @onSelect={{this.select}} />
         {{else}}
-          <p class="bd-muted" data-test-no-experiments>No experiments yet.</p>
+          <p class="bd-muted bd-list-empty" data-test-no-experiments>No experiments yet.</p>
         {{/if}}
+        <KeyHints @keys={{NEW_KEYS}} />
       </:list>
       <:pane as |pane|>
         <pane.Header>
