@@ -4712,3 +4712,24 @@ h1.bd-page-toolbar-title {
   border-radius: 0;
   box-shadow: none;
 }
+
+/* New flag: the actions row and the help box of the A-R2 board. */
+.bd-new-flag-form .bd-actions {
+  align-items: center;
+}
+
+.bd-push-end {
+  margin-inline-start: auto;
+}
+
+.bd-help-box {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.bd-help-box p {
+  margin: 0;
+}

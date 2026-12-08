@@ -1,10 +1,18 @@
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { click, currentURL, fillIn, select, visit } from '@ember/test-helpers'
+import {
+  click,
+  currentRouteName,
+  currentURL,
+  fillIn,
+  select,
+  triggerKeyEvent,
+  visit,
+} from '@ember/test-helpers'
 
 import type SessionService from 'benchdog-dashboard/services/session'
 
-import { auditA11y, setupBackend } from '../helpers.ts'
+import { auditA11y, field, setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
 import { ListInspectorHarness } from '../harnesses/inspector.ts'
 import { WorkspaceHarness } from '../harnesses/workspace.ts'
@@ -232,5 +240,25 @@ module('Acceptance | release boards', function (hooks) {
     await page().pageTab('Actor types · 1')
     assert.dom('[data-test-actor-type="user"]').exists()
     assert.dom('[data-test-list-row]').doesNotExist()
+  })
+
+  test('New flag: Cancel, the close icon, ⌘↵, the help box and a multi-line reason (A-R2-NewFlag)', async function (assert) {
+    await backend().seed('development', { key: 'dark-mode' })
+    await visit('/new')
+    await inspector().title().should.equal('New flag')
+    await inspector().headerControls().should.eql(['Close the inspector'])
+    assert.dom(field('reason', 'textarea')).exists('the reason has more than one line')
+    await inspector().textOf('new-flag-next').should.contain('The new flag opens on its page.')
+    await auditA11y(assert)
+
+    await inspector().clickInPane('Cancel')
+    assert.strictEqual(currentURL(), '/')
+
+    await visit('/new')
+    await fillIn(field('key'), 'one-click-reorder')
+    await fillIn(field('reason', 'textarea'), 'Reorder from the order history page.')
+    await triggerKeyEvent(field('reason', 'textarea'), 'keydown', 'Enter', { metaKey: true })
+    assert.strictEqual(currentRouteName(), 'flag')
+    assert.strictEqual(currentURL(), '/flags/one-click-reorder')
   })
 })
