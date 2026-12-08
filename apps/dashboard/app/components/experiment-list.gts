@@ -47,9 +47,7 @@ const ExperimentList: TOC<{
       <g.Column @id="flag" @label="Flag" @value={{flag}} @sortable={{true}} @flex={{2}} @minSize={{144}} @cellKind="cheap">
         <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
       </g.Column>
-      <g.Column @id="primary" @label="Primary metric" @value={{primary}} @sortable={{true}} @flex={{2}} @minSize={{144}} @cellKind="cheap">
-        <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
-      </g.Column>
+      <g.Column @id="primary" @label="Primary metric" @value={{primary}} @sortable={{true}} @flex={{2}} @minSize={{144}} />
       <g.Column @id="lift" @label="Lift so far" @value={{liftBy @results}} @sortable={{true}} @cellKind="cheap">
         <:cell as |c|><span class="bd-lift" data-sign={{c.text}}>{{c.text}}</span></:cell>
       </g.Column>

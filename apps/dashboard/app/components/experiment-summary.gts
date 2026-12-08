@@ -64,7 +64,7 @@ const ExperimentSummary: TOC<{
     <ul class="bd-lift-rows" data-test-lift>
       {{#each (liftRows @experiment @results) as |row|}}
         <li class="bd-lift-row">
-          <span class="bd-lift-name"><strong class="bd-mono">{{row.metric}}</strong> <span class="bd-muted">{{row.role}}</span></span>
+          <span class="bd-lift-name"><strong>{{row.metric}}</strong> <span class="bd-muted">{{row.role}}</span></span>
           {{#if row.ready}}
             <svg class="bd-lift-plot" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
               <line class="bd-lift-zero" x1="50" x2="50" y1="2" y2="10" vector-effect="non-scaling-stroke" />

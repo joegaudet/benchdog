@@ -373,7 +373,7 @@ export class DashboardPageHarness extends GridHostHarness {
     await this.elementBy(role('link', { name: linkText })).click()
     if (!/[?&]sel=/.test(currentURL())) return
     const open = [...document.querySelectorAll<HTMLElement>('[data-jn-inspector-pane] a')].find(a =>
-      /^Open the .+ page$/.test(squash(a.textContent ?? '')),
+      /^(Open the .+ page|Open as page ↵)$/.test(squash(a.textContent ?? '')),
     )
     if (open) await click(open)
   }

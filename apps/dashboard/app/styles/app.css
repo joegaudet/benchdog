@@ -4698,3 +4698,29 @@ h1.bd-page-toolbar-title {
 .bd-mono-title .bd-page-toolbar-title {
   font-family: var(--font-mono, ui-monospace, monospace);
 }
+
+/* In the list of the inspector, the events grid runs from edge to edge after the query bar, as on the board. */
+.bd-list-inspector-content .bd-events-summary > .bd-card:first-child {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The grid names the list; the board has no card title over it. */
+.bd-list-inspector-content .bd-events-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The key of a row is the row name, not a green link, as on the boards. */
+.bd-events-summary .bd-grid a.bd-mono,
+.bd-list-inspector-content [aria-label='Experiments'] .bd-grid a.bd-mono {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}

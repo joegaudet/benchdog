@@ -90,7 +90,7 @@ export default class EventsSummary extends Component<Signature> {
   <template>
     <div class="bd-events-summary" role="region" aria-label="Event summary" ...attributes>
       <section class="bd-card" aria-labelledby="bd-events-title">
-        <div class="bd-card-head"><h2 id="bd-events-title">Events</h2></div>
+        <div class="bd-card-head bd-events-head"><h2 id="bd-events-title">Events</h2></div>
         {{#if this.rows.length}}
           <DataGrid
             @label="Events"
@@ -102,7 +102,7 @@ export default class EventsSummary extends Component<Signature> {
             as |g|
           >
             {{! The name: a link that selects the event (FR-1, FR-2 of the console PRD). }}
-            <g.Column @id="name" @label="Name" @value={{name}} @sortable={{true}} @flex={{2}} @minSize={{160}}>
+            <g.Column @id="name" @label="Event" @value={{name}} @sortable={{true}} @flex={{2}} @minSize={{160}}>
               <:cell as |c|><LinkTo @route="events" @query={{hash sel=c.data.name}} class="bd-mono">{{c.data.name}}</LinkTo></:cell>
             </g.Column>
             {{#if @from}}
