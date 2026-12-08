@@ -277,7 +277,8 @@ pre {
 
 .hero h1 {
   margin-bottom: 1.25rem;
-  font-size: clamp(2.4rem, 6vw, 4.25rem);
+  /* 68px is the BRAND size. Pico makes rem larger on a wide screen, so the cap is in pixels. */
+  font-size: clamp(2.4rem, 6vw, 68px);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.03em;
