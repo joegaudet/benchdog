@@ -1,7 +1,7 @@
 import type { TOC } from '@ember/component/template-only'
 import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
-import { fn } from '@ember/helper'
+import { fn, concat } from '@ember/helper'
 import { on } from '@ember/modifier'
 import { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
@@ -13,6 +13,7 @@ import DataGrid from '../components/data-grid.gts'
 import Segmented from '../components/segmented.gts'
 import type { StoredReleaseCode } from '../code-links.ts'
 import type CodeController from '../controllers/code.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 interface Model {
   files?: CodeFile[]
@@ -105,13 +106,9 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
   }
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Code</h1>
-        <p class="bd-subtitle">The spans, errors and logs of a file or a line of code, in the last {{@model.days}} days. The SDKs record where each one starts.</p>
-      </div>
+    <PageToolbar @title="Code" @sub={{concat "spans, errors and logs of a file or a line, last " @model.days " days"}}>
       <Segmented aria-label="Range" @value={{@controller.days}} @options={{RANGES}} @onChange={{this.setRange}} />
-    </div>
+    </PageToolbar>
     <section class="bd-card bd-card-padded bd-narrow">
       <Form @model={{this.form}} @name="code-search" @validator={{validateCodeSearch}} @onSubmit={{this.search}} as |f|>
         <f.Field @for="target" @label="File or line" @placeholder="app/services/payment_service.rb:27" @hint="A path in the repository, or the end of a path." />

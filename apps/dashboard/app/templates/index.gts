@@ -1,16 +1,18 @@
 import Component from '@glimmer/component'
-import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
-import { Badge, Input, Table, buttonClasses } from '@ember-joinery/ember'
+import { Badge, Table, buttonClasses } from '@ember-joinery/ember'
 import type { Flag, FlagUsage } from '@benchdog-ts/core'
 
-import { summarize } from '../summary.ts'
+import PageToolbar from '../components/page-toolbar.gts'
+import QueryBar from '../components/query-bar.gts'
+import type IndexController from '../controllers/index.ts'
+import { FLAG_CHIPS, type FlagChip, inFlagChip, summarize } from '../summary.ts'
 import type SessionService from '../services/session.ts'
 
 interface Signature {
-  Args: { model: { flags: Flag[]; usage: Record<string, FlagUsage> } }
+  Args: { model: { flags: Flag[]; usage: Record<string, FlagUsage> }; controller: IndexController }
 }
 
 const DAY = 86_400_000
@@ -24,48 +26,61 @@ function ago(iso: string | null | undefined): string {
 
 export default class Flags extends Component<Signature> {
   @service declare session: SessionService
-  @tracked query = ''
+
+  get query() {
+    return this.args.controller.q
+  }
+
+  /** The chips of the board, each with its count of flags (FR-12 of the console workspace PRD). */
+  get chips() {
+    const { flags, usage } = this.args.model
+    return FLAG_CHIPS.map(chip => ({
+      ...chip,
+      count: flags.filter(flag => inFlagChip(chip.id, flag, usage[flag.key])).length,
+    }))
+  }
 
   get flags() {
     const q = this.query.trim().toLowerCase()
+    const chip = this.args.controller.chip as FlagChip | ''
+    const { usage } = this.args.model
     return this.args.model.flags
       .filter(
         f =>
-          !q ||
-          f.key.includes(q) ||
-          (f.tags ?? []).some(t => t.includes(q)) ||
-          (f.owner ?? '').toLowerCase().includes(q),
+          (!chip || inFlagChip(chip, f, usage[f.key])) &&
+          (!q ||
+            f.key.includes(q) ||
+            (f.tags ?? []).some(t => t.includes(q)) ||
+            (f.owner ?? '').toLowerCase().includes(q)),
       )
-      .map(flag => ({ flag, summary: summarize(flag), usage: this.args.model.usage[flag.key] }))
+      .map(flag => ({ flag, summary: summarize(flag), usage: usage[flag.key] }))
   }
 
-  search = (value: string) => (this.query = value)
+  get sub() {
+    return `${this.args.model.flags.length} in ${this.session.environment}`
+  }
+
   buttonClass = buttonClasses({})
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Flags</h1>
-        <p class="bd-subtitle">Feature flags in {{this.session.environment}}</p>
-      </div>
+    <PageToolbar @title="Flags" @sub={{this.sub}}>
       {{#if this.session.canWrite}}
         <LinkTo @route="new-flag" class={{this.buttonClass}} data-test-new-flag>
           <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
           New flag
         </LinkTo>
       {{/if}}
-    </div>
-    <div class="bd-toolbar">
-      <Input
-        class="bd-search"
-        type="search"
-        placeholder="Search flags, tags or owners"
-        aria-label="Search flags"
-        data-test-search
-        @value={{this.query}}
-        @onValueChange={{this.search}}
-      />
-    </div>
+    </PageToolbar>
+    <QueryBar
+      @label="Search flags"
+      @placeholder="Search flags, tags or owners"
+      @query={{this.query}}
+      @onQuery={{@controller.setQuery}}
+      @chips={{this.chips}}
+      @active={{@controller.chip}}
+      @onChip={{@controller.setChip}}
+      data-test-search
+    />
 
     {{#if this.flags.length}}
       <div class="bd-card">
@@ -103,10 +118,12 @@ export default class Flags extends Component<Signature> {
       <div class="bd-card bd-empty-state">
         <svg class="bd-empty-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3m0 1h9l-1.5 3L13 10H4" /></svg>
         <p class="bd-empty" data-test-empty>
-          {{#if this.query}}No flag matches "{{this.query}}".{{else}}No flags in {{this.session.environment}} yet.{{/if}}
+          {{#if this.query}}No flag matches "{{this.query}}".{{else if @controller.chip}}No flag is in this filter.{{else}}No flags in {{this.session.environment}} yet.{{/if}}
         </p>
         {{#if this.query}}
           <p class="bd-empty-hint">Try another key, tag or owner.</p>
+        {{else if @controller.chip}}
+          <p class="bd-empty-hint">Turn off the chip to see each flag.</p>
         {{else if this.session.canWrite}}
           <p class="bd-empty-hint">Create a flag, then turn it on for the people who need it.</p>
           <LinkTo @route="new-flag" class={{this.buttonClass}}>New flag</LinkTo>

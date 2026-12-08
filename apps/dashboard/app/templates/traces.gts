@@ -15,6 +15,7 @@ import TraceHistogram from '../components/trace-histogram.gts'
 import type TracesController from '../controllers/traces.ts'
 import { TraceSearch, durationToken, parseTraceSearch, validateTraceSearch, withTraceField } from '../observe.ts'
 import { serviceColor } from '../trace-model.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 const ms = (ns: unknown) => `${(Number(ns) / 1e6).toFixed(1)} ms`
 const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 19)}`
@@ -129,13 +130,9 @@ export default class TracesPage extends Component<{ Args: { model: Model; contro
   }
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Traces</h1>
-        <p class="bd-subtitle">The traces that the sampler kept. A trace goes across services: its root service is where it started.</p>
-      </div>
+    <PageToolbar @title="Traces" @sub="the traces that the sampler kept">
       <LinkTo @route="logs" class="bd-button-link">Search the logs</LinkTo>
-    </div>
+    </PageToolbar>
     <section class="bd-card bd-card-padded bd-traces-search">
       <Form @model={{this.form}} @name="trace-search" @validator={{validateTraceSearch}} @onSubmit={{this.search}} as |f|>
         <f.Field @for="q" @label="Search" @placeholder="service:shop-api status:error duration:>500ms" @hint="The fields service:, status:error, duration:, release: and name:, and text in a span name." />

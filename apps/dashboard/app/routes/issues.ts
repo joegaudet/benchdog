@@ -8,13 +8,11 @@ export default class IssuesRoute extends Route {
   @service declare api: ApiService
   @service declare session: SessionService
 
-  queryParams = { state: { refreshModel: true } }
-
-  /** The issues of the last 14 days (the retention of the logs). */
-  async model({ state }: { state?: string }) {
-    return {
-      issues: await this.api.issues(this.session.environment, state || undefined),
-      state: state ?? '',
-    }
+  /**
+   * The issues of the last 14 days (the retention of the logs), in each state: the page filters
+   * them in the browser (FR-12 of the console workspace PRD).
+   */
+  async model() {
+    return { issues: await this.api.issues(this.session.environment) }
   }
 }

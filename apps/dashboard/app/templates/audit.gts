@@ -6,6 +6,7 @@ import type { AuditEntry, ChainResult } from '@benchdog-ts/core'
 import AuditTable from '../components/audit-table.gts'
 import JsonTree from '../components/json-tree.gts'
 import ListInspector from '../components/list-inspector.gts'
+import PageToolbar from '../components/page-toolbar.gts'
 import type AuditController from '../controllers/audit.ts'
 
 const problem = (v: ChainResult) => (v.valid ? '' : `Entry ${v.seq}: ${v.error}.`)
@@ -25,12 +26,7 @@ const AuditPage: TOC<{
     @onClose={{@controller.close}}
   >
     <:list>
-      <div class="bd-page-header">
-        <div>
-          <h1>Audit log</h1>
-          <p class="bd-subtitle">Every change, in order, with who made it and why.</p>
-        </div>
-      </div>
+      <PageToolbar @title="Audit log" @sub="every change, in order, with who made it and why" />
       {{#if @model.verification.valid}}
         <Alert data-test-chain="valid" as |a|>
           <a.Title>The hash chain is valid</a.Title>

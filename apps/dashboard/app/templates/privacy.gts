@@ -8,6 +8,7 @@ import type { ObserveConfig } from '@benchdog-ts/core'
 import { ConsoleLevelsControl, TextRowsControl } from '../components/capture-controls.gts'
 import { SwitchControl, SwitchLayout } from '../components/flag-controls.gts'
 import ListInspector from '../components/list-inspector.gts'
+import PageToolbar from '../components/page-toolbar.gts'
 import RedactRuleFields from '../components/redact-rule-fields.gts'
 import RedactRulesControl from '../components/redact-rules-control.gts'
 import type PrivacyController from '../controllers/privacy.ts'
@@ -60,12 +61,7 @@ export default class PrivacyPage extends Component<{
       data-test-privacy
     >
     <:list>
-    <div class="bd-page-header">
-      <div>
-        <h1>Privacy</h1>
-        <p class="bd-subtitle">The redaction rules, the replay unmask list and the capture rules of the replay in {{this.session.environment}}. The SDKs and the Collector apply the rules.</p>
-      </div>
-    </div>
+    <PageToolbar @title="Privacy" @sub="the SDKs and the Collector apply these rules" />
     {{#if this.error}}
       <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
     {{/if}}
