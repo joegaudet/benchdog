@@ -204,6 +204,14 @@ host(role('region', { name: 'Set the code links' }))(ReleaseCodeFormHarness)
 /** The form that uploads a source map (the Releases page). */
 export class SourceMapFormHarness extends RegionFormHarness {
   protected readonly button = 'Upload the source map'
+
+  /** The form is in the inspector (console WI-4): "Upload a source map" opens it first. */
+  async fill(fieldLabel: string, value: string): Promise<void> {
+    if (!document.querySelector('[data-test-source-map-form]')) {
+      await click('[data-test-upload-source-map]')
+    }
+    await super.fill(fieldLabel, value)
+  }
 }
 host(role('region', { name: 'Upload a source map' }))(SourceMapFormHarness)
 
@@ -248,6 +256,11 @@ export class DashboardPageHarness extends GridHostHarness {
 
   async select(fieldLabel: string, value: string): Promise<void> {
     await this.elementBy(label(fieldLabel)).selectOption(value)
+  }
+
+  /** The value of the field with this label. */
+  async valueOf(fieldLabel: string): Promise<string> {
+    return this.elementBy(label(fieldLabel)).inputValue()
   }
 
   /** The text of an element with a `data-test-<id>` attribute, or `''`. */
@@ -501,6 +514,7 @@ host(role('region', { name: 'Issues' }))(IssueListHarness)
 export class IssueEventHarness extends GridHostHarness {
   /** The lines of the stack text: the "Raw" mode of the stack view (FR-16). */
   async stack(): Promise<string[]> {
+    await this.section('Stack')
     if (!document.querySelector('[data-test-stack-raw]')) {
       const raw = [
         ...document.querySelectorAll<HTMLElement>('[data-test-stack-modes] button'),
@@ -512,22 +526,39 @@ export class IssueEventHarness extends GridHostHarness {
     return (document.querySelector('[data-test-stack-raw]')?.textContent ?? '').split('\n')
   }
 
+  /**
+   * Opens the tab of a section of the event, on the issue page (console WI-11). In a Jig story
+   * the event has no tabs, and all the sections show.
+   */
+  private async section(name: string): Promise<void> {
+    const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      t => t.textContent?.trim() === name,
+    )
+    if (!tab || tab.getAttribute('aria-selected') === 'true') return
+    // The harness click: the tabs select on the pointer events, which `tab.click()` does not send.
+    await new ListInspectorHarness(this._env).selectTab(name)
+  }
+
   async breadcrumbs(): Promise<string[]> {
+    await this.section('Breadcrumbs')
     const items = this.elementBy(role('listitem'))
     return (await items.count()) ? items.texts() : []
   }
 
   /** Each span of the trace as its row text. */
   async spans(): Promise<string[]> {
+    await this.section('Trace')
     return this.gridRows('Trace')
   }
 
   /** Each log of the trace as its row text, with no time. */
   async logs(): Promise<string[]> {
+    await this.section('Trace')
     return (await this.gridRows('Logs')).map(r => r.replace(/^\d{2}:\d{2}:\d{2}\.\d{3} /, ''))
   }
 
   async hasNoTrace(): Promise<boolean> {
+    await this.section('Trace')
     return (await this.elementBy(testId('no-trace')).count()) > 0
   }
 }
