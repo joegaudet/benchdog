@@ -1,6 +1,533 @@
 {
   "issues": {},
-  "items": {},
+  "items": {
+    "prd/2026-12-04-replay-inspector#WI-1": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2",
+        "DEC-6"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-15",
+        "NFR-3",
+        "NFR-2"
+      ],
+      "title": "Spec: capture rules and Benchdog replay events"
+    },
+    "prd/2026-12-04-replay-inspector#WI-10": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-4",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-6",
+        "WI-7",
+        "WI-8",
+        "WI-9",
+        "WI-11"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6",
+        "FR-14"
+      ],
+      "title": "Demo data, guide page and walkthrough"
+    },
+    "prd/2026-12-04-replay-inspector#WI-11": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-5",
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-16",
+        "FR-5"
+      ],
+      "title": "Two-way links: replay rows to the trace viewer, and back"
+    },
+    "prd/2026-12-04-replay-inspector#WI-12": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-10"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-19"
+      ],
+      "title": "Joinery shell"
+    },
+    "prd/2026-12-04-replay-inspector#WI-13": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-12"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-17"
+      ],
+      "title": "Split view"
+    },
+    "prd/2026-12-04-replay-inspector#WI-14": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-13"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-18",
+        "FR-16"
+      ],
+      "title": "Trace beside the replay"
+    },
+    "prd/2026-12-04-replay-inspector#WI-15": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-14"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-16"
+      ],
+      "title": "Open-trace fixes"
+    },
+    "prd/2026-12-04-replay-inspector#WI-16": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-15"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-4"
+      ],
+      "title": "Mouse in the replay"
+    },
+    "prd/2026-12-04-replay-inspector#WI-17": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-16"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-20"
+      ],
+      "title": "Grouped sidebar"
+    },
+    "prd/2026-12-04-replay-inspector#WI-2": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-1"
+      ],
+      "title": "Move from rrweb to @rrweb/record and @rrweb/replay 2.3.1"
+    },
+    "prd/2026-12-04-replay-inspector#WI-3": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2",
+        "DEC-3",
+        "DEC-5",
+        "DEC-6",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-1",
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-7",
+        "FR-8",
+        "FR-12",
+        "FR-13",
+        "NFR-2",
+        "NFR-3"
+      ],
+      "title": "SDK: console, network, signals and sessions in the replay entry"
+    },
+    "prd/2026-12-04-replay-inspector#WI-4": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3",
+        "DEC-4",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-9",
+        "FR-13",
+        "FR-14",
+        "NFR-5",
+        "NFR-6"
+      ],
+      "title": "Store and API: replay summary, metadata and errors"
+    },
+    "prd/2026-12-04-replay-inspector#WI-5": {
+      "adrs": [],
+      "decisions": [
+        "DEC-7"
+      ],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "FR-2",
+        "FR-3",
+        "FR-4",
+        "FR-5",
+        "NFR-1",
+        "NFR-4"
+      ],
+      "title": "Player: stage, controls, timeline, keys and deep links"
+    },
+    "prd/2026-12-04-replay-inspector#WI-6": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-2",
+        "DEC-4",
+        "DEC-5",
+        "DEC-6",
+        "DEC-7"
+      ],
+      "depends": [
+        "WI-3",
+        "WI-4",
+        "WI-5"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6",
+        "FR-7",
+        "FR-8",
+        "FR-9",
+        "FR-11",
+        "NFR-1",
+        "NFR-4",
+        "NFR-6"
+      ],
+      "title": "Inspector: Activity, Console, Network, Errors and Info tabs"
+    },
+    "prd/2026-12-04-replay-inspector#WI-7": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-5"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10"
+      ],
+      "title": "Inspector: Elements tab"
+    },
+    "prd/2026-12-04-replay-inspector#WI-8": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-14",
+        "FR-13"
+      ],
+      "title": "Replays list: summary columns, filters and sessions"
+    },
+    "prd/2026-12-04-replay-inspector#WI-9": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-15"
+      ],
+      "title": "Privacy page: capture rules form"
+    },
+    "prd/2026-12-05-trace-code-links#WI-1": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2",
+        "DEC-4",
+        "DEC-5"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-11",
+        "FR-12",
+        "FR-13",
+        "FR-14",
+        "FR-15",
+        "NFR-6"
+      ],
+      "title": "Spec: code origin, frames and code links (OBSERVE 0.6)"
+    },
+    "prd/2026-12-05-trace-code-links#WI-10": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-8"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-3",
+        "FR-4",
+        "FR-6",
+        "NFR-1"
+      ],
+      "title": "Waterfall and span list"
+    },
+    "prd/2026-12-05-trace-code-links#WI-11": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [
+        "WI-7"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-15",
+        "FR-16"
+      ],
+      "title": "Code link and stack view"
+    },
+    "prd/2026-12-05-trace-code-links#WI-12": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-11"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-13",
+        "FR-17"
+      ],
+      "title": "Log detail"
+    },
+    "prd/2026-12-05-trace-code-links#WI-13": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3",
+        "DEC-7"
+      ],
+      "depends": [
+        "WI-11"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-18",
+        "FR-19"
+      ],
+      "title": "Code page and benchdog code"
+    },
+    "prd/2026-12-05-trace-code-links#WI-14": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-7",
+        "WI-8"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10"
+      ],
+      "title": "Traces list: search, facets, histogram, time by service"
+    },
+    "prd/2026-12-05-trace-code-links#WI-15": {
+      "adrs": [],
+      "decisions": [
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-6",
+        "WI-9",
+        "WI-11"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8",
+        "FR-9"
+      ],
+      "title": "Replay trace panel, demo data and walkthrough"
+    },
+    "prd/2026-12-05-trace-code-links#WI-2": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-11",
+        "NFR-4"
+      ],
+      "title": "Release code metadata: store, routes, CLI and Releases page"
+    },
+    "prd/2026-12-05-trace-code-links#WI-3": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4",
+        "DEC-5",
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8",
+        "FR-11",
+        "FR-12",
+        "FR-13",
+        "FR-14",
+        "NFR-2"
+      ],
+      "title": "Node SDK: code origin, log caller, exception issues, Server-Timing"
+    },
+    "prd/2026-12-05-trace-code-links#WI-4": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4",
+        "DEC-5",
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8",
+        "FR-11",
+        "FR-12",
+        "FR-13",
+        "FR-14",
+        "NFR-2"
+      ],
+      "title": "Ruby gem: code origin, log caller, exception issues, Server-Timing"
+    },
+    "prd/2026-12-05-trace-code-links#WI-5": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4",
+        "DEC-5",
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8",
+        "FR-11",
+        "FR-12",
+        "FR-13",
+        "FR-14",
+        "NFR-2"
+      ],
+      "title": "Python wheel: code origin, log caller, exception issues, Server-Timing"
+    },
+    "prd/2026-12-05-trace-code-links#WI-6": {
+      "adrs": [],
+      "decisions": [
+        "DEC-5",
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8",
+        "FR-12",
+        "NFR-2"
+      ],
+      "title": "RUM: document trace from Server-Timing, interaction span origin"
+    },
+    "prd/2026-12-05-trace-code-links#WI-7": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3",
+        "DEC-4",
+        "DEC-7"
+      ],
+      "depends": [
+        "WI-1",
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10",
+        "FR-14",
+        "FR-16",
+        "FR-18",
+        "NFR-5"
+      ],
+      "title": "Store and API: schema 007, code queries, facets, frames and causes"
+    },
+    "prd/2026-12-05-trace-code-links#WI-8": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-7"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "FR-5",
+        "FR-7"
+      ],
+      "title": "Trace page shell: TraceModel, header, legend, span panel"
+    },
+    "prd/2026-12-05-trace-code-links#WI-9": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-8"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-2",
+        "FR-6",
+        "NFR-1",
+        "NFR-3"
+      ],
+      "title": "Flame graph"
+    }
+  },
   "pages": {
     "prd/2026-12-01-benchdog-plan": {
       "kind": "prd",
@@ -14,6 +541,20 @@
       "onePager": null,
       "path": "docs/prd/2026-12-01-benchdog-spec/index.html",
       "title": "Benchdog specification",
+      "tracker": null
+    },
+    "prd/2026-12-04-replay-inspector": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-04-replay-inspector/index.html",
+      "title": "Replay Inspector",
+      "tracker": null
+    },
+    "prd/2026-12-05-trace-code-links": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-05-trace-code-links/index.html",
+      "title": "Distributed Traces and Code Links",
       "tracker": null
     }
   },
