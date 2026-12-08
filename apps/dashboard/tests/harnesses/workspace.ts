@@ -78,6 +78,23 @@ export class WorkspaceHarness extends ComponentHarness {
     )
   }
 
+  /** The headings of the columns of the first table in `main`, with no empty heading. */
+  async columns(): Promise<string[]> {
+    const main = this.one('[data-test-jn="app-shell"] main') ?? document.body
+    return [...main.querySelectorAll<HTMLElement>('thead th, [role="columnheader"]')]
+      .map(th => squash(th.textContent))
+      .filter(Boolean)
+  }
+
+  /** The text of each cell of the row with `data-test-<attr>="<id>"`. */
+  async cells(attr: string, id: string): Promise<string[]> {
+    const row = this.one(`[data-test-${attr}="${id}"]`)
+    if (!row) throw new Error(`No row ${attr}=${id}`)
+    return [...row.querySelectorAll<HTMLElement>('td, [role="gridcell"]')].map(td =>
+      squash(td.textContent),
+    )
+  }
+
   /**
    * How far the list starts from the left edge of `main`, in pixels: 0 when the list fills the
    * width between the sidebar and the inspector (FR-10).

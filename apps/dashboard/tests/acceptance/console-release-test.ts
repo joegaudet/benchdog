@@ -53,13 +53,19 @@ module('Acceptance | console release pages', function (hooks) {
     await inspector().textOf('flag-tags').should.equal('client')
     await inspector().textOf('flag-who').should.contain('25%')
     await inspector().textOf('flag-last-used').should.equal('never')
-    await inspector().textOf('targeting').should.contain('beta')
+    await inspector().textOf('short-rules').should.contain('beta')
     assert.dom('[data-test-flag="new-checkout"]').exists('the list stays in view')
     await auditA11y(assert)
+    await inspector().selectTab('Targeting')
+    await inspector().textOf('targeting').should.contain('beta')
 
     await click('[data-test-flag="dark-mode"] [data-test-state]')
     await inspector().title().should.equal('dark-mode')
-    assert.strictEqual(currentURL(), '/?sel=dark-mode', 'a click on the row selects it')
+    assert.strictEqual(
+      currentURL(),
+      '/?sel=dark-mode&tab=targeting',
+      'a click on the row selects it',
+    )
 
     await visit('/?sel=new-checkout')
     await inspector().title().should.equal('new-checkout')

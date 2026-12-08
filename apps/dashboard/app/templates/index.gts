@@ -1,23 +1,32 @@
 import Component from '@glimmer/component'
+import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
+import { on } from '@ember/modifier'
+import { fn, hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
-import { Badge, buttonClasses } from '@ember-joinery/ember'
-import type { Flag, FlagUsage } from '@benchdog-ts/core'
+import type RouterService from '@ember/routing/router-service'
+import { Alert, Badge, Button, Input, buttonClasses } from '@ember-joinery/ember'
+import type { Approval, AuditEntry, Flag, FlagUsage } from '@benchdog-ts/core'
 
-import FlagList, { ago } from '../components/flag-list.gts'
+import { describe, subjectOf } from '../approval-diff.ts'
+import FlagList, { RolloutBar, ago } from '../components/flag-list.gts'
+import RelativeTime from '../components/relative-time.gts'
 import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
 import QueryBar from '../components/query-bar.gts'
 import TargetingEditor from '../components/targeting-editor.gts'
 import type IndexController from '../controllers/index.ts'
-import { summarize, whoGetsIt } from '../summary.ts'
+import { shortRules, summarize, whoGetsIt } from '../summary.ts'
+import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
 export interface FlagsModel {
   flags: Flag[]
   usage: Record<string, FlagUsage>
   segments: string[]
+  entries: AuditEntry[]
+  approvals: Approval[]
 }
 
 const keys = (flags: Flag[]) => flags.map(f => f.key)
@@ -25,6 +34,12 @@ const find = (flags: Flag[], key: string) => flags.find(f => f.key === key)
 const usageOf = (usage: Record<string, FlagUsage>, key: string) => usage[key]
 // The pane only reads the rules. The flag page saves them.
 const noSave = () => Promise.resolve()
+const eq = (a: unknown, b: unknown) => a === b
+const tabs = (changes: number) => [
+  { id: 'overview', label: 'Overview' },
+  { id: 'targeting', label: 'Targeting' },
+  { id: 'history', label: `History · ${changes}` },
+]
 
 /**
  * The flags, with the selected flag in the inspector (the console workspace PRD, FR-1 to FR-3,
@@ -32,7 +47,46 @@ const noSave = () => Promise.resolve()
  * list (NFR-3). The flag page edits the flag.
  */
 export default class FlagsPage extends Component<{ Args: { model: FlagsModel; controller: IndexController } }> {
+  @service declare api: ApiService
   @service declare session: SessionService
+  @service declare router: RouterService
+  @tracked reason = ''
+  @tracked error = ''
+
+  /** The changes of a flag in the audit log, newest first. */
+  historyOf = (key: string) => this.args.model.entries.filter(e => e.flag === key)
+
+  /** The changes of a flag that wait in Approvals, with what the user can do with each. */
+  pendingOf = (key: string) => {
+    const me = this.session.me?.user.id
+    const approver = this.session.can('approver')
+    return this.args.model.approvals
+      .filter(a => a.change.kind.endsWith('Flag') && subjectOf(a.change) === key)
+      .map(approval => ({
+        approval,
+        text: describe(approval.change),
+        own: approval.requestedBy === me,
+        canDecide: approver && approval.requestedBy !== me,
+      }))
+  }
+
+  setReason = (value: string) => (this.reason = value)
+
+  /** Approves a pending change from the inspector. The API needs a reason, as on Approvals. */
+  approve = async (id: string) => {
+    this.error = ''
+    if (!this.reason.trim()) {
+      this.error = 'Say why, in the reason field.'
+      return
+    }
+    try {
+      await this.api.decide(this.session.environment, id, 'approve', this.reason)
+      this.reason = ''
+      await this.router.refresh()
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e)
+    }
+  }
 
   get sub() {
     return `${this.args.model.flags.length} in ${this.session.environment}`
@@ -69,7 +123,14 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
           data-test-search
         />
         {{#if @controller.flags.length}}
-          <FlagList @flags={{@controller.flags}} @usage={{@model.usage}} @selected={{@controller.sel}} @onSelect={{@controller.select}} />
+          <FlagList
+            @flags={{@controller.flags}}
+            @usage={{@model.usage}}
+            @changed={{@controller.changed}}
+            @pending={{@controller.pending}}
+            @selected={{@controller.sel}}
+            @onSelect={{@controller.select}}
+          />
         {{else}}
           <div class="bd-card bd-empty-state">
             <svg class="bd-empty-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3m0 1h9l-1.5 3L13 10H4" /></svg>
@@ -88,37 +149,107 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
         {{/if}}
         <KeyHints @keys={{LIST_KEYS}} />
       </:list>
-      <:pane as |pane|>
+      <:pane as |pane Header|>
         {{#let (find @model.flags @controller.sel) as |flag|}}
           {{#if flag}}
-            <pane.Header>
-              <pane.Title><span class="bd-mono">{{flag.key}}</span></pane.Title>
-            </pane.Header>
-            <pane.Body class="bd-inspector-body">
-              {{#let (summarize flag) (usageOf @model.usage flag.key) as |summary usage|}}
-                <dl class="bd-kv">
-                  <dt>State</dt><dd><span class="bd-state bd-state-{{summary.tone}}">{{summary.text}}</span></dd>
-                  <dt>Type</dt><dd data-test-flag-type>{{if flag.type flag.type "boolean"}}</dd>
-                  <dt>Owner</dt><dd data-test-flag-owner>{{flag.owner}}</dd>
-                  <dt>Tags</dt><dd data-test-flag-tags>{{#each flag.tags as |tag|}}<Badge @variant="outline">{{tag}}</Badge> {{/each}}</dd>
-                  <dt>Last used</dt>
-                  <dd>
-                    <span data-test-flag-last-used>{{ago usage.lastEvaluatedAt}}</span>
-                    {{#if usage.stale}}<Badge @variant="outline" title={{usage.staleReason}}>Stale</Badge>{{/if}}
-                  </dd>
-                </dl>
-              {{/let}}
-              <h3 class="bd-eyebrow">Who gets it</h3>
-              <ul class="bd-who-lines" data-test-flag-who>
-                {{#each (whoGetsIt flag) as |line|}}
-                  <li class={{if line.muted "bd-muted"}}><strong>{{line.lead}}</strong> {{line.text}}</li>
-                {{/each}}
-              </ul>
-              <TargetingEditor @flag={{flag}} @segments={{@model.segments}} @readonly={{true}} @onSave={{noSave}} />
-              <LinkTo @route="flag" @model={{flag.key}} class="bd-button-link">Open the flag page</LinkTo>
-            </pane.Body>
+            {{#let (summarize flag) (this.historyOf flag.key) as |summary history|}}
+              <Header
+                @badge={{summary.text}}
+                @tone={{summary.tone}}
+                @tabs={{tabs history.length}}
+                @tab={{@controller.tab}}
+                @onTabChange={{@controller.setTab}}
+              >
+                <:title><span class="bd-mono">{{flag.key}}</span></:title>
+                <:actions>
+                  <LinkTo @route="flag" @model={{flag.key}} class="bd-button-link">Open the flag page</LinkTo>
+                </:actions>
+                <:tab as |tab|>
+                  {{#if (eq tab "targeting")}}
+                    <TargetingEditor @flag={{flag}} @segments={{@model.segments}} @readonly={{true}} @onSave={{noSave}} />
+                  {{else if (eq tab "history")}}
+                    <ol class="bd-timeline" data-test-flag-history>
+                      {{#each history as |e|}}
+                        <li>
+                          <strong>{{e.action}}</strong>
+                          <span class="bd-muted">{{if e.actor.name e.actor.name e.actor.id}} · <RelativeTime @iso={{e.at}} />{{#if e.reason}} · “{{e.reason}}”{{/if}}</span>
+                        </li>
+                      {{else}}
+                        <li class="bd-muted">No changes in the audit log.</li>
+                      {{/each}}
+                    </ol>
+                    <LinkTo @route="audit">All changes in the audit log</LinkTo>
+                  {{else}}
+                    {{#each (this.pendingOf flag.key) as |row|}}
+                      <section class="bd-callout" aria-label="Pending change" data-test-pending-change>
+                        <p class="bd-callout-title">
+                          <strong>Pending: {{row.text}}</strong>
+                          <span class="bd-muted">by {{row.approval.requestedBy}} · <RelativeTime @iso={{row.approval.requestedAt}} /></span>
+                        </p>
+                        <p>“{{row.approval.reason}}”</p>
+                        {{#if row.canDecide}}
+                          <Input
+                            aria-label="Reason for the decision"
+                            placeholder="Reason for your decision"
+                            data-test-pending-reason
+                            @value={{this.reason}}
+                            @onValueChange={{this.setReason}}
+                          />
+                          {{#if this.error}}<Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>{{/if}}
+                        {{else if row.own}}
+                          <p class="bd-muted">Another person must decide your request.</p>
+                        {{else}}
+                          <p class="bd-muted">A person with the approver role must decide.</p>
+                        {{/if}}
+                        <div class="bd-actions">
+                          {{#if row.canDecide}}
+                            <Button @size="sm" {{on "click" (fn this.approve row.approval.id)}}>Approve</Button>
+                          {{/if}}
+                          <LinkTo @route="approvals" @query={{hash sel=row.approval.id}} class="bd-button-link">Review the diff</LinkTo>
+                        </div>
+                      </section>
+                    {{/each}}
+                    <section aria-labelledby="bd-serving-title">
+                      <h3 class="bd-eyebrow" id="bd-serving-title">Serving now</h3>
+                      <div class="bd-serving" data-test-serving-now><RolloutBar @flag={{flag}} @legend={{true}} /></div>
+                    </section>
+                    {{#let (shortRules flag) as |rules|}}
+                      {{#if rules.length}}
+                        <section aria-labelledby="bd-rules-title">
+                          <h3 class="bd-eyebrow bd-eyebrow-row" id="bd-rules-title">
+                            Rules
+                            <LinkTo @route="flag" @model={{flag.key}} aria-label="Edit the rules of {{flag.key}}">Edit</LinkTo>
+                          </h3>
+                          <pre class="bd-short-rules" data-test-short-rules>{{#each rules as |line i|}}{{if i "\n"}}{{line}}{{/each}}</pre>
+                        </section>
+                      {{/if}}
+                    {{/let}}
+                    <section aria-labelledby="bd-who-title">
+                      <h3 class="bd-eyebrow" id="bd-who-title">Who gets it</h3>
+                      <ul class="bd-who-lines" data-test-flag-who>
+                        {{#each (whoGetsIt flag) as |line|}}
+                          <li class={{if line.muted "bd-muted"}}><strong>{{line.lead}}</strong> {{line.text}}</li>
+                        {{/each}}
+                      </ul>
+                    </section>
+                    {{#let (usageOf @model.usage flag.key) as |usage|}}
+                      <dl class="bd-kv">
+                        <dt>Type</dt><dd data-test-flag-type>{{if flag.type flag.type "boolean"}}</dd>
+                        <dt>Owner</dt><dd data-test-flag-owner>{{flag.owner}}</dd>
+                        <dt>Tags</dt><dd data-test-flag-tags>{{#each flag.tags as |tag|}}<Badge @variant="outline">{{tag}}</Badge> {{/each}}</dd>
+                        <dt>Last used</dt>
+                        <dd>
+                          <span data-test-flag-last-used>{{ago usage.lastEvaluatedAt}}</span>
+                          {{#if usage.stale}}<Badge @variant="outline" title={{usage.staleReason}}>Stale</Badge>{{/if}}
+                        </dd>
+                      </dl>
+                    {{/let}}
+                  {{/if}}
+                </:tab>
+              </Header>
+            {{/let}}
           {{else}}
-            <pane.Header><pane.Title>Flag</pane.Title></pane.Header>
+            <Header @title="Flag" />
             <pane.Body><p class="bd-muted" data-test-no-selection>This flag is not in the list.</p></pane.Body>
           {{/if}}
         {{/let}}

@@ -1,8 +1,9 @@
 import { service } from '@ember/service'
 import { tracked } from '@glimmer/tracking'
 import type RouterService from '@ember/routing/router-service'
-import type { Flag, FlagUsage } from '@benchdog-ts/core'
+import type { Approval, AuditEntry, Flag, FlagUsage } from '@benchdog-ts/core'
 
+import { subjectOf } from '../approval-diff.ts'
 import SelectionController from '../selection.ts'
 import { FLAG_CHIPS, type FlagChip, inFlagChip } from '../summary.ts'
 
@@ -13,7 +14,12 @@ import { FLAG_CHIPS, type FlagChip, inFlagChip } from '../summary.ts'
  */
 export default class IndexController extends SelectionController {
   @service declare router: RouterService
-  declare model: { flags: Flag[]; usage: Record<string, FlagUsage> }
+  declare model: {
+    flags: Flag[]
+    usage: Record<string, FlagUsage>
+    entries: AuditEntry[]
+    approvals: Approval[]
+  }
 
   queryParams = ['q', 'chip', 'sel', 'tab']
   @tracked q = ''
@@ -42,6 +48,22 @@ export default class IndexController extends SelectionController {
           (f.tags ?? []).some(t => t.includes(q)) ||
           (f.owner ?? '').toLowerCase().includes(q)),
     )
+  }
+
+  /** The time of the last change of each flag: the audit log is newest first. */
+  get changed(): Record<string, string> {
+    const changed: Record<string, string> = {}
+    for (const e of this.model.entries) if (e.flag && !changed[e.flag]) changed[e.flag] = e.at
+    return changed
+  }
+
+  /** The count of the changes of each flag that wait in Approvals. */
+  get pending(): Record<string, number> {
+    const pending: Record<string, number> = {}
+    for (const a of this.model.approvals)
+      if (a.change.kind.endsWith('Flag'))
+        pending[subjectOf(a.change)] = (pending[subjectOf(a.change)] ?? 0) + 1
+    return pending
   }
 
   setQuery = (q: string) => {
