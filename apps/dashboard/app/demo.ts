@@ -255,7 +255,7 @@ export async function demoFetch(
 ): Promise<(url: string, init: RequestInit) => Promise<Response>> {
   // The seed writes take past times, so that the audit log and the Observe data line up: the
   // flags were made a week ago, and `new-checkout` started its ramp 18 minutes ago. The card
-  // error of the checkout story comes 12 minutes later, so it shows a suspect change (FR-7).
+  // error of the checkout story comes about 11 minutes later, so it shows a suspect change (FR-7).
   const now = Date.now()
   let seededAt: number | undefined = now - 7 * 24 * 60 * 60_000
   const store = new MemoryStore({ clock: () => seededAt ?? Date.now() })

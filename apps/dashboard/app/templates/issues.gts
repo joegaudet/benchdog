@@ -1,4 +1,5 @@
 import type { TOC } from '@ember/component/template-only'
+import { array } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type { AuditEntry } from '@benchdog-ts/core'
 
@@ -76,8 +77,11 @@ const IssuesPage: TOC<{
             <:title><span class="bd-mono">{{issue.type}}</span> {{issue.message}}</:title>
             <:actions>
               <IssueResolve @issue={{issue}} />
-              {{! The newest suspect change only, as on the board. }}
-              {{#if suspects.length}}<TurnOffFlag @flag={{newestFlag suspects}} />{{/if}}
+              {{! The newest suspect change only, as on the board. The each makes a new form for each
+                  issue, so a reason does not go to the flag of another issue. }}
+              {{#if suspects.length}}
+                {{#each (array issue.fingerprint) as |_|}}<TurnOffFlag @flag={{newestFlag suspects}} />{{/each}}
+              {{/if}}
               <LinkTo @route="issue" @model={{issue.fingerprint}} class="bd-button-link">Open the issue page</LinkTo>
             </:actions>
             <:tab as |tab|>

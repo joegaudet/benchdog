@@ -117,6 +117,18 @@ module('Acceptance | console suspect change', function (hooks) {
     assert.false(flag?.enabled, 'the flag is off')
   })
 
+  test('Issues: Turn off starts again on another issue', async function () {
+    await suspectData(backend(), 'development')
+    error(backend(), 'development', 'c'.repeat(64), 'Bad total', Date.now())
+    await visit(`/issues?sel=${NEW}`)
+    await inspector().clickInPane('Turn off new-checkout')
+    await page().fill('Reason', 'Card errors after the ramp')
+    await visit(`/issues?sel=${'c'.repeat(64)}`)
+    await inspector().title().should.equal('RangeError Bad total')
+    await inspector().headerControls().should.contain('Turn off new-checkout')
+    await page().hasText('turn-off-form').should.be.false()
+  })
+
   test('Issues: Turn off is a change request in Approvals where the environment is protected', async function (assert) {
     await suspectData(backend(), 'regulated')
     await visit('/')
