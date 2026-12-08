@@ -88,7 +88,7 @@ export default class SegmentsPage extends Component<Signature> {
   @tracked notice = ''
   /** "Test an actor" (A-R3-Segments): the actor id, and the result of each flag. */
   @tracked testActor = ''
-  @tracked tested: { key: string; enabled: boolean; text: string }[] = []
+  @tracked tested: { key: string; text: string }[] = []
 
   #draftKey: string | undefined
   #draft: SegmentDraft | null = null
@@ -243,8 +243,9 @@ export default class SegmentsPage extends Component<Signature> {
     this.tested = await Promise.all(
       this.testFlags(name).map(key =>
         this.api.check(env, key, actor).then(
-          ({ enabled, reason }) => ({ key, enabled, text: `${enabled ? 'On' : 'Off'}. ${reason}.` }),
-          (e: unknown) => ({ key, enabled: false, text: e instanceof Error ? e.message : String(e) }),
+          // No green tone: the flag can be on for this actor with no help from the segment.
+          ({ enabled, reason }) => ({ key, text: `${enabled ? 'On' : 'Off'}. ${reason}.` }),
+          (e: unknown) => ({ key, text: e instanceof Error ? e.message : String(e) }),
         ),
       ),
     )
@@ -535,7 +536,7 @@ export default class SegmentsPage extends Component<Signature> {
                         </div>
                         <div role="status"><ul class="bd-segment-test-results">
                           {{#each this.tested as |r|}}
-                            <li data-test-segment-test-result><span class="bd-flag-key">{{r.key}}</span> <span class="bd-check-result" data-on={{if r.enabled "true"}}>{{r.text}}</span></li>
+                            <li data-test-segment-test-result><span class="bd-flag-key">{{r.key}}</span> <span class="bd-check-result">{{r.text}}</span></li>
                           {{/each}}
                         </ul></div>
                         <p class="fw-hint" id="bd-segment-test-hint">It checks the saved flags that use this segment, with the actor id only. A gate that reads other properties can give a different answer in your app.</p>
