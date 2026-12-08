@@ -594,8 +594,8 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   </article>
   <article class="req" id="FR-9">
     <h3><span class="req-id">FR-9</span>Tools on data the API gives</h3>
-    <p>Segments test an actor against the flags that use the segment (<code>/flags/:key/check</code>). Privacy tests a redaction rule on a sample text in the browser. The audit log exports the rows in view as CSV. Logs have a live tail that asks again each 5 seconds. Data requests list the <code>subject.*</code> entries of the audit log.</p>
-    <ul class="ac"><li><b>Given</b> the Privacy page<br><b>When</b> I type a card number in the sample of the card rule<br><b>Then</b> the preview shows <code>[redacted]</code><br></li>
+    <p>Segments test an actor against the flags that use the segment (<code>/flags/:key/check</code>). Privacy tests a redaction rule on a sample text in the browser, with the <code>redact</code> function of core. The audit log exports the rows in view as CSV. Logs have a live tail that asks again each 5 seconds. Data requests list the <code>subject.*</code> entries of the audit log; the audit log has no such entries yet (FW-5), so this part waits.</p>
+    <ul class="ac"><li><b>Given</b> the Privacy page<br><b>When</b> I type a card number in the sample of the card rule<br><b>Then</b> the preview shows <code>[REDACTED]</code>, the mask text of core<br></li>
     <li><b>Given</b> the Logs page<br><b>When</b> I turn on Live tail<br><b>Then</b> a new log shows at the top within 5 seconds<br></li></ul>
   </article>
   <article class="req" id="NFR-1">
@@ -769,7 +769,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   </article>
   <article class="work" id="WI-8" data-depends="WI-2 WI-5 WI-6" data-reqs="FR-9" data-estimate="2" data-team="Frontend" data-issue="">
     <h3><span class="work-id">WI-8</span>Test, export and tail tools</h3>
-    <p>Test an actor, test a redaction rule, CSV export, live tail and the data-request history.</p>
+    <p>On the integration branch (#145). Segments: “Test an actor” in the inspector checks the actor against each flag that uses the segment, with <code>/flags/:key/check</code>. Privacy: “Test on a sample” in the inspector applies the rule in the browser with the <code>redact</code> function of core, the same code as the SDKs. Logs: “Live tail” asks again each 5 seconds and puts new logs at the top. It has Pause, sends no request when the page is hidden, and stops when you leave the page. Two parts are not in WI-8. WI-14 built the CSV export of the audit log. The data-request history waits, because the audit log has no subject actions (FW-5).</p>
   </article>
   <article class="work" id="WI-9" data-depends="WI-1" data-reqs="FR-10 FR-11 FR-12 FR-13 NFR-4 NFR-5" data-estimate="3" data-team="Frontend" data-issue="">
     <h3><span class="work-id">WI-9</span>The shell and the inspector of the canvas</h3>
@@ -896,7 +896,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>First draft, from the Option A canvas.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>NFR-3: the example is the Issues page. A log keeps its request for the span name.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>The build did not match the canvas. Added FR-10…FR-13, NFR-4, NFR-5, WI-9…WI-14 and FW-3…FW-5; the banner non-goal now changes only the look.</td></tr></tbody>
+    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>First draft, from the Option A canvas.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>NFR-3: the example is the Issues page. A log keeps its request for the span name.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>The build did not match the canvas. Added FR-10…FR-13, NFR-4, NFR-5, WI-9…WI-14 and FW-3…FW-5; the banner non-goal now changes only the look.</td></tr><tr><td class="num">2026-12-08</td><td>Joe Gaudet</td><td>WI-8: the three tools of FR-9. The CSV export is in WI-14, and the data-request history waits for FW-5. The FR-9 preview shows the mask text of core, <code>[REDACTED]</code>.</td></tr></tbody>
   </table></div>
 </section>
 

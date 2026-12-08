@@ -86,6 +86,9 @@ export default class SegmentsPage extends Component<Signature> {
   /** The flags that use the segment, when the API refuses to delete it. */
   @tracked blockers: string[] = []
   @tracked notice = ''
+  /** "Test an actor" (A-R3-Segments): the actor id, and the result of each flag. */
+  @tracked testActor = ''
+  @tracked tested: { key: string; enabled: boolean; text: string }[] = []
 
   #draftKey: string | undefined
   #draft: SegmentDraft | null = null
@@ -199,6 +202,7 @@ export default class SegmentsPage extends Component<Signature> {
   }
 
   #reset() {
+    this.tested = []
     this.shown = []
     this.error = ''
     this.blockers = []
@@ -220,6 +224,37 @@ export default class SegmentsPage extends Component<Signature> {
   close = () => {
     this.args.controller.close()
     this.shown = []
+  }
+
+  setTestActor = (value: string) => (this.testActor = value)
+
+  /** The flags that use the segment. */
+  testFlags = (name: string) => segmentUsers(this.set, name).flags
+
+  /**
+   * Checks the actor against each flag that uses the segment, with `GET /flags/:key/check`. The
+   * check uses the saved flags and segment, and the actor id only.
+   */
+  testSegment = async () => {
+    const actor = this.testActor.trim()
+    const name = this.draft?.name
+    if (!actor || !name) return
+    const env = this.session.environment
+    this.tested = await Promise.all(
+      this.testFlags(name).map(key =>
+        this.api.check(env, key, actor).then(
+          ({ enabled, reason }) => ({ key, enabled, text: `${enabled ? 'On' : 'Off'}. ${reason}.` }),
+          (e: unknown) => ({ key, enabled: false, text: e instanceof Error ? e.message : String(e) }),
+        ),
+      ),
+    )
+  }
+
+  /** Enter in the field tests the actor. */
+  testOnEnter = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    void this.testSegment()
   }
 
   setName = (name: string) => (this.draft!.name = name)
@@ -481,6 +516,34 @@ export default class SegmentsPage extends Component<Signature> {
                       </ExpressionEditor>
                     {{/if}}
                   </fieldset>
+                  {{#unless draft.isNew}}
+                    <section class="bd-segment-test" aria-labelledby="bd-segment-test-head" data-test-segment-test>
+                      <h3 class="bd-eyebrow" id="bd-segment-test-head">Test an actor</h3>
+                      {{#let (this.testFlags draft.name) as |flags|}}{{#if flags.length}}
+                        <div class="bd-check-row">
+                          <Input
+                            class="bd-mono"
+                            aria-label="Actor id to test"
+                            aria-describedby="bd-segment-test-hint"
+                            placeholder="user:42"
+                            spellcheck="false"
+                            @value={{this.testActor}}
+                            @onValueChange={{this.setTestActor}}
+                            {{on "keydown" this.testOnEnter}}
+                          />
+                          <Button type="button" @variant="outline" {{on "click" this.testSegment}}>Test</Button>
+                        </div>
+                        <div role="status"><ul class="bd-segment-test-results">
+                          {{#each this.tested as |r|}}
+                            <li data-test-segment-test-result><span class="bd-flag-key">{{r.key}}</span> <span class="bd-check-result" data-on={{if r.enabled "true"}}>{{r.text}}</span></li>
+                          {{/each}}
+                        </ul></div>
+                        <p class="fw-hint" id="bd-segment-test-hint">It checks the saved flags that use this segment, with the actor id only. A gate that reads other properties can give a different answer in your app.</p>
+                      {{else}}
+                        <p class="bd-muted">No flag uses this segment, so there is nothing to test.</p>
+                      {{/if}}{{/let}}
+                    </section>
+                  {{/unless}}
                   {{#if this.shown.length}}
                     <ul class="bd-problems" role="alert" data-test-problems>
                       {{#each this.shown as |p|}}<li>{{p}}</li>{{/each}}
