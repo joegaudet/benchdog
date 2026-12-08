@@ -254,10 +254,10 @@ export default class AudiencePage extends Component<Signature> {
   {{/if}}
   </div>
   </:list>
-  <:pane as |pane|>
+  <:pane as |pane Header|>
     {{#if this.selection.group}}
       {{#let this.selection.group as |g|}}
-        <pane.Header><pane.Title><span class="bd-mono">{{g.key}}</span></pane.Title></pane.Header>
+        <Header><:title><span class="bd-mono">{{g.key}}</span></:title></Header>
         <pane.Body class="bd-inspector-body">
           <dl class="bd-kv">
             <dt>Kind</dt><dd>Group</dd>
@@ -277,7 +277,7 @@ export default class AudiencePage extends Component<Signature> {
       {{/let}}
     {{else if this.selection.list}}
       {{#let this.selection.list as |list|}}
-        <pane.Header><pane.Title><span class="bd-mono">{{list.name}}</span></pane.Title></pane.Header>
+        <Header><:title><span class="bd-mono">{{list.name}}</span></:title></Header>
         <pane.Body class="bd-inspector-body">
           <dl class="bd-kv">
             <dt>Kind</dt><dd>Actor list</dd>
@@ -300,7 +300,7 @@ export default class AudiencePage extends Component<Signature> {
         </pane.Body>
       {{/let}}
     {{else}}
-      <pane.Header><pane.Title>Audience</pane.Title></pane.Header>
+      <Header @title="Audience" />
       <pane.Body><p class="bd-muted" data-test-no-selection>This row is not on the page.</p></pane.Body>
     {{/if}}
   </:pane>
