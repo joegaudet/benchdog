@@ -7,6 +7,8 @@ import ReplaySessions, { sessionRows } from '../components/replay-sessions.gts'
 import Segmented from '../components/segmented.gts'
 import type ReplaysController from '../controllers/replays.ts'
 import type { ReplayListData } from '../services/api.ts'
+import { concat } from '@ember/helper'
+import PageToolbar from '../components/page-toolbar.gts'
 
 /** The guide page of session replay. */
 const GUIDE = 'https://ember-workbench.dev/benchdog/guide/observe/replay.md'
@@ -60,12 +62,8 @@ class ReplaysView extends Component<{ Args: { model: ReplayListData; controller:
   setMin = (event: Event) => this.args.controller.set('min', (event.target as HTMLSelectElement).value)
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Replays</h1>
-        <p class="bd-subtitle">The sessions with a replay in {{this.rangeText}}. A page records only with replay consent and a sample hit, and it masks all text and inputs except the unmask list.</p>
-      </div>
-    </div>
+    <PageToolbar @title="Replays" @sub={{concat "sessions with a replay in " this.rangeText}} />
+    <p class="bd-muted bd-page-note">A page records only with replay consent and a sample hit. It masks all text and inputs except the unmask list.</p>
     <section class="bd-card bd-replay-filters" aria-label="Filters">
       <Input type="search" placeholder="Person, URL or replay id" aria-label="Search replays" value={{@controller.q}} {{on "change" this.search}} />
       <Segmented aria-label="Signals" @value={{@controller.signal}} @options={{SIGNALS}} @onChange={{this.setSignal}} />

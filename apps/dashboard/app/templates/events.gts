@@ -6,6 +6,7 @@ import type { EventCount, EventSchema, ObserveConfig, RejectCount } from '@bench
 import EventsSummary, { eventRows } from '../components/events-summary.gts'
 import JsonTree from '../components/json-tree.gts'
 import ListInspector from '../components/list-inspector.gts'
+import PageToolbar from '../components/page-toolbar.gts'
 import type EventsController from '../controllers/events.ts'
 
 interface Model {
@@ -40,15 +41,11 @@ const EventsPage: TOC<{ Args: { model: Model; controller: EventsController } }> 
     @onClose={{@controller.close}}
   >
     <:list>
-      <div class="bd-page-header">
-        <div>
-          <h1>Events</h1>
-          <p class="bd-subtitle">The analytics events of the last 7 days.</p>
-        </div>
+      <PageToolbar @title="Events" @sub="analytics events of the last 7 days">
         {{#if @model.config}}
           <LinkTo @route="events-schema" class="bd-button-link" data-test-upload-events>Upload the events file</LinkTo>
         {{/if}}
-      </div>
+      </PageToolbar>
       {{#if @model.observe}}
         <EventsSummary
           @counts={{@model.counts}}

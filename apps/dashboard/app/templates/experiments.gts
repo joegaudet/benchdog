@@ -11,6 +11,7 @@ import type { Experiment } from '@benchdog-ts/core'
 import ExperimentList from '../components/experiment-list.gts'
 import ExperimentResults from '../components/experiment-results.gts'
 import ListInspector from '../components/list-inspector.gts'
+import PageToolbar from '../components/page-toolbar.gts'
 import type ExperimentsController from '../controllers/experiments.ts'
 import type ApiService from '../services/api.ts'
 import type { ExperimentResults as Results } from '../services/api.ts'
@@ -68,15 +69,11 @@ const ExperimentsPage: TOC<{
     @onOpen={{@controller.open}}
   >
     <:list>
-      <div class="bd-page-header">
-        <div>
-          <h1>Experiments</h1>
-          <p class="bd-subtitle">A variant flag, a primary metric and guardrails. The results are valid at each look.</p>
-        </div>
+      <PageToolbar @title="Experiments" @sub="a variant flag, a primary metric and guardrails · the results are valid at each look">
         {{#if @model.experiments}}
           <LinkTo @route="new-experiment" class="bd-button-link">New experiment</LinkTo>
         {{/if}}
-      </div>
+      </PageToolbar>
       {{#if @model.experiments}}
         {{#if @model.experiments.length}}
           <ExperimentList @experiments={{@model.experiments}} @selected={{@controller.sel}} @onSelect={{@controller.select}} />

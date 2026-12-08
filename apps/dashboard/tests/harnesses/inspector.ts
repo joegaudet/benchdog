@@ -1,6 +1,6 @@
 import { click, fillIn, settled, triggerKeyEvent } from '@ember/test-helpers'
 import { InspectorHarness } from '@ember-joinery/test-support'
-import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import { ComponentHarness, Harness, role, testId } from '@harnessed-ts/core'
 import type { EnvConfig } from '@harnessed-ts/core'
 import { ember } from '@harnessed-ts/ember'
 
@@ -49,6 +49,34 @@ export class ListInspectorHarness extends ComponentHarness {
   /** The text of the pane's title, or `''` while it is closed. */
   async title(): Promise<string> {
     return (await this.isOpen()) ? squash(this.joinery.title) : ''
+  }
+
+  /** The badge of the header (`<InspectorHeader @badge>`), or `''`. */
+  async badge(): Promise<string> {
+    return squash(this.joinery.pane?.querySelector('[data-test-inspector-badge]')?.textContent)
+  }
+
+  /** The tabs of the header: their text, in brackets for the selected tab (`[Overview]`). */
+  async tabs(): Promise<string[]> {
+    return [...(this.joinery.pane?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].map(
+      tab => {
+        const text = squash(tab.textContent)
+        return tab.getAttribute('aria-selected') === 'true' ? `[${text}]` : text
+      },
+    )
+  }
+
+  /** Clicks the tab `name`. */
+  async selectTab(name: string): Promise<void> {
+    await this.elementBy(role('tab', { name })).click()
+  }
+
+  /** The name of each button and link in the header: the icons and the actions. */
+  async headerControls(): Promise<string[]> {
+    const header = this.joinery.pane?.querySelector('[data-test-inspector-header]')
+    return [...(header?.querySelectorAll<HTMLElement>('a, button:not([role="tab"])') ?? [])].map(
+      element => squash(element.getAttribute('aria-label') ?? element.textContent),
+    )
   }
 
   /** The text of the element with `data-test-<id>` in the pane, or `''`. */

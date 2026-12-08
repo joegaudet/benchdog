@@ -546,6 +546,97 @@
       ],
       "title": "ListInspector, the command menu and F6"
     },
+    "prd/2026-12-07-console-workspace#WI-10": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-2",
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5",
+        "FR-11",
+        "FR-12",
+        "NFR-4"
+      ],
+      "title": "RELEASE pages to their boards"
+    },
+    "prd/2026-12-07-console-workspace#WI-11": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-4",
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5",
+        "FR-11",
+        "FR-12",
+        "FR-13",
+        "NFR-4"
+      ],
+      "title": "Issues, Releases and Replays to their boards"
+    },
+    "prd/2026-12-07-console-workspace#WI-12": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-5",
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5",
+        "FR-11",
+        "FR-12",
+        "NFR-4"
+      ],
+      "title": "Traces, Code, Logs and Alerts to their boards"
+    },
+    "prd/2026-12-07-console-workspace#WI-13": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-3",
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5",
+        "FR-11",
+        "FR-12",
+        "NFR-4"
+      ],
+      "title": "PRODUCT pages to their boards"
+    },
+    "prd/2026-12-07-console-workspace#WI-14": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-6",
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5",
+        "FR-11",
+        "FR-12",
+        "NFR-4"
+      ],
+      "title": "TRUST pages to their boards"
+    },
     "prd/2026-12-07-console-workspace#WI-2": {
       "adrs": [],
       "decisions": [
@@ -646,6 +737,23 @@
         "FR-9"
       ],
       "title": "Test, export and tail tools"
+    },
+    "prd/2026-12-07-console-workspace#WI-9": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10",
+        "FR-11",
+        "FR-12",
+        "FR-13",
+        "NFR-4",
+        "NFR-5"
+      ],
+      "title": "The shell and the inspector of the canvas"
     }
   },
   "pages": {

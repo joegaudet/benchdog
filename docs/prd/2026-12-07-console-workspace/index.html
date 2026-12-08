@@ -455,11 +455,12 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <li>Each list page opens a row in an inspector with one click or ↵, and keeps the list in view.</li>
     <li>A link copied from the address bar opens the same row in the inspector.</li>
     <li>⌘K goes to each of the 17 pages, and to a flag or an issue by name.</li>
+    <li>Each page matches its board on the Option A canvas, in the light and the dark theme.</li>
   </ul>
   <h3 id="goals-out">Non-goals</h3>
   <ul>
-    <li>No change to FR-19 (the live banner) or FR-20 (the four groups and their order).</li>
-    <li>No new admin API endpoint. A feature that needs one is in Future work.</li>
+    <li>No change to FR-20 (the four groups and their order). FR-19 (the live banner) changes only its look: it becomes the full-width bar of the canvas.</li>
+    <li>No new admin API endpoint or field in WI-1…WI-14. FW-3…FW-5 list the board features that need one.</li>
     <li>No change to the guide or to the marketing site.</li>
   </ul>
 </section>
@@ -495,6 +496,8 @@ ul.assumptions li::marker{color:var(--accent-strong)}
        "D": {"title": "Detail route", "summary": "Issue, Trace, Replay, Flag", "body": "A full page. The list is gone until the person goes back.", "paths": ["apps/dashboard/app/templates/issue.gts:1"]}}
     </script>
   </figure>
+  <h3 id="keep">Keep: what the build has and the boards do not</h3>
+  <p>The boards leave out these features. They stay. Flag page: the kill switch, Promote to production, Check an actor, the Owner card, the percentage-of-time gate, code references with the editor picker, History. Issue page: the Code links box and “Caused by”. Replay: the Elements and Info tabs, activity search and filters, speeds, the mouse trail, Show trace and follow playback. Trace: the critical path, Related traces and the span Errors and Logs tabs. Traces: the service, status and release facets and the duration histogram. Logs: the <code>trace:</code>, <code>span:</code> and <code>code:</code> search. Segments: “In words”. Audience: actor types with lookup state. Events: rejected events and <code>/events/schema</code>. Releases: code links. Audit log: hash-chain verify. Access: the Roles, Grants and Explain routes. The form routes and the collapsible nav groups.</p>
 </section>
 
 <section id="proposed">
@@ -609,6 +612,37 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <h3><span class="req-id">NFR-3</span>No new request on a selection</h3>
     <p>A selection uses the data of the list. A request goes out only where the detail needs more data than the row has. Examples are an issue event, the results of an experiment, and the span name of a log.</p>
     <ul class="ac"><li><b>Given</b> the Issues page<br><b>When</b> I select an issue<br><b>Then</b> the dashboard sends no request<br></li></ul>
+  </article>
+  <article class="req" id="FR-10">
+    <h3><span class="req-id">FR-10</span>The shell of the canvas</h3>
+    <p>The live banner is a full-width solid bar above the sidebar and the page. Its text comes from the board of the page. The environment switcher (E) and a “Go to or run… ⌘K” field are at the top of the sidebar. Saved views are under their page, with count badges. Examples are “My flags”, “Stale” and “Regressed”. Each page has a one-line toolbar header. The list fills the width between the sidebar and the inspector. A footer shows the keys of the page. At 1440 × 900 the whole nav shows without a scroll.</p>
+    <ul class="ac"><li><b>Given</b> production is selected<br><b>When</b> I open the Flags page<br><b>Then</b> the orange banner spans the window, and the footer shows “J K move”<br></li>
+    <li><b>Given</b> a 1440 px window and no selection<br><b>When</b> I open the Flags page<br><b>Then</b> the grid starts at the sidebar edge and has no side margin<br></li></ul>
+  </article>
+  <article class="req" id="FR-11">
+    <h3><span class="req-id">FR-11</span>The inspector header</h3>
+    <p>The inspector header shows a state badge, the title, an “open as a page” icon and a close icon. It also shows the actions and the tabs of the board, for example Approve and Overview.</p>
+    <ul class="ac"><li><b>Given</b> a selected flag<br><b>When</b> I click the Targeting tab<br><b>Then</b> the inspector shows the rules, and the URL keeps <code>sel</code><br></li></ul>
+  </article>
+  <article class="req" id="FR-12">
+    <h3><span class="req-id">FR-12</span>Query bar and chips</h3>
+    <p>Each list has a query bar and filter chips with counts, as on its board. A chip filters the rows in the browser.</p>
+    <ul class="ac"><li><b>Given</b> the Flags page<br><b>When</b> I click the “Stale · 3” chip<br><b>Then</b> the grid shows 3 rows<br></li></ul>
+  </article>
+  <article class="req" id="FR-13">
+    <h3><span class="req-id">FR-13</span>Times</h3>
+    <p>Lists and inspectors show relative times (“2 min”, “3 w”) or a clock time, as the board does. The title attribute holds the full time. No page shows a raw ISO string.</p>
+    <ul class="ac"><li><b>Given</b> an issue seen 2 minutes ago<br><b>When</b> I open the Issues page<br><b>Then</b> its Seen cell says “2 min”<br></li></ul>
+  </article>
+  <article class="req" id="NFR-4">
+    <h3><span class="req-id">NFR-4</span>Each page matches its board</h3>
+    <p>Each PR that changes a page attaches a screenshot pair (board, build) for each board it touches, in light and dark, at 1440 × 900. The PR lists each difference that stays and the reason. A feature that the build has and the board does not have stays (see Current state).</p>
+    <ul class="ac"><li><b>Given</b> a PR for a page group<br><b>When</b> I review it<br><b>Then</b> each board of the group has a pair, and each difference has a reason<br></li></ul>
+  </article>
+  <article class="req" id="NFR-5">
+    <h3><span class="req-id">NFR-5</span>No invented numbers</h3>
+    <p>A column, chart or card that needs data the admin API does not give is not shown. The example data of the demo does not fill it either.</p>
+    <ul class="ac"><li><b>Given</b> the Flags page before FW-3<br><b>When</b> I open it<br><b>Then</b> it has no “Evals 24 h” column<br></li></ul>
   </article>
 </section>
 
@@ -737,6 +771,30 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <h3><span class="work-id">WI-8</span>Test, export and tail tools</h3>
     <p>Test an actor, test a redaction rule, CSV export, live tail and the data-request history.</p>
   </article>
+  <article class="work" id="WI-9" data-depends="WI-1" data-reqs="FR-10 FR-11 FR-12 FR-13 NFR-4 NFR-5" data-estimate="3" data-team="Frontend" data-issue="">
+    <h3><span class="work-id">WI-9</span>The shell and the inspector of the canvas</h3>
+    <p>On the WI-1 branch (#137). The banner, the sidebar top, saved views with counts, the toolbar header, the full width, the key footer and a nav that fits. Shared parts for the page groups: <code>PageToolbar</code>, <code>QueryBar</code> with chips, <code>KeyHints</code>, <code>InspectorHeader</code> with tabs and actions, and one relative-time helper. Each page group then rebases on it. A script makes the board and build screenshot pairs for NFR-4.</p>
+  </article>
+  <article class="work" id="WI-10" data-depends="WI-2 WI-9" data-reqs="FR-5 FR-11 FR-12 NFR-4" data-estimate="4" data-team="Frontend" data-issue="">
+    <h3><span class="work-id">WI-10</span>RELEASE pages to their boards</h3>
+    <p>On the WI-2 branch (#143). Flags: the rollout bar, Changed (from the audit log) and Tags columns. The flag inspector: tabs, the pending-approval card with Approve, the serving-now bar and the short rules. The flag page: the board tabs, the rule View/Edit toggle, the header toggle and pills, and “Save as change request”. New flag: Cancel, the close icon, ⌘↵, the help box and a multi-line reason. Segments: fix the inspector overflow; add search, the Kind column and tabs. Audience: one table at a time behind tabs. Approvals: a table, a diff in place of the JSON, and tabs.</p>
+  </article>
+  <article class="work" id="WI-11" data-depends="WI-4 WI-9" data-reqs="FR-5 FR-11 FR-12 FR-13 NFR-4" data-estimate="4" data-team="Frontend" data-issue="">
+    <h3><span class="work-id">WI-11</span>Issues, Releases and Replays to their boards</h3>
+    <p>On the WI-4 branch (#140). Issues: the top frame and Resolve in the inspector. The issue page: fix the narrow stack trace and the state that disagrees with the header. Add the Stack, Breadcrumbs and Tags tabs and the event Previous and Next buttons. Replays: the Signals column, the path only, the linked issue and traces, and Play and Copy link. The replay player: Previous, “Play the next page load”, the error row and the tab overflow. Releases: the file count, an Issues column, the Files and Upload tabs and a file picker.</p>
+  </article>
+  <article class="work" id="WI-12" data-depends="WI-5 WI-9" data-reqs="FR-5 FR-11 FR-12 NFR-4" data-estimate="3" data-team="Frontend" data-issue="">
+    <h3><span class="work-id">WI-12</span>Traces, Code, Logs and Alerts to their boards</h3>
+    <p>On the WI-5 branch (#142). Traces: the time-by-service bar on each row, the “Errors only” chip and facets in a menu. The trace inspector: ms bars by service, and Open and Replay buttons. No column is cut off. The trace page: the span detail in the inspector column, the waterfall first, and the match count. Code: the Files and Lines toggle, the issue link and “Open in editor”. Logs: the JSON record with Copy, the Trace, Code and Issue links, and “Show logs around this”. Alerts: buttons, counts on the headings, Kind badges and the firing time.</p>
+  </article>
+  <article class="work" id="WI-13" data-depends="WI-3 WI-9" data-reqs="FR-5 FR-11 FR-12 NFR-4" data-estimate="2" data-team="Frontend" data-issue="">
+    <h3><span class="work-id">WI-13</span>PRODUCT pages to their boards</h3>
+    <p>On the WI-3 branch (#141). Events: the 7-day sparkline and day bars, the chips with counts and a JSON tree. Experiments: the status chips, “Lift so far”, and the Significant and day badges. The experiment inspector: the exposure, sample-ratio and interval cards, Ship, Stop and Open, and the Results, Setup and History tabs.</p>
+  </article>
+  <article class="work" id="WI-14" data-depends="WI-6 WI-9" data-reqs="FR-5 FR-11 FR-12 NFR-4" data-estimate="4" data-team="Frontend" data-issue="">
+    <h3><span class="work-id">WI-14</span>TRUST pages to their boards</h3>
+    <p>On the WI-6 branch (#139). Privacy: a rule list with an inspector, action badges and summary cards with Edit. Consent: radios, the table of what each choice turns on, and the banner and payload previews. Data requests: New export and New deletion in the inspector, type-to-confirm and a red delete button. Audit log: the query bar, kind chips, Export CSV and a before and after diff. Access: fix the header gutter and the empty Tenant label; a user table with an inspector for roles, Revoke, the grant form and “why denied”.</p>
+  </article>
 </section>
 
 <section id="future-work">
@@ -751,6 +809,21 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <h3><span class="future-id">FW-2</span>Edit variations, fallthrough and schedule on the flag page</h3>
     <p>The flag page says “Edit these through the API or the CLI for now”. The PUT of a flag takes them, so the UI can edit them. It is a product choice, so it waits for Joe.</p>
     <p class="decides"><b>Decides:</b> Joe.</p>
+  </article>
+  <article class="future" id="FW-3" data-kind="spike" data-timebox="3d">
+    <h3><span class="future-id">FW-3</span>Usage over time</h3>
+    <p>The boards show evaluations in 24 h, an evaluation chart with change markers, users on an event, and an event split by flag. <code>UsageEntry</code> has a total and a last time only. The API needs an hourly series.</p>
+    <p class="decides"><b>Decides:</b> Joe: add the series to the admin API, or leave these parts out.</p>
+  </article>
+  <article class="future" id="FW-4" data-kind="spike" data-timebox="4d">
+    <h3><span class="future-id">FW-4</span>More fields on Observe data</h3>
+    <p>Issues: service and file, user and user agent on events, tag shares, assignee. Traces: an hourly count with errors, the issue fingerprint, the user. Logs: level and service filters. Code: p95 by file, the source text, a 7-day series by line. Releases: uploader, service, source-map state by file. Replays: signals and duration by page load, location.</p>
+    <p class="decides"><b>Decides:</b> Joe: which fields, in which order.</p>
+  </article>
+  <article class="future" id="FW-5" data-kind="spike" data-timebox="3d">
+    <h3><span class="future-id">FW-5</span>More data on RELEASE and TRUST pages</h3>
+    <p>Approvals: the approved and rejected history. Segments: the match count, a segment check and the Expression kind. Privacy: the scope of a rule (logs, spans, replays, events). Consent: an Off mode. Data requests: a list and a pre-check count. Audit log: privacy, access and subject actions, request id and IP. Access: a log of decisions. Some of these change core types, so the spec can change.</p>
+    <p class="decides"><b>Decides:</b> Joe: which ones, and whether a spec change is acceptable.</p>
   </article>
 </section>
 
@@ -801,7 +874,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
 <section id="open-questions">
   <h2>Open questions</h2>
-  <ul><li>FW-1: flag values on error events. Joe.</li><li>FW-2: edit variations, fallthrough and schedule in the UI. Joe.</li></ul>
+  <ul><li>FW-1: flag values on error events. Joe.</li><li>FW-2: edit variations, fallthrough and schedule in the UI. The flag-page board shows the Variations and Schedule cards. Recommendation: yes, in WI-10. Joe.</li><li>FW-3…FW-5: the admin API fields that the boards need. Recommendation: FW-3 first (Flags and Events), then the Issues part of FW-4. Joe.</li><li>Board or build, where they differ. Recommendation: follow the board for the banner text and the waterfall as the first trace view. Also follow it for “Turn off &lt;flag&gt;” on an issue, through Approvals when protected. Keep the build where it has more: the replay ranges (add 1 h), the separate form routes, and each feature in the “keep” list. Joe.</li></ul>
 </section>
 
 <section id="interview">
@@ -813,6 +886,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
       <tr><td>Which layout?</td><td>Option A, the console. “This looks great, build it.”</td><td>User, 2026-12-07</td></tr>
       <tr><td>Do FR-19 and FR-20 change?</td><td>No. The canvas keeps the banner and the four groups.</td><td>Benchdog plan</td></tr>
       <tr><td>Does Joinery have an inspector and a command menu?</td><td>Yes: Inspector and Command in 1.1.0.</td><td>Code: <code>@ember-joinery/ember/declarations/components/inspector.d.ts</code></td></tr>
+      <tr><td>Does the build match the boards?</td><td>No. “This doesn't look like what we designed.” A comparison of all 23 boards found the gaps in WI-9…WI-14 and FW-3…FW-5.</td><td>User, 2026-12-07</td></tr>
       <tr><td>Do issue events hold flag values?</td><td>No.</td><td>Code: <code>packages/admin-api/src/index.ts:469</code></td></tr>
     </tbody>
   </table></div>
@@ -822,7 +896,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>First draft, from the Option A canvas.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>NFR-3: the example is the Issues page. A log keeps its request for the span name.</td></tr></tbody>
+    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>First draft, from the Option A canvas.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>NFR-3: the example is the Issues page. A log keeps its request for the span name.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet</td><td>The build did not match the canvas. Added FR-10…FR-13, NFR-4, NFR-5, WI-9…WI-14 and FW-3…FW-5; the banner non-goal now changes only the look.</td></tr></tbody>
   </table></div>
 </section>
 
