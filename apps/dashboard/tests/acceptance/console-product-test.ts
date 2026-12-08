@@ -180,6 +180,9 @@ module('Acceptance | console workspace | product', function (hooks) {
     )
     await workspace().keyHints().should.equal('J K move · ↵ open · Esc close inspector')
 
+    await workspace().type('nothing')
+    await page().hasText('no-match').should.be.true()
+    await workspace().type('')
     await workspace().chip('Not in the file · 1')
     assert.strictEqual(currentURL(), '/events?chip=missing')
     await page().events().events().should.eql(['cart.viewed 1 Not in the file'])

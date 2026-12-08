@@ -52,7 +52,7 @@ const ExperimentList: TOC<{
         <:cell as |c|><span class="bd-lift" data-sign={{c.text}}>{{c.text}}</span></:cell>
       </g.Column>
       <g.Column @id="status" @label="Status" @value={{stateBy @results}} @sortable={{true}} @minSize={{144}}>
-        <:cell as |c|><span class="bd-badge" data-tone={{badgeTone c.data @results}}>{{c.text}}</span></:cell>
+        <:cell as |c|><span class="bd-status-badge" data-tone={{badgeTone c.data @results}}>{{c.text}}</span></:cell>
       </g.Column>
     </DataGrid>
   </section>

@@ -44,7 +44,7 @@ export default class ExperimentHistory extends Component<{ Args: { experimentKey
         {{#each this.entries as |entry|}}
           <li>
             <RelativeTime @iso={{entry.at}} />
-            <span class="bd-badge" data-tone="off">{{statusOf entry}}</span>
+            <span class="bd-status-badge" data-tone="off">{{statusOf entry}}</span>
             <span>{{if entry.actor.name entry.actor.name entry.actor.id}}</span>
             {{#if entry.reason}}<span class="bd-muted">{{entry.reason}}</span>{{/if}}
           </li>

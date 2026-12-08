@@ -4484,7 +4484,7 @@ h1.bd-page-toolbar-title {
 /* WI-13: PRODUCT pages to the boards (A-P1-Events, A-P2-Experiments) */
 
 /* A badge with a dot and a 6% tint, as the status pills of the boards. */
-.bd-badge {
+.bd-status-badge {
   display: inline-flex;
   gap: 0.375rem;
   align-items: center;
@@ -4497,7 +4497,7 @@ h1.bd-page-toolbar-title {
   white-space: nowrap;
 }
 
-.bd-badge::before {
+.bd-status-badge::before {
   content: '';
   width: 0.375rem;
   height: 0.375rem;
@@ -4505,23 +4505,23 @@ h1.bd-page-toolbar-title {
   background: currentColor;
 }
 
-.bd-badge[data-tone='off'] {
+.bd-status-badge[data-tone='off'] {
   background: var(--muted);
   color: var(--muted-foreground);
 }
 
-.bd-badge[data-tone='info'],
+.bd-status-badge[data-tone='info'],
 .bd-inspector-title-row .bd-pill[data-tone='info'] {
   background: color-mix(in srgb, var(--bd-blue) 6%, var(--background));
   color: var(--bd-blue-text);
 }
 
-.bd-badge[data-tone='warn'] {
+.bd-status-badge[data-tone='warn'] {
   background: color-mix(in srgb, var(--bd-amber) 6%, var(--background));
   color: var(--bd-amber-text);
 }
 
-.bd-badge[data-tone='error'] {
+.bd-status-badge[data-tone='error'] {
   background: color-mix(in srgb, var(--destructive) 6%, var(--background));
   color: var(--destructive);
 }

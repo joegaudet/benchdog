@@ -82,6 +82,11 @@ export default class EventsSummary extends Component<Signature> {
     return (r: EventRow) => (selected && r.name === selected ? 'selected' : undefined)
   }
 
+  /** `true` when the query or the chip hides each row of the range. */
+  get filtered(): boolean {
+    return Boolean(this.args.keep) && eventRows(this.args.counts, this.args.events).length > 0
+  }
+
   get rows(): EventRow[] {
     const rows = eventRows(this.args.counts, this.args.events, this.args.from)
     return this.args.keep ? rows.filter(this.args.keep) : rows
@@ -112,11 +117,15 @@ export default class EventsSummary extends Component<Signature> {
             {{/if}}
             <g.Column @id="count" @label="Count" @value={{count}} @sortable={{true}} @align="end" />
             <g.Column @id="schema" @label="In the file" @value={{schema}} @sortable={{true}} @minSize={{144}}>
-              <:cell as |c|><span class="bd-badge" data-tone={{schemaTone c.data.schema}}>{{c.text}}</span></:cell>
+              <:cell as |c|><span class="bd-status-badge" data-tone={{schemaTone c.data.schema}}>{{c.text}}</span></:cell>
             </g.Column>
           </DataGrid>
         {{else}}
-          <p class="bd-card-padded bd-muted">No events in this time. Send one with track().</p>
+          {{#if this.filtered}}
+            <p class="bd-card-padded bd-muted" data-test-no-match>No events match the filter.</p>
+          {{else}}
+            <p class="bd-card-padded bd-muted">No events in this time. Send one with track().</p>
+          {{/if}}
         {{/if}}
       </section>
       <section class="bd-card" aria-labelledby="bd-rejects-title">

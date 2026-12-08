@@ -76,7 +76,7 @@ const ExperimentSummary: TOC<{
           {{/if}}
           <span class="bd-lift" data-sign={{row.value}}>{{row.value}}</span>
           {{#if row.guard}}
-            <span class="bd-badge" data-tone={{if (eq row.guard "OK") "on" "error"}}>{{row.guard}}</span>
+            <span class="bd-status-badge" data-tone={{if (eq row.guard "OK") "on" "error"}}>{{row.guard}}</span>
           {{/if}}
         </li>
       {{/each}}
