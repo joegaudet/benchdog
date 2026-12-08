@@ -150,7 +150,15 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'testing',
       'vectors',
     ],
-    operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
+    operations: [
+      'dashboard',
+      'audience',
+      'segments',
+      'audit-log',
+      'lifecycle',
+      'guarded-rollouts',
+      'testing',
+    ],
     observe: [
       'overview',
       'self-host',
