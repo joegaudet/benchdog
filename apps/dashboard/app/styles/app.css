@@ -4687,3 +4687,8 @@ h1.bd-page-toolbar-title {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Segments: the grid of a fieldset made its column as wide as its content, past the pane. */
+.bd-list-inspector-pane .bd-fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}

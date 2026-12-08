@@ -4,6 +4,13 @@ import { ComponentHarness, Harness, role, testId } from '@harnessed-ts/core'
 import type { EnvConfig } from '@harnessed-ts/core'
 import { ember } from '@harnessed-ts/ember'
 
+/** `true` when an element between `e` and `pane` scrolls or clips its content on the x axis. */
+function inScroller(e: HTMLElement, pane: Element): boolean {
+  for (let p = e.parentElement; p && p !== pane; p = p.parentElement)
+    if (getComputedStyle(p).overflowX !== 'visible') return true
+  return false
+}
+
 const squash = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
 
 /**
@@ -82,6 +89,20 @@ export class ListInspectorHarness extends ComponentHarness {
   /** The text of the element with `data-test-<id>` in the pane, or `''`. */
   async textOf(id: string): Promise<string> {
     return squash(this.joinery.pane?.querySelector(`[data-test-${id}]`)?.textContent)
+  }
+
+  /**
+   * The elements in the pane that are wider than the pane: a field or a row that the pane cuts
+   * off. Each is `<tag>.<first class>`. None is `[]`.
+   */
+  async overflows(): Promise<string[]> {
+    const pane = this.joinery.pane
+    if (!pane) return []
+    const right = pane.getBoundingClientRect().right + 1
+    return [...pane.querySelectorAll<HTMLElement>('*')]
+      .filter(e => e.checkVisibility() && e.getBoundingClientRect().right > right)
+      .filter(e => !inScroller(e, pane))
+      .map(e => `${e.tagName.toLowerCase()}.${e.classList[0] ?? ''}`)
   }
 
   /** `true` when the list (the content of the inspector) is in the DOM and shows. */

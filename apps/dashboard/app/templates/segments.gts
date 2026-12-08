@@ -6,7 +6,7 @@ import { array, fn, hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
 import { Alert, Button, Input, Table } from '@ember-joinery/ember'
-import type { FlagSet } from '@benchdog-ts/core'
+import type { AuditEntry, FlagSet } from '@benchdog-ts/core'
 
 import ActorField from '../components/actor-field.gts'
 import ExpressionEditor from '../components/expression-editor.gts'
@@ -31,6 +31,8 @@ import type ApiService from '../services/api.ts'
 import type { Audience } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 import PageToolbar from '../components/page-toolbar.gts'
+import QueryBar from '../components/query-bar.gts'
+import RelativeTime from '../components/relative-time.gts'
 import { selectRow } from '../row-select.ts'
 
 const NAME = /^[a-z0-9][a-z0-9_.:-]*$/
@@ -39,6 +41,7 @@ const KIND_REASON = 'bd-segment-kind-reason'
 const eq = (a: unknown, b: unknown) => a === b
 const actorCount = (n: number) => `${n} actor${n === 1 ? '' : 's'}`
 const blank = () => new Group('All', [new Condition('', 'Equal', 'string', '')])
+const NO_CHIPS: never[] = []
 
 type Kind = 'conditions' | 'list'
 
@@ -67,7 +70,10 @@ class SegmentDraft {
 }
 
 interface Signature {
-  Args: { model: { set: FlagSet; audience: Audience | null }; controller: SegmentsController }
+  Args: {
+    model: { set: FlagSet; audience: Audience | null; entries: AuditEntry[] }
+    controller: SegmentsController
+  }
 }
 
 export default class SegmentsPage extends Component<Signature> {
@@ -127,15 +133,35 @@ export default class SegmentsPage extends Component<Signature> {
 
   get rows() {
     const segments = this.set.segments ?? {}
-    return this.names.map(name => {
-      const actors = actorListOf(segments[name])
-      return {
-        name,
-        summary: actors ? actorCount(actors.length) : describe(fromExpression(segments[name]!)),
-        users: segmentUsers(this.set, name),
-      }
-    })
+    const q = this.args.controller.q.trim().toLowerCase()
+    return this.names
+      .map(name => {
+        const actors = actorListOf(segments[name])
+        return {
+          name,
+          kind: actors ? 'Actor list' : 'Conditions',
+          summary: actors ? actorCount(actors.length) : describe(fromExpression(segments[name]!)),
+          users: segmentUsers(this.set, name),
+        }
+      })
+      .filter(r => !q || r.name.includes(q) || r.summary.toLowerCase().includes(q))
   }
+
+  /** The rows in list order, for J and K. */
+  get ids() {
+    return this.rows.map(r => r.name)
+  }
+
+  /** The changes of a segment in the audit log, newest first. */
+  historyOf = (name: string) => this.args.model.entries.filter(e => e.segment === name)
+
+  /** A new segment has no history, so its form is the one tab. */
+  tabs = (draft: SegmentDraft) => [
+    { id: 'edit', label: 'Edit' },
+    ...(draft.isNew ? [] : [{ id: 'history', label: `History · ${this.historyOf(draft.name).length}` }]),
+  ]
+
+  tabOf = (draft: SegmentDraft) => (draft.isNew ? 'edit' : this.args.controller.tab)
 
   /** Can the actor field find an actor by name? */
   get lookup() {
@@ -274,7 +300,7 @@ export default class SegmentsPage extends Component<Signature> {
     <ListInspector
       @label="Segment"
       @selected={{this.selected}}
-      @ids={{this.names}}
+      @ids={{this.ids}}
       @onSelect={{this.edit}}
       @onClose={{this.close}}
     >
@@ -288,6 +314,15 @@ export default class SegmentsPage extends Component<Signature> {
           {{/unless}}
         </PageToolbar>
 
+        <QueryBar
+          @label="Search segments"
+          @placeholder="Search segments"
+          @query={{@controller.q}}
+          @onQuery={{@controller.setQuery}}
+          @chips={{NO_CHIPS}}
+          @active=""
+          @onChip={{@controller.setQuery}}
+        />
         {{#if this.error}}
           <Alert @variant="destructive" data-test-error as |a|>
             <a.Description>
@@ -312,9 +347,9 @@ export default class SegmentsPage extends Component<Signature> {
               <t.Header>
                 <t.Row>
                   <t.Head>Segment</t.Head>
+                  <t.Head>Kind</t.Head>
                   <t.Head>Matches</t.Head>
                   <t.Head>Used by</t.Head>
-                  <t.Head><span class="bd-visually-hidden">Actions</span></t.Head>
                 </t.Row>
               </t.Header>
               <t.Body>
@@ -325,7 +360,16 @@ export default class SegmentsPage extends Component<Signature> {
                     data-test-segment-row={{row.name}}
                     {{selectRow row.name this.edit}}
                   >
-                    <t.Cell class="bd-mono bd-segment-cell"><LinkTo @route="segments" @query={{hash sel=row.name new=null}}>{{row.name}}</LinkTo></t.Cell>
+                    <t.Cell class="bd-segment-cell">
+                      <button
+                        type="button"
+                        class="bd-row-link bd-mono"
+                        aria-label="{{if this.readonly 'View' 'Edit'}} segment {{row.name}}"
+                        data-test-edit-segment={{row.name}}
+                        {{on "click" (fn this.edit row.name)}}
+                      >{{row.name}}</button>
+                    </t.Cell>
+                    <t.Cell class="bd-muted" data-test-segment-kind-cell>{{row.kind}}</t.Cell>
                     <t.Cell class="bd-wrap" data-test-segment-summary>{{row.summary}}</t.Cell>
                     <t.Cell class="bd-wrap bd-used-by" data-test-used-by>
                       {{#each row.users.flags as |key|}}
@@ -336,15 +380,6 @@ export default class SegmentsPage extends Component<Signature> {
                       {{/each}}
                       {{#unless row.users.flags.length}}{{#unless row.users.segments.length}}<span class="bd-muted">Not used</span>{{/unless}}{{/unless}}
                     </t.Cell>
-                    <t.Cell class="bd-align-end">
-                      <Button
-                        @variant="outline"
-                        @size="sm"
-                        aria-label="{{if this.readonly 'View' 'Edit'}} segment {{row.name}}"
-                        data-test-edit-segment={{row.name}}
-                        {{on "click" (fn this.edit row.name)}}
-                      >{{if this.readonly "View" "Edit"}}</Button>
-                    </t.Cell>
                   </t.Row>
                 {{/each}}
               </t.Body>
@@ -353,109 +388,126 @@ export default class SegmentsPage extends Component<Signature> {
         {{else}}
           <div class="bd-card bd-empty-state">
             <svg class="bd-empty-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.5" cy="8" r="2.5" /><circle cx="13" cy="8" r="2.5" /><path d="M3 16c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5M11 12.6c.6-.1 1.3-.1 2 0 2.1.3 3.5 1.5 4 3.4" /></svg>
-            <p class="bd-empty" data-test-empty>No segments in {{this.session.environment}} yet.</p>
-            <p class="bd-empty-hint">A segment names a group of actors, for example everyone on the pro plan.</p>
+            {{#if @controller.q}}
+              <p class="bd-empty" data-test-empty>No segment matches "{{@controller.q}}".</p>
+            {{else}}
+              <p class="bd-empty" data-test-empty>No segments in {{this.session.environment}} yet.</p>
+              <p class="bd-empty-hint">A segment names a group of actors, for example everyone on the pro plan.</p>
+            {{/if}}
           </div>
         {{/if}}
       </:list>
-      <:pane as |pane|>
+      <:pane as |pane Header|>
         {{! A new draft makes this block again, so the actor field reads the names of the new ids. }}
         {{#each (array this.draft) key="@identity" as |draft|}}{{#if draft}}
-          <pane.Header>
-            <pane.Title>{{#if draft.isNew}}New segment{{else}}Segment <span class="bd-mono">{{draft.name}}</span>{{/if}}</pane.Title>
-          </pane.Header>
-          <pane.Body class="bd-inspector-body">
-          <section class="bd-segment-editor" data-test-segment-editor>
-            <fieldset class="bd-fieldset" disabled={{this.readonly}}>
-              <div class="bd-card-head">
-                <p class="bd-subtitle">
-                  {{#if (eq draft.kind "list")}}
-                    An actor is in the segment when its id is in this list.
+          <Header @tabs={{this.tabs draft}} @tab={{this.tabOf draft}} @onTabChange={{@controller.setTab}}>
+            <:title>{{#if draft.isNew}}New segment{{else}}<span class="bd-mono">{{draft.name}}</span>{{/if}}</:title>
+            <:tab as |tab|>
+              {{#if (eq tab "history")}}
+                <ol class="bd-timeline" data-test-segment-history>
+                  {{#each (this.historyOf draft.name) as |e|}}
+                    <li>
+                      <strong>{{e.action}}</strong>
+                      <span class="bd-muted">{{if e.actor.name e.actor.name e.actor.id}} · <RelativeTime @iso={{e.at}} />{{#if e.reason}} · “{{e.reason}}”{{/if}}</span>
+                    </li>
                   {{else}}
-                    An actor is in the segment when it matches these conditions.
-                  {{/if}}
-                </p>
-                <div class="bd-segment-setup">
-                  {{#if draft.isNew}}
-                    <label class="bd-ref-setting bd-segment-name">
-                      <span>Name</span>
-                      <Input
-                        class="bd-mono"
-                        placeholder="beta-testers"
-                        spellcheck="false"
-                        data-test-segment-name-input
-                        @value={{draft.name}}
-                        @onValueChange={{this.setName}}
-                      />
-                    </label>
-                  {{/if}}
-                  <div class="bd-ref-setting">
-                    <span id="bd-segment-kind-label">Kind</span>
-                    <Segmented
-                      aria-labelledby="bd-segment-kind-label"
-                      data-test-segment-kind
-                      @value={{draft.kind}}
-                      @options={{this.kinds}}
-                      @onChange={{this.setKind}}
-                    />
-                  </div>
-                  {{#if this.showReason}}
-                    <p class="bd-segment-kind-reason" id={{KIND_REASON}} data-test-kind-reason>To make an actor list, remove the conditions first.</p>
-                  {{/if}}
-                </div>
-              </div>
-              {{#if (eq draft.kind "list")}}
-                <div class="bd-card-part bd-segment-actors" data-test-segment-actors>
-                  <label class="bd-segment-actors-label" for="bd-segment-actors">
-                    Actors <span class="bd-muted" data-test-segment-actor-count>{{actorCount draft.actors.length}}</span>
-                  </label>
-                  <ActorField
-                    @id="bd-segment-actors"
-                    @value={{draft.actors}}
-                    @onChange={{this.setActors}}
-                    @lookup={{this.lookup}}
-                    @disabled={{this.readonly}}
-                    @describedBy="bd-segment-actors-hint"
-                  />
-                  <p class="bd-segment-hint" id="bd-segment-actors-hint">{{this.actorsHint}}</p>
-                </div>
+                    <li class="bd-muted">No changes in the audit log.</li>
+                  {{/each}}
+                </ol>
               {{else}}
-                <ExpressionEditor
-                  @root={{draft.root}}
-                  @onChange={{this.setRoot}}
-                  @segments={{this.names}}
-                  @readonly={{this.readonly}}
-                  @empty="This segment has no conditions."
-                >
-                  <:title><h3 class="bd-eyebrow">Conditions</h3></:title>
-                </ExpressionEditor>
+                <section class="bd-segment-editor" data-test-segment-editor>
+                  <fieldset class="bd-fieldset" disabled={{this.readonly}}>
+                    <div class="bd-card-head">
+                      <p class="bd-subtitle">
+                        {{#if (eq draft.kind "list")}}
+                          An actor is in the segment when its id is in this list.
+                        {{else}}
+                          An actor is in the segment when it matches these conditions.
+                        {{/if}}
+                      </p>
+                      <div class="bd-segment-setup">
+                        {{#if draft.isNew}}
+                          <label class="bd-ref-setting bd-segment-name">
+                            <span>Name</span>
+                            <Input
+                              class="bd-mono"
+                              placeholder="beta-testers"
+                              spellcheck="false"
+                              data-test-segment-name-input
+                              @value={{draft.name}}
+                              @onValueChange={{this.setName}}
+                            />
+                          </label>
+                        {{/if}}
+                        <div class="bd-ref-setting">
+                          <span id="bd-segment-kind-label">Kind</span>
+                          <Segmented
+                            aria-labelledby="bd-segment-kind-label"
+                            data-test-segment-kind
+                            @value={{draft.kind}}
+                            @options={{this.kinds}}
+                            @onChange={{this.setKind}}
+                          />
+                        </div>
+                        {{#if this.showReason}}
+                          <p class="bd-segment-kind-reason" id={{KIND_REASON}} data-test-kind-reason>To make an actor list, remove the conditions first.</p>
+                        {{/if}}
+                      </div>
+                    </div>
+                    {{#if (eq draft.kind "list")}}
+                      <div class="bd-card-part bd-segment-actors" data-test-segment-actors>
+                        <label class="bd-segment-actors-label" for="bd-segment-actors">
+                          Actors <span class="bd-muted" data-test-segment-actor-count>{{actorCount draft.actors.length}}</span>
+                        </label>
+                        <ActorField
+                          @id="bd-segment-actors"
+                          @value={{draft.actors}}
+                          @onChange={{this.setActors}}
+                          @lookup={{this.lookup}}
+                          @disabled={{this.readonly}}
+                          @describedBy="bd-segment-actors-hint"
+                        />
+                        <p class="bd-segment-hint" id="bd-segment-actors-hint">{{this.actorsHint}}</p>
+                      </div>
+                    {{else}}
+                      <ExpressionEditor
+                        @root={{draft.root}}
+                        @onChange={{this.setRoot}}
+                        @segments={{this.names}}
+                        @readonly={{this.readonly}}
+                        @empty="This segment has no conditions."
+                      >
+                        <:title><h3 class="bd-eyebrow">Conditions</h3></:title>
+                      </ExpressionEditor>
+                    {{/if}}
+                  </fieldset>
+                  {{#if this.shown.length}}
+                    <ul class="bd-problems" role="alert" data-test-problems>
+                      {{#each this.shown as |p|}}<li>{{p}}</li>{{/each}}
+                    </ul>
+                  {{/if}}
+                  <div class="bd-actions bd-card-foot">
+                    {{#unless this.readonly}}
+                      <Input
+                        aria-label="Reason for the segment change"
+                        placeholder="Why do you make this change?"
+                        data-test-segment-reason
+                        @value={{draft.reason}}
+                        @onValueChange={{this.setReason}}
+                      />
+                      <Button data-test-save-segment {{on "click" this.save}}>Save segment</Button>
+                      {{#unless draft.isNew}}
+                        <Button @variant="destructive" data-test-delete-segment {{on "click" this.delete}}>Delete</Button>
+                      {{/unless}}
+                    {{/unless}}
+                    <Button @variant="outline" data-test-close-segment {{on "click" this.close}}>Close</Button>
+                  </div>
+                </section>
               {{/if}}
-            </fieldset>
-            {{#if this.shown.length}}
-              <ul class="bd-problems" role="alert" data-test-problems>
-                {{#each this.shown as |p|}}<li>{{p}}</li>{{/each}}
-              </ul>
-            {{/if}}
-            <div class="bd-actions bd-card-foot">
-              {{#unless this.readonly}}
-                <Input
-                  aria-label="Reason for the segment change"
-                  placeholder="Why do you make this change?"
-                  data-test-segment-reason
-                  @value={{draft.reason}}
-                  @onValueChange={{this.setReason}}
-                />
-                <Button data-test-save-segment {{on "click" this.save}}>Save segment</Button>
-                {{#unless draft.isNew}}
-                  <Button @variant="destructive" data-test-delete-segment {{on "click" this.delete}}>Delete</Button>
-                {{/unless}}
-              {{/unless}}
-              <Button @variant="outline" data-test-close-segment {{on "click" this.close}}>Close</Button>
-            </div>
-          </section>
-          </pane.Body>
+            </:tab>
+          </Header>
         {{else}}
-          <pane.Header><pane.Title>Segment</pane.Title></pane.Header>
+          <Header @title="Segment" />
           <pane.Body><p class="bd-muted" data-test-no-selection>This segment is not in the list.</p></pane.Body>
         {{/if}}{{/each}}
       </:pane>

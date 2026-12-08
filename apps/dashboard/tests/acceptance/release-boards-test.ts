@@ -178,4 +178,34 @@ module('Acceptance | release boards', function (hooks) {
     await inspector().tabs().should.eql(['[Diff]', 'Segment'])
     await inspector().textOf('approval-own').should.equal('You cannot approve your own change.')
   })
+
+  test('Segments: the pane fits, and the list has search, Kind and tabs (A-R3-Segments)', async function (assert) {
+    await backend().seedSegment('development', 'beta-testers', {
+      All: [
+        { Equal: [{ Property: 'beta' }, true] },
+        { Equal: [{ Property: 'country' }, 'a-long-country-name-for-the-row'] },
+      ],
+    })
+    await backend().seedSegment('development', 'partners', {
+      Any: [{ Equal: [{ Property: 'flipper_id' }, 'org:2'] }],
+    })
+    await visit('/segments')
+    await page().columns().should.eql(['Segment', 'Kind', 'Matches', 'Used by'])
+    await page()
+      .cells('segment-row', 'partners')
+      .should.eql(['partners', 'Actor list', '1 actor', 'Not used'])
+
+    await page().type('beta')
+    assert.dom('[data-test-segment-row]').exists({ count: 1 })
+    assert.strictEqual(currentURL(), '/segments?q=beta')
+
+    await click('[data-test-edit-segment="beta-testers"]')
+    await inspector().title().should.equal('beta-testers')
+    await inspector().tabs().should.eql(['[Edit]', 'History · 1'])
+    await inspector().overflows().should.eql([])
+    await auditA11y(assert)
+
+    await inspector().selectTab('History · 1')
+    await inspector().textOf('segment-history').should.contain('seed')
+  })
 })

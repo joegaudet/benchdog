@@ -113,7 +113,7 @@ module('Acceptance | console release pages', function (hooks) {
     await click('[data-test-segment-row="big"] [data-test-segment-summary]')
     assert.strictEqual(currentURL(), '/segments?sel=big')
     await inspector().label().should.equal('Segment')
-    await inspector().title().should.equal('Segment big')
+    await inspector().title().should.equal('big')
     assert
       .dom('[data-test-list-inspector] [data-jn-inspector-pane] [data-test-segment-editor]')
       .exists()
@@ -121,13 +121,13 @@ module('Acceptance | console release pages', function (hooks) {
 
     await click('[data-test-edit-segment="beta"]')
     assert.strictEqual(currentURL(), '/segments?sel=beta')
-    await inspector().title().should.equal('Segment beta')
+    await inspector().title().should.equal('beta')
 
     await inspector().press('Escape')
     assert.strictEqual(currentURL(), '/segments')
 
     await visit('/segments?sel=big')
-    await inspector().title().should.equal('Segment big')
+    await inspector().title().should.equal('big')
 
     await click('[data-test-new-segment]')
     await inspector().title().should.equal('New segment')
@@ -159,7 +159,7 @@ module('Acceptance | console release pages', function (hooks) {
     await visit('/audience?sel=list:partners')
     await inspector().clickInPane('Open in Segments')
     assert.strictEqual(currentURL(), '/segments?sel=partners')
-    await inspector().title().should.equal('Segment partners')
+    await inspector().title().should.equal('partners')
   })
 
   test('Approvals: the first change opens in the inspector, with the reason and the decision', async function (assert) {
