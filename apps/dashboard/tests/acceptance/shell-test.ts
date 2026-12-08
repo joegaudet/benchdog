@@ -62,7 +62,7 @@ module('Acceptance | shell', function (hooks) {
     await shell().liveBanner().should.equal('')
     await shell().selectEnvironment('production')
     await shell().environment().should.equal('production')
-    await shell().liveBanner().should.equal('production')
+    await shell().liveBanner().should.equal('production Live. Changes reach users at once.')
     await auditA11y(assert)
   })
 

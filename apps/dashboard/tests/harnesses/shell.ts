@@ -1,4 +1,4 @@
-import { select, settled } from '@ember/test-helpers'
+import { click, select, settled, triggerKeyEvent } from '@ember/test-helpers'
 import {
   AppShellHarness,
   CollapsibleHarness,
@@ -158,11 +158,69 @@ export class DashboardShellHarness extends ComponentHarness {
 
   /** What the foot of the sidebar has: `environment` and `user`, when they are in it. */
   async foot(): Promise<string[]> {
-    const footer = this.nav.elements('footer')[0]
+    return this.parts(this.nav.elements('footer')[0])
+  }
+
+  /** What the top of the sidebar has (FR-10): `environment` and `search`, when they are in it. */
+  async top(): Promise<string[]> {
+    return this.parts(this.nav.elements('header')[0])
+  }
+
+  private parts(root: Element | undefined): string[] {
     return [
-      footer?.querySelector('[data-test-environment]') ? 'environment' : '',
-      footer?.querySelector('[data-test-user]') ? 'user' : '',
+      root?.querySelector('[data-test-environment]') ? 'environment' : '',
+      root?.querySelector('[data-test-command-field]') ? 'search' : '',
+      root?.querySelector('[data-test-user]') ? 'user' : '',
     ].filter(Boolean)
+  }
+
+  /** Clicks the "Go to or run…" field of the sidebar: it opens the command menu (FR-10). */
+  async openCommandField(): Promise<void> {
+    const field = this.frame.sidebar.querySelector<HTMLElement>('[data-test-command-field]')
+    if (!field) throw new Error('No "Go to or run" field in the sidebar')
+    await click(field)
+  }
+
+  /** Presses a key on the page, outside of each field, as `E` for the environment. */
+  async pressKey(key: string): Promise<void> {
+    await triggerKeyEvent(document.body, 'keydown', key)
+  }
+
+  /** `true` when the environment select has the focus. */
+  async environmentHasFocus(): Promise<boolean> {
+    return document.activeElement === this.environmentSelect
+  }
+
+  /** The saved views under the link of the current page (FR-10): `<name> <count>`. */
+  async views(): Promise<string[]> {
+    return [...this.frame.sidebar.querySelectorAll<HTMLElement>('[data-test-nav-view]')].map(view =>
+      squash(view.textContent),
+    )
+  }
+
+  /** Follows the saved view `name`. */
+  async openView(name: string): Promise<void> {
+    const view = [...this.frame.sidebar.querySelectorAll<HTMLElement>('[data-test-nav-view]')].find(
+      element => squash(element.querySelector('[data-test-nav-view-label]')?.textContent) === name,
+    )
+    if (!view) throw new Error(`No saved view "${name}"`)
+    await click(view)
+  }
+
+  /**
+   * `true` when the live banner runs the full width of the shell, above the sidebar and the page
+   * (FR-10), and is a solid bar.
+   */
+  async bannerSpansShell(): Promise<boolean> {
+    if (!this.frame.has('header')) return false
+    const banner = this.frame.header.getBoundingClientRect()
+    const shell = this.frame.element.getBoundingClientRect()
+    const sidebar = this.frame.sidebar.getBoundingClientRect()
+    return (
+      Math.abs(banner.left - shell.left) < 1 &&
+      Math.abs(banner.width - shell.width) < 1 &&
+      banner.bottom <= sidebar.top + 1
+    )
   }
 
   /**

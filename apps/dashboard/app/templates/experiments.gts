@@ -4,6 +4,7 @@ import { Alert } from '@ember-joinery/ember'
 import type { Experiment } from '@benchdog-ts/core'
 
 import DataGrid from '../components/data-grid.gts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 const flag = (e: Experiment) => e.flag
 const primary = (e: Experiment) => e.primary.id
@@ -11,15 +12,11 @@ const status = (e: Experiment) => e.status
 const experimentKey = (e: Experiment) => e.key
 
 const ExperimentsPage: TOC<{ Args: { model: { experiments: Experiment[] | null } } }> = <template>
-  <div class="bd-page-header">
-    <div>
-      <h1>Experiments</h1>
-      <p class="bd-subtitle">A variant flag, a primary metric and guardrails. The results are valid at each look.</p>
-    </div>
+  <PageToolbar @title="Experiments" @sub="a variant flag, a primary metric and guardrails · the results are valid at each look">
     {{#if @model.experiments}}
       <LinkTo @route="new-experiment" class="bd-button-link">New experiment</LinkTo>
     {{/if}}
-  </div>
+  </PageToolbar>
   {{#if @model.experiments}}
     {{#if @model.experiments.length}}
       <section class="bd-card">

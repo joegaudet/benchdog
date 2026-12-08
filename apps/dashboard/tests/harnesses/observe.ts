@@ -419,10 +419,10 @@ host(role('region', { name: 'Experiment results' }))(ExperimentResultsHarness)
 
 /** `<IssueList>`: a region named "Issues", with a table of issues. */
 export class IssueListHarness extends GridHostHarness {
-  /** Each issue row as its text, with the time of the last event as `<time>`. */
+  /** Each issue row as its text, with the age of the last event (`2 min`) as `<time>`. */
   async rows(): Promise<string[]> {
     return (await this.grid('Issues').rowTexts()).map(row =>
-      row.replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, '<time>'),
+      row.replace(/\b(now|\d+ (min|h|d|w))\b/, '<time>'),
     )
   }
 

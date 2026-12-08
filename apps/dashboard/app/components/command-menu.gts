@@ -5,11 +5,24 @@ import { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
 import type Owner from '@ember/owner'
 import { registerDestructor } from '@ember/destroyable'
+import { modifier } from 'ember-modifier'
 import Command, { CommandDialog } from '@ember-joinery/ember/components/command'
 
 import type { NavGroup } from '../navigation.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+
+interface Args {
+  groups: readonly NavGroup[]
+  /** The shell holds the open state: its "Go to or run…" field opens the menu too. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/** Runs `load` each time the menu opens: the field is in the DOM only while the menu is open. */
+const onOpen = modifier((_element: Element, [load]: [() => Promise<void>]) => {
+  void load()
+})
 
 interface Target {
   route: string
@@ -20,25 +33,24 @@ interface Target {
 /**
  * The command menu (the console workspace PRD, FR-4): ⌘K (Ctrl+K) opens it on each page. It lists
  * the pages of the sidebar, then the flags and the issues of the environment, which it loads each
- * time it opens. Enter or a click goes to the item.
+ * time it opens. Enter or a click goes to the item. The shell holds the open state (`@open`).
  */
-export default class CommandMenu extends Component<{ Args: { groups: readonly NavGroup[] } }> {
+export default class CommandMenu extends Component<{ Args: Args }> {
   @service declare api: ApiService
   @service declare session: SessionService
   @service declare router: RouterService
 
-  @tracked open = false
   @tracked flags: string[] = []
   @tracked issues: { fingerprint: string; text: string }[] = []
 
-  constructor(owner: Owner, args: { groups: readonly NavGroup[] }) {
+  constructor(owner: Owner, args: Args) {
     super(owner, args)
     // ⌘K on a Mac and Ctrl+K elsewhere, on each system: the key of the menu in other tools.
     const keydown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return
       if (event.altKey || event.shiftKey) return
       event.preventDefault()
-      this.setOpen(!this.open)
+      this.args.onOpenChange(!this.args.open)
     }
     document.addEventListener('keydown', keydown)
     registerDestructor(this, () => document.removeEventListener('keydown', keydown))
@@ -48,12 +60,7 @@ export default class CommandMenu extends Component<{ Args: { groups: readonly Na
     return this.args.groups.flatMap(group => group.items)
   }
 
-  setOpen = (open: boolean) => {
-    this.open = open
-    if (open) void this.load()
-  }
-
-  async load() {
+  load = async () => {
     const env = this.session.environment
     if (!env) return
     const [flags, issues] = await Promise.all([
@@ -74,7 +81,7 @@ export default class CommandMenu extends Component<{ Args: { groups: readonly Na
   }
 
   go = (target: Target) => {
-    this.open = false
+    this.args.onOpenChange(false)
     if (target.sel) void this.router.transitionTo(target.route, { queryParams: { sel: target.sel } })
     else if (target.model) void this.router.transitionTo(target.route, target.model)
     else void this.router.transitionTo(target.route)
@@ -82,14 +89,14 @@ export default class CommandMenu extends Component<{ Args: { groups: readonly Na
 
   <template>
     <CommandDialog
-      @open={{this.open}}
-      @onOpenChange={{this.setOpen}}
+      @open={{@open}}
+      @onOpenChange={{@onOpenChange}}
       @title="Go to or run"
       @description="Search the pages, the flags and the issues."
       @name="command-menu"
     >
       <Command @label="Command menu" as |c|>
-        <c.Input placeholder="Go to a page, a flag or an issue…" />
+        <c.Input placeholder="Go to a page, a flag or an issue…" {{onOpen this.load}} />
         <c.List>
           <c.Empty>Nothing found.</c.Empty>
           <c.Group @heading="Pages">
