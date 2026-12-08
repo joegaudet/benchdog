@@ -129,4 +129,53 @@ module('Acceptance | release boards', function (hooks) {
     await inspector().clickInPane('Review the diff')
     assert.strictEqual(currentURL(), '/approvals?sel=approval-a')
   })
+
+  test('Approvals: a table, the chips, and a diff in the inspector (A-R5-Approvals)', async function (assert) {
+    await backend().seed('regulated', { key: 'new-checkout', gates: { percentageOfActors: 25 } })
+    await pending(backend(), 'new-checkout', { percentageOfActors: 50 })
+    await backend().approvals.create({
+      id: 'approval-segment',
+      environment: 'regulated',
+      state: 'pending',
+      requestedBy: 'amy',
+      requestedAt: new Date(Date.now() + 1).toISOString(),
+      reason: 'UK beta',
+      decidedBy: null,
+      change: {
+        kind: 'putSegment',
+        name: 'beta',
+        expression: { Equal: [{ Property: 'beta' }, true] },
+      },
+    })
+    await asApprover(this, backend())
+    await visit('/approvals')
+
+    await page().columns().should.eql(['Change', 'Kind', 'Asked by', 'Reason', 'Waiting'])
+    await page()
+      .cells('approval', 'approval-new-checkout')
+      .should.eql(['Save the flag new-checkout', 'Flag', 'eve', 'Staging is clean', 'now'])
+    await page().chips().should.eql(['[Pending · 2]', 'Mine · 1'])
+    await page().keyHints().should.equal('J K move · Esc close inspector')
+
+    await inspector().badge().should.equal('Pending')
+    await inspector().tabs().should.eql(['[Diff]', 'Flag'])
+    await inspector()
+      .textOf('approval-diff')
+      .should.equal(
+        '{ "key": "new-checkout", "gates": { - "percentageOfActors": 25 + "percentageOfActors": 50 } }',
+      )
+    await auditA11y(assert)
+
+    await inspector().selectTab('Flag')
+    await inspector().textOf('approval-change').should.contain('"percentageOfActors": 50')
+
+    await page().chip('Mine · 1')
+    assert.dom('[data-test-approval]').exists({ count: 1 })
+    await page()
+      .cells('approval', 'approval-segment')
+      .should.eql(['Save the segment beta', 'Segment', 'amy', 'UK beta', 'now'])
+    await visit('/approvals?sel=approval-segment')
+    await inspector().tabs().should.eql(['[Diff]', 'Segment'])
+    await inspector().textOf('approval-own').should.equal('You cannot approve your own change.')
+  })
 })

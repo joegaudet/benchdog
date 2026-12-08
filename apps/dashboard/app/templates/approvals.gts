@@ -5,40 +5,39 @@ import { on } from '@ember/modifier'
 import { concat, fn, hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
-import { Alert, Badge, Button, Input } from '@ember-joinery/ember'
-import type { Approval } from '@benchdog-ts/core'
+import { Alert, Button, Table, Textarea } from '@ember-joinery/ember'
+import type { Approval, FlagSet } from '@benchdog-ts/core'
 
+import { changeDiff, describe, kindOf } from '../approval-diff.ts'
+import KeyHints from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
+import PageToolbar from '../components/page-toolbar.gts'
+import RelativeTime from '../components/relative-time.gts'
 import type ApprovalsController from '../controllers/approvals.ts'
 import { selectRow } from '../row-select.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
-import PageToolbar from '../components/page-toolbar.gts'
-
-const describe = (a: Approval): string => {
-  const c = a.change
-  switch (c.kind) {
-    case 'putFlag':
-      return `Save the flag ${c.flag.key}`
-    case 'deleteFlag':
-      return `Delete the flag ${c.key}`
-    case 'putSegment':
-      return `Save the segment ${c.name}`
-    case 'deleteSegment':
-      return `Delete the segment ${c.name}`
-  }
-}
 
 /** The change that waits, as JSON: the flag or the segment that it saves, or the key that it deletes. */
 const changeJson = (a: Approval) => JSON.stringify(a.change, null, 2)
 const eq = (a: unknown, b: unknown) => a === b
+const marked = (sign: string) => sign !== ' '
+const tabs = (a: Approval) => [
+  { id: 'diff', label: 'Diff' },
+  { id: 'change', label: kindOf(a.change) },
+]
+/** The keys that work on this page (FR-3). */
+const KEYS = [
+  { keys: ['J', 'K'], does: 'move' },
+  { keys: ['Esc'], does: 'close inspector' },
+]
 
 /**
  * The changes that wait for a second person, with the selected change in the inspector (the
  * console workspace PRD, FR-1 to FR-3): its change, the reason field, Approve and Reject.
  */
 export default class ApprovalsPage extends Component<{
-  Args: { model: Approval[]; controller: ApprovalsController }
+  Args: { model: { approvals: Approval[]; set: FlagSet }; controller: ApprovalsController }
 }> {
   @service declare api: ApiService
   @service declare session: SessionService
@@ -46,24 +45,43 @@ export default class ApprovalsPage extends Component<{
   @tracked reason = ''
   @tracked error = ''
 
+  get me() {
+    return this.session.me?.user.id
+  }
+
   get rows() {
-    const me = this.session.me?.user.id
     const canDecide = this.session.can('approver')
-    return this.args.model.map(approval => ({
+    return this.args.model.approvals.map(approval => ({
       approval,
-      text: describe(approval),
-      own: approval.requestedBy === me,
-      canDecide: canDecide && approval.requestedBy !== me,
+      text: describe(approval.change),
+      kind: kindOf(approval.change),
+      own: approval.requestedBy === this.me,
+      canDecide: canDecide && approval.requestedBy !== this.me,
     }))
   }
 
+  /** The rows of the chip: each change, or the changes that the user asked for. */
+  get shown() {
+    return this.args.controller.chip === 'mine' ? this.rows.filter(r => r.own) : this.rows
+  }
+
+  /** The chips of the board that the API can fill: it gives the pending changes only. */
+  get chips() {
+    return [
+      { id: '', label: 'Pending', count: this.rows.length },
+      { id: 'mine', label: 'Mine', count: this.rows.filter(r => r.own).length },
+    ]
+  }
+
   get ids() {
-    return this.args.model.map(a => a.id)
+    return this.shown.map(r => r.approval.id)
   }
 
   get selected() {
     return this.rows.find(row => row.approval.id === this.args.controller.sel)
   }
+
+  diff = (a: Approval) => changeDiff(a.change, this.args.model.set)
 
   /** A new selection starts with an empty reason and no error. */
   select = (id: string) => {
@@ -101,72 +119,108 @@ export default class ApprovalsPage extends Component<{
     >
       <:list>
         <PageToolbar @title="Approvals" @sub={{concat "changes in " this.session.environment " that wait for a second person"}} />
-        {{#if this.rows.length}}
-          <ul class="bd-approvals">
-            {{#each this.rows as |row|}}
-              <li
-                class="bd-card bd-card-padded bd-selectable-row"
-                data-selected={{if (eq row.approval.id @controller.sel) "true"}}
-                data-test-approval={{row.approval.id}}
-                {{selectRow row.approval.id this.select}}
-              >
-                <p class="bd-approval-title">
-                  <LinkTo @route="approvals" @query={{hash sel=row.approval.id}}><strong>{{row.text}}</strong></LinkTo>
-                  <Badge @variant="secondary">{{row.approval.state}}</Badge>
-                </p>
-                <p class="bd-muted">Asked by {{row.approval.requestedBy}}: “{{row.approval.reason}}”</p>
-                {{#if row.own}}
-                  <p class="bd-empty">Another person must decide your request.</p>
-                {{else unless row.canDecide}}
-                  <p class="bd-empty">You need the approver role to decide.</p>
-                {{/if}}
-              </li>
-            {{/each}}
-          </ul>
+        <div class="bd-query-bar bd-chip-bar">
+          {{! The list has no text query: the chips are its filter. }}
+          {{#each this.chips as |chip|}}
+            <button
+              type="button"
+              class="bd-chip"
+              aria-pressed={{if (eq chip.id @controller.chip) "true" "false"}}
+              data-test-chip
+              {{on "click" (fn @controller.setChip chip.id)}}
+            >{{chip.label}} · {{chip.count}}</button>
+          {{/each}}
+        </div>
+        {{#if this.shown.length}}
+          <div class="bd-card">
+            <Table as |t|>
+              <t.Header>
+                <t.Row>
+                  <t.Head>Change</t.Head>
+                  <t.Head>Kind</t.Head>
+                  <t.Head>Asked by</t.Head>
+                  <t.Head>Reason</t.Head>
+                  <t.Head>Waiting</t.Head>
+                </t.Row>
+              </t.Header>
+              <t.Body>
+                {{#each this.shown as |row|}}
+                  <t.Row
+                    class="bd-selectable-row"
+                    data-selected={{if (eq row.approval.id @controller.sel) "true"}}
+                    data-test-approval={{row.approval.id}}
+                    {{selectRow row.approval.id this.select}}
+                  >
+                    <t.Cell><LinkTo @route="approvals" @query={{hash sel=row.approval.id}} class="bd-row-link">{{row.text}}</LinkTo></t.Cell>
+                    <t.Cell><span class="bd-pill bd-dot-pill" data-tone={{if (eq row.kind "Flag") "partial" "off"}}>{{row.kind}}</span></t.Cell>
+                    <t.Cell>{{row.approval.requestedBy}}</t.Cell>
+                    <t.Cell class="bd-muted bd-wrap">{{row.approval.reason}}</t.Cell>
+                    <t.Cell class="bd-muted"><RelativeTime @iso={{row.approval.requestedAt}} /></t.Cell>
+                  </t.Row>
+                {{/each}}
+              </t.Body>
+            </Table>
+          </div>
         {{else}}
           <div class="bd-card bd-empty-state">
             <svg class="bd-empty-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5Z" /><path d="m7 10 2 2 4-4" /></svg>
-            <p class="bd-empty" data-test-empty>No changes wait for an approval in {{this.session.environment}}.</p>
+            <p class="bd-empty" data-test-empty>
+              {{#if @controller.chip}}You have no change that waits in {{this.session.environment}}.{{else}}No changes wait for an approval in {{this.session.environment}}.{{/if}}
+            </p>
           </div>
         {{/if}}
+        <KeyHints @keys={{KEYS}} />
       </:list>
-      <:pane as |pane|>
+      <:pane as |pane Header|>
         {{#if this.selected}}
           {{#let this.selected as |row|}}
-            <pane.Header><pane.Title>{{row.text}}</pane.Title></pane.Header>
-            <pane.Body class="bd-inspector-body">
-              <dl class="bd-kv">
-                <dt>State</dt><dd><Badge @variant="secondary">{{row.approval.state}}</Badge></dd>
-                <dt>Asked by</dt><dd>{{row.approval.requestedBy}}</dd>
-                <dt>Reason</dt><dd>“{{row.approval.reason}}”</dd>
-              </dl>
-              <h3 class="bd-eyebrow">The change</h3>
-              <pre class="bd-card bd-json" data-test-approval-change>{{changeJson row.approval}}</pre>
-              {{#if this.error}}
-                <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
-              {{/if}}
-              {{#if row.canDecide}}
-                <Input
-                  class="bd-reason"
-                  aria-label="Reason for the decision"
-                  placeholder="Reason for your decision"
-                  data-test-decision-reason
-                  @value={{this.reason}}
-                  @onValueChange={{this.setReason}}
-                />
-                <div class="bd-actions">
-                  <Button data-test-approve {{on "click" (fn this.decide row.approval.id "approve")}}>Approve</Button>
-                  <Button @variant="outline" data-test-reject {{on "click" (fn this.decide row.approval.id "reject")}}>Reject</Button>
-                </div>
-              {{else if row.own}}
-                <p class="bd-empty">Another person must decide your request.</p>
-              {{else}}
-                <p class="bd-empty">You need the approver role to decide.</p>
-              {{/if}}
-            </pane.Body>
+            <Header @badge="Pending" @tone="warn" @tabs={{tabs row.approval}} @tab={{@controller.tab}} @onTabChange={{@controller.setTab}}>
+              <:title>{{row.text}}</:title>
+              <:actions>
+                <p class="bd-inspector-sub">
+                  Asked by {{row.approval.requestedBy}} · <RelativeTime @iso={{row.approval.requestedAt}} />
+                </p>
+              </:actions>
+              <:tab as |tab|>
+                {{#if (eq tab "change")}}
+                  <pre class="bd-card bd-json" data-test-approval-change>{{changeJson row.approval}}</pre>
+                {{else}}
+                  <div class="bd-diff" data-test-approval-diff>
+                    {{#each (this.diff row.approval) as |line|}}
+                      <div data-sign={{line.sign}}>{{#if (marked line.sign)}}{{line.sign}} {{/if}}{{line.text}}</div>
+                    {{/each}}
+                  </div>
+                  <p class="bd-muted">“{{row.approval.reason}}”</p>
+                {{/if}}
+                {{#if this.error}}
+                  <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
+                {{/if}}
+                {{#if row.canDecide}}
+                  <label class="fw-label" for="bd-decision-reason">Reason for the decision</label>
+                  <Textarea
+                    id="bd-decision-reason"
+                    class="bd-reason"
+                    aria-describedby="bd-decision-hint"
+                    placeholder="Why do you approve or reject?"
+                    data-test-decision-reason
+                    @value={{this.reason}}
+                    @onValueChange={{this.setReason}}
+                  />
+                  <p class="fw-hint" id="bd-decision-hint">Kept in the audit log with the decision.</p>
+                  <div class="bd-actions">
+                    <Button data-test-approve {{on "click" (fn this.decide row.approval.id "approve")}}>Approve</Button>
+                    <Button @variant="outline" data-test-reject {{on "click" (fn this.decide row.approval.id "reject")}}>Reject</Button>
+                  </div>
+                {{else if row.own}}
+                  <p class="bd-muted" data-test-approval-own>You cannot approve your own change.</p>
+                {{else}}
+                  <p class="bd-muted">You need the approver role to decide.</p>
+                {{/if}}
+              </:tab>
+            </Header>
           {{/let}}
         {{else}}
-          <pane.Header><pane.Title>Approval</pane.Title></pane.Header>
+          <Header @title="Approval" />
           <pane.Body><p class="bd-muted" data-test-no-selection>This change does not wait any more.</p></pane.Body>
         {{/if}}
       </:pane>

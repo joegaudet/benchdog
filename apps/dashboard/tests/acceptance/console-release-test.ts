@@ -179,10 +179,10 @@ module('Acceptance | console release pages', function (hooks) {
     )
     await inspector().label().should.equal('Approval')
     await inspector().title().should.equal('Save the flag a')
-    await inspector().textOf('approval-change').should.contain('"boolean": true')
+    await inspector().textOf('approval-diff').should.contain('"boolean": true')
     await auditA11y(assert)
 
-    await click('[data-test-approval="approval-2"] p')
+    await click('[data-test-approval="approval-2"] .bd-muted')
     assert.strictEqual(currentURL(), '/approvals?sel=approval-2')
     await inspector().title().should.equal('Save the flag b')
 
