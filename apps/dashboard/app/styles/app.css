@@ -4669,8 +4669,8 @@ h1.bd-page-toolbar-title {
   margin-bottom: 1rem;
 }
 
-/* The history of a flag in the inspector. */
-.bd-timeline {
+/* The history of a flag or a segment in the inspector. */
+.bd-change-history {
   display: grid;
   gap: 0.625rem;
   margin: 0 0 1rem;
@@ -4679,7 +4679,7 @@ h1.bd-page-toolbar-title {
   font-size: 0.8125rem;
 }
 
-.bd-timeline li {
+.bd-change-history li {
   display: grid;
   gap: 0.125rem;
   padding-inline-start: 1rem;
