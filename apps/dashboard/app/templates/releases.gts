@@ -17,6 +17,8 @@ import type ReleasesController from '../controllers/releases.ts'
 import { SourceMapDraft, validateSourceMap } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import { concat } from '@ember/helper'
+import PageToolbar from '../components/page-toolbar.gts'
 
 const files = (r: SourceMapRelease) => r.files.join(', ')
 const uploaded = (r: SourceMapRelease) => r.uploadedAt
@@ -90,15 +92,12 @@ export default class ReleasesPage extends Component<{ Args: { model: Model; cont
       @onClose={{@controller.close}}
     >
       <:list>
-        <div class="bd-page-header">
-          <div>
-            <h1>Releases</h1>
-            <p class="bd-subtitle">The source maps of each release in {{this.session.environment}}. The issue pages show the original files, lines and names. In CI, use benchdog sourcemaps upload. The code links of each release are under the source maps.</p>
-          </div>
+        <PageToolbar @title="Releases" @sub={{concat "source maps and code links of each release in " this.session.environment}}>
           {{#if this.hasStore}}
             <LinkTo @route="releases" @query={{hash sel=NEW}} class="bd-button-link" data-test-upload-source-map>Upload a source map</LinkTo>
           {{/if}}
-        </div>
+        </PageToolbar>
+        <p class="bd-muted bd-page-note">In CI, use benchdog sourcemaps upload. The issue pages show the original files, lines and names.</p>
         {{#if this.hasStore}}
           {{#if @model.releases.length}}
             <section class="bd-card">
