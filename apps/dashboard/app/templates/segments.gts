@@ -30,6 +30,7 @@ import { ApiError } from '../services/api.ts'
 import type ApiService from '../services/api.ts'
 import type { Audience } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 import { selectRow } from '../row-select.ts'
 
 const NAME = /^[a-z0-9][a-z0-9_.:-]*$/
@@ -278,18 +279,14 @@ export default class SegmentsPage extends Component<Signature> {
       @onClose={{this.close}}
     >
       <:list>
-        <div class="bd-page-header">
-          <div>
-            <h1>Segments</h1>
-            <p class="bd-subtitle">Named groups of actors in {{this.session.environment}}. Rules and expression gates use them.</p>
-          </div>
+        <PageToolbar @title="Segments" @sub="named groups of actors · rules and expression gates use them">
           {{#unless this.readonly}}
             <Button data-test-new-segment {{on "click" this.create}}>
               <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
               New segment
             </Button>
           {{/unless}}
-        </div>
+        </PageToolbar>
 
         {{#if this.error}}
           <Alert @variant="destructive" data-test-error as |a|>

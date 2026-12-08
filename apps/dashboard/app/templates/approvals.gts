@@ -2,7 +2,7 @@ import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
-import { fn, hash } from '@ember/helper'
+import { concat, fn, hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
 import { Alert, Badge, Button, Input } from '@ember-joinery/ember'
@@ -13,6 +13,7 @@ import type ApprovalsController from '../controllers/approvals.ts'
 import { selectRow } from '../row-select.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 const describe = (a: Approval): string => {
   const c = a.change
@@ -99,12 +100,7 @@ export default class ApprovalsPage extends Component<{
       @onClose={{@controller.close}}
     >
       <:list>
-        <div class="bd-page-header">
-          <div>
-            <h1>Approvals</h1>
-            <p class="bd-subtitle">Changes in {{this.session.environment}} that wait for a second person.</p>
-          </div>
-        </div>
+        <PageToolbar @title="Approvals" @sub={{concat "changes in " this.session.environment " that wait for a second person"}} />
         {{#if this.rows.length}}
           <ul class="bd-approvals">
             {{#each this.rows as |row|}}

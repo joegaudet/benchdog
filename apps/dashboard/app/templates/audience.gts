@@ -11,6 +11,7 @@ import { actorListOf, segmentUsers } from '../expression-model.ts'
 import { selectRow } from '../row-select.ts'
 import type { Audience } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 const flagCount = (n: number) => `${n} flag${n === 1 ? '' : 's'}:`
 
@@ -66,12 +67,7 @@ export default class AudiencePage extends Component<Signature> {
     @onClose={{@controller.close}}
   >
   <:list>
-  <div class="bd-page-header">
-    <div>
-      <h1>Audience</h1>
-      <p class="bd-subtitle bd-lede">The groups, the actor lists and the actor types that a flag can name. A flag form shows the groups in this list, so a wrong key cannot go in a flag.</p>
-    </div>
-  </div>
+  <PageToolbar @title="Audience" @sub="the groups, actor lists and actor types that a flag can name" />
 
   {{#if @model.audience}}
     <section class="bd-card" aria-labelledby="bd-groups-title">

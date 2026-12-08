@@ -4,8 +4,7 @@ import type { TOC } from '@ember/component/template-only'
 
 import type { Issue } from '../services/api.ts'
 import DataGrid from './data-grid.gts'
-
-const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 16)}`
+import RelativeTime from './relative-time.gts'
 const eq = (a: unknown, b: unknown) => a === b
 
 const state = (i: Issue) => i.state
@@ -46,7 +45,10 @@ const IssueList: TOC<{
         <:cell as |c|><LinkTo @route="issues" @query={{hash sel=c.data.fingerprint}}><span class="bd-mono">{{c.data.type}}</span> {{c.data.message}}</LinkTo></:cell>
       </g.Column>
       <g.Column @id="events" @label="Events" @value={{events}} @sortable={{true}} @align="end" />
-      <g.Column @id="last-seen" @label="Last seen" @value={{lastSeen}} @format={{time}} @sortable={{true}} @minSize={{184}} />
+      {{! The age of the last event (FR-13 of the console PRD); the sort uses the ISO time. }}
+      <g.Column @id="last-seen" @label="Last seen" @value={{lastSeen}} @sortable={{true}} @minSize={{112}}>
+        <:cell as |c|><RelativeTime @iso={{c.data.lastSeen}} /></:cell>
+      </g.Column>
       <g.Column @id="releases" @label="Releases" @value={{releases}} @sortable={{true}} @minSize={{120}} @cellKind="cheap">
         <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
       </g.Column>

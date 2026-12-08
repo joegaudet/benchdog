@@ -1,18 +1,17 @@
 import Component from '@glimmer/component'
-import { tracked } from '@glimmer/tracking'
-import { service } from '@ember/service'
 import { hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
-import { Badge, Input, Table, buttonClasses } from '@ember-joinery/ember'
+import { Badge, Table } from '@ember-joinery/ember'
 import type { Flag, FlagUsage } from '@benchdog-ts/core'
 
 import { selectRow } from '../row-select.ts'
 import { summarize } from '../summary.ts'
-import type SessionService from '../services/session.ts'
 
 interface Signature {
   Args: {
-    model: { flags: Flag[]; usage: Record<string, FlagUsage> }
+    /** The flags to show, in order: the page filters them. */
+    flags: Flag[]
+    usage: Record<string, FlagUsage>
     /** The key of the flag in the inspector, or `''`. */
     selected?: string
     onSelect?: (key: string) => void
@@ -30,56 +29,16 @@ export function ago(iso: string | null | undefined): string {
 }
 
 /**
- * The flags of the environment, with a search. The key opens the flag page. A click on the row
+ * The table of flags. The key opens the flag page. A click on the row
  * or its Show link shows the flag in the inspector (the console workspace PRD, FR-1).
  */
 export default class FlagList extends Component<Signature> {
-  @service declare session: SessionService
-  @tracked query = ''
-
-  get flags() {
-    const q = this.query.trim().toLowerCase()
-    return this.args.model.flags
-      .filter(
-        f =>
-          !q ||
-          f.key.includes(q) ||
-          (f.tags ?? []).some(t => t.includes(q)) ||
-          (f.owner ?? '').toLowerCase().includes(q),
-      )
-      .map(flag => ({ flag, summary: summarize(flag), usage: this.args.model.usage[flag.key] }))
+  get rows() {
+    return this.args.flags.map(flag => ({ flag, summary: summarize(flag), usage: this.args.usage[flag.key] }))
   }
 
-  search = (value: string) => (this.query = value)
-  buttonClass = buttonClasses({})
-
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Flags</h1>
-        <p class="bd-subtitle">Feature flags in {{this.session.environment}}</p>
-      </div>
-      {{#if this.session.canWrite}}
-        <LinkTo @route="new-flag" class={{this.buttonClass}} data-test-new-flag>
-          <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
-          New flag
-        </LinkTo>
-      {{/if}}
-    </div>
-    <div class="bd-toolbar">
-      <Input
-        class="bd-search"
-        type="search"
-        placeholder="Search flags, tags or owners"
-        aria-label="Search flags"
-        data-test-search
-        @value={{this.query}}
-        @onValueChange={{this.search}}
-      />
-    </div>
-
-    {{#if this.flags.length}}
-      <div class="bd-card">
+    <div class="bd-card">
         <Table as |t|>
           <t.Header>
             <t.Row>
@@ -93,7 +52,7 @@ export default class FlagList extends Component<Signature> {
             </t.Row>
           </t.Header>
           <t.Body>
-            {{#each this.flags as |row|}}
+            {{#each this.rows as |row|}}
               <t.Row
                 class="bd-selectable-row"
                 data-selected={{if (eq row.flag.key @selected) "true"}}
@@ -118,21 +77,7 @@ export default class FlagList extends Component<Signature> {
             {{/each}}
           </t.Body>
         </Table>
-      </div>
-    {{else}}
-      <div class="bd-card bd-empty-state">
-        <svg class="bd-empty-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3m0 1h9l-1.5 3L13 10H4" /></svg>
-        <p class="bd-empty" data-test-empty>
-          {{#if this.query}}No flag matches "{{this.query}}".{{else}}No flags in {{this.session.environment}} yet.{{/if}}
-        </p>
-        {{#if this.query}}
-          <p class="bd-empty-hint">Try another key, tag or owner.</p>
-        {{else if this.session.canWrite}}
-          <p class="bd-empty-hint">Create a flag, then turn it on for the people who need it.</p>
-          <LinkTo @route="new-flag" class={{this.buttonClass}}>New flag</LinkTo>
-        {{/if}}
-      </div>
-    {{/if}}
+    </div>
   </template>
 }
 

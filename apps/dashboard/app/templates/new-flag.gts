@@ -7,6 +7,7 @@ import { Alert } from '@ember-joinery/ember'
 
 import FlagList from '../components/flag-list.gts'
 import ListInspector from '../components/list-inspector.gts'
+import PageToolbar from '../components/page-toolbar.gts'
 import type { FlagsModel } from './index.gts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
@@ -58,7 +59,8 @@ export default class NewFlagPage extends Component<{ Args: { model: FlagsModel }
   <template>
     <ListInspector @label="New flag" @selected="new" @ids={{keys @model}} @onSelect={{this.show}} @onClose={{this.back}}>
       <:list>
-        <FlagList @model={{@model}} @onSelect={{this.show}} />
+        <PageToolbar @title="Flags" @sub="{{@model.flags.length}} in {{this.session.environment}}" />
+        <FlagList @flags={{@model.flags}} @usage={{@model.usage}} @onSelect={{this.show}} />
       </:list>
       <:pane as |pane|>
         <pane.Header>
