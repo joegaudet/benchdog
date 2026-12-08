@@ -10,7 +10,22 @@ export default class IndexRoute extends Route {
 
   async model() {
     const env = this.session.environment
-    const [{ set }, usage] = await Promise.all([this.api.flagSet(env), this.api.usage(env)])
-    return { flags: Object.values(set.flags).sort((a, b) => a.key.localeCompare(b.key)), usage }
+    const [{ set }, usage, audit, approvals] = await Promise.all([
+      this.api.flagSet(env),
+      this.api.usage(env),
+      // The Changed column and the History tab. A role with no audit access sees no times.
+      // shortcut: the last 500 entries only; a flag with no change in them has no Changed time.
+      this.api.audit(env, { limit: 500 }).catch(() => ({ entries: [] })),
+      // The pending changes for the inspector. They are optional: a failure must not hide the flags.
+      this.api.approvals(env).catch(() => []),
+    ])
+    return {
+      flags: Object.values(set.flags).sort((a, b) => a.key.localeCompare(b.key)),
+      usage,
+      // The rules in the inspector name segments.
+      segments: Object.keys(set.segments ?? {}).sort(),
+      entries: audit.entries,
+      approvals,
+    }
   }
 }

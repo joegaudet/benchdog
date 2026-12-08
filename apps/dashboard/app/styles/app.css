@@ -4470,3 +4470,401 @@ h1.bd-page-toolbar-title {
 .bd-inspector-tabs [role='tab'] {
   font-weight: 600;
 }
+
+/* Console WI-2: the RELEASE pages (Flags, New flag, Segments, Audience, Approvals) in the inspector. */
+.bd-selectable-row {
+  cursor: pointer;
+}
+
+.bd-selectable-row[data-selected] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--background));
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.bd-who-lines,
+.bd-actor-ids {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-actor-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+/* WI-10: RELEASE pages to the boards */
+
+/* A list in the inspector layout runs from edge to edge, as on the boards. */
+.bd-list-inspector-content > .bd-card:not(.bd-empty-state) {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* A state pill of the boards: a tint and a dot. */
+.bd-dot-pill {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.0625rem 0.5rem;
+  border: 0;
+  background: color-mix(in srgb, var(--bd-green) 6%, var(--background));
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.bd-dot-pill::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.bd-dot-pill[data-tone='partial'] {
+  background: color-mix(in srgb, var(--bd-blue) 6%, var(--background));
+  color: var(--bd-blue-text);
+}
+
+.bd-dot-pill[data-tone='off'] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.bd-dot-pill[data-tone='warn'] {
+  background: color-mix(in srgb, var(--bd-amber) 6%, var(--background));
+  color: var(--bd-amber-text);
+}
+
+.bd-dot-pill + .bd-dot-pill {
+  margin-inline-start: 0.25rem;
+}
+
+/* The rollout bar: the share of each variation. The off variation has no fill. */
+.bd-rollout-bar {
+  display: flex;
+  width: 7.5rem;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.bd-rollout-part[data-tone='on'] {
+  background: var(--bd-green);
+}
+
+.bd-rollout-part[data-tone='alt'] {
+  background: var(--bd-blue);
+}
+
+.bd-serving .bd-rollout-bar {
+  width: 100%;
+  height: 0.5rem;
+}
+
+.bd-rollout-legend {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.bd-flag-table td {
+  white-space: nowrap;
+}
+
+/* The pending change in the flag inspector: an amber call-out with Approve. */
+.bd-callout {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--bd-amber);
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--bd-amber) 6%, var(--background));
+  font-size: 0.8125rem;
+}
+
+.bd-callout p {
+  margin: 0;
+}
+
+.bd-callout-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.bd-callout .bd-actions {
+  margin: 0;
+}
+
+.bd-eyebrow-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.bd-eyebrow-row a {
+  text-decoration: underline;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.bd-short-rules {
+  margin: 0 0 1rem;
+  padding: 0.625rem 0.75rem;
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.bd-inspector-body > section {
+  margin-bottom: 1rem;
+}
+
+/* The history of a flag in the inspector. */
+.bd-timeline {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.bd-timeline li {
+  display: grid;
+  gap: 0.125rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--bd-green);
+}
+
+/* Approvals: the diff of a change, as on the A-R5 board. */
+.bd-diff {
+  margin: 0 0 1rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.78rem;
+}
+
+.bd-diff div {
+  padding: 0.125rem 0.75rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.bd-diff [data-sign='-'] {
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-diff [data-sign='+'] {
+  background: color-mix(in srgb, var(--bd-green) 6%, var(--background));
+}
+
+.bd-inspector-sub {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-inspector-body .bd-reason {
+  width: 100%;
+  min-height: 4.5rem;
+}
+
+.bd-row-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Segments: the grid of a fieldset made its column as wide as its content, past the pane. */
+.bd-list-inspector-pane .bd-fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Audience: the tabs in the toolbar, one table at a time (A-R4 board). */
+.bd-page-tabs {
+  margin-inline-start: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.bd-page-tabs button[aria-selected='true'] {
+  background: var(--bd-pressed);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-audience-panel > .bd-card {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* New flag: the actions row and the help box of the A-R2 board. */
+.bd-new-flag-form .bd-actions {
+  align-items: center;
+}
+
+.bd-push-end {
+  margin-inline-start: auto;
+}
+
+.bd-help-box {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.bd-help-box p {
+  margin: 0;
+}
+
+/* The flag page: the header bar, the board tabs and the cards of the A-R1 board. */
+.bd-flag-header {
+  gap: 0.5rem 0.75rem;
+}
+
+.bd-breadcrumb {
+  display: flex;
+  gap: 0.375rem;
+  align-items: baseline;
+  font-size: 0.875rem;
+}
+
+.bd-breadcrumb a {
+  color: var(--muted-foreground);
+}
+
+.bd-breadcrumb h1 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.bd-flag-header-end {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.bd-header-switch {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+a.bd-dot-pill {
+  text-decoration: none;
+}
+
+.bd-main > .bd-flag-tabs {
+  margin-bottom: 1rem;
+}
+
+.bd-flag-about {
+  margin: 0 0 1rem;
+  color: var(--muted-foreground);
+}
+
+.bd-rule-toggle button {
+  min-height: 1.5rem;
+  padding: 0 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.bd-variation-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(8rem, 2fr) auto auto auto;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.bd-fieldset-plain {
+  margin: 0;
+  border: 0;
+}
+
+.bd-off-variation {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.bd-grow {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.bd-steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  list-style: none;
+}
+
+.bd-steps li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bd-step-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+/* A long state wraps in its cell, so Changed and Tags stay in view beside the inspector. */
+.bd-flag-table td.bd-flag-state {
+  min-width: 9rem;
+  white-space: normal;
+}
+
+.bd-flag-state .bd-dot-pill {
+  white-space: normal;
+}
+
+/* Segments: the editor in the pane has no box of its own, as on the A-R3 board. */
+.bd-list-inspector-pane .bd-segment-editor > .bd-fieldset {
+  padding: 0;
+  border: 0;
+}
+
+.bd-list-inspector-pane .bd-segment-editor .bd-card-head {
+  padding-inline: 0;
+}
+
+.bd-focus-shows:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  margin-inline-start: 0.5rem;
+  clip-path: none;
+}
+
+.bd-flag-table .bd-rollout-bar {
+  width: 5rem;
+}

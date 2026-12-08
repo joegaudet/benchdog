@@ -4,7 +4,7 @@ import { createAdminApi } from '@benchdog-ts/admin-api'
 import { authzAdmin } from '@benchdog-ts/admin-api/authz'
 import { MemoryGrantStore } from '@benchdog-ts/authz'
 import type { Policy } from '@benchdog-ts/authz'
-import { MemoryStore } from '@benchdog-ts/core'
+import { MemoryApprovalStore, MemoryStore } from '@benchdog-ts/core'
 import type { Expression, Flag, GroupRegistry } from '@benchdog-ts/core'
 import type { ActorMatch, AudienceOptions, References } from '@benchdog-ts/admin-api'
 
@@ -268,6 +268,27 @@ export async function demoFetch(
       { actor: { id: 'demo', name: 'Demo' }, source: 'code', reason },
     )
   }
+  // Production is protected, as on the boards. One change waits there for a second person, so
+  // the Approvals page, the pending pill and Approve show the flow. Ana asks; you can decide.
+  const approvals = new MemoryApprovalStore()
+  await approvals.create({
+    id: 'demo-new-checkout-production',
+    environment: 'production',
+    state: 'pending',
+    requestedBy: 'ana',
+    requestedAt: new Date(Date.now() - 6 * 60_000).toISOString(),
+    reason: 'Staging is clean. Start the ramp in production.',
+    decidedBy: null,
+    change: {
+      kind: 'putFlag',
+      flag: {
+        key: 'new-checkout',
+        owner: 'Payments Team',
+        gates: { percentageOfActors: 25 },
+        tags: ['client'],
+      },
+    },
+  })
   // Authz for the Access pages: the roles of a sample invoicing app, and two grants.
   const grants = new MemoryGrantStore()
   const seed = { actor: { id: 'seed' }, source: 'code' as const, reason: 'Demo data' }
@@ -282,7 +303,11 @@ export async function demoFetch(
     privacy: observe,
     sourceMaps: observe,
     observeConfig,
-    environments: [{ name: 'staging', promotesTo: 'production' }, { name: 'production' }],
+    environments: [
+      { name: 'staging', promotesTo: 'production' },
+      { name: 'production', protected: true },
+    ],
+    approvals,
     authenticate: () => ({ id: 'you', name: 'You' }),
     roleFor: () => 'admin',
     references: REFERENCES,

@@ -5,7 +5,7 @@ import {
   SidebarHarness,
   type SidebarMenuButtonHarness,
 } from '@ember-joinery/test-support'
-import { ComponentHarness, Harness, role, testId } from '@harnessed-ts/core'
+import { ComponentHarness, Harness, nth, role, testId } from '@harnessed-ts/core'
 import type { EnvConfig } from '@harnessed-ts/core'
 import { ember } from '@harnessed-ts/ember'
 
@@ -321,5 +321,6 @@ export class DashboardShellHarness extends ComponentHarness {
     return new DashboardPageHarness(ember())
   }
 }
-// The shell is the outer Joinery wrapper (`data-test-jn-wrapper`) of the app.
-Harness({ host: testId('jn-wrapper') })(DashboardShellHarness, undefined as never)
+// The shell is the outer Joinery wrapper (`data-test-jn-wrapper`) of the app. A list page has a
+// second wrapper in it, the `<Inspector>` of the console workspace, so the first one is the shell.
+Harness({ host: nth(testId('jn-wrapper'), 0) })(DashboardShellHarness, undefined as never)
