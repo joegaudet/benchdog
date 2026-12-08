@@ -7,12 +7,18 @@ import type { IssueEventDetail } from '../services/api.ts'
 export const eventId = (e: IssueEventDetail) => e.timestamp.replace(/\D/g, '')
 
 /**
- * The issue page: `sel` is the event in the inspector. With no `sel`, the inspector shows the
+ * The issue page: `sel` is the event in the inspector, and `tab` its tab (console WI-11). With no `sel`, the inspector shows the
  * newest event, as the top of the page did before, until the user closes it.
  */
 export default class IssueController extends SelectionController {
   declare model: { events: IssueEventDetail[] }
+  queryParams = ['sel', 'tab']
+  @tracked tab = 'stack'
   @tracked closed = false
+
+  setTab = (tab: string) => {
+    this.tab = tab
+  }
 
   get selected() {
     if (this.sel || this.closed) return this.sel
