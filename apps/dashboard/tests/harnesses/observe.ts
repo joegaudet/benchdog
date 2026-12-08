@@ -477,8 +477,8 @@ export class IssueEventHarness extends GridHostHarness {
       t => t.textContent?.trim() === name,
     )
     if (!tab || tab.getAttribute('aria-selected') === 'true') return
-    tab.click()
-    await waitUntil(() => tab.getAttribute('aria-selected') === 'true')
+    // The harness click: the tabs select on the pointer events, which `tab.click()` does not send.
+    await new ListInspectorHarness(this._env).selectTab(name)
   }
 
   async breadcrumbs(): Promise<string[]> {
