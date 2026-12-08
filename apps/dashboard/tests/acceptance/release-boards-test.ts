@@ -208,4 +208,29 @@ module('Acceptance | release boards', function (hooks) {
     await inspector().selectTab('History · 1')
     await inspector().textOf('segment-history').should.contain('seed')
   })
+
+  test('Audience: one table at a time, behind tabs (A-R4-Audience)', async function (assert) {
+    backend().groups.staff = () => false
+    backend().audience.groups = [{ key: 'staff', description: 'People who work here.' }]
+    backend().audience.actorTypes = [{ type: 'user', label: 'A person' }]
+    await backend().seedSegment('development', 'partners', {
+      Any: [{ Equal: [{ Property: 'flipper_id' }, 'org:2'] }],
+    })
+    await visit('/audience')
+    await page().pageTabs().should.eql(['[Groups · 1]', 'Actor lists · 1', 'Actor types · 1'])
+    assert.dom('[data-test-group-row="staff"]').exists()
+    assert.dom('[data-test-list-row]').doesNotExist()
+    await page().toolbarActions().should.eql([])
+    await auditA11y(assert)
+
+    await page().pageTab('Actor lists · 1')
+    assert.strictEqual(currentURL(), '/audience?view=lists')
+    assert.dom('[data-test-group-row]').doesNotExist()
+    assert.dom('[data-test-list-row="partners"]').exists()
+    await page().toolbarActions().should.eql(['New actor list'])
+
+    await page().pageTab('Actor types · 1')
+    assert.dom('[data-test-actor-type="user"]').exists()
+    assert.dom('[data-test-list-row]').doesNotExist()
+  })
 })

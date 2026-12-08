@@ -4692,3 +4692,23 @@ h1.bd-page-toolbar-title {
 .bd-list-inspector-pane .bd-fieldset {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Audience: the tabs in the toolbar, one table at a time (A-R4 board). */
+.bd-page-tabs {
+  margin-inline-start: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.bd-page-tabs button[aria-selected='true'] {
+  background: var(--bd-pressed);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--bd-shadow);
+}
+
+.bd-audience-panel > .bd-card {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}

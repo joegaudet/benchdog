@@ -1,6 +1,7 @@
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
-import { hash } from '@ember/helper'
+import { fn, hash } from '@ember/helper'
+import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
 import { Alert, Badge, Table, buttonClasses } from '@ember-joinery/ember'
 import type { FlagSet } from '@benchdog-ts/core'
@@ -43,10 +44,29 @@ export default class AudiencePage extends Component<Signature> {
       .sort((a, b) => a.name.localeCompare(b.name))
   }
 
-  /** The rows in page order, for J and K: the groups, then the actor lists. */
+  /** The table that shows. With no audience API, the actor lists are the one table. */
+  get view() {
+    const view = this.args.controller.view
+    if (!this.args.model.audience) return 'lists'
+    return ['groups', 'lists', 'types'].includes(view) ? view : 'groups'
+  }
+
+  /** The tabs of the toolbar, each with its count of rows. */
+  get views() {
+    const audience = this.args.model.audience
+    const lists = { id: 'lists', label: `Actor lists · ${this.lists.length}` }
+    if (!audience) return [lists]
+    return [
+      { id: 'groups', label: `Groups · ${audience.groups.length}` },
+      lists,
+      { id: 'types', label: `Actor types · ${audience.actorTypes.length}` },
+    ]
+  }
+
+  /** The rows of the table that shows, for J and K. */
   get ids() {
-    const groups = this.args.model.audience?.groups ?? []
-    return [...groups.map(g => groupId(g.key)), ...this.lists.map(l => listId(l.name))]
+    if (this.view === 'groups') return (this.args.model.audience?.groups ?? []).map(g => groupId(g.key))
+    return this.view === 'lists' ? this.lists.map(l => listId(l.name)) : []
   }
 
   /** The row in the inspector, from the data of the page (NFR-3). */
@@ -67,9 +87,35 @@ export default class AudiencePage extends Component<Signature> {
     @onClose={{@controller.close}}
   >
   <:list>
-  <PageToolbar @title="Audience" @sub="the groups, actor lists and actor types that a flag can name" />
+  <PageToolbar @title="Audience">
+    <:sub>
+      <span class="bd-segmented bd-page-tabs" role="tablist" aria-label="Audience" data-test-page-tabs>
+        {{#each this.views as |v|}}
+          <button
+            type="button"
+            role="tab"
+            id="bd-audience-tab-{{v.id}}"
+            aria-selected={{if (eq v.id this.view) "true" "false"}}
+            aria-controls="bd-audience-panel"
+            {{on "click" (fn @controller.setView v.id)}}
+          >{{v.label}}</button>
+        {{/each}}
+      </span>
+    </:sub>
+    <:default>
+      {{#if (eq this.view "lists")}}
+        {{#if this.session.canWrite}}
+          <LinkTo class={{this.buttonClass}} @route="segments" @query={{hash new="list"}} data-test-new-list>
+            <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+            New actor list
+          </LinkTo>
+        {{/if}}
+      {{/if}}
+    </:default>
+  </PageToolbar>
+  <div id="bd-audience-panel" role="tabpanel" aria-labelledby="bd-audience-tab-{{this.view}}" class="bd-audience-panel">
 
-  {{#if @model.audience}}
+  {{#if (eq this.view "groups")}}
     <section class="bd-card" aria-labelledby="bd-groups-title">
       <div class="bd-card-head">
         <h2 id="bd-groups-title">Groups</h2>
@@ -121,25 +167,21 @@ export default class AudiencePage extends Component<Signature> {
       {{/if}}
     </section>
 
-  {{else}}
+  {{/if}}
+  {{#unless @model.audience}}
     <Alert data-test-no-audience as |a|>
       <a.Title>No audience data</a.Title>
       <a.Description>This backend does not have the audience API. The flag form takes actor ids and group names as text.</a.Description>
     </Alert>
-  {{/if}}
+  {{/unless}}
 
+  {{#if (eq this.view "lists")}}
   <section class="bd-card" aria-labelledby="bd-lists-title">
     <div class="bd-card-head bd-card-head-row">
       <div>
         <h2 id="bd-lists-title">Actor lists</h2>
         <p class="bd-subtitle">A list of actors that you keep in the dashboard. A rule or an expression gate names it.</p>
       </div>
-      {{#if this.session.canWrite}}
-        <LinkTo class={{this.buttonClass}} @route="segments" @query={{hash new="list"}} data-test-new-list>
-          <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
-          New actor list
-        </LinkTo>
-      {{/if}}
     </div>
     {{#if this.lists.length}}
       <Table as |t|>
@@ -182,8 +224,9 @@ export default class AudiencePage extends Component<Signature> {
       <LinkTo @route="segments" data-test-segments-link>Go to Segments</LinkTo>
     </p>
   </section>
+  {{/if}}
 
-  {{#if @model.audience}}
+  {{#if (eq this.view "types")}}
     <section class="bd-card" aria-labelledby="bd-types-title">
       <div class="bd-card-head">
         <h2 id="bd-types-title">Actor types</h2>
@@ -209,6 +252,7 @@ export default class AudiencePage extends Component<Signature> {
       </p>
     </section>
   {{/if}}
+  </div>
   </:list>
   <:pane as |pane|>
     {{#if this.selection.group}}

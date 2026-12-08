@@ -141,17 +141,18 @@ module('Acceptance | console release pages', function (hooks) {
       key: 'a',
       gates: { expression: { Segment: 'partners' } },
     })
-    await visit('/audience')
+    await visit('/audience?view=lists')
     await inspector().isOpen().should.be.false()
 
     await click('[data-test-list-row="partners"] [data-test-list-count]')
-    assert.strictEqual(currentURL(), '/audience?sel=list%3Apartners')
+    assert.strictEqual(currentURL(), '/audience?sel=list%3Apartners&view=lists')
     await inspector().label().should.equal('Audience')
     await inspector().title().should.equal('partners')
     await inspector().textOf('audience-actors').should.equal('org:2 org:4')
     await inspector().textOf('audience-used').should.contain('a')
     await auditA11y(assert)
 
+    await visit('/audience?sel=list%3Apartners')
     await click('[data-test-group-row="staff"] [data-test-group-about]')
     await inspector().title().should.equal('staff')
     await inspector().textOf('audience-about').should.equal('People who work here.')
