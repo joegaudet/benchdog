@@ -8,6 +8,7 @@ import type { IssueEventDetail } from '../services/api.ts'
 import DataGrid from './data-grid.gts'
 import CodeLinksBox from './code-links-box.gts'
 import LevelColumn from './log-level.gts'
+import RelativeTime from './relative-time.gts'
 import StackView from './stack-view.gts'
 
 const ms = (ns: unknown) => `${(Number(ns) / 1e6).toFixed(1)} ms`
@@ -38,7 +39,7 @@ const IssueEventView: TOC<{
 }> = <template>
   <article class="bd-card bd-card-padded bd-issue-event" aria-label="Error event" ...attributes>
     <p class="bd-muted" data-test-event-meta>
-      {{@event.timestamp}}
+      <RelativeTime @iso={{@event.timestamp}} />
       {{#if @event.release}}· release <span class="bd-mono">{{@event.release}}</span>{{/if}}
       {{#if @event.serviceName}}· {{@event.serviceName}}{{/if}}
       {{#if @event.path}}· <span class="bd-mono">{{@event.path}}</span>{{/if}}

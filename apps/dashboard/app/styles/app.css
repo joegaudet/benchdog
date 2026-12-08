@@ -4578,6 +4578,9 @@ h1.bd-page-toolbar-title {
 .bd-top-frame-lines {
   margin: 0.375rem 0 0;
   padding-left: 2.5rem;
+}
+
+.bd-top-frame-lines li {
   white-space: pre;
 }
 
@@ -4669,6 +4672,7 @@ h1.bd-page-toolbar-title {
 }
 
 .bd-replay-page > :not(.bd-page-toolbar) {
+  max-width: calc(100% - 2.5rem);
   margin-inline: 1.25rem;
 }
 
@@ -4722,4 +4726,44 @@ h1.bd-page-toolbar-title {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-foreground);
+}
+
+/* The text and the sections after the bars of a list with an inspector keep a gutter. */
+.bd-list-inspector-content > p,
+.bd-list-inspector-content > [role='alert'],
+.bd-list-inspector-content > .bd-release-code {
+  margin-inline: 1.25rem;
+}
+
+.bd-list-inspector-content > .bd-release-code {
+  margin-block: 1.5rem;
+}
+
+/* The signals of a session stay on one line in the cell. */
+.bd-signals {
+  flex-wrap: nowrap;
+}
+
+.bd-signal {
+  white-space: nowrap;
+}
+
+.bd-page-loads li {
+  flex-wrap: wrap;
+}
+
+.bd-page-loads li > a {
+  white-space: nowrap;
+}
+
+/* Play: a primary button, as on the board. */
+.bd-inspector-links .bd-button-primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
 }
