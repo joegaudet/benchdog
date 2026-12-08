@@ -27,14 +27,13 @@ const AlertsPage: TOC<{
     <:list>
       <AlertLists @alerts={{@model.alerts}} @selected={{@controller.sel}} @onSelect={{@controller.select}} />
     </:list>
-    <:pane as |pane|>
+    <:pane as |pane Header|>
       {{#let (ruleOf @model.alerts @controller.sel) (channelOf @model.alerts @controller.sel) as |rule channel|}}
         {{#if rule}}
-          <pane.Header><pane.Title>{{rule.name}}</pane.Title></pane.Header>
+          <Header @title={{rule.name}} @badge={{if rule.enabled "on" "off"}} @tone={{if rule.enabled "on" "off"}} />
           <pane.Body class="bd-inspector-body">
             <dl class="bd-kv" data-test-rule-summary>
               <dt>Id</dt><dd class="bd-mono">{{rule.id}}</dd>
-              <dt>State</dt><dd><span class="bd-pill" data-tone={{if rule.enabled "on" "off"}}>{{if rule.enabled "on" "off"}}</span></dd>
               <dt>When</dt><dd data-test-rule-when>{{conditions rule}}</dd>
               <dt>Window</dt><dd>{{rule.windowMinutes}} min</dd>
               <dt>Channels</dt><dd class="bd-mono" data-test-rule-channels>{{joined rule.channels}}</dd>
@@ -44,7 +43,7 @@ const AlertsPage: TOC<{
             </dl>
           </pane.Body>
         {{else if channel}}
-          <pane.Header><pane.Title>{{channel.name}}</pane.Title></pane.Header>
+          <Header @title={{channel.name}} @badge={{channel.kind}} @tone="off" />
           <pane.Body class="bd-inspector-body">
             <dl class="bd-kv" data-test-channel-summary>
               <dt>Id</dt><dd class="bd-mono">{{channel.id}}</dd>
@@ -53,7 +52,7 @@ const AlertsPage: TOC<{
             </dl>
           </pane.Body>
         {{else}}
-          <pane.Header><pane.Title>{{labelOf @controller.sel}}</pane.Title></pane.Header>
+          <Header @title={{labelOf @controller.sel}} />
           <pane.Body><p class="bd-muted" data-test-no-selection>This rule or channel is not in the list.</p></pane.Body>
         {{/if}}
       {{/let}}

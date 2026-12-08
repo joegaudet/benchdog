@@ -8,6 +8,7 @@ import type { StoredReleaseCode } from '../code-links.ts'
 
 const eq = (a: unknown, b: unknown) => a === b
 const plus = (a: number, b: number) => a + b
+const events = (n: number) => (n === 1 ? '1 event' : `${n} events`)
 
 interface Signature {
   Args: {
@@ -27,10 +28,15 @@ const CodeLineDetail: TOC<Signature> = <template>
   {{! The inspector pane around it is the landmark, and its title is the line. }}
   <div class="bd-log-detail" data-test-line-detail>
     <p><CodeLink @file={{@file}} @line={{@line.line}} @release={{@releaseCode}} @hosts={{@hosts}} /></p>
+    {{#if @line.issues.length}}
+      {{! The issues of the line, as the box of the board. The error count is for the whole line. }}
+      <p class="bd-issue-box" data-test-line-issue>
+        {{#each @line.issues as |fp|}}
+          <LinkTo @route="issue" @model={{fp}}>Issue · {{events @line.errors}}</LinkTo>
+        {{/each}}
+      </p>
+    {{/if}}
     <p class="bd-span-links" data-test-line-links>
-      {{#each @line.issues as |fp|}}
-        <LinkTo @route="issue" @model={{fp}}>Issue</LinkTo>
-      {{/each}}
       {{#if @line.newestTraceId}}
         <LinkTo @route="trace" @model={{@line.newestTraceId}} @query={{hash span=null view=null from=null to=null}}>Newest trace</LinkTo>
       {{/if}}

@@ -19,8 +19,27 @@ export const logMessage = (l: LogRecord) =>
   [l.attributes['exception.type'], l.attributes['exception.message']].filter(Boolean).join(': ') ||
   [l.attributes['benchdog.kind'], l.attributes['url.path']].filter(Boolean).join(' ')
 
+/** The record as JSON, for the inspector and its Copy button. */
+export const recordJson = (l: LogRecord) =>
+  JSON.stringify(
+    {
+      timestamp: l.timestamp,
+      severityText: l.severityText,
+      serviceName: l.serviceName,
+      body: l.body,
+      traceId: l.traceId,
+      spanId: l.spanId,
+      attributes: l.attributes,
+    },
+    null,
+    2,
+  )
+
+const lineOf = (o: { line?: number }) => (o.line ? String(o.line) : '')
+
 interface Signature {
   Element: HTMLDivElement
+  Blocks: { default: [] }
   Args: {
     record: LogRecord
     releaseCode: ReleaseCode | null
@@ -38,6 +57,20 @@ export default class LogDetail extends Component<Signature> {
   @service declare session: SessionService
   /** The name of the span of the record, when its trace is kept. */
   @tracked spanName = ''
+  /** The name of the root span of the trace of the record, when its trace is kept. */
+  @tracked rootName = ''
+
+  get json() {
+    return recordJson(this.args.record)
+  }
+
+  get issue() {
+    return this.args.record.attributes['benchdog.fingerprint'] ?? ''
+  }
+
+  get issueName() {
+    return this.args.record.attributes['exception.type'] ?? 'the issue'
+  }
 
   get origin() {
     return codeOrigin(this.args.record.attributes)
@@ -60,12 +93,15 @@ export default class LogDetail extends Component<Signature> {
   /** Loads the name of the span of the record from its trace. */
   loadSpan = modifier((_element: HTMLElement, [record]: [LogRecord]) => {
     this.spanName = ''
-    if (!record.traceId || !record.spanId) return
+    this.rootName = ''
+    if (!record.traceId) return
     void waitForPromise(
       this.api
         .trace(this.session.environment, record.traceId)
         .then(spans => {
-          if (this.args.record === record) this.spanName = spans.find(s => s.spanId === record.spanId)?.name ?? ''
+          if (this.args.record !== record) return
+          this.spanName = spans.find(s => s.spanId === record.spanId)?.name ?? ''
+          this.rootName = (spans.find(s => !s.parentSpanId) ?? spans[0])?.name ?? ''
         })
         .catch(() => undefined),
     )
@@ -87,13 +123,24 @@ export default class LogDetail extends Component<Signature> {
         {{#if @record.spanId}}
           <LinkTo @route="trace" @model={{@record.traceId}} @query={{hash span=@record.spanId view=null from=null to=null}} data-test-log-span>Span {{if this.spanName this.spanName @record.spanId}}</LinkTo>
         {{/if}}
-        {{#if @record.traceId}}
-          <LinkTo @route="trace" @model={{@record.traceId}} @query={{hash span=null view=null from=null to=null}} data-test-log-trace>Trace {{@record.traceId}}</LinkTo>
-        {{/if}}
         {{#if this.replayId}}
           <LinkTo @route="replay" @model={{this.replayId}} @query={{hash at=@record.timestamp tab="console" t=null row=null}} data-test-log-replay>Watch the replay at this log</LinkTo>
         {{/if}}
       </p>
+      <pre class="bd-json-block" tabindex="0" aria-label="The record as JSON" data-test-log-json>{{this.json}}</pre>
+      <h3 class="bd-sechead">Linked</h3>
+      <ul class="bd-linked" data-test-log-linked>
+        {{#if @record.traceId}}
+          <li><LinkTo @route="trace" @model={{@record.traceId}} @query={{hash span=null view=null from=null to=null}} data-test-log-trace>Trace {{if this.rootName this.rootName @record.traceId}}</LinkTo></li>
+        {{/if}}
+        {{#if this.origin}}
+          <li><LinkTo @route="code" @query={{hash file=this.origin.file line=(lineOf this.origin) sel="" days=null}}>Code: {{this.origin.file}}{{#if this.origin.line}}:{{this.origin.line}}{{/if}}</LinkTo></li>
+        {{/if}}
+        {{#if this.issue}}
+          <li><LinkTo @route="issue" @model={{this.issue}}>Issue: {{this.issueName}}</LinkTo></li>
+        {{/if}}
+      </ul>
+      {{yield}}
       <h3>Attributes</h3>
       <dl class="bd-kv">
         {{#each this.attributes as |a|}}

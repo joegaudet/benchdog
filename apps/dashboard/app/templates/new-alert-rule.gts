@@ -51,8 +51,8 @@ export default class NewAlertRulePage extends Component<{ Args: { model: { alert
       <:list>
         <AlertLists @alerts={{@model.alerts}} @selected="" @onSelect={{this.select}} />
       </:list>
-      <:pane as |pane|>
-        <pane.Header><pane.Title>New alert rule</pane.Title></pane.Header>
+      <:pane as |pane Header|>
+        <Header @title="New alert rule" />
         <pane.Body class="bd-inspector-body">
           <p class="bd-subtitle">The rule sends an alert when one of its conditions holds in {{this.session.environment}}.</p>
           {{#if this.error}}

@@ -83,11 +83,13 @@ module('Acceptance | console workspace: observe pages', function (hooks) {
     await inspector().title().should.equal('click [data-test-place-order]')
     assert.strictEqual(currentURL(), `/traces?sel=${DEMO_TRACE_ID}`)
     await inspector().textOf('trace-root-service').should.equal('shop-web')
-    await inspector().textOf('trace-duration').should.equal('1050.0 ms')
+    await inspector().textOf('trace-sub').should.equal('1050.0 ms · 15 spans · 5 services')
     await inspector().textOf('trace-errors').should.equal('4')
     await inspector()
       .textOf('trace-services')
-      .should.equal('shop-api 51% shop-web 40% shop-worker 5% shop-recs 3% shop-notify 1%')
+      .should.equal(
+        'shop-api 2358 ms shop-web 1820 ms shop-worker 220 ms shop-recs 127 ms shop-notify 60 ms',
+      )
     await auditA11y(assert)
 
     await inspector().clickInPane('Open the trace page')

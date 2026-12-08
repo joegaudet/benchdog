@@ -19,6 +19,19 @@ const host = (selector: Selector) => (Class: HarnessClass) =>
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/** The text of each row of the grid in view, the cells joined by a space, with the time as `<time>`. */
+const timedRows = (grid: string, timeColumn: string): string[] =>
+  [...document.querySelectorAll(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`)].map(
+    r =>
+      squash(
+        [...r.querySelectorAll('[role=gridcell]')]
+          .map(c =>
+            c.getAttribute('data-column-id') === timeColumn ? '<time>' : (c.textContent ?? ''),
+          )
+          .join(' '),
+      ),
+  )
+
 /** The column ids of the first row of the grid with the name, in order. */
 const columnIds = (grid: string): string[] => {
   const row = document.querySelector(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`)
@@ -533,6 +546,12 @@ export class LogsPageHarness extends ComponentHarness {
     return columnIds('Logs')
   }
 
+  /** Each row of the grid in view, with the time as `<time>`. */
+  async rows(): Promise<string[]> {
+    await settled()
+    return timedRows('Logs', 'time')
+  }
+
   /** Clicks the message of the record: it shows in the inspector (FR-1 of the console PRD). */
   async select(message: string): Promise<void> {
     await this.elementBy(role('link', { name: message })).click()
@@ -614,7 +633,7 @@ export class CodePageHarness extends ComponentHarness {
 
   /** The links of the selected line: `<text>|<route>`. */
   async lineLinks(): Promise<string[]> {
-    return [...document.querySelectorAll('[data-test-line-links] a')].map(
+    return [...document.querySelectorAll('[data-test-line-issue] a, [data-test-line-links] a')].map(
       a =>
         `${squash(a.textContent ?? '')}|${(a.getAttribute('href') ?? '').replace(/^#/, '').replace(/\?.*$/, '')}`,
     )
@@ -670,16 +689,10 @@ host(role('main'))(AlertsPageHarness)
 
 /** The traces list (FR-10): one search field, range buttons, facets, a histogram and a grid. */
 export class TracesListHarness extends ComponentHarness {
-  /** Each row of the grid in view, with ISO times as `<time>`. The time bar has no text. */
+  /** Each row of the grid in view, with the start as `<time>`. The time bar has no text. */
   async rows(): Promise<string[]> {
     await settled()
-    return [
-      ...document.querySelectorAll('[role=grid][aria-label="Traces"] [role=row][data-row-id]'),
-    ].map(r =>
-      squash(
-        [...r.querySelectorAll('[role=gridcell]')].map(c => c.textContent ?? '').join(' '),
-      ).replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'),
-    )
+    return timedRows('Traces', 'start')
   }
 
   /** The column ids of the grid, in order. */

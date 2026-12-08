@@ -71,8 +71,8 @@ export default class NewAlertChannelPage extends Component<{ Args: { model: { al
       <:list>
         <AlertLists @alerts={{@model.alerts}} @selected="" @onSelect={{this.select}} />
       </:list>
-      <:pane as |pane|>
-        <pane.Header><pane.Title>New alert channel</pane.Title></pane.Header>
+      <:pane as |pane Header|>
+        <Header @title="New alert channel" />
         <pane.Body class="bd-inspector-body">
           <p class="bd-subtitle">Where the alerts of {{this.session.environment}} go. A webhook gets a signing key (x-benchdog-signature).</p>
           {{#if this.error}}

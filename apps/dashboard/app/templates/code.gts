@@ -9,6 +9,8 @@ import { Form } from '@ember-formwright/ember'
 import type { CodeFile, CodeHostKind, CodeLine } from '@benchdog-ts/core'
 
 import CodeLineDetail from '../components/code-line-detail.gts'
+import CodeLink from '../components/code-link.gts'
+import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
 import DataGrid from '../components/data-grid.gts'
 import ListInspector from '../components/list-inspector.gts'
 import Segmented from '../components/segmented.gts'
@@ -24,6 +26,9 @@ interface Model {
   days: number
   code: { releases: StoredReleaseCode[]; codeHosts: Record<string, CodeHostKind> } | null
 }
+
+/** With the lines of a file, ↵ opens nothing. */
+const LINE_KEYS = LIST_KEYS.filter(k => k.does !== 'open')
 
 const RANGES = [
   { value: '1', label: '1 day' },
@@ -122,6 +127,33 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
     else this.args.controller.close()
   }
 
+  get fileReleaseCode() {
+    const stored = this.args.model.code?.releases ?? []
+    return stored.find(r => r.service === this.selectedFile?.service) ?? null
+  }
+
+  /** Files: the files of the range. Lines: the lines of the open file, or of the selected file. */
+  get mode() {
+    return this.args.model.file ? 'lines' : 'files'
+  }
+
+  get modes() {
+    const off = !this.args.model.file && !this.selectedFile
+    return [
+      { value: 'files', label: 'Files' },
+      { value: 'lines', label: 'Lines', disabled: off },
+    ]
+  }
+
+  setMode = (mode: string) => {
+    const { model } = this.args
+    if (mode === 'lines') return this.openFile()
+    if (!model.file) return
+    // Back to the files, with the open file in the inspector.
+    const sel = model.service ? `${model.service}/${model.file}` : ''
+    void this.router.transitionTo('code', { queryParams: { file: '', line: '', sel } })
+  }
+
   /** The inspector shows the selected line of the file, or else the selected file. */
   get pane() {
     const { model, controller } = this.args
@@ -143,18 +175,19 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
         <PageToolbar @title="Code" @sub={{concat "spans, errors and logs of a file or a line, last " @model.days " days"}}>
           <Segmented aria-label="Range" @value={{@controller.days}} @options={{RANGES}} @onChange={{this.setRange}} />
         </PageToolbar>
-        <section class="bd-card bd-card-padded bd-narrow">
-          <Form @model={{this.form}} @name="code-search" @validator={{validateCodeSearch}} @onSubmit={{this.search}} as |f|>
+        <div class="bd-filter-bar">
+          <Form @model={{this.form}} @name="code-search" @validator={{validateCodeSearch}} @onSubmit={{this.search}} class="bd-filter-form" as |f|>
             <f.Field @for="target" @label="File or line" @placeholder="app/services/payment_service.rb:27" @hint="A path in the repository, or the end of a path." />
             <f.Submit>Show the telemetry</f.Submit>
           </Form>
-          <p class="bd-muted">In a terminal: <code class="bd-mono" data-test-code-command>{{this.command}}</code></p>
-        </section>
+          <Segmented aria-label="Show" data-test-code-mode @value={{this.mode}} @options={{this.modes}} @onChange={{this.setMode}} />
+        </div>
+        <p class="bd-muted bd-filter-note">In a terminal: <code class="bd-mono" data-test-code-command>{{this.command}}</code></p>
 
         {{#if @model.file}}
-          <h2 class="bd-mono">{{@model.file}} {{#if @model.service}}<span class="bd-muted">· {{@model.service}}</span>{{/if}}</h2>
+          <h2 class="bd-mono bd-list-heading">{{@model.file}} {{#if @model.service}}<span class="bd-muted">· {{@model.service}}</span>{{/if}}</h2>
           {{#if @model.lines.length}}
-            <section class="bd-card">
+            <section class="bd-card bd-flush-grid">
               <DataGrid @label="Lines" @rows={{@model.lines}} @rowId={{lineId}} @maxRows={{15}} @onRowActivate={{this.selectLine}} @rowTone={{toneOf lineId @controller.line}} as |g|>
                 {{! The line number: a link that selects the line (FR-1 of the console PRD). }}
                 <g.Column @id="line" @label="Line" @value={{lineOf}} @sortable={{true}} @align="end" @minSize={{72}}>
@@ -170,10 +203,10 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
               </DataGrid>
             </section>
           {{else}}
-            <p class="bd-muted" data-test-code-empty>No spans, errors or logs from this file in the last {{@model.days}} days. Code origin needs SDK 0.7 or later.</p>
+            <p class="bd-muted bd-list-empty" data-test-code-empty>No spans, errors or logs from this file in the last {{@model.days}} days. Code origin needs SDK 0.7 or later.</p>
           {{/if}}
         {{else if @model.files.length}}
-          <section class="bd-card">
+          <section class="bd-card bd-flush-grid">
             <DataGrid @label="Files" @rows={{@model.files}} @rowId={{fileId}} @maxRows={{15}} @onRowActivate={{@controller.select}} @rowTone={{toneOf fileId @controller.sel}} as |g|>
               {{! The file: a link that selects the file (FR-1 of the console PRD). }}
               <g.Column @id="file" @label="File" @value={{fileOf}} @sortable={{true}} @flex={{4}} @minSize={{240}}>
@@ -186,26 +219,32 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
             </DataGrid>
           </section>
         {{else}}
-          <p class="bd-muted" data-test-code-empty>No spans, errors or logs with a code origin in the last {{@model.days}} days. Code origin needs SDK 0.7 or later.</p>
+          <p class="bd-muted bd-list-empty" data-test-code-empty>No spans, errors or logs with a code origin in the last {{@model.days}} days. Code origin needs SDK 0.7 or later.</p>
         {{/if}}
+        <KeyHints @keys={{if @model.file LINE_KEYS LIST_KEYS}} />
       </:list>
-      <:pane as |pane|>
+      <:pane as |pane Header|>
         {{#if @model.file}}
           {{#if this.selected}}
-            <pane.Header>
-              <pane.Title><span class="bd-mono">Line {{this.selected.line}}</span> <span class="bd-muted bd-mono">{{this.selected.function}}</span></pane.Title>
-            </pane.Header>
+            <Header>
+              <:title><span class="bd-mono">Line {{this.selected.line}}</span> <span class="bd-muted bd-mono">{{this.selected.function}}</span></:title>
+            </Header>
             <pane.Body class="bd-inspector-body">
               <CodeLineDetail @file={{@model.file}} @line={{this.selected}} @releaseCode={{this.releaseCode}} @hosts={{this.hosts}} />
             </pane.Body>
           {{else}}
-            <pane.Header><pane.Title>Line</pane.Title></pane.Header>
+            <Header @title="Line" />
             <pane.Body><p class="bd-muted" data-test-no-selection>This line has no telemetry in the range.</p></pane.Body>
           {{/if}}
         {{else if this.selectedFile}}
-          <pane.Header>
-            <pane.Title><span class="bd-mono">{{this.selectedFile.file}}</span></pane.Title>
-          </pane.Header>
+          <Header>
+            <:title><span class="bd-mono">{{this.selectedFile.file}}</span></:title>
+            <:actions>
+              <LinkTo @route="code" @query={{hash file=this.selectedFile.file line="" sel=""}} class="bd-button-link">Open the file</LinkTo>
+              {{! The repository link and "Open in editor" (FR-15). }}
+              <CodeLink @file={{this.selectedFile.file}} @release={{this.fileReleaseCode}} @hosts={{this.hosts}} />
+            </:actions>
+          </Header>
           <pane.Body class="bd-inspector-body">
             <dl class="bd-kv" data-test-file-summary>
               <dt>Service</dt><dd data-test-file-service>{{this.selectedFile.service}}</dd>
@@ -213,10 +252,9 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
               <dt>Spans</dt><dd>{{this.selectedFile.spans}}</dd>
               <dt>Logs</dt><dd>{{this.selectedFile.logs}}</dd>
             </dl>
-            <LinkTo @route="code" @query={{hash file=this.selectedFile.file line="" sel=""}} class="bd-button-link">Open the file</LinkTo>
           </pane.Body>
         {{else}}
-          <pane.Header><pane.Title>File</pane.Title></pane.Header>
+          <Header @title="File" />
           <pane.Body><p class="bd-muted" data-test-no-selection>This file is not in the list.</p></pane.Body>
         {{/if}}
       </:pane>

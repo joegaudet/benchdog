@@ -5,6 +5,7 @@ import { Alert } from '@ember-joinery/ember'
 import type { AlertCondition, AlertRule } from '@benchdog-ts/core'
 
 import DataGrid from './data-grid.gts'
+import KeyHints, { LIST_KEYS } from './key-hints.gts'
 import PageToolbar from './page-toolbar.gts'
 import type { AlertsView } from '../services/api.ts'
 
@@ -41,6 +42,10 @@ const minutes = (v: unknown) => `${String(v)} min`
 const ruleChannels = (r: RuleRow) => r.channels.join(', ')
 const firing = (r: RuleRow) => r.firing
 const channelName = (c: AlertChannelView) => c.name
+/** The kind of a channel as its badge: `webhook` as `Webhook`. */
+const kindLabel = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1)
+/** A rule or a channel has no full page, so ↵ opens nothing. */
+const KEYS = LIST_KEYS.filter(k => k.does !== 'open')
 const kind = (c: AlertChannelView) => c.kind
 const target = (c: AlertChannelView) => c.target
 /** A rule and a channel can have the same id, so the selection has a prefix. */
@@ -65,52 +70,64 @@ const AlertLists: TOC<{
   <PageToolbar @title="Alerts" @sub="one alert per new signal: a new or regressed issue, a threshold, or a harmful guardrail">
     {{#if @alerts}}
       <LinkTo @route="new-alert-channel" class="bd-button-link">New channel</LinkTo>
-      <LinkTo @route="new-alert-rule" class="bd-button-link">New rule</LinkTo>
+      <LinkTo @route="new-alert-rule" class="bd-button-link" data-primary>New rule</LinkTo>
     {{/if}}
   </PageToolbar>
-  <p class="bd-muted bd-page-note">Run POST /observe/alerts/check from cron.</p>
   {{#if @alerts}}
-    <h2>Rules</h2>
+    <h2 class="bd-list-heading">Rules · {{@alerts.rules.length}}</h2>
     {{#if @alerts.rules.length}}
-      <section class="bd-card">
+      <section class="bd-card bd-flush-grid">
         <DataGrid @label="Rules" @rows={{ruleRows @alerts}} @rowId={{ruleId}} @onRowActivate={{@onSelect}} @rowTone={{toneOf ruleId @selected}} as |g|>
-          {{! The name (a link that selects the rule), the ID in the mono font, and "(off)" for a rule that is off. }}
-          <g.Column @id="rule" @label="Rule" @value={{ruleName}} @sortable={{true}} @flex={{2}} @minSize={{200}}>
-            <:cell as |c|><span><LinkTo @route="alerts" @query={{hash sel=(concat "rule:" c.data.id)}}>{{c.data.name}}</LinkTo> <span class="bd-muted bd-mono">{{c.data.id}}</span>{{#unless c.data.enabled}} (off){{/unless}}</span></:cell>
+          {{! The name: a link that selects the rule. The id is in the inspector. }}
+          <g.Column @id="rule" @label="Rule" @value={{ruleName}} @sortable={{true}} @flex={{2}} @minSize={{160}}>
+            <:cell as |c|><span class="bd-rule-name"><LinkTo @route="alerts" @query={{hash sel=(concat "rule:" c.data.id)}}>{{c.data.name}}</LinkTo>{{#unless c.data.enabled}} <span class="bd-pill bd-pill-small" data-tone="off">off</span>{{/unless}}</span></:cell>
           </g.Column>
-          <g.Column @id="when" @label="When" @value={{conditions}} @sortable={{true}} @flex={{3}} @minSize={{240}} />
-          <g.Column @id="window" @label="Window" @value={{windowMinutes}} @format={{minutes}} @sortable={{true}} @align="end" @minSize={{88}} />
-          <g.Column @id="channels" @label="Channels" @value={{ruleChannels}} @sortable={{true}} @minSize={{112}} @cellKind="cheap">
+          <g.Column @id="when" @label="When" @value={{conditions}} @sortable={{true}} @flex={{3}} @minSize={{160}} />
+          <g.Column @id="window" @label="Window" @value={{windowMinutes}} @format={{minutes}} @sortable={{true}} @align="end" @minSize={{76}} />
+          <g.Column @id="channels" @label="Channels" @value={{ruleChannels}} @sortable={{true}} @flex={{2}} @minSize={{150}} @cellKind="cheap">
             <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
           </g.Column>
-          <g.Column @id="firing" @label="Firing" @value={{firing}} @sortable={{true}} @align="end" @minSize={{80}} />
+          {{! "Firing · N" with the count of the signals that fire now, else "Quiet". }}
+          <g.Column @id="firing" @label="Firing" @value={{firing}} @sortable={{true}} @minSize={{104}}>
+            <:cell as |c|>
+              {{#if c.data.firing}}
+                <span class="bd-pill bd-pill-small" data-tone="error">Firing · {{c.data.firing}}</span>
+              {{else}}
+                <span class="bd-pill bd-pill-small" data-tone="off">Quiet</span>
+              {{/if}}
+            </:cell>
+          </g.Column>
         </DataGrid>
       </section>
     {{else}}
-      <p class="bd-muted" data-test-no-rules>No rules yet.</p>
+      <p class="bd-muted bd-list-empty" data-test-no-rules>No rules yet.</p>
     {{/if}}
-    <h2>Channels</h2>
+    <h2 class="bd-list-heading">Channels · {{@alerts.channels.length}}</h2>
     {{#if @alerts.channels.length}}
-      <section class="bd-card">
+      <section class="bd-card bd-flush-grid">
         <DataGrid @label="Channels" @rows={{@alerts.channels}} @rowId={{channelId}} @onRowActivate={{@onSelect}} @rowTone={{toneOf channelId @selected}} as |g|>
-          <g.Column @id="channel" @label="Channel" @value={{channelName}} @sortable={{true}} @flex={{2}} @minSize={{200}}>
-            <:cell as |c|><span><LinkTo @route="alerts" @query={{hash sel=(concat "channel:" c.data.id)}}>{{c.data.name}}</LinkTo> <span class="bd-muted bd-mono">{{c.data.id}}</span></span></:cell>
+          <g.Column @id="channel" @label="Channel" @value={{channelName}} @sortable={{true}} @flex={{2}} @minSize={{150}}>
+            <:cell as |c|><LinkTo @route="alerts" @query={{hash sel=(concat "channel:" c.data.id)}}>{{c.data.name}}</LinkTo></:cell>
           </g.Column>
-          <g.Column @id="kind" @label="Kind" @value={{kind}} @sortable={{true}} />
-          <g.Column @id="target" @label="Target" @value={{target}} @sortable={{true}} @flex={{3}} @minSize={{240}} @cellKind="cheap">
+          <g.Column @id="kind" @label="Kind" @value={{kind}} @sortable={{true}} @minSize={{104}}>
+            <:cell as |c|><span class="bd-pill bd-pill-small" data-tone="off">{{kindLabel c.data.kind}}</span></:cell>
+          </g.Column>
+          <g.Column @id="target" @label="Target" @value={{target}} @sortable={{true}} @flex={{3}} @minSize={{200}} @cellKind="cheap">
             <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
           </g.Column>
         </DataGrid>
       </section>
     {{else}}
-      <p class="bd-muted" data-test-no-channels>No channels yet.</p>
+      <p class="bd-muted bd-list-empty" data-test-no-channels>No channels yet.</p>
     {{/if}}
+    <p class="bd-muted bd-page-note">The checker runs on <code>POST /observe/alerts/check</code>: run it from cron.</p>
   {{else}}
     <Alert data-test-no-config as |a|>
       <a.Title>This backend does not keep the Observe config</a.Title>
       <a.Description>Give createAdminApi an observeConfig store (see the guide, Observe).</a.Description>
     </Alert>
   {{/if}}
+  <KeyHints @keys={{KEYS}} />
 </template>
 
 export default AlertLists

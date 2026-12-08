@@ -656,7 +656,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     </div>
     <ol class="pins">
       <li>The header gives the root span, the status, the total time, the counts, the release and its commit, the replay and the person (FR-1).</li>
-      <li>The view switch: Flame graph (default), Waterfall, Span list. The choice stays in the URL and in the browser (FR-2, FR-3, FR-4, DEC-1).</li>
+      <li>The view switch: Waterfall (default), Flame graph, Span list. The choice stays in the URL and in the browser (FR-2, FR-3, FR-4, DEC-1).</li>
       <li>"Find a span" takes text and <code>service:</code>, <code>status:</code> and <code>duration:</code>; the other spans dim. "Errors only" and "Critical path" (FR-6).</li>
       <li>The service legend: exec time for each service, in its colour, with a percent (FR-1).</li>
       <li>The minimap and the time axis; drag to zoom (FR-2).</li>
@@ -1485,9 +1485,9 @@ await traced('sendEmail', () => mailer.send(message))</ins></code></pre></div>
     <div class="table-wrap"><table class="options">
       <thead><tr><th>Option</th><th>Cost</th><th>Verdict</th></tr></thead>
       <tbody>
-        <tr class="chosen"><td>Flame graph first, with Waterfall and Span list on a switch; the last choice stays in the browser</td><td>Three views to build and test</td><td>The Datadog default; the shape and the slow service show at once. <a href="#ui-trace">Trace page</a></td></tr>
+        <tr><td>Flame graph first, with Waterfall and Span list on a switch; the last choice stays in the browser</td><td>Three views to build and test</td><td>The Datadog default; the shape and the slow service show at once. Changed on 2026-12-08: see the next row.</td></tr>
         <tr class="do-nothing"><td>Do nothing: keep the one-colour list</td><td>None</td><td>The problem stays.</td></tr>
-        <tr><td>Waterfall first, flame graph second</td><td>The same build</td><td>Better for names and order, worse for the shape of a deep trace.</td></tr>
+        <tr class="chosen"><td>Waterfall first, flame graph second; the last choice stays in the browser</td><td>The same build</td><td>Better for names and order, worse for the shape of a deep trace. Chosen on 2026-12-08: the Option A board of the trace page (console workspace PRD, WI-12) shows the waterfall first. <a href="#ui-trace">Trace page</a></td></tr>
       </tbody>
     </table></div>
     <p class="revisit"><b>Revisit if:</b> more than half of the users switch to the waterfall in their first week (a count in the browser storage, reported in the feedback form).</p>
@@ -1628,7 +1628,7 @@ await traced('sendEmail', () => mailer.send(message))</ins></code></pre></div>
       <tr><td>Which compliance regimes apply?</td><td>GDPR, UK GDPR and CCPA/CPRA from <code>prd.regimes</code>.</td><td>Code: <code>.skillsaw/config.json</code></td></tr>
       <tr><td>Which attribute names?</td><td>The stable OTel <code>code.*</code> names; the experimental <code>vcs.*</code> names on the resource, with a CLI fallback.</td><td>Code: <code>@opentelemetry/semantic-conventions</code> 1.45.0 in the lockfile</td></tr>
       <tr><td>Does Benchdog read the repository?</td><td>No (DEC-4, NFR-4).</td><td>Assumption: the self-host model and the SSRF risk.</td></tr>
-      <tr><td>Which view is the default?</td><td>The flame graph (DEC-1).</td><td>Assumption: "doesn't look like data dog"; Datadog docs.</td></tr>
+      <tr><td>Which view is the default?</td><td>The flame graph (DEC-1). Changed to the waterfall on 2026-12-08 (console workspace PRD, WI-12).</td><td>Assumption: "doesn't look like data dog"; Datadog docs.</td></tr>
       <tr><td>Design system for the mock-ups?</td><td>The CSS and the shell of the WI-17 demo. The kit was built again on 2026-12-05 for the grouped sidebar.</td><td>Code: <code>docs/prd/_design/build-kit.mjs</code></td></tr>
       <tr><td>Do you want a design review of DEC-1 and the trace page?</td><td>Not started. Offered in the result.</td><td>Assumption: no check-ins.</td></tr>
     </tbody>
@@ -1640,6 +1640,7 @@ await traced('sendEmail', () => mailer.send(message))</ins></code></pre></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="num">2026-12-08</td><td>Joe Gaudet (agent)</td><td>DEC-1 changed: the waterfall is the first view, and the flame graph is the second. The Option A board of the trace page shows the waterfall first (console workspace PRD, WI-12, PR #142).</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Shipped: all PRs of Phase 31d (#102 to #120) are merged into main. The site and the guide show the trace page, the code links and the Code page.</td></tr>
       <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>The site in review: PR #120 (the landing page section and the guide pages Code links, Traces and Logs, and Replay).</td></tr>
       <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>WI-15 in review: PR #119 (the replay trace panel follows the selection, demo data and the walkthrough).</td></tr>
