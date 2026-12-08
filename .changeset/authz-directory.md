@@ -6,7 +6,6 @@
 '@benchdog-ts/directory-firebase': minor
 '@benchdog-ts/admin-api': minor
 '@benchdog-ts/authz': minor
-'@benchdog-ts/authz-tests': minor
 ---
 
 Add the `@benchdog-ts/directory-*` packages (Auth0, Clerk, WorkOS, Supabase, Firebase): list,
