@@ -485,7 +485,7 @@ module('Acceptance | Observe', function (hooks) {
     await page().sourceMapForm().fill('Source map', '{"version":3,"mappings":""}')
     await page().sourceMapForm().fill('Reason', 'Release 1.4.2')
     await page().sourceMapForm().submit()
-    await page().tableRows('Releases').should.eql([`1.4.2 assets/app.js <time>`])
+    await page().tableRows('Releases').should.eql([`1.4.2 1 now 0 new`])
     await StoredHarness.of(backend()).audit().should.eql(['observe.sourcemap Release 1.4.2'])
   })
 

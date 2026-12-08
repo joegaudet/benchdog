@@ -156,6 +156,8 @@ module('Acceptance | console workspace WI-4', function (hooks) {
     await inspector().label().should.equal('Release')
     await inspector().title().should.equal('Release 1.4.2')
     await inspector().textOf('release-files').should.equal('assets/app-2.js')
+    // The form is in the Upload tab (console WI-11).
+    await inspector().selectTab('Upload')
     const release = document.querySelector<HTMLInputElement>(
       '[data-jn-inspector-pane] [data-test-source-map-form] input',
     )

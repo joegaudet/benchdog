@@ -198,9 +198,11 @@ module('Acceptance | console workspace WI-11', function (hooks) {
       })
     }
     await visit('/releases')
-    await page().textOf('release-files-1.2').should.equal('2')
-    await page().textOf('release-issues-1.1').should.equal('1 new')
-    await page().textOf('release-issues-1.2').should.equal('0 new')
+    const cell = (kind: string, release: string) =>
+      document.querySelector(`[data-test-release-${kind}-row="${release}"]`)?.textContent?.trim()
+    assert.strictEqual(cell('files', '1.2'), '2', 'the file count')
+    assert.strictEqual(cell('issues', '1.1'), '1 new', 'the issue is new in 1.1')
+    assert.strictEqual(cell('issues', '1.2'), '0 new')
 
     await visit('/releases?sel=1.2')
     await inspector().tabs().should.eql(['[Files]', 'Upload'])

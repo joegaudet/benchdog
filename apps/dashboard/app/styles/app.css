@@ -4686,3 +4686,40 @@ h1.bd-page-toolbar-title {
   color: var(--destructive);
   font-weight: 600;
 }
+
+/* Releases: the list from edge to edge, the files of a release, and the file picker. */
+.bd-list-inspector-content > .bd-release-list {
+  margin: 0;
+  border-width: 1px 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bd-release-files {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.bd-release-files li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-file-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.bd-page-toolbar-actions .bd-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}

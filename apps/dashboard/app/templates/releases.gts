@@ -1,7 +1,9 @@
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
-import { tracked } from '@glimmer/tracking'
+import { cached, tracked } from '@glimmer/tracking'
 import { hash } from '@ember/helper'
+import { on } from '@ember/modifier'
+import { waitForPromise } from '@ember/test-waiters'
 import { LinkTo } from '@ember/routing'
 import { service } from '@ember/service'
 import type RouterService from '@ember/routing/router-service'
@@ -17,15 +19,37 @@ import type ReleasesController from '../controllers/releases.ts'
 import { SourceMapDraft, validateSourceMap } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
-import { concat } from '@ember/helper'
 import PageToolbar from '../components/page-toolbar.gts'
+import RelativeTime from '../components/relative-time.gts'
+import type { Issue } from '../services/api.ts'
 
-const files = (r: SourceMapRelease) => r.files.join(', ')
+const fileCount = (r: SourceMapRelease) => r.files.length
 const uploaded = (r: SourceMapRelease) => r.uploadedAt
 const releaseId = (r: SourceMapRelease) => r.release
 const ids = (releases: SourceMapRelease[] | null) => (releases ?? []).map(releaseId)
 const find = (releases: SourceMapRelease[] | null, id: string) => releases?.find(r => r.release === id)
 const eq = (a: unknown, b: unknown) => a === b
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const RELEASE_TABS = [
+  { id: 'files', label: 'Files' },
+  { id: 'upload', label: 'Upload' },
+]
+
+/** The issues first seen in each release: the first release of an issue is its new release. */
+const newIssues = (issues: Issue[]) => {
+  const counts = new Map<string, number>()
+  for (const issue of issues) {
+    const first = issue.releases[0]?.release
+    if (first) counts.set(first, (counts.get(first) ?? 0) + 1)
+  }
+  return (r: SourceMapRelease) => counts.get(r.release) ?? 0
+}
+
+/** Reads the picked .js.map file into the Source map field (console WI-11). */
+const readFile = (draft: SourceMapDraft) => (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (file) void waitForPromise(file.text().then(text => (draft.map = text)))
+}
 /** `selected` for the row of the release in the inspector. */
 const toneOf = (selected: string) => (r: SourceMapRelease) => (r.release === selected ? 'selected' : undefined)
 
@@ -34,7 +58,11 @@ const UploadForm: TOC<{ Args: { draft: SourceMapDraft; onSubmit: (m: SourceMapDr
   <Form @model={{@draft}} @name="source-map" @validator={{validateSourceMap}} @onSubmit={{@onSubmit}} as |f|>
     <f.Field @for="release" @label="Release" @placeholder="1.4.2" @hint="The release that the RUM sends (service.version)." />
     <f.Field @for="file" @label="File" @placeholder="assets/app-3f9a2c1d.js" @hint="The path of the minified file on the site, with no host." />
-    <f.Field @for="map" @control="textarea" @label="Source map" @hint="Paste the .js.map file." />
+    <label class="bd-file-field">
+      <span>Source map file</span>
+      <input type="file" accept=".map,application/json" {{on "change" (readFile @draft)}} data-test-source-map-file />
+    </label>
+    <f.Field @for="map" @control="textarea" @label="Source map" @hint="Pick the .js.map file, or paste it." />
     <f.Field @for="reason" @label="Reason" />
     <f.Submit>Upload the source map</f.Submit>
   </Form>
@@ -43,6 +71,7 @@ const UploadForm: TOC<{ Args: { draft: SourceMapDraft; onSubmit: (m: SourceMapDr
 interface Model {
   releases: SourceMapRelease[] | null
   code: { releases: ReleaseCodeRecord[]; codeHosts: Record<string, CodeHostKind> } | null
+  issues: Issue[]
 }
 
 export default class ReleasesPage extends Component<{ Args: { model: Model; controller: ReleasesController } }> {
@@ -64,6 +93,16 @@ export default class ReleasesPage extends Component<{ Args: { model: Model; cont
       this.#draft = { key, draft }
     }
     return this.#draft.draft
+  }
+
+  @cached
+  get newIssues() {
+    return newIssues(this.args.model.issues)
+  }
+
+  @cached
+  get rowTone() {
+    return toneOf(this.args.controller.sel)
   }
 
   /** `false` when the backend keeps no source maps. An empty list is still a store. */
@@ -92,30 +131,40 @@ export default class ReleasesPage extends Component<{ Args: { model: Model; cont
       @onClose={{@controller.close}}
     >
       <:list>
-        <PageToolbar @title="Releases" @sub={{concat "source maps and code links of each release in " this.session.environment}}>
-          {{#if this.hasStore}}
-            <LinkTo @route="releases" @query={{hash sel=NEW}} class="bd-button-link" data-test-upload-source-map>Upload a source map</LinkTo>
-          {{/if}}
+        <PageToolbar @title="Releases and source maps">
+          <:crumb><LinkTo @route="issues">Issues</LinkTo></:crumb>
+          <:default>
+            {{#if this.hasStore}}
+              <LinkTo @route="releases" @query={{hash sel=NEW}} class="bd-button-link bd-button-primary" data-test-upload-source-map>Upload a source map</LinkTo>
+            {{/if}}
+          </:default>
         </PageToolbar>
-        <p class="bd-muted bd-page-note">In CI, use benchdog sourcemaps upload. The issue pages show the original files, lines and names.</p>
+        <p class="bd-muted bd-page-note">The issue pages show the original files, lines and names. In CI, use <span class="bd-mono">benchdog sourcemaps upload</span>. The code links of each release are under the source maps.</p>
         {{#if this.hasStore}}
           {{#if @model.releases.length}}
-            <section class="bd-card">
+            <section class="bd-card bd-release-list">
               <DataGrid
                 @label="Releases"
                 @rows={{@model.releases}}
                 @rowId={{releaseId}}
                 @onRowActivate={{@controller.select}}
-                @rowTone={{toneOf @controller.sel}}
+                @rowTone={{this.rowTone}}
                 as |g|
               >
-                <g.Column @id="release" @label="Release" @value={{releaseId}} @sortable={{true}} @minSize={{112}}>
+                <g.Column @id="release" @label="Release" @value={{releaseId}} @sortable={{true}} @flex={{2}} @minSize={{112}}>
                   <:cell as |c|><LinkTo @route="releases" @query={{hash sel=c.data.release}} class="bd-mono">{{c.text}}</LinkTo></:cell>
                 </g.Column>
-                <g.Column @id="files" @label="Files" @value={{files}} @sortable={{true}} @flex={{4}} @minSize={{240}} @cellKind="cheap">
-                  <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+                <g.Column @id="files" @label="Files" @value={{fileCount}} @sortable={{true}} @align="end" @minSize={{80}}>
+                  <:cell as |c|><span class="bd-mono" data-test-release-files-row={{c.data.release}}>{{c.text}}</span></:cell>
                 </g.Column>
-                <g.Column @id="uploaded" @label="Uploaded" @value={{uploaded}} @sortable={{true}} @flex={{2}} @minSize={{208}} />
+                <g.Column @id="uploaded" @label="Uploaded" @value={{uploaded}} @sortable={{true}} @minSize={{112}}>
+                  <:cell as |c|><RelativeTime @iso={{c.data.uploadedAt}} /></:cell>
+                </g.Column>
+                <g.Column @id="issues" @label="Issues" @value={{this.newIssues}} @sortable={{true}} @minSize={{112}}>
+                  <:cell as |c|>
+                    <span class="bd-signal" data-tone={{if c.value "error"}} data-test-release-issues-row={{c.data.release}}>{{c.text}} new</span>
+                  </:cell>
+                </g.Column>
               </DataGrid>
             </section>
           {{else}}
@@ -131,9 +180,9 @@ export default class ReleasesPage extends Component<{ Args: { model: Model; cont
           <ReleaseCode @code={{@model.code}} />
         {{/if}}
       </:list>
-      <:pane as |pane|>
+      <:pane as |pane Header|>
         {{#if (eq @controller.sel NEW)}}
-          <pane.Header><pane.Title>Upload a source map</pane.Title></pane.Header>
+          <Header @title="Upload a source map" />
           <pane.Body class="bd-inspector-body">
             {{#if this.error}}
               <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
@@ -145,22 +194,26 @@ export default class ReleasesPage extends Component<{ Args: { model: Model; cont
         {{else}}
           {{#let (find @model.releases @controller.sel) as |release|}}
             {{#if release}}
-              <pane.Header><pane.Title>Release <span class="bd-mono">{{release.release}}</span></pane.Title></pane.Header>
-              <pane.Body class="bd-inspector-body">
-                <dl class="bd-kv">
-                  <dt>Source maps</dt><dd class="bd-mono" data-test-release-files>{{files release}}</dd>
-                  <dt>Uploaded</dt><dd>{{release.uploadedAt}}</dd>
-                </dl>
-                {{#if this.error}}
-                  <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
-                {{/if}}
-                <section aria-labelledby="bd-upload-map-title" data-test-source-map-form>
-                  <h3 id="bd-upload-map-title">Upload a source map</h3>
-                  <UploadForm @draft={{this.draft}} @onSubmit={{this.upload}} />
-                </section>
-              </pane.Body>
+              <Header @tabs={{RELEASE_TABS}} @tab={{@controller.tab}} @onTabChange={{@controller.setTab}}>
+                <:title>Release <span class="bd-mono">{{release.release}}</span></:title>
+                <:tab as |tab|>
+                  {{#if (eq tab "upload")}}
+                    {{#if this.error}}
+                      <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
+                    {{/if}}
+                    <section aria-label="Upload a source map" data-test-source-map-form>
+                      <UploadForm @draft={{this.draft}} @onSubmit={{this.upload}} />
+                    </section>
+                  {{else}}
+                    <p class="bd-muted bd-inspector-sub">{{plural release.files.length "source map"}} · uploaded <RelativeTime @iso={{release.uploadedAt}} /></p>
+                    <ul class="bd-release-files bd-mono" data-test-release-files>
+                      {{#each release.files as |file|}}<li>{{file}}</li> {{/each}}
+                    </ul>
+                  {{/if}}
+                </:tab>
+              </Header>
             {{else}}
-              <pane.Header><pane.Title>Release</pane.Title></pane.Header>
+              <Header @title="Release" />
               <pane.Body><p class="bd-muted" data-test-no-selection>This release has no source maps.</p></pane.Body>
             {{/if}}
           {{/let}}
