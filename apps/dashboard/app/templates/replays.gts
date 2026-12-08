@@ -9,7 +9,7 @@ import type ReplaysController from '../controllers/replays.ts'
 import type { ReplayListData } from '../services/api.ts'
 
 /** The guide page of session replay. */
-const GUIDE = 'https://joegaudet.com/benchdog/guide/observe/replay.md'
+const GUIDE = 'https://ember-workbench.dev/benchdog/guide/observe/replay.md'
 
 const SIGNALS = [
   { value: '', label: 'All' },

@@ -1,6 +1,6 @@
 # benchdog (Python)
 
-The Python core of [Benchdog](https://joegaudet.com/benchdog/), feature flags for Ember, Rails,
+The Python core of [Benchdog](https://ember-workbench.dev/benchdog/), feature flags for Ember, Rails,
 Django and Node. It has:
 
 - The evaluator. It passes the shared vectors in `spec/vectors/`.

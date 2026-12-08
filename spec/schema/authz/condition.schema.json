@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/authz/condition.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/condition.schema.json",
   "title": "Authz condition (SPEC 11.3)",
   "$defs": {
     "literal": {

@@ -1,6 +1,6 @@
 # @benchdog-ts/express
 
-[Benchdog](https://joegaudet.com/benchdog/) for Express and plain Node.
+[Benchdog](https://ember-workbench.dev/benchdog/) for Express and plain Node.
 
 ```ts
 import express from 'express'

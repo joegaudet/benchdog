@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/authz/grant.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/grant.schema.json",
   "title": "Grant (SPEC 11.4)",
   "type": "object",
   "required": ["subject", "role"],

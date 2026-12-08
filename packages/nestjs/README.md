@@ -7,7 +7,7 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule)
 useBenchdog(app, '/benchdog/api', { store, environments, authenticate, roleFor })
 ```
 
-It passes the same HTTP contract as every other Benchdog host. See the [guide](https://joegaudet.com/benchdog/guide/).
+It passes the same HTTP contract as every other Benchdog host. See the [guide](https://ember-workbench.dev/benchdog/guide/).
 
 ## Authz
 

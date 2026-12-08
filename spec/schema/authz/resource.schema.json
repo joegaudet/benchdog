@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/authz/resource.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/resource.schema.json",
   "title": "Resource (SPEC 11.1)",
   "type": "object",
   "required": ["kind", "attributes"],

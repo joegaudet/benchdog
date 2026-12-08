@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/authz/principal.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/principal.schema.json",
   "title": "Principal (SPEC 11.1)",
   "type": "object",
   "required": ["id", "kind", "roles", "attributes"],

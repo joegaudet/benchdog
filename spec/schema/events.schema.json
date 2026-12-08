@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/events.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/events.schema.json",
   "title": "Benchdog events file (benchdog.events.json)",
   "description": "The typed analytics events of an app (OBSERVE.md section 1).",
   "type": "object",

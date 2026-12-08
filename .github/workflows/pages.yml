@@ -1,6 +1,6 @@
 name: pages
 
-# Publishes the site to GitHub Pages at joegaudet.com/benchdog/: docs/site (the landing page), the
+# Publishes the site to GitHub Pages at ember-workbench.dev/benchdog/: docs/site (the landing page), the
 # guide (built from docs-app into docs/site/guide, with docs/site/404.html so the deep links of the
 # guide load), the built dashboard in demo mode at /benchdog/demo/, and the Jig stories (built
 # from test-apps/ember) at /benchdog/stories/. `skillsaw publish tree` then writes the skillsaw

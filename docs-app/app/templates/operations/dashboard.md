@@ -3,7 +3,7 @@
 The dashboard lists the flags of each environment, and edits the gates. It also kills and promotes
 flags, and shows the audit log. It uses only the admin API, so it works on every host.
 
-[Try the demo](https://joegaudet.com/benchdog/demo/). The demo is the real dashboard and the real
+[Try the demo](https://ember-workbench.dev/benchdog/demo/). The demo is the real dashboard and the real
 admin API. Its store is in memory, in your browser. Nothing leaves the page.
 
 ## Mount it

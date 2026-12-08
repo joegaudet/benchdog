@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
 
   spec.summary = "A thin Benchdog layer on the OpenTelemetry Ruby SDK: OTLP export with redaction, " \
                  "flag checks on spans, log tags, CORS headers, job context, code origin and exception issues."
-  spec.homepage = "https://joegaudet.com/benchdog/"
+  spec.homepage = "https://ember-workbench.dev/benchdog/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
 

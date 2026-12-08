@@ -52,4 +52,4 @@ flagsClient.enabled('new-checkout', actor, { memberOf })
 A flag can have an `owner`: the team, person or email that owns it, from 1 to 200 characters. The
 owner has no effect on evaluation. The dashboard shows it, and you can search the flags by owner.
 
-The full rules are in [the specification](https://joegaudet.com/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html).
+The full rules are in [the specification](https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html).

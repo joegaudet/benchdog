@@ -1,6 +1,6 @@
 # @benchdog-ts/ember
 
-[Benchdog](https://joegaudet.com/benchdog/) feature flags in Ember 5.12+ (Embroider + Vite, `.gts`).
+[Benchdog](https://ember-workbench.dev/benchdog/) feature flags in Ember 5.12+ (Embroider + Vite, `.gts`).
 
 ```gts
 import { Flag, enabled, flagValue } from '@benchdog-ts/ember'
@@ -47,9 +47,9 @@ const toolbar = new ToolbarHarness(ember())
 await toolbar.flag('new-checkout').isOn().should.be.false()
 ```
 
-`ToolbarHarness` and `ToolbarFlagHarness` are [Harnessed](https://joegaudet.com/harnessed/guide/)
+`ToolbarHarness` and `ToolbarFlagHarness` are [Harnessed](https://ember-workbench.dev/harnessed/guide/)
 harnesses. The `.should` checks come from `@harnessed-ts/should/register`. The
-[testing guide](https://joegaudet.com/benchdog/guide/operations/testing) shows a page harness and
+[testing guide](https://ember-workbench.dev/benchdog/guide/operations/testing) shows a page harness and
 an acceptance test.
 
 ## Authz

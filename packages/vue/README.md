@@ -1,6 +1,6 @@
 # @benchdog-ts/vue
 
-[Benchdog](https://joegaudet.com/benchdog/) for Vue 3.
+[Benchdog](https://ember-workbench.dev/benchdog/) for Vue 3.
 
 ```ts
 import { createClient, readPayload } from '@benchdog-ts/client'

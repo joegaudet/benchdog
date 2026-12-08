@@ -1,6 +1,7 @@
 # The Ember Workbench footer
 
-Each Workbench site has the same footer. The footer has these parts:
+Each Workbench site has the same footer. The other parts of the family look (the bar, the hero,
+the copy) are in https://ember-workbench.dev/BRAND.md. The footer has these parts:
 
 - the gem and the name of the site, the licence, and the photo of the holder;
 - the links of the site, in one fixed order (`ORDER` in `footer.mjs`);
