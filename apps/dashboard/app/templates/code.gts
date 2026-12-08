@@ -154,12 +154,12 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
     void this.router.transitionTo('code', { queryParams: { file: '', line: '', sel } })
   }
 
-  /** The inspector shows the selected line of the file, or else the selected file. */
+  /** The inspector shows the selected line of the file, or else the selected file. A line has no full page. */
   get pane() {
     const { model, controller } = this.args
     return model.file
-      ? { label: 'Line', selected: controller.line, ids: lineIds(model.lines), select: this.selectLine }
-      : { label: 'File', selected: controller.sel, ids: fileIds(model.files), select: controller.select }
+      ? { label: 'Line', selected: controller.line, ids: lineIds(model.lines), select: this.selectLine, open: undefined }
+      : { label: 'File', selected: controller.sel, ids: fileIds(model.files), select: controller.select, open: this.openFile }
   }
 
   <template>
@@ -169,7 +169,7 @@ class CodeView extends Component<{ Args: { model: Model; controller: CodeControl
       @ids={{this.pane.ids}}
       @onSelect={{this.pane.select}}
       @onClose={{this.close}}
-      @onOpen={{this.openFile}}
+      @onOpen={{this.pane.open}}
     >
       <:list>
         <PageToolbar @title="Code" @sub={{concat "spans, errors and logs of a file or a line, last " @model.days " days"}}>

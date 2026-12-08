@@ -175,6 +175,8 @@ module('Acceptance | console workspace: observe pages to the boards', function (
     await inspector()
       .textOf('line-issue')
       .should.match(/^Issue · /)
+    // A line has no full page, so the header has no "Open as a page" icon.
+    await inspector().headerControls().should.not.include('Open as a page')
   })
 
   test('Logs: the board columns, and the inspector with the JSON record, Copy and the links', async function (assert) {
