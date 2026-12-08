@@ -10,7 +10,7 @@ import { Alert, Button } from '@ember-joinery/ember'
 import { modifier } from 'ember-modifier'
 
 import AccessToolbar from '../../components/access-toolbar.gts'
-import KeyHints, { LIST_KEYS } from '../../components/key-hints.gts'
+import KeyHints from '../../components/key-hints.gts'
 import ListInspector from '../../components/list-inspector.gts'
 import QueryBar from '../../components/query-bar.gts'
 import type AccessUsersController from '../../controllers/access/users.ts'
@@ -18,6 +18,7 @@ import type ApiService from '../../services/api.ts'
 import type { AuthzDecision, AuthzGrant } from '../../services/api.ts'
 import type SessionService from '../../services/session.ts'
 import { messageOf, valueOf } from '../../components/access-form.ts'
+import { SELECT_KEYS } from '../../trust.ts'
 
 interface Effective {
   subject: string
@@ -108,6 +109,13 @@ export default class AccessUsers extends Component<{
     return this.role || this.args.model.roles[0] || ''
   }
 
+  /** The tenant of the effective access: the tenant field, else the one tenant of the user's grants. */
+  get effectiveTenant(): string {
+    if (this.tenant.trim()) return this.tenant
+    const tenants = unique(this.selectedGrants.flatMap(g => (g.tenant ? [g.tenant] : [])))
+    return tenants.length === 1 ? tenants[0]! : ''
+  }
+
   setTenant = (e: Event) => (this.tenant = valueOf(e))
   setRole = (e: Event) => (this.role = valueOf(e))
   setGrantTenant = (e: Event) => (this.grantTenant = valueOf(e))
@@ -127,7 +135,7 @@ export default class AccessUsers extends Component<{
         .effective(subject, tenant.trim() || undefined)
         .then(result => {
           // An older answer must not replace the answer for the user and tenant of now.
-          if (this.args.controller.sel === subject && this.tenant === tenant)
+          if (this.args.controller.sel === subject && this.effectiveTenant === tenant)
             this.effective = { subject, tenant, ...result }
         })
         .catch((err: unknown) => {
@@ -233,7 +241,7 @@ export default class AccessUsers extends Component<{
             {{/each}}
           </tbody>
         </table>
-        <KeyHints @keys={{LIST_KEYS}} />
+        <KeyHints @keys={{SELECT_KEYS}} />
       </:list>
       <:pane as |pane Header|>
         <Header @tabs={{TABS}} @tab={{@controller.tab}} @onTabChange={{@controller.setTab}}>
@@ -254,7 +262,7 @@ export default class AccessUsers extends Component<{
                 <LinkTo @route="access.explain" class="bd-trust-small">Open in Explain</LinkTo>
               </form>
             {{else}}
-              <div class="bd-access-effective" {{this.load @controller.sel this.tenant this.selectedGrants.length}}>
+              <div class="bd-access-effective" {{this.load @controller.sel this.effectiveTenant this.selectedGrants.length}}>
                 <section class="bd-trust-sec" aria-label="Grants">
                   <span class="bd-trust-sechead">Grants</span>
                   {{#each this.selectedGrants as |g|}}
@@ -272,7 +280,7 @@ export default class AccessUsers extends Component<{
                 {{#if this.effective}}
                   <div data-test-effective>
                     <section class="bd-trust-sec" aria-label="Effective roles">
-                      <span class="bd-trust-sechead">Roles{{#if this.tenant}} in {{this.tenant}}{{/if}}</span>
+                      <span class="bd-trust-sechead">Roles{{#if this.effectiveTenant}} in {{this.effectiveTenant}}{{/if}}</span>
                       <p>{{#each this.effective.roles as |r|}}<span class="bd-trust-tag" data-tone="off" data-test-effective-role>{{r}}</span> {{else}}<span class="bd-muted bd-trust-small">No roles in this tenant.</span>{{/each}}</p>
                     </section>
                     <section class="bd-trust-sec" aria-label="Permissions">

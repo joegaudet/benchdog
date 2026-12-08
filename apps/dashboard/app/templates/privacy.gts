@@ -9,7 +9,7 @@ import type { ObserveConfig } from '@benchdog-ts/core'
 
 import { ConsoleLevelsControl, TextRowsControl } from '../components/capture-controls.gts'
 import { SwitchControl, SwitchLayout } from '../components/flag-controls.gts'
-import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
+import KeyHints from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
 import RedactRuleFields from '../components/redact-rule-fields.gts'
@@ -19,6 +19,7 @@ import { PrivacySettings, validatePrivacy } from '../observe.ts'
 import type { RuleRow } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import { SELECT_KEYS } from '../trust.ts'
 
 const positions = (rows: RuleRow[]) => rows.map((_, i) => String(i + 1))
 const at = (rows: RuleRow[], sel: string) => rows[Number(sel) - 1]
@@ -126,7 +127,7 @@ export default class PrivacyPage extends Component<{
         <f.Field @for="reason" @control="textarea" @label="Reason" />
         <f.Submit>Save the rules</f.Submit>
       </Form>
-      <KeyHints @keys={{LIST_KEYS}} />
+      <KeyHints @keys={{SELECT_KEYS}} />
     {{else}}
       <Alert data-test-no-config as |a|>
         <a.Title>This backend does not keep the Observe config</a.Title>
@@ -134,10 +135,10 @@ export default class PrivacyPage extends Component<{
       </Alert>
     {{/if}}
     </:list>
-    <:pane as |pane|>
+    <:pane as |pane Header|>
       {{#let (at this.model.rules @controller.sel) as |row|}}
         {{#if row}}
-          <pane.Header><pane.Title>Rule {{@controller.sel}}: <span class="bd-mono">{{row.id}}</span></pane.Title></pane.Header>
+          <Header><:title>Rule {{@controller.sel}}: <span class="bd-mono">{{row.id}}</span></:title></Header>
           <pane.Body class="bd-inspector-body">
             <div class="bd-redact-fields" role="group" aria-label="Rule {{@controller.sel}}">
               <RedactRuleFields @row={{row}} @n={{toNumber @controller.sel}} @onRemove={{this.removeRule}} />
@@ -145,7 +146,7 @@ export default class PrivacyPage extends Component<{
             <p class="bd-muted">Save the rules with a reason on the page.</p>
           </pane.Body>
         {{else}}
-          <pane.Header><pane.Title>Redaction rule</pane.Title></pane.Header>
+          <Header @title="Redaction rule" />
           <pane.Body><p class="bd-muted" data-test-no-selection>This rule is not in the list.</p></pane.Body>
         {{/if}}
       {{/let}}

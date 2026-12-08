@@ -4719,8 +4719,8 @@ h1.bd-page-toolbar-title {
 
 .bd-trust-diff > div {
   padding: 0.1875rem 0.75rem;
-  overflow-x: auto;
-  white-space: pre;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .bd-trust-diff-head {
@@ -4859,4 +4859,40 @@ h1.bd-page-toolbar-title {
 .bd-trust-box-head h2 {
   margin: 0;
   font-size: 0.875rem;
+}
+
+/* The TRUST forms: the submit button at the start, as on the boards; the rules fill the width. */
+.bd-privacy-form .fw-button[type='submit'],
+.bd-consent-form .fw-button[type='submit'],
+.bd-trust-box.bd-access-form button[type='submit'] {
+  align-self: flex-start;
+  justify-self: start;
+  width: auto;
+}
+
+.bd-privacy-form .bd-redact-rules,
+.bd-privacy-form .bd-rules {
+  width: 100%;
+}
+
+.bd-trust-box .bd-kv {
+  grid-template-columns: 9rem minmax(0, 1fr);
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+
+.bd-trust-box-head .bd-link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bd-green-text);
+  font-size: 0.75rem;
+  text-decoration: underline;
+}
+
+.bd-access-effective [data-test-effective] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }

@@ -8,13 +8,14 @@ import type RouterService from '@ember/routing/router-service'
 import { Alert, Badge, Button } from '@ember-joinery/ember'
 
 import AccessToolbar from '../../components/access-toolbar.gts'
-import KeyHints, { LIST_KEYS } from '../../components/key-hints.gts'
+import KeyHints from '../../components/key-hints.gts'
 import ListInspector from '../../components/list-inspector.gts'
 import type AccessRolesController from '../../controllers/access/roles.ts'
 import type ApiService from '../../services/api.ts'
 import type { AuthzRoles } from '../../services/api.ts'
 import type SessionService from '../../services/session.ts'
 import { messageOf, valueOf } from '../../components/access-form.ts'
+import { SELECT_KEYS } from '../../trust.ts'
 
 /** The `sel` of the form for a new role (the console workspace PRD, FR-6). */
 const NEW = 'new'
@@ -147,7 +148,7 @@ export default class AccessRoles extends Component<{
             {{/each}}
           </tbody>
         </table>
-        <KeyHints @keys={{LIST_KEYS}} />
+        <KeyHints @keys={{SELECT_KEYS}} />
       </:list>
       <:pane as |pane|>
         {{#if (eq @controller.sel NEW)}}

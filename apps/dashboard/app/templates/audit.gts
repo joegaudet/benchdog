@@ -5,13 +5,13 @@ import { LinkTo } from '@ember/routing'
 import { Alert, Button } from '@ember-joinery/ember'
 import type { AuditEntry, ChainResult } from '@benchdog-ts/core'
 
-import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
+import KeyHints from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
 import QueryBar from '../components/query-bar.gts'
 import RelativeTime from '../components/relative-time.gts'
 import type AuditController from '../controllers/audit.ts'
-import { auditDiff } from '../trust.ts'
+import { SELECT_KEYS, auditDiff } from '../trust.ts'
 
 const problem = (v: ChainResult) => (v.valid ? '' : `Entry ${v.seq}: ${v.error}.`)
 const ids = (entries: AuditEntry[]) => entries.map(e => String(e.seq))
@@ -84,7 +84,7 @@ const AuditPage: TOC<{
       {{#if @model.verification.valid}}
         <p class="bd-muted bd-trust-small bd-trust-chain" data-test-chain="valid">The hash chain is valid: no entry changed after it was written.</p>
       {{/if}}
-      <KeyHints @keys={{LIST_KEYS}} />
+      <KeyHints @keys={{SELECT_KEYS}} />
     </:list>
     <:pane as |pane Header|>
       {{#let (find @model.entries @controller.sel) as |entry|}}
