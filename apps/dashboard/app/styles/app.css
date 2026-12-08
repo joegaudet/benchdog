@@ -4736,11 +4736,7 @@ h1.bd-page-toolbar-title {
 
 /* The flag page: the header bar, the board tabs and the cards of the A-R1 board. */
 .bd-flag-header {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
-  align-items: center;
-  margin-bottom: 0.75rem;
 }
 
 .bd-breadcrumb {
@@ -4778,8 +4774,8 @@ a.bd-dot-pill {
   text-decoration: none;
 }
 
-.bd-flag-tabs {
-  margin: 0 0 1rem;
+.bd-main > .bd-flag-tabs {
+  margin-bottom: 1rem;
 }
 
 .bd-flag-about {
@@ -4839,4 +4835,36 @@ a.bd-dot-pill {
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: end;
+}
+
+/* A long state wraps in its cell, so Changed and Tags stay in view beside the inspector. */
+.bd-flag-table td.bd-flag-state {
+  min-width: 9rem;
+  white-space: normal;
+}
+
+.bd-flag-state .bd-dot-pill {
+  white-space: normal;
+}
+
+/* Segments: the editor in the pane has no box of its own, as on the A-R3 board. */
+.bd-list-inspector-pane .bd-segment-editor > .bd-fieldset {
+  padding: 0;
+  border: 0;
+}
+
+.bd-list-inspector-pane .bd-segment-editor .bd-card-head {
+  padding-inline: 0;
+}
+
+.bd-focus-shows:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  margin-inline-start: 0.5rem;
+  clip-path: none;
+}
+
+.bd-flag-table .bd-rollout-bar {
+  width: 5rem;
 }

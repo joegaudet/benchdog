@@ -61,27 +61,17 @@ module('Acceptance | release boards', function (hooks) {
 
     await page()
       .columns()
-      .should.eql([
-        'Flag',
-        'State',
-        'Rollout',
-        'Owner',
-        'Last used',
-        'Changed',
-        'Tags',
-        'Inspector',
-      ])
+      .should.eql(['Flag', 'State', 'Rollout', 'Owner', 'Last used', 'Changed', 'Tags'])
     await page()
       .cells('flag', 'new-checkout')
       .should.eql([
-        'new-checkout',
+        'new-checkout Show',
         '25% of actors 1 pending',
         '',
         'Payments Team',
         'never',
         'now',
         'client',
-        'Show',
       ])
     assert
       .dom('[data-test-flag="new-checkout"] [data-test-rollout-bar]')

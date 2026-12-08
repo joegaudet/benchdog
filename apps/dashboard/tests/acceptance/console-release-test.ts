@@ -69,7 +69,7 @@ module('Acceptance | console release pages', function (hooks) {
 
     await visit('/?sel=new-checkout')
     await inspector().title().should.equal('new-checkout')
-    await inspector().clickInPane('Open the flag page')
+    await inspector().clickInPane('Open as a page')
     assert.strictEqual(currentURL(), '/flags/new-checkout')
   })
 

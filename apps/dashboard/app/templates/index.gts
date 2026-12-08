@@ -162,7 +162,9 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
               >
                 <:title><span class="bd-mono">{{flag.key}}</span></:title>
                 <:actions>
-                  <LinkTo @route="flag" @model={{flag.key}} class="bd-button-link">Open the flag page</LinkTo>
+                  <p class="bd-inspector-sub" data-test-flag-about>
+                    {{if flag.type flag.type "boolean"}}{{#if flag.owner}} · owner {{flag.owner}}{{/if}}
+                  </p>
                 </:actions>
                 <:tab as |tab|>
                   {{#if (eq tab "targeting")}}

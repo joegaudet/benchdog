@@ -287,7 +287,7 @@ export default class FlagEditor extends Component<Signature> {
   }
 
   <template>
-    <header class="bd-flag-header" data-test-flag-header>
+    <header class="bd-page-toolbar bd-flag-header" data-test-flag-header>
       <nav class="bd-breadcrumb" aria-label="Breadcrumb" data-test-breadcrumb>
         <LinkTo @route="index">Flags</LinkTo>
         <span aria-hidden="true">/</span>
@@ -313,7 +313,7 @@ export default class FlagEditor extends Component<Signature> {
         {{/unless}}
       </span>
     </header>
-    <div class="bd-segmented bd-page-tabs bd-flag-tabs" role="tablist" aria-label="Flag" data-test-page-tabs>
+    <div class="bd-subtabs bd-flag-tabs" role="tablist" aria-label="Flag" data-test-page-tabs>
       {{#each this.tabs as |t|}}
         <button
           type="button"

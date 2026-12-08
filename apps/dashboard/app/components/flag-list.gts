@@ -37,6 +37,8 @@ export function ago(iso: string | null | undefined): string {
   return days <= 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`
 }
 
+/** The bar fills from the left: the off variation goes last. */
+const barOrder = (shares: Share[]) => [...shares.filter(s => s.tone !== 'off'), ...shares.filter(s => s.tone === 'off')]
 const label = (shares: Share[]) => shares.map(s => `${s.variation} ${s.weight}%`).join(', ')
 const width = (s: Share) => htmlSafe(`width: ${s.weight}%`)
 
@@ -48,7 +50,7 @@ export const RolloutBar: TOC<{ Element: HTMLElement; Args: { flag: Flag; legend?
   <template>
     {{#let (servingNow @flag) as |shares|}}
       <span class="bd-rollout-bar" role="img" aria-label={{label shares}} data-test-rollout-bar ...attributes>
-        {{#each shares as |s|}}<span class="bd-rollout-part" data-tone={{s.tone}} style={{width s}}></span>{{/each}}
+        {{#each (barOrder shares) as |s|}}<span class="bd-rollout-part" data-tone={{s.tone}} style={{width s}}></span>{{/each}}
       </span>
       {{#if @legend}}
         <span class="bd-rollout-legend">
@@ -79,7 +81,6 @@ export default class FlagList extends Component<Signature> {
             <t.Head>Last used</t.Head>
             <t.Head>Changed</t.Head>
             <t.Head>Tags</t.Head>
-            <t.Head><span class="bd-visually-hidden">Inspector</span></t.Head>
           </t.Row>
         </t.Header>
         <t.Body>
@@ -90,8 +91,12 @@ export default class FlagList extends Component<Signature> {
               data-test-flag={{row.flag.key}}
               {{selectRow row.flag.key @onSelect}}
             >
-              <t.Cell><LinkTo class="bd-flag-key" @route="flag" @model={{row.flag.key}}>{{row.flag.key}}</LinkTo></t.Cell>
               <t.Cell>
+                <LinkTo class="bd-flag-key" @route="flag" @model={{row.flag.key}}>{{row.flag.key}}</LinkTo>
+                {{! The keyboard way to the inspector. It shows when it has the focus. }}
+                <LinkTo class="bd-visually-hidden bd-focus-shows" @route="index" @query={{hash sel=row.flag.key}} aria-label="Show {{row.flag.key}}" data-test-select-flag={{row.flag.key}}>Show</LinkTo>
+              </t.Cell>
+              <t.Cell class="bd-flag-state">
                 <span class="bd-pill bd-dot-pill" data-tone={{row.summary.tone}} data-test-state>{{row.summary.text}}</span>
                 {{#let (pendingOf @pending row.flag.key) as |n|}}
                   {{#if n}}<span class="bd-pill bd-dot-pill" data-tone="warn" data-test-pending>{{n}} pending</span>{{/if}}
@@ -107,9 +112,6 @@ export default class FlagList extends Component<Signature> {
               </t.Cell>
               <t.Cell class="bd-muted" data-test-changed><RelativeTime @iso={{changedAt @changed row.flag.key}} /></t.Cell>
               <t.Cell class="bd-muted bd-flag-tags">{{#each row.flag.tags as |tag i|}}{{if i ", "}}{{tag}}{{/each}}</t.Cell>
-              <t.Cell class="bd-align-end">
-                <LinkTo @route="index" @query={{hash sel=row.flag.key}} aria-label="Show {{row.flag.key}}" data-test-select-flag={{row.flag.key}}>Show</LinkTo>
-              </t.Cell>
             </t.Row>
           {{/each}}
         </t.Body>
