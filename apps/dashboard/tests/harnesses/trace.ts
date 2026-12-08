@@ -19,6 +19,14 @@ const host = (selector: Selector) => (Class: HarnessClass) =>
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/** The column ids of the first row of the grid with the name, in order. */
+const columnIds = (grid: string): string[] => {
+  const row = document.querySelector(`[role=grid][aria-label="${grid}"] [role=row][data-row-id]`)
+  return [...(row?.querySelectorAll('[role=gridcell]') ?? [])].map(
+    c => c.getAttribute('data-column-id') ?? '',
+  )
+}
+
 /** `<StackView>`: the frames of an error, with code links and the backend causes (FR-16). */
 export class StackViewHarness extends ComponentHarness {
   // No `settled()` in the reads: a Jig play waits for itself in `settled()`. The tests read after
@@ -415,6 +423,13 @@ export class TraceViewHarness extends ComponentHarness {
     return squash(pressed?.textContent ?? '')
   }
 
+  /** The buttons of the view switch, in order. */
+  async views(): Promise<string[]> {
+    return [...document.querySelectorAll('[data-test-trace-views] button')].map(b =>
+      squash(b.textContent ?? ''),
+    )
+  }
+
   async showView(name: string): Promise<void> {
     await this.elementBy(role('button', { name })).click()
   }
@@ -512,6 +527,30 @@ export class LogsPageHarness extends ComponentHarness {
     )
   }
 
+  /** The column ids of the grid, in order. */
+  async columns(): Promise<string[]> {
+    await settled()
+    return columnIds('Logs')
+  }
+
+  /** Clicks the message of the record: it shows in the inspector (FR-1 of the console PRD). */
+  async select(message: string): Promise<void> {
+    await this.elementBy(role('link', { name: message })).click()
+  }
+
+  /** The JSON of the record in the inspector. */
+  async json(): Promise<string> {
+    return (await this.elementBy(testId('log-json')).text()).trim()
+  }
+
+  /** The text of each link under "Linked" in the inspector. */
+  async linked(): Promise<string[]> {
+    await settled()
+    return [...document.querySelectorAll('[data-test-log-linked] a')].map(a =>
+      squash(a.textContent ?? ''),
+    )
+  }
+
   async search(text: string): Promise<void> {
     await this.elementBy(label('Text')).fill(text)
     await this.elementBy(role('button', { name: 'Search' })).click()
@@ -595,8 +634,39 @@ export class CodePageHarness extends ComponentHarness {
   async setRange(label: string): Promise<void> {
     await this.elementBy(role('button', { name: label })).click()
   }
+
+  /** The pressed button of the Files and Lines toggle. */
+  async mode(): Promise<string> {
+    return squash(
+      document.querySelector('[data-test-code-mode] [aria-pressed="true"]')?.textContent ?? '',
+    )
+  }
+
+  /** Presses `Files` or `Lines`. */
+  async setMode(mode: 'Files' | 'Lines'): Promise<void> {
+    await this.elementBy(role('button', { name: mode })).click()
+  }
 }
 host(role('main'))(CodePageHarness)
+
+/** The Alerts page: the rules and the channels (FR-6 of the console PRD). */
+export class AlertsPageHarness extends ComponentHarness {
+  /** The headings of the lists, with their counts: `Rules · 2`. */
+  async headings(): Promise<string[]> {
+    return (await this.elementBy(role('heading', { level: 2 })).texts()).map(squash)
+  }
+
+  /** The text of each cell of the column of the grid, in the rows in view. */
+  async column(grid: string, column: string): Promise<string[]> {
+    await settled()
+    return [
+      ...document.querySelectorAll(
+        `[role=grid][aria-label="${grid}"] [role=gridcell][data-column-id="${column}"]`,
+      ),
+    ].map(c => squash(c.textContent ?? ''))
+  }
+}
+host(role('main'))(AlertsPageHarness)
 
 /** The traces list (FR-10): one search field, range buttons, facets, a histogram and a grid. */
 export class TracesListHarness extends ComponentHarness {
@@ -610,6 +680,33 @@ export class TracesListHarness extends ComponentHarness {
         [...r.querySelectorAll('[role=gridcell]')].map(c => c.textContent ?? '').join(' '),
       ).replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?/g, '<time>'),
     )
+  }
+
+  /** The column ids of the grid, in order. */
+  async columns(): Promise<string[]> {
+    await settled()
+    return columnIds('Traces')
+  }
+
+  /** `true` when the "Errors only" chip is on. */
+  async errorsOnly(): Promise<boolean> {
+    return (
+      (await this.elementBy(role('button', { name: 'Errors only' })).attribute('aria-pressed')) ===
+      'true'
+    )
+  }
+
+  async toggleErrorsOnly(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Errors only' })).click()
+  }
+
+  /** `true` while the facets menu is open. */
+  async facetsShown(): Promise<boolean> {
+    return document.querySelector<HTMLDetailsElement>('[data-test-facets-menu]')?.open ?? false
+  }
+
+  async openFacets(): Promise<void> {
+    await this.elementBy(testId('facets-toggle')).click()
   }
 
   /** Clicks the root span of a trace: the trace shows in the inspector (FR-1 of the console PRD). */
