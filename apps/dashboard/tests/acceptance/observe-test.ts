@@ -234,8 +234,8 @@ module('Acceptance | Observe', function (hooks) {
     await page()
       .fieldErrors()
       .should.eql([
-        'Type a version, for example 2026-12. A new version asks each user again.',
         'Type a full URL, for example https://shop.example/privacy.',
+        'Type a version, for example 2026-12. A new version asks each user again.',
         'Say why you change the consent settings. It goes in the audit log.',
       ])
     await page().fill('Version', '2026-12')

@@ -88,7 +88,7 @@ export default class PrivacyPage extends Component<{
     {{#if @model.config}}
       <Form @model={{this.model}} @name="privacy" @validator={{validatePrivacy}} @onSubmit={{this.save}} class="bd-privacy-form" as |f|>
         <f.Field @for="rules" @control={{component RedactRulesControl route="privacy" selected=@controller.sel onSelect=@controller.select}} @label={{concat "Redaction rules · " this.model.rules.length}} @hint="They apply in this order. A key rule matches a key, or a key that ends with . and the key." />
-        <section class="bd-trust-box" aria-label="Replay unmask list">
+        <section class="bd-trust-box">
           <div class="bd-trust-box-head">
             <h2>Replay unmask list</h2>
             <button type="button" class="bd-link-button" aria-expanded={{if this.editUnmask "true" "false"}} {{on "click" this.toggleUnmask}}>{{if this.editUnmask "Done" "Edit"}}<span class="bd-sr-only"> the replay unmask list</span></button>
