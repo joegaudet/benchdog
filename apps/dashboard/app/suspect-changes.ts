@@ -1,4 +1,6 @@
-import type { AuditEntry } from '@benchdog-ts/core'
+import type { AuditEntry, Flag } from '@benchdog-ts/core'
+
+import { summarize } from './summary.ts'
 
 /** The default window, in minutes, between a flag change and the first event of an issue. */
 export const SUSPECT_MINUTES = 60
@@ -44,9 +46,7 @@ export function suspectIssues<T extends { firstSeen: string }>(
   issues: readonly T[],
   minutes = SUSPECT_MINUTES,
 ): T[] {
-  const last = flagChanges(audit)
-    .filter(e => e.flag === flag)
-    .sort((a, b) => b.seq - a.seq)[0]
+  const last = lastChange(flag, audit)
   if (!last) return []
   const from = ms(last.at)
   const to = from + minutes * 60_000
@@ -55,3 +55,25 @@ export function suspectIssues<T extends { firstSeen: string }>(
     return seen >= from && seen <= to
   })
 }
+
+/** The newest change of `flag` in the audit log, or `undefined`. */
+export function lastChange(flag: string, audit: readonly AuditEntry[]): AuditEntry | undefined {
+  return flagChanges(audit)
+    .filter(e => e.flag === flag)
+    .sort((a, b) => b.seq - a.seq)[0]
+}
+
+/** The whole minutes from a change to the first event of an issue. */
+export const minutesAfter = (change: AuditEntry, issue: { firstSeen: string }) =>
+  Math.floor((ms(issue.firstSeen) - ms(change.at)) / 60_000)
+
+/** What a flag change did, as the summaries of the flag before and after it. */
+export function changeText(change: AuditEntry): string {
+  const { before, after } = change
+  if (!after) return 'deleted'
+  const now = summarize(after as unknown as Flag).text
+  return before ? `${summarize(before as unknown as Flag).text} → ${now}` : `created: ${now}`
+}
+
+/** `1 event`, `12 events`. */
+export const eventCount = (n: number) => (n === 1 ? '1 event' : `${n} events`)

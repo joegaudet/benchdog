@@ -1,7 +1,13 @@
 import { module, test } from 'qunit'
 import type { AuditEntry } from '@benchdog-ts/core'
 
-import { suspectChanges, suspectIssues } from 'benchdog-dashboard/suspect-changes'
+import {
+  changeText,
+  lastChange,
+  minutesAfter,
+  suspectChanges,
+  suspectIssues,
+} from 'benchdog-dashboard/suspect-changes'
 
 const entry = (
   seq: number,
@@ -68,5 +74,37 @@ module('Unit | suspect changes', function () {
       ['after'],
     )
     assert.deepEqual(suspectIssues('no-such-flag', AUDIT, issues), [])
+  })
+
+  test('says what a change did, with the summary of the flag before and after it', function (assert) {
+    const change = (before: AuditEntry['before'], after: AuditEntry['after']) => ({
+      ...entry(9, '2026-12-07T14:02:00.000Z', 'flag.update', 'new-checkout'),
+      before,
+      after,
+    })
+    const flag = (percentageOfActors: number) => ({
+      key: 'new-checkout',
+      gates: { percentageOfActors },
+    })
+    assert.strictEqual(changeText(change(flag(25), flag(50))), '25% of actors → 50% of actors')
+    assert.strictEqual(changeText(change(null, flag(25))), 'created: 25% of actors')
+    assert.strictEqual(changeText(change(flag(25), null)), 'deleted')
+    assert.strictEqual(
+      changeText(change(flag(25), { ...flag(25), enabled: false })),
+      '25% of actors → Killed',
+    )
+  })
+
+  test('finds the last change of a flag, and the minutes from it to the first event', function (assert) {
+    const last = lastChange('new-checkout', AUDIT)
+    assert.strictEqual(last?.seq, 4)
+    assert.strictEqual(lastChange('no-such-flag', AUDIT), undefined)
+    assert.strictEqual(
+      minutesAfter(
+        entry(4, '2026-12-07T14:02:00.000Z', 'flag.update'),
+        issue('a', '2026-12-07T14:14:30.000000000Z'),
+      ),
+      12,
+    )
   })
 })

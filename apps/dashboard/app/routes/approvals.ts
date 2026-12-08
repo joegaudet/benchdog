@@ -15,8 +15,17 @@ export default class ApprovalsRoute extends Route {
   async model() {
     const env = this.session.environment
     // The flags and the segments of today, for the diff of each change.
-    const [approvals, { set }] = await Promise.all([this.api.approvals(env), this.api.flagSet(env)])
-    return { approvals, set }
+    // The health of a flag change (FR-8) reads the environment that promotes into this one, as
+    // the change was tried there first; with none, this environment.
+    const from = this.session.environments.find(e => e.promotesTo === env)?.name ?? env
+    const [approvals, { set }, audit, issues] = await Promise.all([
+      this.api.approvals(env),
+      this.api.flagSet(env),
+      // One request each for the page: a selection sends none (NFR-3). They are optional.
+      this.api.audit(from, { limit: 500 }).catch(() => ({ entries: [] })),
+      this.session.observe ? this.api.issues(from).catch(() => []) : [],
+    ])
+    return { approvals, set, health: { env: from, entries: audit.entries, issues } }
   }
 
   /**

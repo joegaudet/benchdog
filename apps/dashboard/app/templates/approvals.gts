@@ -6,9 +6,9 @@ import { concat, fn, hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
 import { Alert, Button, Table, Textarea } from '@ember-joinery/ember'
-import type { Approval, FlagSet } from '@benchdog-ts/core'
+import type { Approval, AuditEntry, FlagSet } from '@benchdog-ts/core'
 
-import { changeDiff, describe, kindOf } from '../approval-diff.ts'
+import { changeDiff, describe, kindOf, subjectOf } from '../approval-diff.ts'
 import KeyHints from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
@@ -16,7 +16,9 @@ import RelativeTime from '../components/relative-time.gts'
 import type ApprovalsController from '../controllers/approvals.ts'
 import { selectRow } from '../row-select.ts'
 import type ApiService from '../services/api.ts'
+import type { Issue } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import { eventCount, suspectIssues } from '../suspect-changes.ts'
 
 /** The change that waits, as JSON: the flag or the segment that it saves, or the key that it deletes. */
 const changeJson = (a: Approval) => JSON.stringify(a.change, null, 2)
@@ -37,7 +39,15 @@ const KEYS = [
  * console workspace PRD, FR-1 to FR-3): its change, the reason field, Approve and Reject.
  */
 export default class ApprovalsPage extends Component<{
-  Args: { model: { approvals: Approval[]; set: FlagSet }; controller: ApprovalsController }
+  Args: {
+    model: {
+      approvals: Approval[]
+      set: FlagSet
+      /** The audit log and the issues of the environment that the health box reads (FR-8). */
+      health: { env: string; entries: AuditEntry[]; issues: Issue[] }
+    }
+    controller: ApprovalsController
+  }
 }> {
   @service declare api: ApiService
   @service declare session: SessionService
@@ -79,6 +89,18 @@ export default class ApprovalsPage extends Component<{
 
   get selected() {
     return this.rows.find(row => row.approval.id === this.args.controller.sel)
+  }
+
+  /**
+   * The health of a flag change (FR-8): the issues first seen in the 60 minutes after the last
+   * change of the flag. A segment change has none.
+   */
+  healthOf = (a: Approval) => {
+    if (kindOf(a.change) !== 'Flag') return null
+    const { env, entries, issues } = this.args.model.health
+    const flag = subjectOf(a.change)
+    const found = suspectIssues(flag, entries, issues)
+    return found.length ? { flag, issues: found, env, here: env === this.session.environment } : null
   }
 
   diff = (a: Approval) => changeDiff(a.change, this.args.model.set)
@@ -192,6 +214,19 @@ export default class ApprovalsPage extends Component<{
                   </div>
                   <p class="bd-muted">“{{row.approval.reason}}”</p>
                 {{/if}}
+                {{#let (this.healthOf row.approval) as |health|}}
+                  {{#if health}}
+                    <section class="bd-callout" data-tone="danger" aria-labelledby="bd-health-title" data-test-approval-health>
+                      <p><strong id="bd-health-title">New issue{{#unless health.here}} in {{health.env}}{{/unless}} after the last change of {{health.flag}}</strong></p>
+                      {{#each health.issues as |issue|}}
+                        <p><span class="bd-mono">{{issue.type}}</span> {{issue.message}} · {{eventCount issue.count}}</p>
+                        {{#if health.here}}
+                          <LinkTo @route="issues" @query={{hash sel=issue.fingerprint}}>Open the issue</LinkTo>
+                        {{/if}}
+                      {{/each}}
+                    </section>
+                  {{/if}}
+                {{/let}}
                 {{#if this.error}}
                   <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
                 {{/if}}

@@ -2,6 +2,8 @@ import { hash } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type { TOC } from '@ember/component/template-only'
 
+import type { AuditEntry } from '@benchdog-ts/core'
+
 import type { Issue } from '../services/api.ts'
 import DataGrid from './data-grid.gts'
 import RelativeTime from './relative-time.gts'
@@ -21,6 +23,8 @@ const IssueList: TOC<{
   Element: HTMLElement
   Args: {
     issues: Issue[]
+    /** The suspect changes of each issue, by fingerprint (FR-7 of the console PRD). */
+    suspects?: Record<string, AuditEntry[]>
     /** The fingerprint of the issue in the inspector, or `''`. */
     selected?: string
     onSelect?: (fingerprint: string) => void
@@ -45,6 +49,16 @@ const IssueList: TOC<{
         <:cell as |c|><LinkTo @route="issues" @query={{hash sel=c.data.fingerprint}}><span class="bd-mono">{{c.data.type}}</span> {{c.data.message}}</LinkTo></:cell>
       </g.Column>
       <g.Column @id="events" @label="Events" @value={{events}} @sortable={{true}} @align="end" />
+      {{! The flag change in the 60 minutes before the first event (FR-7 of the console PRD). }}
+      <g.Column @id="suspect" @label="Suspect change" @value={{suspectOf @suspects}} @sortable={{true}} @minSize={{168}}>
+        <:cell as |c|>
+          {{#if c.text}}
+            <span class="bd-pill bd-dot-pill bd-mono" data-tone="partial" data-test-suspect-cell>{{c.text}}</span>
+          {{else}}
+            <span class="bd-muted" data-test-no-suspect>None found</span>
+          {{/if}}
+        </:cell>
+      </g.Column>
       {{! The age of the last event (FR-13 of the console PRD); the sort uses the ISO time. }}
       <g.Column @id="last-seen" @label="Last seen" @value={{lastSeen}} @sortable={{true}} @minSize={{112}}>
         <:cell as |c|><RelativeTime @iso={{c.data.lastSeen}} /></:cell>
@@ -55,6 +69,10 @@ const IssueList: TOC<{
     </DataGrid>
   </section>
 </template>
+
+/** The flag of the newest suspect change of an issue, or `''`. */
+const suspectOf = (suspects: Record<string, AuditEntry[]> = {}) => (i: Issue) =>
+  suspects[i.fingerprint]?.[0]?.flag ?? ''
 
 /** `selected` for the row of the issue in the inspector. */
 const toneOf = (selected: string | undefined) => (i: Issue) =>

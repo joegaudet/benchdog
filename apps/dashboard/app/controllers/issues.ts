@@ -2,8 +2,11 @@ import { service } from '@ember/service'
 import { tracked } from '@glimmer/tracking'
 import type RouterService from '@ember/routing/router-service'
 
+import type { AuditEntry } from '@benchdog-ts/core'
+
 import SelectionController from '../selection.ts'
 import type { Issue } from '../services/api.ts'
+import { suspectChanges } from '../suspect-changes.ts'
 
 /** The states of an issue, as the chips of the Issues page (FR-12 of the console workspace PRD). */
 const STATES = [
@@ -20,7 +23,7 @@ const STATES = [
  */
 export default class IssuesController extends SelectionController {
   @service declare router: RouterService
-  declare model: { issues: Issue[] }
+  declare model: { issues: Issue[]; entries: AuditEntry[] }
 
   queryParams = ['q', 'state', 'sel', 'tab']
   @tracked q = ''
@@ -44,6 +47,13 @@ export default class IssuesController extends SelectionController {
         (!q ||
           `${issue.type} ${issue.message}`.toLowerCase().includes(q) ||
           issue.releases.some(r => r.release.toLowerCase().includes(q))),
+    )
+  }
+
+  /** The suspect changes of each issue, by fingerprint (FR-7): the list and the inspector read them. */
+  get suspects(): Record<string, AuditEntry[]> {
+    return Object.fromEntries(
+      this.model.issues.map(i => [i.fingerprint, suspectChanges(i, this.model.entries)]),
     )
   }
 

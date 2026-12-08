@@ -18,7 +18,9 @@ import QueryBar from '../components/query-bar.gts'
 import TargetingEditor from '../components/targeting-editor.gts'
 import type IndexController from '../controllers/index.ts'
 import { shortRules, summarize, whoGetsIt } from '../summary.ts'
+import { eventCount, lastChange, minutesAfter, suspectIssues } from '../suspect-changes.ts'
 import type ApiService from '../services/api.ts'
+import type { Issue } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
 export interface FlagsModel {
@@ -27,6 +29,8 @@ export interface FlagsModel {
   segments: string[]
   entries: AuditEntry[]
   approvals: Approval[]
+  /** The issues of Observe, for "Related in Observe". `[]` with no Observe. */
+  issues: Issue[]
 }
 
 const keys = (flags: Flag[]) => flags.map(f => f.key)
@@ -68,6 +72,20 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
         own: approval.requestedBy === me,
         canDecide: approver && approval.requestedBy !== me,
       }))
+  }
+
+  /**
+   * The issues first seen in the 60 minutes after the last change of a flag (FR-7), with the
+   * minutes from that change.
+   */
+  relatedOf = (key: string) => {
+    const { entries, issues } = this.args.model
+    const last = lastChange(key, entries)
+    if (!last) return []
+    return suspectIssues(key, entries, issues).map(issue => ({
+      issue,
+      minutes: minutesAfter(last, issue),
+    }))
   }
 
   setReason = (value: string) => (this.reason = value)
@@ -223,6 +241,22 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
                             <LinkTo @route="flag" @model={{flag.key}} aria-label="Edit the rules of {{flag.key}}">Edit</LinkTo>
                           </h3>
                           <pre class="bd-short-rules" data-test-short-rules>{{#each rules as |line i|}}{{if i "\n"}}{{line}}{{/each}}</pre>
+                        </section>
+                      {{/if}}
+                    {{/let}}
+                    {{#let (this.relatedOf flag.key) as |related|}}
+                      {{#if related.length}}
+                        <section aria-labelledby="bd-related-title" data-test-related-issues>
+                          <h3 class="bd-eyebrow" id="bd-related-title">Related in Observe</h3>
+                          {{#each related as |r|}}
+                            <div class="bd-related-issue">
+                              <p class="bd-callout-title">
+                                <span class="bd-pill bd-dot-pill" data-tone="off">{{r.issue.state}}</span>
+                                <LinkTo @route="issues" @query={{hash sel=r.issue.fingerprint}} class="bd-related-link"><span class="bd-mono">{{r.issue.type}}</span> {{r.issue.message}}</LinkTo>
+                              </p>
+                              <p class="bd-muted">First seen {{r.minutes}} min after the last change · {{eventCount r.issue.count}}</p>
+                            </div>
+                          {{/each}}
                         </section>
                       {{/if}}
                     {{/let}}
