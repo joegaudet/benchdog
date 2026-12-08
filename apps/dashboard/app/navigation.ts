@@ -142,7 +142,7 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
       { route: 'subjects', label: 'Data requests', icon: PERSON, observe: true },
       { route: 'audit', label: 'Audit log', icon: 'M5 2.5h7l3.5 3.5v11.5H5zM8 9h5M8 12h5M8 15h3' },
       {
-        route: 'access.roles',
+        route: 'access.users',
         label: 'Access',
         icon: 'M5.5 9h9a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 16v-5.5A1.5 1.5 0 0 1 5.5 9ZM7 9V6.5a3 3 0 0 1 6 0V9',
         authz: true,
