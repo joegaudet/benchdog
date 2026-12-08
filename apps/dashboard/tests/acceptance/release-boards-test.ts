@@ -261,4 +261,122 @@ module('Acceptance | release boards', function (hooks) {
     assert.strictEqual(currentRouteName(), 'flag')
     assert.strictEqual(currentURL(), '/flags/one-click-reorder')
   })
+
+  test('Flag page: the breadcrumb, the pills, the header switch and the board tabs (A-R1-Flag)', async function (assert) {
+    await backend().seed('regulated', {
+      key: 'new-checkout',
+      owner: 'Payments Team',
+      gates: { percentageOfActors: 25 },
+    })
+    await pending(backend(), 'new-checkout', { percentageOfActors: 50 })
+    await asApprover(this, backend())
+    backend().user = { id: 'alice' }
+    await (this.owner.lookup('service:session') as SessionService).load()
+    await visit('/flags/new-checkout')
+
+    assert.dom('[data-test-breadcrumb] a').hasText('Flags')
+    assert.dom('[data-test-flag-key]').hasText('new-checkout')
+    assert.dom('[data-test-state]').hasText('25% of actors')
+    assert.dom('[data-test-pending-pill]').hasText('1 pending change')
+    assert.dom('[data-test-header-save]').hasText('Save as change request')
+    await page()
+      .pageTabs()
+      .should.eql(['[Targeting]', 'Variations', 'Schedule', 'Code references', 'History'])
+    await auditA11y(assert)
+
+    await click('[data-test-header-enabled]')
+    await fillIn(field('reason'), 'Turn it off for the audit')
+    await click('[data-test-header-save]')
+    assert.dom('[data-test-notice]').includesText('Sent for approval')
+    assert.strictEqual(
+      (await backend().approvals.list('regulated', 'pending')).at(-1)?.change.kind,
+      'putFlag',
+    )
+
+    await page().pageTab('History')
+    assert.strictEqual(currentURL(), '/flags/new-checkout?tab=history')
+    assert.dom('[data-test-entry]').exists()
+  })
+
+  test('Flag page: each rule has a View and Edit toggle', async function (assert) {
+    await backend().seed('development', {
+      key: 'a',
+      rules: [{ id: 'staff', expression: { Segment: 'staff' }, serve: { variation: 'on' } }],
+    })
+    await visit('/flags/a')
+    assert.dom('[data-test-rule="0"] [data-test-view-rule]').hasAria('pressed', 'true')
+    assert.dom('[data-test-rule="0"] [data-test-edit-rule]').hasAria('pressed', 'false')
+    await click('[data-test-rule="0"] [data-test-edit-rule]')
+    assert.dom('[data-test-rule="0"] [data-test-edit-rule]').hasAria('pressed', 'true')
+    assert.dom('[data-test-rule="0"] [data-test-rule-id]').exists()
+    await click('[data-test-rule="0"] [data-test-view-rule]')
+    assert.dom('[data-test-rule="0"] [data-test-rule-id]').doesNotExist()
+  })
+
+  test('Flag page: the Variations card edits the variations through the PUT (FW-2)', async function (assert) {
+    await backend().seed('development', {
+      key: 'theme',
+      type: 'string',
+      variations: [
+        { key: 'light', value: 'light' },
+        { key: 'dark', value: 'dark' },
+      ],
+      offVariation: 'light',
+      onVariation: 'dark',
+    })
+    await visit('/flags/theme?tab=variations')
+    assert.dom('[data-test-variation]').exists({ count: 2 })
+    assert.dom('[data-test-variation="0"] [data-test-off-variation]').isChecked()
+    assert.dom('[data-test-variation="1"] [data-test-on-variation]').isChecked()
+    await auditA11y(assert)
+
+    await click('[data-test-add-variation]')
+    await fillIn('[data-test-variation="2"] [data-test-variation-key]', 'blue')
+    await fillIn('[data-test-variation="2"] [data-test-variation-value]', '"blue"')
+    await click('[data-test-variation="1"] [data-test-off-variation]')
+    await click('[data-test-variation="2"] [data-test-on-variation]')
+    await fillIn('[data-test-variations-reason]', 'Add the blue theme')
+    await click('[data-test-save-variations]')
+    assert.dom('[data-test-notice]').hasText('Saved.')
+    const flag = (await backend().store.load('development')).flags.theme!
+    assert.deepEqual(flag.variations, [
+      { key: 'light', value: 'light' },
+      { key: 'dark', value: 'dark' },
+      { key: 'blue', value: 'blue' },
+    ])
+    assert.strictEqual(flag.offVariation, 'dark')
+    assert.strictEqual(flag.onVariation, 'blue')
+
+    await fillIn('[data-test-variation="2"] [data-test-variation-value]', '{bad')
+    await fillIn('[data-test-variations-reason]', 'Break it')
+    await click('[data-test-save-variations]')
+    assert.dom('[data-test-variations-problems]').includesText('blue')
+  })
+
+  test('Flag page: the Schedule card adds and removes a step through the PUT (FW-2)', async function (assert) {
+    await backend().seed('development', { key: 'a', gates: { percentageOfActors: 25 } })
+    await visit('/flags/a?tab=schedule')
+    assert.dom('[data-test-schedule-empty]').exists()
+    await auditA11y(assert)
+
+    await fillIn('[data-test-step-at]', '2030-12-08T09:00')
+    await select('[data-test-step-kind]', 'rollout')
+    await fillIn('[data-test-step-percent]', '100')
+    await click('[data-test-add-step]')
+    await fillIn('[data-test-schedule-reason]', 'Go to 100% on Monday')
+    await click('[data-test-save-schedule]')
+    const flag = (await backend().store.load('development')).flags.a!
+    assert.deepEqual(flag.schedule, [
+      {
+        at: new Date('2030-12-08T09:00').toISOString(),
+        set: { gates: { percentageOfActors: 100 } },
+      },
+    ])
+    assert.dom('[data-test-step="0"]').includesText('100% of actors')
+
+    await click('[data-test-step="0"] [data-test-remove-step]')
+    await fillIn('[data-test-schedule-reason]', 'Not yet')
+    await click('[data-test-save-schedule]')
+    assert.strictEqual((await backend().store.load('development')).flags.a!.schedule, undefined)
+  })
 })
