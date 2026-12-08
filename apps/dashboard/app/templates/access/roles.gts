@@ -7,6 +7,8 @@ import { LinkTo } from '@ember/routing'
 import type RouterService from '@ember/routing/router-service'
 import { Alert, Badge, Button } from '@ember-joinery/ember'
 
+import AccessToolbar from '../../components/access-toolbar.gts'
+import KeyHints, { LIST_KEYS } from '../../components/key-hints.gts'
 import ListInspector from '../../components/list-inspector.gts'
 import type AccessRolesController from '../../controllers/access/roles.ts'
 import type ApiService from '../../services/api.ts'
@@ -125,6 +127,7 @@ export default class AccessRoles extends Component<{
       data-test-access-roles
     >
       <:list>
+        <AccessToolbar />
         {{#if this.error}}
           <Alert @variant="destructive" data-test-access-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
         {{/if}}
@@ -144,6 +147,7 @@ export default class AccessRoles extends Component<{
             {{/each}}
           </tbody>
         </table>
+        <KeyHints @keys={{LIST_KEYS}} />
       </:list>
       <:pane as |pane|>
         {{#if (eq @controller.sel NEW)}}

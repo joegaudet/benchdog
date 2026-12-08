@@ -84,7 +84,7 @@ export const UsersPage = host(
     }
     async show(id: string, tenant = '') {
       await this.elementBy(testId('user-tenant')).fill(tenant)
-      await this.elementBy(role('button', { name: `Effective permissions of ${id}` })).click()
+      await this.elementBy(role('link', { name: id })).click()
     }
     get effectiveRoles(): Query {
       return this.elementBy(testId('effective-role'))

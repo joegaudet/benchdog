@@ -56,6 +56,9 @@ export default class RedactRulesControl extends Component<Signature> {
     <div class="bd-redact-rules" role="group" aria-label="Redaction rules" aria-describedby={{@describedBy}} ...attributes>
       {{#if this.rows.length}}
         <ol class="bd-rules">
+          {{#if @route}}
+            <li class="bd-redact-summary bd-redact-head" aria-hidden="true"><span></span><span>Rule</span><span>Matcher</span><span>Matches</span><span>Action</span></li>
+          {{/if}}
           {{#each this.rows as |row i|}}
             {{#if @route}}
               <li class="bd-rule bd-redact-summary" data-test-redact-rule={{plusOne i}} data-selected={{if (isSelected @selected i) "true"}}>
@@ -63,7 +66,7 @@ export default class RedactRulesControl extends Component<Signature> {
                 <LinkTo @route={{@route}} @query={{hash sel=(position i)}} class="bd-mono" aria-label="Rule {{plusOne i}}: {{row.id}}">{{row.id}}</LinkTo>
                 <span class="bd-mono">{{row.kind}}</span>
                 <span class="bd-mono">{{row.value}}</span>
-                <span class="bd-mono">{{row.action}}</span>
+                <span><span class="bd-trust-tag" data-test-redact-action>{{row.action}}</span></span>
               </li>
             {{else}}
               <li class="bd-rule bd-redact-row" aria-label="Rule {{plusOne i}}">

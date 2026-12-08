@@ -9,6 +9,7 @@ import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { auditA11y, setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
 import { DashboardPageHarness } from '../harnesses/observe.ts'
+import { TrustHarness } from '../harnesses/trust.ts'
 import { replayEvents } from '../replay-events.ts'
 
 /** What the test backend stored, as a harness. No method uses the DOM. */
@@ -139,6 +140,7 @@ module('Acceptance | Observe', function (hooks) {
       .rules()
       .should.eql(['secrets keys password, token drop', 'people detect email hash'])
 
+    await new TrustHarness().click('Edit the replay unmask list')
     await page().fill('Replay unmask list', '[data-test-price]')
     await page().fill('Reason', 'Hide the secrets')
     await page().submit('Save the rules')
@@ -152,6 +154,7 @@ module('Acceptance | Observe', function (hooks) {
 
   test('saves the capture rules with a reason and an audit entry (FR-15)', async function (assert) {
     await visit('/settings/privacy')
+    await new TrustHarness().click('Edit the capture rules')
     await page().capture().levels().should.eql(['log', 'info', 'warn', 'error'])
     await page().capture().addUrl('https://shop.example/orders')
     await page().capture().addHeader('content-type')
@@ -176,6 +179,7 @@ module('Acceptance | Observe', function (hooks) {
 
   test('refuses a header that is never recorded and a bad URL pattern, and saves nothing (FR-15)', async function () {
     await visit('/settings/privacy')
+    await new TrustHarness().click('Edit the capture rules')
     await page().capture().addHeader('Authorization')
     await page().capture().addUrl('https://*.shop.example/orders')
     await page().fill('Reason', 'Debug')
@@ -196,7 +200,9 @@ module('Acceptance | Observe', function (hooks) {
     await rules.set(1, { id: 'orders', kind: 'pattern', value: '^ORD.[0-9]+', action: 'mask' })
     await rules.add()
     await rules.set(2, { id: 'orders', kind: 'detect', value: 'emails', action: 'mask' })
+    await new TrustHarness().click('Edit the capture rules')
     await page().fill('Salt', 'short')
+    await new TrustHarness().click('Edit the replay unmask list')
     await page().fill('Replay unmask list', '[data-test-price]\nnav > a')
     await page().submit('Save the rules')
     await page()
@@ -206,8 +212,8 @@ module('Acceptance | Observe', function (hooks) {
         'Rule orders: Do not use the anchors ^ and $.',
         'Rule orders: Do not use ".". Use a class such as [^\\n].',
         'Rule orders: use only the detectors email, jwt, api_key, card, ipv6, ipv4, phone.',
-        'Use 32 characters or more, or leave it empty and the server makes one.',
         'Replay cannot use "nav > a". Use one compound selector: a tag, #id, .class, [attr] or [attr="value"].',
+        'Use 32 characters or more, or leave it empty and the server makes one.',
         'Say why you change the rules. It goes in the audit log.',
       ])
 
@@ -222,7 +228,7 @@ module('Acceptance | Observe', function (hooks) {
       { actor: { id: 'seed' }, source: 'code', reason: 'seed' },
     )
     await visit('/settings/consent')
-    await page().select('Mode', 'opt-out')
+    await new TrustHarness().choose(/^Opt out/)
     await page().fill('Privacy policy URL', 'not a url')
     await page().submit('Save the consent settings')
     await page()
@@ -265,14 +271,16 @@ module('Acceptance | Observe', function (hooks) {
         },
       ],
     })
-    await visit('/settings/subjects')
+    await visit('/settings/subjects?sel=export')
     await page().fill('Person to export', 'user:7')
     await page().submit('Export')
     await page()
       .textOf('export-summary')
       .should.equal('user:7: 1 events, 0 consent choices, 0 aliases')
 
+    await new TrustHarness().click('New deletion')
     await page().fill('Person to delete', 'user:7')
+    await page().fill('Type the person id to confirm', 'user:7')
     await page().submit('Delete the data')
     await page()
       .fieldErrors()
