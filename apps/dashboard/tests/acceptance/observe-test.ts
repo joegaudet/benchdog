@@ -9,6 +9,7 @@ import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { auditA11y, setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
 import { DashboardPageHarness } from '../harnesses/observe.ts'
+import { LogsPageHarness, TracesListHarness } from '../harnesses/trace.ts'
 import { replayEvents } from '../replay-events.ts'
 
 /** What the test backend stored, as a harness. No method uses the DOM. */
@@ -50,6 +51,8 @@ Harness({ host: testId('observe-stored') as Selector })(
 
 const now = () => `${BigInt(Date.now() - 3_600_000) * 1_000_000n}`
 const page = () => new DashboardPageHarness(ember())
+const traces = () => new TracesListHarness(ember())
+const logs = () => new LogsPageHarness(ember())
 const resource = {
   attributes: [{ key: 'deployment.environment.name', value: { stringValue: 'development' } }],
 }
@@ -597,7 +600,7 @@ module('Acceptance | Observe', function (hooks) {
     })
 
     await visit('/traces')
-    await page().tableRows('Traces').should.eql(['<time> POST /answer shop-api 500.0 ms 2 1'])
+    await traces().rows().should.eql(['<time> shop-api POST /answer 500.0 ms 2 1'])
     await page().aiUsage().rows().should.eql(['openai gpt-4o 1 0 120 30 $0.0006 300 ms'])
     await page().fill('Search', 'duration:fast')
     await page().submit('Search')
@@ -609,7 +612,7 @@ module('Acceptance | Observe', function (hooks) {
     await page().textOf('no-traces').should.equal('No traces match.')
     await page().fill('Search', 'chat')
     await page().submit('Search')
-    await page().tableRows('Traces').should.eql(['<time> POST /answer shop-api 500.0 ms 2 1'])
+    await traces().rows().should.eql(['<time> shop-api POST /answer 500.0 ms 2 1'])
 
     await page().follow('POST /answer')
     await page()
@@ -624,7 +627,7 @@ module('Acceptance | Observe', function (hooks) {
     await visit('/logs')
     await page().fill('Text', 'answer')
     await page().submit('Search')
-    await page().tableRows('Logs').should.eql(['<time> INFO shop-api Answer sent trace'])
+    await logs().rows().should.eql(['<time> INFO shop-api Answer sent trace'])
     await page().follow('Trace of Answer sent')
     await page().heading().should.equal('POST /answer')
   })
@@ -662,9 +665,7 @@ module('Acceptance | Observe', function (hooks) {
       ],
     })
     await visit('/logs')
-    await page()
-      .tableRows('Logs')
-      .should.eql(['<time> page_view /checkout', '<time> web_vital LCP 2140'])
+    await logs().rows().should.eql(['<time> page_view /checkout', '<time> web_vital LCP 2140'])
   })
 
   test('lists the replays, plays one, and links to it from its error and its trace', async function () {
@@ -767,7 +768,7 @@ module('Acceptance | Observe', function (hooks) {
     await page().submit('Save the channel')
     await page()
       .tableRows('Channels')
-      .should.eql(['Ops hook ops webhook https://hooks.example/benchdog'])
+      .should.eql(['Ops hook Webhook https://hooks.example/benchdog'])
 
     await page().follow('New rule')
     await page().fill('Id', 'checkout-errors')
@@ -783,7 +784,7 @@ module('Acceptance | Observe', function (hooks) {
     await page().submit('Save the rule')
     await page()
       .tableRows('Rules')
-      .should.eql(['Checkout errors checkout-errors a new issue, or errors > 10 15 min ops 0'])
+      .should.eql(['Checkout errors a new issue, or errors > 10 15 min ops Quiet'])
     await StoredHarness.of(backend())
       .audit()
       .should.eql(['observe.alert.channel On call', 'observe.alert.rule Watch checkout'])
