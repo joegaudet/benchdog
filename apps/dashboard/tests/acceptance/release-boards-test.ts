@@ -369,4 +369,20 @@ module('Acceptance | release boards', function (hooks) {
     await click('[data-test-save-schedule]')
     assert.strictEqual((await backend().store.load('development')).flags.a!.schedule, undefined)
   })
+
+  test('Flag page: the Targeting tab shows the prerequisites, read-only', async function (assert) {
+    await backend().seed('development', { key: 'base' })
+    await backend().seed('development', {
+      key: 'a',
+      prerequisites: [{ flag: 'base', variation: 'on' }],
+    })
+    await backend().seed('development', { key: 'b' })
+    await visit('/flags/a')
+    assert.dom('[data-test-prerequisite="base"]').hasText('base must serve on')
+    await auditA11y(assert)
+    await click('[data-test-prerequisite="base"] a')
+    assert.strictEqual(currentURL(), '/flags/base')
+    await visit('/flags/b')
+    assert.dom('[data-test-prerequisites]').includesText('None')
+  })
 })

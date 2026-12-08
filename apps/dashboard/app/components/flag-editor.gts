@@ -486,6 +486,17 @@ export default class FlagEditor extends Component<Signature> {
         </Form>
 
         <TargetingEditor @flag={{@flag}} @segments={{@segments}} @readonly={{this.readonly}} @onSave={{this.saveTargeting}} />
+      <section class="bd-card bd-card-part" aria-labelledby="bd-prereq-title" data-test-prerequisites>
+        <h2 class="bd-eyebrow" id="bd-prereq-title">Prerequisites</h2>
+        {{! Read-only: the API or the CLI edits them. }}
+        <ul class="bd-who-lines">
+          {{#each @flag.prerequisites as |p|}}
+            <li data-test-prerequisite={{p.flag}}><LinkTo class="bd-flag-key" @route="flag" @model={{p.flag}}>{{p.flag}}</LinkTo> must serve <span class="bd-mono">{{p.variation}}</span></li>
+          {{else}}
+            <li class="bd-muted">None</li>
+          {{/each}}
+        </ul>
+      </section>
     </div>
     <div role="tabpanel" id="{{this.formId}}-panel-variations" aria-labelledby="{{this.formId}}-tab-variations" hidden={{unless (eq this.tab "variations") true}}>
       {{#each (array @flag) key="@identity" as |flag|}}
