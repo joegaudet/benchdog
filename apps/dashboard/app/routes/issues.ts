@@ -18,10 +18,10 @@ export default class IssuesRoute extends Route {
     const [issues, audit] = await Promise.all([
       this.api.issues(env),
       // The Suspect change column and card (FR-7): one request for the page, so that a selection
-      // sends none (NFR-3). A role with no audit access sees no suspect change.
+      // sends none (NFR-3). `null` when the request fails: the page then says "Not known".
       // shortcut: the last 500 entries only, as on the Flags page; an older change is not found.
-      this.api.audit(env, { limit: 500 }).catch(() => ({ entries: [] })),
+      this.api.audit(env, { limit: 500 }).catch(() => null),
     ])
-    return { issues, entries: audit.entries }
+    return { issues, entries: audit?.entries ?? null }
   }
 }

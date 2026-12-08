@@ -2,6 +2,12 @@ import type { AuditEntry, Flag } from '@benchdog-ts/core'
 
 import { summarize } from './summary.ts'
 
+/** The title of "Not known" when the dashboard could not read the audit log. */
+export const AUDIT_UNKNOWN = 'The audit log could not be read.'
+
+/** The title of "Not known" when the dashboard could not read the issues or the audit log. */
+export const RELATED_UNKNOWN = 'The issues or the audit log could not be read.'
+
 /** The default window, in minutes, between a flag change and the first event of an issue. */
 export const SUSPECT_MINUTES = 60
 

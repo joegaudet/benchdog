@@ -18,7 +18,7 @@ import { selectRow } from '../row-select.ts'
 import type ApiService from '../services/api.ts'
 import type { Issue } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
-import { eventCount, suspectIssues } from '../suspect-changes.ts'
+import { RELATED_UNKNOWN, eventCount, suspectIssues } from '../suspect-changes.ts'
 
 /** The change that waits, as JSON: the flag or the segment that it saves, or the key that it deletes. */
 const changeJson = (a: Approval) => JSON.stringify(a.change, null, 2)
@@ -44,7 +44,7 @@ export default class ApprovalsPage extends Component<{
       approvals: Approval[]
       set: FlagSet
       /** The audit log and the issues of the environment that the health box reads (FR-8). */
-      health: { env: string; entries: AuditEntry[]; issues: Issue[] }
+      health: { env: string; entries: AuditEntry[] | null; issues: Issue[] | null }
     }
     controller: ApprovalsController
   }
@@ -93,14 +93,18 @@ export default class ApprovalsPage extends Component<{
 
   /**
    * The health of a flag change (FR-8): the issues first seen in the 60 minutes after the last
-   * change of the flag. A segment change has none.
+   * change of the flag. A segment change has none. `unknown` when the issues or the audit log could
+   * not be read.
    */
   healthOf = (a: Approval) => {
     if (kindOf(a.change) !== 'Flag') return null
     const { env, entries, issues } = this.args.model.health
     const flag = subjectOf(a.change)
+    if (!entries || !issues) return { unknown: true, flag, issues: [], env, here: true }
     const found = suspectIssues(flag, entries, issues)
-    return found.length ? { flag, issues: found, env, here: env === this.session.environment } : null
+    return found.length
+      ? { unknown: false, flag, issues: found, env, here: env === this.session.environment }
+      : null
   }
 
   diff = (a: Approval) => changeDiff(a.change, this.args.model.set)
@@ -215,7 +219,12 @@ export default class ApprovalsPage extends Component<{
                   <p class="bd-muted">“{{row.approval.reason}}”</p>
                 {{/if}}
                 {{#let (this.healthOf row.approval) as |health|}}
-                  {{#if health}}
+                  {{#if health.unknown}}
+                    <section class="bd-callout" aria-labelledby="bd-health-title" data-test-approval-health-unknown>
+                      <p><strong id="bd-health-title">Health of {{health.flag}}</strong></p>
+                      <p><span class="bd-muted" title={{RELATED_UNKNOWN}}>Not known</span></p>
+                    </section>
+                  {{else if health}}
                     <section class="bd-callout" data-tone="danger" aria-labelledby="bd-health-title" data-test-approval-health>
                       <p><strong id="bd-health-title">New issue{{#unless health.here}} in {{health.env}}{{/unless}} after the last change of {{health.flag}}</strong></p>
                       {{#each health.issues as |issue|}}

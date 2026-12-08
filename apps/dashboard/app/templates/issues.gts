@@ -14,14 +14,15 @@ import RelativeTime from '../components/relative-time.gts'
 import TurnOffFlag from '../components/turn-off-flag.gts'
 import type IssuesController from '../controllers/issues.ts'
 import type { Issue } from '../services/api.ts'
-import { changeText } from '../suspect-changes.ts'
+import { AUDIT_UNKNOWN, changeText } from '../suspect-changes.ts'
 
 const ids = (issues: Issue[]) => issues.map(i => i.fingerprint)
 const find = (issues: Issue[], fingerprint: string) => issues.find(i => i.fingerprint === fingerprint)
 const releases = (i: Issue) => i.releases.map(r => r.release).join(', ')
 const eq = (a: unknown, b: unknown) => a === b
 const newestFlag = (changes: AuditEntry[]) => changes[0]?.flag ?? ''
-const get = <T,>(record: Record<string, T>, key: string) => record[key]
+const get = <T,>(record: Record<string, T> | null, key: string) => record?.[key]
+const isNull = (value: unknown) => value === null
 const tabs = (i: Issue) => [
   { id: 'overview', label: 'Overview' },
   { id: 'releases', label: `Releases · ${i.releases.length}` },
@@ -93,7 +94,12 @@ const IssuesPage: TOC<{
                   {{/each}}
                 </dl>
               {{else}}
-                {{#if suspects.length}}
+                {{#if (isNull @controller.suspects)}}
+                  <section class="bd-callout" aria-labelledby="bd-suspect-title" data-test-suspect-change-unknown>
+                    <h3 class="bd-eyebrow bd-suspect-title" id="bd-suspect-title">Suspect change</h3>
+                    <p><span class="bd-muted" title={{AUDIT_UNKNOWN}}>Not known</span></p>
+                  </section>
+                {{else if suspects.length}}
                   <section class="bd-callout" aria-labelledby="bd-suspect-title" data-test-suspect-change>
                     <h3 class="bd-eyebrow bd-suspect-title" id="bd-suspect-title">Suspect change</h3>
                     {{#each suspects as |change|}}

@@ -23,7 +23,7 @@ const STATES = [
  */
 export default class IssuesController extends SelectionController {
   @service declare router: RouterService
-  declare model: { issues: Issue[]; entries: AuditEntry[] }
+  declare model: { issues: Issue[]; entries: AuditEntry[] | null }
 
   queryParams = ['q', 'state', 'sel', 'tab']
   @tracked q = ''
@@ -50,10 +50,15 @@ export default class IssuesController extends SelectionController {
     )
   }
 
-  /** The suspect changes of each issue, by fingerprint (FR-7): the list and the inspector read them. */
-  get suspects(): Record<string, AuditEntry[]> {
+  /**
+   * The suspect changes of each issue, by fingerprint (FR-7): the list and the inspector read them.
+   * `null` when the audit log could not be read.
+   */
+  get suspects(): Record<string, AuditEntry[]> | null {
+    const { entries } = this.model
+    if (!entries) return null
     return Object.fromEntries(
-      this.model.issues.map(i => [i.fingerprint, suspectChanges(i, this.model.entries)]),
+      this.model.issues.map(i => [i.fingerprint, suspectChanges(i, entries)]),
     )
   }
 

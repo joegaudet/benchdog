@@ -20,7 +20,8 @@ export default class IndexController extends SelectionController {
     usage: Record<string, FlagUsage>
     entries: AuditEntry[]
     approvals: Approval[]
-    issues: Issue[]
+    issues: Issue[] | null
+    auditRead: boolean
   }
 
   queryParams = ['q', 'chip', 'sel', 'tab']

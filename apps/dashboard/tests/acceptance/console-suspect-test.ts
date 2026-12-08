@@ -73,6 +73,18 @@ function countAudit(owner: { lookup(name: string): unknown }) {
   return count
 }
 
+/** Makes each request whose path ends with `suffix` fail with a 500. */
+function failRequests(owner: { lookup(name: string): unknown }, suffix: string) {
+  const api = owner.lookup('service:api') as ApiService
+  const send = api.fetch
+  api.fetch = (url, init) =>
+    new URL(url).pathname.endsWith(suffix)
+      ? Promise.resolve(new Response(null, { status: 500 }))
+      : send(url, init)
+}
+
+const UNKNOWN = 'The audit log could not be read.'
+
 // The console workspace PRD (2026-12-07), WI-7: suspect change (FR-7) and approval health (FR-8).
 module('Acceptance | console suspect change', function (hooks) {
   setupApplicationTest(hooks)
@@ -201,5 +213,54 @@ module('Acceptance | console suspect change', function (hooks) {
       'the health box comes before Approve',
     )
     await auditA11y(assert)
+  })
+
+  test('Issues: with no audit log, the column and the card say "Not known", and Turn off does not show', async function (assert) {
+    await suspectData(backend(), 'development')
+    failRequests(this.owner, '/audit')
+    await visit(`/issues?sel=${NEW}`)
+    await page().textOf('no-suspect').should.equal('')
+    assert.dom('[data-test-suspect-unknown]').exists({ count: 2 }, 'each row says it')
+    assert.dom('[data-test-suspect-unknown]').hasText('Not known')
+    assert.dom('[data-test-suspect-unknown]').hasAttribute('title', UNKNOWN)
+    await inspector().textOf('suspect-change-unknown').should.contain('Not known')
+    assert.dom('[data-test-suspect-change-unknown] [title]').hasAttribute('title', UNKNOWN)
+    await inspector().headerControls().should.not.contain('Turn off new-checkout')
+  })
+
+  test('Flags: with no issues, "Related in Observe" says "Not known"', async function (assert) {
+    await suspectData(backend(), 'development')
+    failRequests(this.owner, '/observe/issues')
+    await visit('/?sel=new-checkout')
+    await inspector().textOf('related-issues').should.equal('')
+    await inspector().textOf('related-unknown').should.contain('Not known')
+    assert
+      .dom('[data-test-related-unknown] [title]')
+      .hasAttribute('title', 'The issues or the audit log could not be read.')
+  })
+
+  test('Approvals: with no audit log, the health box says "Not known"', async function (assert) {
+    await suspectData(backend(), 'regulated')
+    await backend().approvals.create({
+      id: 'approval-1',
+      environment: 'regulated',
+      state: 'pending',
+      requestedBy: 'eve',
+      requestedAt: new Date().toISOString(),
+      reason: 'Go to 100%',
+      decidedBy: null,
+      change: { kind: 'putFlag', flag: { key: 'new-checkout', gates: { boolean: true } } },
+    })
+    await visit('/')
+    await select('[data-test-environment]', 'regulated')
+    backend().user = { id: 'amy' }
+    await (this.owner.lookup('service:session') as SessionService).load()
+    failRequests(this.owner, '/audit')
+    await visit('/approvals?sel=approval-1')
+    await inspector().textOf('approval-health').should.equal('')
+    await inspector().textOf('approval-health-unknown').should.contain('Not known')
+    assert
+      .dom('[data-test-approval-health-unknown] [title]')
+      .hasAttribute('title', 'The issues or the audit log could not be read.')
   })
 })

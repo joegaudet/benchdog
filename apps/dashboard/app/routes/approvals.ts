@@ -21,11 +21,12 @@ export default class ApprovalsRoute extends Route {
     const [approvals, { set }, audit, issues] = await Promise.all([
       this.api.approvals(env),
       this.api.flagSet(env),
-      // One request each for the page: a selection sends none (NFR-3). They are optional.
-      this.api.audit(from, { limit: 500 }).catch(() => ({ entries: [] })),
-      this.session.observe ? this.api.issues(from).catch(() => []) : [],
+      // One request each for the page: a selection sends none (NFR-3). `null` when a request
+      // fails: the health box then says "Not known".
+      this.api.audit(from, { limit: 500 }).catch(() => null),
+      this.session.observe ? this.api.issues(from).catch(() => null) : [],
     ])
-    return { approvals, set, health: { env: from, entries: audit.entries, issues } }
+    return { approvals, set, health: { env: from, entries: audit?.entries ?? null, issues } }
   }
 
   /**
