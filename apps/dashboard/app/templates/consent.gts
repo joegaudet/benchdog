@@ -8,6 +8,8 @@ import type { ObserveConfig } from '@benchdog-ts/core'
 import { ConsentSettings, validateConsentSettings } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import { concat } from '@ember/helper'
+import PageToolbar from '../components/page-toolbar.gts'
 
 const MODES: ('opt-in' | 'opt-out')[] = ['opt-in', 'opt-out']
 
@@ -31,12 +33,7 @@ export default class ConsentPage extends Component<{ Args: { model: { config: Ob
   }
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Consent</h1>
-        <p class="bd-subtitle">The consent banner of {{this.session.environment}}. The SDKs get these settings with the flag payload.</p>
-      </div>
-    </div>
+    <PageToolbar @title="Consent" @sub={{concat "the consent banner of " this.session.environment " · the SDKs get it with the flag payload"}} />
     {{#if this.error}}
       <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
     {{/if}}

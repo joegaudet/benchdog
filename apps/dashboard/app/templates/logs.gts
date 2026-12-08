@@ -15,6 +15,7 @@ import LogDetail, { logMessage } from '../components/log-detail.gts'
 import { releaseCodeOf } from '../code-links.ts'
 import type { StoredReleaseCode } from '../code-links.ts'
 import { LogSearch, validateLogSearch } from '../observe.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 import type LogsController from '../controllers/logs.ts'
 
 const time = (iso: unknown) => `${String(iso).slice(0, 10)} ${String(iso).slice(11, 23)}`
@@ -88,13 +89,9 @@ export default class LogsPage extends Component<{ Args: { model: Model; controll
       @onClose={{@controller.close}}
     >
       <:list>
-        <div class="bd-page-header">
-          <div>
-            <h1>Logs</h1>
-            <p class="bd-subtitle">The log records of the last 7 days, newest first. A log with a trace links to it.</p>
-          </div>
+        <PageToolbar @title="Logs" @sub="last 7 days, newest first">
           <LinkTo @route="traces" class="bd-button-link">Search the traces</LinkTo>
-        </div>
+        </PageToolbar>
         <section class="bd-card bd-card-padded bd-narrow">
           <Form @model={{this.form}} @name="log-search" @validator={{validateLogSearch}} @onSubmit={{this.search}} as |f|>
             <f.Field @for="q" @label="Text" @hint="Text in the message, in any letter case, and the fields trace:<id>, span:<id> and code:<file>[:<line>]. Empty gives all." />

@@ -1,0 +1,92 @@
+import { ComponentHarness, Harness, role, testId } from '@harnessed-ts/core'
+import type { EnvConfig } from '@harnessed-ts/core'
+import { ember } from '@harnessed-ts/ember'
+
+const squash = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
+
+/**
+ * The parts of a list page in the console workspace (WI-9 of the console workspace PRD): the
+ * one-line toolbar (`<PageToolbar>`), the query bar with its chips (`<QueryBar>`) and the key
+ * footer (`<KeyHints>`), and the relative times (`<RelativeTime>`). Each reading looks in the
+ * document, so the harness works in an app test and in a Jig story. Its host is the element with
+ * `data-test-workspace`: the work pane of the shell, or the root of a Jig story of these parts.
+ *
+ *   const page = new WorkspaceHarness()
+ *   await page.toolbarTitle().should.equal('Issues')
+ *   await page.chip('Regressed · 1')
+ *   await page.chips().should.eql(['Open · 1', '[Regressed · 1]'])
+ */
+export class WorkspaceHarness extends ComponentHarness {
+  constructor(env: EnvConfig = ember()) {
+    super(env)
+  }
+
+  private one<T extends HTMLElement = HTMLElement>(selector: string): T | null {
+    return document.querySelector<T>(selector)
+  }
+
+  /** The title of the toolbar: the `<h1>`. */
+  async toolbarTitle(): Promise<string> {
+    return squash(this.one('[data-test-page-toolbar] h1')?.textContent)
+  }
+
+  /** The text after the title, such as `· 6 in development`, or `''`. */
+  async toolbarSub(): Promise<string> {
+    return squash(this.one('[data-test-page-toolbar-sub]')?.textContent)
+  }
+
+  /** The name of each link and button in the actions of the toolbar. */
+  async toolbarActions(): Promise<string[]> {
+    const actions = this.one('[data-test-page-toolbar-actions]')
+    return [...(actions?.querySelectorAll<HTMLElement>('a, button') ?? [])].map(element =>
+      squash(element.getAttribute('aria-label') ?? element.textContent),
+    )
+  }
+
+  /** The text of the query field. */
+  async query(): Promise<string> {
+    return this.one<HTMLInputElement>('[data-test-query]')?.value ?? ''
+  }
+
+  /** Types `text` in the query field. */
+  async type(text: string): Promise<void> {
+    await this.elementBy(testId('query')).fill(text)
+  }
+
+  /** Each chip: its text, in brackets when it is on (`[Open · 2]`). */
+  async chips(): Promise<string[]> {
+    return [...document.querySelectorAll<HTMLElement>('[data-test-chip]')].map(chip => {
+      const text = squash(chip.textContent)
+      return chip.getAttribute('aria-pressed') === 'true' ? `[${text}]` : text
+    })
+  }
+
+  /** Clicks the chip with the text `name`: it turns the chip on, or off when it is on. */
+  async chip(name: string): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  /** The text of the key footer, or `''`. */
+  async keyHints(): Promise<string> {
+    return squash(this.one('[data-test-key-hints]')?.textContent)
+  }
+
+  /** Each relative time (`<RelativeTime>`): `<age> (<full time>)` when it has a title. */
+  async times(): Promise<string[]> {
+    return [...document.querySelectorAll<HTMLElement>('time.bd-time')].map(time =>
+      time.title ? `${squash(time.textContent)} (title)` : squash(time.textContent),
+    )
+  }
+
+  /**
+   * How far the list starts from the left edge of `main`, in pixels: 0 when the list fills the
+   * width between the sidebar and the inspector (FR-10).
+   */
+  async listInset(): Promise<number> {
+    const main = this.one('[data-test-jn="app-shell"] main')
+    const list = main?.querySelector<HTMLElement>('[role="grid"], table')
+    if (!main || !list) throw new Error('No list in main')
+    return Math.round(list.getBoundingClientRect().left - main.getBoundingClientRect().left)
+  }
+}
+Harness({ host: testId('workspace') })(WorkspaceHarness, undefined as never)

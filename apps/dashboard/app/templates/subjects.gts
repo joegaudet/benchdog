@@ -8,6 +8,7 @@ import type { SubjectExport } from '@benchdog-ts/core'
 import { SubjectRequest, validateSubjectDelete, validateSubjectExport } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 /**
  * GDPR and CCPA requests for one person: export all that Observe keeps, or delete it. The
@@ -54,12 +55,7 @@ export default class SubjectsPage extends Component {
   }
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Data requests</h1>
-        <p class="bd-subtitle">Export or delete the data of one person in {{this.session.environment}} (GDPR and CCPA requests). You need the admin role.</p>
-      </div>
-    </div>
+    <PageToolbar @title="Data requests" @sub="export or delete the data of one person (GDPR, CCPA) · admin role" />
     {{#if this.error}}
       <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
     {{/if}}

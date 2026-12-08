@@ -1,7 +1,7 @@
 import { module, test } from 'qunit'
 
 import { fromExpression } from 'benchdog-dashboard/expression-model'
-import { inWords, whoGetsIt } from 'benchdog-dashboard/summary'
+import { inFlagChip, inWords, whoGetsIt } from 'benchdog-dashboard/summary'
 
 module('Unit | summary', function () {
   test('says who gets a flag, one line for each gate', function (assert) {
@@ -77,5 +77,18 @@ module('Unit | summary', function () {
       words({ Equal: [{ Number: { Property: 'n' } }, 1] }),
       'a JSON expression matches.',
     )
+  })
+
+  test('puts a flag in the chips of the Flags page', function (assert) {
+    const chips = (flag: Parameters<typeof inFlagChip>[1], stale = false) =>
+      (['rolling', 'on', 'off', 'stale'] as const).filter(chip =>
+        inFlagChip(chip, flag, { lastEvaluatedAt: null, lastVariation: null, count: 0, stale }),
+      )
+    assert.deepEqual(chips({ key: 'a', gates: { percentageOfActors: 50 } }), ['rolling'])
+    assert.deepEqual(chips({ key: 'a', gates: { percentageOfActors: 100 } }), ['on'])
+    assert.deepEqual(chips({ key: 'a', gates: { boolean: true } }), ['on'])
+    assert.deepEqual(chips({ key: 'a', enabled: false, gates: { percentageOfTime: 5 } }), ['off'])
+    assert.deepEqual(chips({ key: 'a' }, true), ['off', 'stale'])
+    assert.deepEqual(chips({ key: 'a', gates: { actors: ['user:1'] } }), [])
   })
 })

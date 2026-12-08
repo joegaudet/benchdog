@@ -5,6 +5,7 @@ import { Alert } from '@ember-joinery/ember'
 import type { AlertCondition, AlertRule } from '@benchdog-ts/core'
 
 import DataGrid from './data-grid.gts'
+import PageToolbar from './page-toolbar.gts'
 import type { AlertsView } from '../services/api.ts'
 
 export type AlertChannelView = AlertsView['channels'][number]
@@ -61,16 +62,13 @@ const toneOf = (id: (row: { id: string }) => string, selected: string) => (row: 
 const AlertLists: TOC<{
   Args: { alerts: AlertsView | null; selected: string; onSelect: (id: string) => void }
 }> = <template>
-  <div class="bd-page-header">
-    <div>
-      <h1>Alerts</h1>
-      <p class="bd-subtitle">A rule sends an alert to its channels once for each new signal: a new or regressed issue, a threshold, or a harmful guardrail. Run POST /observe/alerts/check from cron.</p>
-    </div>
+  <PageToolbar @title="Alerts" @sub="one alert per new signal: a new or regressed issue, a threshold, or a harmful guardrail">
     {{#if @alerts}}
       <LinkTo @route="new-alert-channel" class="bd-button-link">New channel</LinkTo>
       <LinkTo @route="new-alert-rule" class="bd-button-link">New rule</LinkTo>
     {{/if}}
-  </div>
+  </PageToolbar>
+  <p class="bd-muted bd-page-note">Run POST /observe/alerts/check from cron.</p>
   {{#if @alerts}}
     <h2>Rules</h2>
     {{#if @alerts.rules.length}}

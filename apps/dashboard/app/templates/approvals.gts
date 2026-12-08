@@ -2,13 +2,14 @@ import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
-import { fn } from '@ember/helper'
+import { fn, concat } from '@ember/helper'
 import type RouterService from '@ember/routing/router-service'
 import { Alert, Badge, Button, Input } from '@ember-joinery/ember'
 import type { Approval } from '@benchdog-ts/core'
 
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 const describe = (a: Approval): string => {
   const c = a.change
@@ -60,12 +61,7 @@ export default class ApprovalsPage extends Component<{ Args: { model: Approval[]
   }
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Approvals</h1>
-        <p class="bd-subtitle">Changes in {{this.session.environment}} that wait for a second person.</p>
-      </div>
-    </div>
+    <PageToolbar @title="Approvals" @sub={{concat "changes in " this.session.environment " that wait for a second person"}} />
     {{#if this.error}}
       <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
     {{/if}}
