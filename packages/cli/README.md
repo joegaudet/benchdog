@@ -22,3 +22,16 @@ folders.
 reference has a `file` (relative to `root`, with `/`), a `line` and the trimmed `text`. Give this
 object to the `references` option of `@benchdog-ts/admin-api`. Usually you make it at build time,
 because the source code is not on the production server.
+
+## Deploy Observe on Railway
+
+```bash
+# A Railyard spec for ClickHouse and the Collector. It has the ClickHouse password: do not commit it.
+npx benchdog deploy railway --project <id> --environment <id> --cors https://shop.example > railway.json
+npx railyard deploy railway.json
+
+# Apply the Benchdog schema over the ClickHouse HTTP interface.
+npx benchdog migrate --url https://benchdog:$CLICKHOUSE_PASSWORD@<clickhouse domain>
+```
+
+See [Deploy on Railway](https://ember-workbench.dev/benchdog/guide/observe/railway) in the guide.

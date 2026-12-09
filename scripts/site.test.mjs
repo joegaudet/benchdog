@@ -162,6 +162,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     observe: [
       'overview',
       'self-host',
+      'railway',
       'events',
       'privacy',
       'experiments',
