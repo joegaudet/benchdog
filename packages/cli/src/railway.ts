@@ -13,6 +13,10 @@ export interface RailwaySpecOptions {
   collectorYaml: string
   /** A custom domain for the Collector. */
   domain?: string
+  /** The GitHub repository (`owner/name`) that Railway builds the Collector from. */
+  repo: string
+  /** Gives the ClickHouse HTTP interface (8123) a public domain. Default: private only. */
+  publicClickhouse?: boolean
 }
 
 /**
@@ -33,12 +37,12 @@ export function railwaySpec(options: RailwaySpecOptions) {
           CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: '1',
         },
         volume: { mountPath: '/var/lib/clickhouse' },
-        // Public, so that migrate and a host app off Railway can reach the HTTP interface.
-        domain: { port: 8123 },
+        ...(options.publicClickhouse ? { domain: { port: 8123 } } : {}),
       },
       collector: {
-        // shortcut: Railyard has no start command, so Railway builds a Dockerfile from the repo.
-        repo: 'joegaudet/benchdog',
+        // shortcut: Railyard has no start command and no branch, so Railway builds a Dockerfile
+        // from the default branch of the repo. Upgrade when Railyard has a branch field.
+        repo: options.repo,
         variables: {
           RAILWAY_DOCKERFILE_PATH: 'collector/railway.Dockerfile',
           PORT: '4318',

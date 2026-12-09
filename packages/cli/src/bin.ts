@@ -63,18 +63,25 @@ const HELP = `benchdog: the Benchdog command line
       ClickHouse user and password come from $CLICKHOUSE_USER and $CLICKHOUSE_PASSWORD.
 
   benchdog deploy railway --project <id> --environment <id> [--domain <host>]
-      [--config <config.json>] [--rules <rules.json>] [--cors <origin>]... [--keep-percent <n>]
-      [--slow-ms <n>]
+      [--repo <owner/name>] [--public-clickhouse] [--config <config.json>] [--rules <rules.json>]
+      [--cors <origin>]... [--keep-percent <n>] [--slow-ms <n>]
       Prints a Railyard spec (JSON) for ClickHouse and the Collector on Railway. Deploy it with
       railyard deploy <spec.json>. The ClickHouse password is $CLICKHOUSE_PASSWORD, or a new
       random one. The spec has the password: do not commit it. --domain is a custom domain for
-      the Collector. The other flags are the flags of collector-config.
+      the Collector. Railway builds the Collector from the default branch of --repo (default
+      joegaudet/benchdog). ClickHouse is private, on clickhouse.railway.internal; with
+      --public-clickhouse its HTTP interface also gets a public domain. The other flags are the
+      flags of collector-config.
 
-  benchdog migrate --url <http(s)://user:password@host:8123> [--database <name>]
+  benchdog migrate (--url <http(s)://user:password@host:8123> | --sql) [--database <name>]
       [--traces-days <n>] [--logs-days <n>] [--events-days <n>] [--rejects-days <n>]
       [--replays-days <n>]
       Applies the Benchdog schema and the retention over the ClickHouse HTTP interface. Each
-      statement is idempotent.
+      statement is idempotent. --sql prints the statements for clickhouse-client and sends
+      nothing, for a ClickHouse in a private network:
+      benchdog migrate --sql | railway ssh --service clickhouse -- sh -c 'clickhouse-client
+        --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery'
+
 `
 
 const fail = (message: string): never => {
@@ -233,6 +240,8 @@ function deploy(argv: string[]) {
       project: { type: 'string' },
       environment: { type: 'string' },
       domain: { type: 'string' },
+      repo: { type: 'string', default: 'joegaudet/benchdog' },
+      'public-clickhouse': { type: 'boolean' },
     },
   })
   if (!values.project || !values.environment) {
@@ -243,6 +252,8 @@ function deploy(argv: string[]) {
     environmentId: values.environment!,
     password: process.env.CLICKHOUSE_PASSWORD || randomBytes(32).toString('hex'),
     collectorYaml: collectorYamlOf(values, `tcp://${RAILWAY_CLICKHOUSE_HOST}:9000`),
+    repo: values.repo,
+    publicClickhouse: Boolean(values['public-clickhouse']),
     ...(values.domain ? { domain: values.domain } : {}),
   })
   process.stdout.write(`${JSON.stringify(spec, null, 2)}\n`)
@@ -256,6 +267,7 @@ async function migrateCommand(argv: string[]) {
     args: argv,
     options: {
       url: { type: 'string' },
+      sql: { type: 'boolean' },
       database: { type: 'string', default: 'benchdog' },
       'traces-days': { type: 'string' },
       'logs-days': { type: 'string' },
@@ -264,7 +276,7 @@ async function migrateCommand(argv: string[]) {
       'replays-days': { type: 'string' },
     },
   })
-  if (!values.url) fail('migrate needs --url <url>')
+  if (!values.url && !values.sql) fail('migrate needs --url <url> or --sql')
   const days = (text: string | undefined) => (text === undefined ? undefined : Number(text))
   const retention = Object.fromEntries(
     Object.entries({
@@ -275,9 +287,21 @@ async function migrateCommand(argv: string[]) {
       replaysDays: days(values['replays-days']),
     }).filter(([, n]) => n !== undefined),
   )
+  // --sql prints each statement, for clickhouse-client in a private network, and sends nothing.
+  const print: typeof fetch = async (_url, init) => {
+    process.stdout.write(`${String(init?.body)};\n`)
+    return new Response('')
+  }
   try {
-    await migrate(new ClickHouseClient({ url: values.url!, database: values.database! }), retention)
-    process.stdout.write(`The ${values.database} schema is up to date.\n`)
+    await migrate(
+      new ClickHouseClient({
+        url: values.url ?? 'http://localhost:8123',
+        database: values.database!,
+        ...(values.sql ? { fetch: print } : {}),
+      }),
+      retention,
+    )
+    if (!values.sql) process.stdout.write(`The ${values.database} schema is up to date.\n`)
   } catch (e) {
     fail((e as Error).message)
   }

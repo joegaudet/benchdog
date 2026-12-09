@@ -30,8 +30,12 @@ because the source code is not on the production server.
 npx benchdog deploy railway --project <id> --environment <id> --cors https://shop.example > railway.json
 npx railyard deploy railway.json
 
-# Apply the Benchdog schema over the ClickHouse HTTP interface.
-npx benchdog migrate --url https://benchdog:$CLICKHOUSE_PASSWORD@<clickhouse domain>
+# Apply the Benchdog schema in the private ClickHouse container.
+npx benchdog migrate --sql | railway ssh --service clickhouse -- \
+  sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery'
+
+# Or over the ClickHouse HTTP interface.
+npx benchdog migrate --url http://benchdog:$CLICKHOUSE_PASSWORD@clickhouse.railway.internal:8123
 ```
 
 See [Deploy on Railway](https://ember-workbench.dev/benchdog/guide/observe/railway) in the guide.

@@ -125,6 +125,12 @@ class RailwayHarness extends ComponentHarness {
     return [this.requests[0]!, this.requests.at(-1)!]
   }
 
+  /** The first and the last statement that a command prints. */
+  async sqlEnds(args: string[]): Promise<string[]> {
+    const lines = (await this.run(args)).output.trim().split('\n')
+    return [lines[0]!, lines.at(-1)!]
+  }
+
   /** A file of the repository. */
   async file(path: string): Promise<string> {
     return readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), 'utf8')
@@ -155,7 +161,7 @@ Harness({ host: testId('benchdog-cli-railway') as Selector })(
 const command = RailwayHarness.create()
 const image = (name: string) => compose.match(new RegExp(`image: (${name}:\\S+)`))![1]
 
-it('runs ClickHouse from the image of docker compose, with a volume and a password', async () => {
+it('runs ClickHouse from the image of docker compose, with a volume, a password and no public domain', async () => {
   await command.spec([], { CLICKHOUSE_PASSWORD: 's3cret-from-env' }).should.eql({
     projectId: 'p1',
     environmentId: 'e1',
@@ -168,11 +174,14 @@ it('runs ClickHouse from the image of docker compose, with a volume and a passwo
           CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: '1',
         },
         volume: { mountPath: '/var/lib/clickhouse' },
-        domain: { port: 8123 },
       },
       collector: (await command.spec([])).services.collector,
     },
   })
+})
+
+it('gives ClickHouse a public HTTP domain only with --public-clickhouse', async () => {
+  await command.field('clickhouse', 'domain', ['--public-clickhouse']).should.eql({ port: 8123 })
 })
 
 it('makes a new password of 32 bytes when $CLICKHOUSE_PASSWORD is not set', async () => {
@@ -182,6 +191,9 @@ it('makes a new password of 32 bytes when $CLICKHOUSE_PASSWORD is not set', asyn
 it('builds the Collector from the Dockerfile of the repo, with the image of docker compose', async () => {
   const args = ['--domain', 'otel.shop.example']
   await command.field('collector', 'repo', args).should.equal('joegaudet/benchdog')
+  await command
+    .field('collector', 'repo', ['--repo', 'shop/benchdog'])
+    .should.equal('shop/benchdog')
   await command
     .field('collector', 'domain', args)
     .should.eql({ port: 4318, custom: 'otel.shop.example' })
@@ -232,5 +244,16 @@ it('applies the schema over the HTTP interface of ClickHouse', async () => {
       'benchdog CREATE DATABASE IF NOT EXISTS benchdog',
       'benchdog ALTER TABLE benchdog.bd_events MODIFY TTL toDateTime(Timestamp) + toIntervalDay(90)',
     ])
-  await command.run(['migrate']).should.eql({ code: 2, output: 'migrate needs --url <url>' })
+  await command
+    .run(['migrate'])
+    .should.eql({ code: 2, output: 'migrate needs --url <url> or --sql' })
+})
+
+it('prints the schema as SQL for clickhouse-client in the private network', async () => {
+  await command
+    .sqlEnds(['migrate', '--sql', '--events-days', '90'])
+    .should.eql([
+      'CREATE DATABASE IF NOT EXISTS benchdog;',
+      'ALTER TABLE benchdog.bd_events MODIFY TTL toDateTime(Timestamp) + toIntervalDay(90);',
+    ])
 })
