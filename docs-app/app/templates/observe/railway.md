@@ -41,7 +41,7 @@ The spec has two services:
 - The Collector gets the ClickHouse user and password from reference variables
   (`${{clickhouse.CLICKHOUSE_PASSWORD}}`).
 
-Railway cannot mount a config file. Thus the Collector reads its config from the variable
+Railway cannot mount a config file, so the Collector reads its config from the variable
 `BENCHDOG_COLLECTOR_CONFIG`. The Dockerfile starts it with `--config=env:BENCHDOG_COLLECTOR_CONFIG`.
 Railway builds the Dockerfile from the `main` branch of the Benchdog repository.
 
