@@ -6298,6 +6298,14 @@ h3.bd-sechead {
   white-space: nowrap;
 }
 
+.bd-hour-marker[data-side='end'] {
+  border-right: 1px dashed var(--bd-amber);
+  border-left: 0;
+  padding-right: 3px;
+  padding-left: 0;
+  transform: translateX(-100%);
+}
+
 .bd-hour-bars-note {
   font-size: 0.75rem;
 }

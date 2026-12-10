@@ -50,7 +50,12 @@ const markersOf = (markers: readonly HourMarker[] | undefined, from: number, cou
   (markers ?? [])
     .map(m => ({ label: m.label, index: Math.floor((Date.parse(m.at) / 1000 - from) / HOUR_S) }))
     .filter(m => m.index >= 0 && m.index < count)
-    .map(m => ({ ...m, style: htmlSafe(`left: ${((m.index + 0.5) / count) * 100}%`) }))
+    .map(m => ({
+      ...m,
+      style: htmlSafe(`left: ${((m.index + 0.5) / count) * 100}%`),
+      // A marker in the right half has its label on the left of the line, so the label stays in the chart.
+      side: m.index >= count / 2 ? 'end' : 'start',
+    }))
 
 /**
  * A chart of hour buckets (the console API data PRD, FR-2 and FR-4): one bar for each hour from
@@ -80,7 +85,7 @@ const HourBars: TOC<{
         </span>
       {{/each}}
       {{#each (markersOf @markers @from @count) as |m|}}
-        <span class="bd-hour-marker" style={{m.style}} data-test-hour-marker data-index={{m.index}}>{{m.label}}</span>
+        <span class="bd-hour-marker" style={{m.style}} data-side={{m.side}} data-test-hour-marker data-index={{m.index}}>{{m.label}}</span>
       {{/each}}
     </div>
   </div>
