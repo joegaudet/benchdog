@@ -6234,3 +6234,21 @@ h3.bd-sechead {
   flex-direction: column;
   gap: 1rem;
 }
+
+/* Console polish: board style */
+
+/* The heads of each Lattice grid, as the tables of the boards (and `.bd-card .jn-table-head`). */
+.bd-grid .lt-header-label {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The issue of a row is the row name, not a green link, as on the Issues board. */
+[aria-label='Issues'] .bd-grid a {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}

@@ -9,7 +9,7 @@ import { Alert, Badge, Button, Input, buttonClasses } from '@ember-joinery/ember
 import type { Approval, AuditEntry, Flag, FlagUsage } from '@benchdog-ts/core'
 
 import { describe, subjectOf } from '../approval-diff.ts'
-import FlagList, { RolloutBar, ago } from '../components/flag-list.gts'
+import FlagList, { AUDIT_UNKNOWN, RolloutBar, ago } from '../components/flag-list.gts'
 import RelativeTime from '../components/relative-time.gts'
 import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
@@ -27,6 +27,8 @@ export interface FlagsModel {
   segments: string[]
   entries: AuditEntry[]
   approvals: Approval[]
+  /** `false` when the audit log could not be read. */
+  auditRead: boolean
 }
 
 const keys = (flags: Flag[]) => flags.map(f => f.key)
@@ -35,10 +37,11 @@ const usageOf = (usage: Record<string, FlagUsage>, key: string) => usage[key]
 // The pane only reads the rules. The flag page saves them.
 const noSave = () => Promise.resolve()
 const eq = (a: unknown, b: unknown) => a === b
-const tabs = (changes: number) => [
+// With no audit log, the History tab gives no count: 0 would not be true (NFR-5).
+const tabs = (changes: number, known: boolean) => [
   { id: 'overview', label: 'Overview' },
   { id: 'targeting', label: 'Targeting' },
-  { id: 'history', label: `History · ${changes}` },
+  { id: 'history', label: known ? `History · ${changes}` : 'History' },
 ]
 
 /**
@@ -156,7 +159,7 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
               <Header
                 @badge={{summary.text}}
                 @tone={{summary.tone}}
-                @tabs={{tabs history.length}}
+                @tabs={{tabs history.length @model.auditRead}}
                 @tab={{@controller.tab}}
                 @onTabChange={{@controller.setTab}}
               >
@@ -170,16 +173,20 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
                   {{#if (eq tab "targeting")}}
                     <TargetingEditor @flag={{flag}} @segments={{@model.segments}} @readonly={{true}} @onSave={{noSave}} />
                   {{else if (eq tab "history")}}
-                    <ol class="bd-change-history" data-test-flag-history>
-                      {{#each history as |e|}}
-                        <li>
-                          <strong>{{e.action}}</strong>
-                          <span class="bd-muted">{{if e.actor.name e.actor.name e.actor.id}} · <RelativeTime @iso={{e.at}} />{{#if e.reason}} · “{{e.reason}}”{{/if}}</span>
-                        </li>
-                      {{else}}
-                        <li class="bd-muted">No changes in the audit log.</li>
-                      {{/each}}
-                    </ol>
+                    {{#unless @model.auditRead}}
+                      <p class="bd-muted" title={{AUDIT_UNKNOWN}} data-test-history-unknown>Not known</p>
+                    {{else}}
+                      <ol class="bd-change-history" data-test-flag-history>
+                        {{#each history as |e|}}
+                          <li>
+                            <strong>{{e.action}}</strong>
+                            <span class="bd-muted">{{if e.actor.name e.actor.name e.actor.id}} · <RelativeTime @iso={{e.at}} />{{#if e.reason}} · “{{e.reason}}”{{/if}}</span>
+                          </li>
+                        {{else}}
+                          <li class="bd-muted">No changes in the audit log.</li>
+                        {{/each}}
+                      </ol>
+                    {{/unless}}
                     <LinkTo @route="audit">All changes in the audit log</LinkTo>
                   {{else}}
                     {{#each (this.pendingOf flag.key) as |row|}}
