@@ -196,9 +196,14 @@
         }
       ],
       "highlight": {
-        "css": ".bd-traces-layout"
+        "css": ".bd-list-inspector-content"
       },
       "after": [
+        {
+          "click": {
+            "css": "[data-test-facets-toggle]"
+          }
+        },
         {
           "click": {
             "css": "[data-test-facet][data-value=\"Error\"] input"
@@ -210,9 +215,9 @@
           }
         }
       ],
-      "expected": "The traces list has one search field, the range buttons, the facets with counts, the duration histogram with p50, p95 and p99, and the grid with the time by service.",
+      "expected": "The traces list has one search field, the range buttons and the Facets menu. It also has the duration histogram with p50, p95 and p99, and the grid with the time by service.",
       "expectedAfter": "The search field has status:error. The grid, the histogram and the facets show the error traces only.",
-      "help": "Check a facet, or type fields in the search: service:, status:error, duration:, release:. A drag on the histogram sets the duration."
+      "help": "Open Facets and check a facet, or type fields in the search: service:, status:error, duration:, release:. A drag on the histogram sets the duration."
     }
   ]
 }

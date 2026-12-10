@@ -757,10 +757,10 @@ a.chip:hover{background:var(--line-strong)}
 <h4>Do this</h4>
 <ol><li>Go to <code>http://localhost:8791/demo/#/traces</code>.</li><li>Make sure that the element <code>[data-test-histogram]</code> shows.</li></ol>
 <h4>You see</h4>
-<div class="wt-expected"><p>The traces list has one search field, the range buttons, the facets with counts, the duration histogram with p50, p95 and p99, and the grid with the time by service.</p></div>
+<div class="wt-expected"><p>The traces list has one search field, the range buttons and the Facets menu. It also has the duration histogram with p50, p95 and p99, and the grid with the time by service.</p></div>
 <figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: Filter the traces list larger"><picture><img src="shots/09-traces-list.png" alt="Screenshot of step 9: Filter the traces list" loading="lazy"></picture></button></figure>
 <h4>Then</h4>
-<ol><li>Click the element <code>[data-test-facet][data-value=&quot;Error&quot;] input</code>.</li><li>Make sure that the element <code>[data-test-facet][data-value=&quot;Error&quot;] input:checked</code> shows.</li></ol>
+<ol><li>Click the element <code>[data-test-facets-toggle]</code>.</li><li>Click the element <code>[data-test-facet][data-value=&quot;Error&quot;] input</code>.</li><li>Make sure that the element <code>[data-test-facet][data-value=&quot;Error&quot;] input:checked</code> shows.</li></ol>
 <div class="wt-expected-after"><p>The search field has status:error. The grid, the histogram and the facets show the error traces only.</p></div>
 <div class="wt-result" role="group" aria-label="Result of step 9">
 <label><input type="radio" name="r-traces-list" value="pass"> Pass</label><label><input type="radio" name="r-traces-list" value="fail"> Fail</label><label><input type="radio" name="r-traces-list" value="blocked"> Blocked</label>
@@ -811,7 +811,7 @@ a.chip:hover{background:var(--line-strong)}
 </article>
 <article class="wt-step" id="help-traces-list" data-step="traces-list">
 <h3><span class="id">9</span><span class="wt-title">Filter the traces list</span></h3>
-<p>Check a facet, or type fields in the search: service:, status:error, duration:, release:. A drag on the histogram sets the duration.</p>
+<p>Open Facets and check a facet, or type fields in the search: service:, status:error, duration:, release:. A drag on the histogram sets the duration.</p>
 <figure class="wt-figure"><button type="button" class="wt-shot" aria-label="Make the screenshot of step 9: Filter the traces list larger"><picture><img src="shots/09-traces-list.png" alt="Screenshot of step 9: Filter the traces list" loading="lazy"></picture></button></figure>
 </article>
 </div>

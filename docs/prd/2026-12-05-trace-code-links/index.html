@@ -751,7 +751,7 @@ ul.questions .who{display:block;font:400 13px/1.5 var(--font-sans);color:var(--m
 
 <section id="summary">
   <h2>Summary</h2>
-  <p>Benchdog already sends one trace across services: the browser puts <code>traceparent</code> on each request, and the Node, Ruby and Python SDKs continue it into servers and jobs. But the trace page shows the trace as one green list with no time axis, no service colours, no span detail and no code, and only browser errors become issues. The owner tested the demo on 2026-12-05 and said that the trace "doesn't look like Datadog", and that traces, error stacks and logs must all link to code, "back and front". This PRD proposes a trace view with a flame graph (the default), a waterfall and a span list, a span panel, and a traces list with a duration histogram. It adds code links in both directions: the SDKs record the code origin of entry spans and log lines and the frames of backend exceptions, each release records its repository and commit, and a new Code page and <code>benchdog code</code> command show the telemetry of a file or a line. The PRD has 19 functional and 6 non-functional requirements in 15 work items. The most risk is in the SDK cost of the code origin and in the code text that error context lines send.</p>
+  <p>Benchdog already sends one trace across services: the browser puts <code>traceparent</code> on each request, and the Node, Ruby and Python SDKs continue it into servers and jobs. But the trace page shows the trace as one green list with no time axis, no service colours, no span detail and no code, and only browser errors become issues. The owner tested the demo on 2026-12-05 and said that the trace "doesn't look like Datadog", and that traces, error stacks and logs must all link to code, "back and front". This PRD proposes a trace view with a waterfall (the default), a flame graph and a span list, a span panel, and a traces list with a duration histogram. It adds code links in both directions: the SDKs record the code origin of entry spans and log lines and the frames of backend exceptions, each release records its repository and commit, and a new Code page and <code>benchdog code</code> command show the telemetry of a file or a line. The PRD has 19 functional and 6 non-functional requirements in 15 work items. The most risk is in the SDK cost of the code origin and in the code text that error context lines send.</p>
 </section>
 
 <section id="glossary">
@@ -787,7 +787,7 @@ ul.questions .who{display:block;font:400 13px/1.5 var(--font-sans);color:var(--m
   <h2>Goals and non-goals</h2>
   <h3 id="goals-in">Goals</h3>
   <ul>
-    <li>A developer finds the slowest service of a trace and its slowest span in 1 look: the service legend and the flame graph show it with no click.</li>
+    <li>A developer finds the slowest service of a trace and its slowest span in 1 look: the service legend and the waterfall show it with no click.</li>
     <li>From an error, a span or a log line, the line of code opens in GitHub at the commit of the release, or in the local editor, in 1 click.</li>
     <li>From a file or a line of code, its spans, errors and logs of the last 7 days show in 1 step (the Code page or <code>benchdog code</code>).</li>
     <li>A browser error shows the backend exception of the same trace, with its code, on the same page.</li>
@@ -939,10 +939,10 @@ ul.questions .who{display:block;font:400 13px/1.5 var(--font-sans);color:var(--m
   </figure>
 
   <h3>The trace view</h3>
-  <p>The trace page uses the full width of the main area. At the top: the root span, the root service, the status, the total time, the span count, the service count, the start, the release with its commit, the trace id, the replay and the person (FR-1). Under it, a tool bar with the view switch (Flame graph, Waterfall, Span list), "Find a span", "Errors only" and "Critical path". Then the service legend: a bar of exec time for each service, in the service colour, with its percent. Then the view, and at the right the span panel of the selected span (FR-5). The selected view, span and zoom are in the URL (<code>?view=flame&amp;span=…&amp;from=…&amp;to=…</code>), so a link opens the same state.</p>
+  <p>The trace page uses the full width of the main area. At the top: the root span, the root service, the status, the total time, the span count, the service count, the start, the release with its commit, the trace id, the replay and the person (FR-1). Under it, a tool bar with the view switch (Waterfall, Flame graph, Span list), "Find a span", "Errors only" and "Critical path". Then the service legend: a bar of exec time for each service, in the service colour, with its percent. Then the view, and at the right the span panel of the selected span (FR-5). The selected view, span and zoom are in the URL (<code>?view=flame&amp;span=…&amp;from=…&amp;to=…</code>), so a link opens the same state.</p>
   <ul>
-    <li><b>Flame graph (default, FR-2):</b> one row for each depth, each span a bar at its time, in its service colour, with the name and the duration when they fit. A minimap over the axis shows the zoom window. A wheel or a drag zooms the time; a double click on a span zooms to it. An error span has red stripes and a red bottom line.</li>
-    <li><b>Waterfall (FR-3):</b> one row for each span, in tree order, with a collapse control, a colour square for the service, the name, the service and the duration, and a bar on a time axis. The critical path has an outline.</li>
+    <li><b>Flame graph (FR-2; the default until 2026-12-08):</b> one row for each depth, each span a bar at its time, in its service colour, with the name and the duration when they fit. A minimap over the axis shows the zoom window. A wheel or a drag zooms the time; a double click on a span zooms to it. An error span has red stripes and a red bottom line.</li>
+    <li><b>Waterfall (default since 2026-12-08, FR-3):</b> one row for each span, in tree order, with a collapse control, a colour square for the service, the name, the service and the duration, and a bar on a time axis. The critical path has an outline.</li>
     <li><b>Span list (FR-4):</b> one row for each service and span name: the span count, the mean duration, the exec time and the percent of exec time, sorted by exec time.</li>
   </ul>
   <h3>Code links</h3>
@@ -1053,7 +1053,7 @@ ul.questions .who{display:block;font:400 13px/1.5 var(--font-sans);color:var(--m
       <p class="prior-where">Trace Explorer › a trace: Flame Graph, Span List, Waterfall and Map</p>
       <div class="prior-shot"><img alt="A sketch: a time axis, then rows of coloured bars that get narrower with depth, and a panel at the right with tabs." src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 220'%3E%3Crect width='640' height='220' fill='%23f6f8fa'/%3E%3Crect x='16' y='16' width='420' height='4' fill='%23d5dbe1'/%3E%3Crect x='16' y='32' width='400' height='18' rx='3' fill='%2393c5fd'/%3E%3Crect x='30' y='54' width='360' height='18' rx='3' fill='%2386efac'/%3E%3Crect x='40' y='76' width='60' height='18' rx='3' fill='%23c4b5fd'/%3E%3Crect x='110' y='76' width='270' height='18' rx='3' fill='%2386efac'/%3E%3Crect x='115' y='98' width='250' height='18' rx='3' fill='%23cbd5e1'/%3E%3Crect x='380' y='98' width='50' height='18' rx='3' fill='%23fcd34d'/%3E%3Crect x='456' y='16' width='168' height='190' rx='6' fill='%23fff' stroke='%23d5dbe1'/%3E%3Crect x='468' y='30' width='40' height='8' fill='%2315803d'/%3E%3Crect x='514' y='30' width='40' height='8' fill='%23e3e8ee'/%3E%3Crect x='468' y='52' width='140' height='8' fill='%23e3e8ee'/%3E%3Crect x='468' y='68' width='120' height='8' fill='%23e3e8ee'/%3E%3C/svg%3E"></div>
       <p>The trace view has four visualizations: Flame Graph (the default), Span List, Waterfall and Map. Spans are colour-coded on one timeline; a span can become the root of the view (focus). Search finds spans in the Waterfall and the Flame Graph. A selected span shows its tags; logs show on the timeline. For large traces, only the Waterfall and the Map are available.</p>
-      <p><b>Take:</b> the flame graph as default, the four views on one switch, colour by service, focus on a span, search in the trace.</p>
+      <p><b>Take:</b> the views on one switch, colour by service, focus on a span, search in the trace.</p>
       <p><b>Avoid:</b> a different set of views for large traces; this PRD keeps the flame graph and merges small bars (NFR-1).</p>
       <p><a class="source" href="https://docs.datadoghq.com/tracing/trace_explorer/trace_view/">Source</a></p>
     </article>
@@ -1121,16 +1121,16 @@ ul.questions .who{display:block;font:400 13px/1.5 var(--font-sans);color:var(--m
   </article>
   <article class="req" id="FR-2">
     <h3><span class="req-id">FR-2</span>Flame graph</h3>
-    <p>The flame graph is the default view. It has one row for each depth, and each span is a bar at its start and duration, in its service colour, with its name and duration when they fit. A minimap shows the whole trace and the zoom window. A wheel with Ctrl or a drag on the axis zooms; a double click on a span zooms to the span; Escape resets. A click selects a span and opens the span panel. An error span has red stripes and a red bottom line.</p>
+    <p>The flame graph is the second view (the default until 2026-12-08, DEC-1). It has one row for each depth, and each span is a bar at its start and duration, in its service colour, with its name and duration when they fit. A minimap shows the whole trace and the zoom window. A wheel with Ctrl or a drag on the axis zooms; a double click on a span zooms to the span; Escape resets. A click selects a span and opens the span panel. An error span has red stripes and a red bottom line.</p>
     <ul class="ac">
-      <li><b>Given</b> the demo trace<br><b>When</b> the trace page opens with no <code>view</code> param<br><b>Then</b> the flame graph shows 7 rows and 15 bars<br><b>And</b> <code>PaymentService.charge</code> is in row 4 from 135 ms to 860 ms<br></li>
+      <li><b>Given</b> the demo trace<br><b>When</b> the trace page opens with <code>view=flame</code><br><b>Then</b> the flame graph shows 7 rows and 15 bars<br><b>And</b> <code>PaymentService.charge</code> is in row 4 from 135 ms to 860 ms<br></li>
       <li><b>Given</b> the flame graph<br><b>When</b> the user double-clicks <code>PaymentService.charge</code><br><b>Then</b> the axis shows 135 ms to 860 ms<br><b>And</b> the URL has <code>from=135&amp;to=860</code><br></li>
       <li><b>Given</b> a span shorter than 1 pixel next to other short spans<br><b>When</b> the flame graph renders<br><b>Then</b> they show as one grey bar "N small spans" that zooms in on click<br></li>
     </ul>
   </article>
   <article class="req" id="FR-3">
     <h3><span class="req-id">FR-3</span>Waterfall</h3>
-    <p>The waterfall shows one row for each span in tree order, with a collapse control, the service colour, an error icon, the name, the service, a bar on a time axis and the duration. With "Critical path" on, the bars of the critical path have an outline. Collapse All and Expand All are buttons.</p>
+    <p>The waterfall is the default view (DEC-1). It shows one row for each span in tree order, with a collapse control, the service colour, an error icon, the name, the service, a bar on a time axis and the duration. With "Critical path" on, the bars of the critical path have an outline. Collapse All and Expand All are buttons.</p>
     <ul class="ac">
       <li><b>Given</b> the demo trace and <code>view=waterfall</code><br><b>When</b> the page opens<br><b>Then</b> the rows are in tree order, and the time axis shows 0 ms to 1.05 s<br><b>And</b> the rows of <code>click</code>, the two <code>POST /orders</code>, <code>PaymentService.charge</code> and <code>POST /v1/payment_intents</code> are the critical path<br></li>
       <li><b>Given</b> the waterfall<br><b>When</b> the user collapses <code>GET /recs</code> of <code>shop-api</code><br><b>Then</b> its 3 descendants hide, and the row shows "3 hidden"<br></li>
@@ -1960,6 +1960,7 @@ await traced('sendEmail', () => mailer.send(message))</ins></code></pre></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="num">2026-12-09</td><td>Joe Gaudet (agent)</td><td>The summary, the goals, the trace page, FR-2 and FR-3 now give the waterfall as the default view (DEC-1).</td></tr>
       <tr><td class="num">2026-12-09</td><td>Joe Gaudet (agent)</td><td>DEC-1 approved: Joe approved the waterfall as the first view on 2026-12-09.</td></tr>
       <tr><td class="num">2026-12-08</td><td>Joe Gaudet (agent)</td><td>DEC-1 changed: the waterfall is the first view, and the flame graph is the second. The Option A board of the trace page shows the waterfall first (console workspace PRD, WI-12, PR #142).</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Shipped: all PRs of Phase 31d (#102 to #120) are merged into main. The site and the guide show the trace page, the code links and the Code page.</td></tr>
