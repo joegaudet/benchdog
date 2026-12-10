@@ -641,6 +641,9 @@ paths:
       tags: [observe]
       operationId: getObserveConfigAudit
       summary: The audit log of the Observe config, oldest first
+      description: >-
+        Needs the `viewer` role. The `observe.subject.*` entries (the data requests) hold the id
+        of a person, so only the `admin` role gets them (the console API data PRD, FR-8).
       parameters:
         - $ref: '#/components/parameters/environmentQuery'
       responses:
@@ -668,7 +671,14 @@ paths:
                                 observe.rules,
                                 observe.events,
                                 observe.experiment,
+                                observe.issue,
+                                observe.sourcemap,
+                                observe.release,
+                                observe.alert.rule,
+                                observe.alert.channel,
+                                observe.alert.fired,
                                 observe.subject.delete,
+                                observe.subject.export,
                               ],
                           }
                         actor:
@@ -805,7 +815,15 @@ paths:
       tags: [observe]
       operationId: exportSubject
       summary: All that Observe keeps about one person (GDPR and CCPA access)
-      description: Needs the `admin` role. The ids are the subject and the ids that an alias links.
+      description: >-
+        Needs the `admin` role. The ids are the subject and the ids that an alias links. The
+        Observe audit log gets an entry `observe.subject.export`, so a retry writes a second entry
+        (the console API data PRD, DEC-8).
+      parameters:
+        - name: reason
+          in: query
+          description: Optional. When it is sent, the audit entry has it.
+          schema: { type: string, minLength: 1, maxLength: 1000 }
       responses:
         '200':
           description: The export
@@ -825,6 +843,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
     delete:
       tags: [observe]
       operationId: deleteSubject
