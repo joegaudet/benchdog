@@ -22,6 +22,7 @@ const event: IssueEventDetail = {
   ].join('\n'),
   breadcrumbs: ['navigate /cart', 'click [data-test-pay]', 'POST /api/checkout 500'],
   replayId: '',
+  userId: 'user:48213',
   code: null,
   frames: [],
   releaseCode: null,

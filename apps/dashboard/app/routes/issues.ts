@@ -10,9 +10,10 @@ export default class IssuesRoute extends Route {
 
   /**
    * The issues of the last 14 days (the retention of the logs), in each state: the page filters
-   * them in the browser (FR-12 of the console workspace PRD).
+   * them in the browser (FR-12 of the console workspace PRD). Each issue has the error records of
+   * the last 24 hours, for the sparkline (FR-5 of the console API data PRD).
    */
   async model() {
-    return { issues: await this.api.issues(this.session.environment) }
+    return { issues: await this.api.issues(this.session.environment, undefined, true) }
   }
 }
