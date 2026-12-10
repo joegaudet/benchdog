@@ -1305,6 +1305,20 @@ export class TracePanelHarness extends ComponentHarness {
     return (await id.count()) ? (await id.text()).trim() : ''
   }
 
+  /** The layout width of the panel in CSS pixels (the test root is scaled, the layout is not). */
+  async width(): Promise<number> {
+    return document.querySelector<HTMLElement>('[data-test-trace-panel]')?.offsetWidth ?? 0
+  }
+
+  /** The number of lines of the heading "Trace": 1 when it has the width of its text. */
+  async headingLines(): Promise<number> {
+    const heading = document.querySelector<HTMLElement>('[data-test-trace-panel] h2')
+    if (!heading) throw new Error('No heading in the trace panel')
+    const style = getComputedStyle(heading)
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+    return Math.round((heading.offsetHeight - padding) / parseFloat(style.lineHeight))
+  }
+
   /** The note of the panel when it has no trace, or `''`. */
   async message(): Promise<string> {
     const note = this.elementBy(testId('trace-panel-message'))
