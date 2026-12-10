@@ -16,6 +16,12 @@ configure({ testIdAttribute: 'data-test-*' })
 export function start() {
   setApplication(Application.create(config.APP))
   setup(QUnit.assert)
+  // A `.should` check throws when it fails, but it does not count as a QUnit assertion when it
+  // passes. Thus a test with only `.should` checks must accept zero QUnit assertions.
+  QUnit.hooks.afterEach(function (assert) {
+    if ((QUnit.config.current as { assertions: unknown[] }).assertions.length === 0)
+      assert.expect(0)
+  })
   setupEmberOnerrorValidation()
   qunitStart()
 }
