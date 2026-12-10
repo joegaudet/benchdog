@@ -34,7 +34,9 @@ export default class CheckoutRoute extends Route {
 
 ## The toolbar
 
-In development, `<BenchdogToolbar />` switches flags with local overrides.
+In development, `<BenchdogToolbar />` switches flags with local overrides. Import it from
+`@benchdog-ts/ember/toolbar`. It uses [Joinery](https://joegaudet.com/joinery/)
+(`@ember-joinery/ember`), so install Joinery to use it.
 
 ## Types
 

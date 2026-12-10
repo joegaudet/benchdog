@@ -33,6 +33,28 @@
   }
 }
 
+/* Joinery's tokens take the guide's palette, so its controls follow the light and dark themes. */
+:root {
+  --background: var(--g-bg);
+  --foreground: var(--g-fg);
+  --card: var(--g-bg);
+  --card-foreground: var(--g-fg);
+  --popover: var(--g-bg);
+  --popover-foreground: var(--g-fg);
+  --primary: var(--g-accent);
+  --primary-foreground: var(--g-bg);
+  --secondary: var(--g-surface);
+  --secondary-foreground: var(--g-fg);
+  --muted: var(--g-surface);
+  --muted-foreground: var(--g-muted);
+  --accent: var(--g-surface);
+  --accent-foreground: var(--g-fg);
+  --destructive: var(--g-coral);
+  --border: var(--g-border);
+  --input: var(--g-border);
+  --ring: var(--g-accent);
+}
+
 /* The tests audit the light colours (tests/helpers). */
 :root.light {
   color-scheme: light;

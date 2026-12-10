@@ -42,6 +42,10 @@
       "types": "./declarations/authz-test-support.d.ts",
       "default": "./dist/authz-test-support.js"
     },
+    "./authz/member-list": {
+      "types": "./declarations/authz-member-list.d.ts",
+      "default": "./dist/authz-member-list.js"
+    },
     "./services/authz": {
       "types": "./declarations/services/authz.d.ts",
       "default": "./dist/services/authz.js"
@@ -55,6 +59,10 @@
     "./services/benchdog-consent": {
       "types": "./declarations/services/benchdog-consent.d.ts",
       "default": "./dist/services/benchdog-consent.js"
+    },
+    "./toolbar": {
+      "types": "./declarations/toolbar.d.ts",
+      "default": "./dist/toolbar.js"
     }
   },
   "typesVersions": {
