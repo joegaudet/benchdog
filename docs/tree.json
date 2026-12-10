@@ -39,6 +39,9 @@
     },
     "prd/2026-12-07-console-workspace": {
       "group": "dashboard"
+    },
+    "prd/2026-12-09-console-api-data": {
+      "parent": "prd/2026-12-07-console-workspace"
     }
   },
   "published": {
