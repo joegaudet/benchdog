@@ -13,6 +13,7 @@ Router.map(function () {
   this.route('audience')
   this.route('audit')
   this.route('approvals')
+  this.route('health')
   this.route('events')
   this.route('experiments')
   this.route('new-experiment', { path: '/experiments/new' })

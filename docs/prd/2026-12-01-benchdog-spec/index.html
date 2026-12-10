@@ -945,7 +945,9 @@ without its <code>hash</code> field.</li>
 strings with the minimum escapes, and numbers in the shortest form (an integer has no <code>.0</code>).</li>
 <li><code>action</code> is one of <code>flag.create</code>, <code>flag.update</code>, <code>flag.delete</code>, <code>flag.promote</code>, <code>flag.kill</code>,
 <code>segment.create</code>, <code>segment.update</code>, <code>segment.delete</code>, <code>approval.request</code>, <code>approval.approve</code>,
-<code>approval.reject</code>, <code>schedule.apply</code>.</li>
+<code>approval.reject</code>, <code>schedule.apply</code>, <code>rollout.step</code>, <code>rollout.halted</code>,
+<code>rollout.completed</code>. A <code>rollout.*</code> entry has the flag in <code>before</code> and <code>after</code>, so a reader gets the
+exposure on each side (the <code>exposure</code> function of the TypeScript core).</li>
 <li><code>source</code> is one of <code>dashboard</code>, <code>api</code>, <code>cli</code>, <code>code</code>, <code>worker</code>, <code>external</code>.</li>
 </ul>
 <p>To verify a chain, check each entry in order. For entry number <code>n</code> (from 1), do these checks in
@@ -1221,7 +1223,8 @@ of authz entries.</p>
     <tbody><tr><td class="num">2026-12-01</td><td>Joe Gaudet</td><td>Commit ef2e4d9: Release 0.1: the TypeScript slice (#1 to #15) (#16)</td></tr>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Converted from spec/SPEC.md to this page. The text is the text of the Markdown file.</td></tr>
 <tr><td class="num">2026-12-04</td><td>Joe Gaudet (agent)</td><td>Status Shipped: spec/VERSION is 1, and the TypeScript, Ruby and Python cores that follow it are on npm, RubyGems and PyPI (README.md). The Markdown file has no status line.</td></tr>
-<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>spec/SPEC.md</code> came to this page. Section 11 (Authz) is in Security and permissions. Section 9 has the <code>rules</code> field, and section 10 names the Observe vectors. <code>spec/OBSERVE.md</code> is the Observe spec.</td></tr></tbody>
+<tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>spec/SPEC.md</code> came to this page. Section 11 (Authz) is in Security and permissions. Section 9 has the <code>rules</code> field, and section 10 names the Observe vectors. <code>spec/OBSERVE.md</code> is the Observe spec.</td></tr>
+<tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Kiln Tracker WI-29: section 8 has the actions <code>rollout.step</code>, <code>rollout.halted</code> and <code>rollout.completed</code>. No result changes, so <code>spec/VERSION</code> stays 1. <code>vectors/audit.json</code> has a <code>rollout.step</code> entry.</td></tr></tbody>
   </table></div>
 </section>
 

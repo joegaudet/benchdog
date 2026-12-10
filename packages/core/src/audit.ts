@@ -14,6 +14,9 @@ export type AuditAction =
   | 'approval.approve'
   | 'approval.reject'
   | 'schedule.apply'
+  | 'rollout.step'
+  | 'rollout.halted'
+  | 'rollout.completed'
 
 /** Where a change came from. */
 export type AuditSource = 'dashboard' | 'api' | 'cli' | 'code' | 'worker' | 'external'
