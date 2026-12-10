@@ -45,6 +45,7 @@ import type {
   AlertRule,
   IssueState,
   IssueStatus,
+  HourCount,
   LogRecord,
   ObserveConfig,
   Metric,
@@ -418,6 +419,18 @@ function readRange(url: URL): { from: string; to: string } {
   if (start >= end) throw invalid('"from" must be before "to"')
   if (end - start > MAX_RANGE_MS) throw invalid('The time range must be 400 days or less')
   return { from: new Date(start).toISOString(), to: new Date(end).toISOString() }
+}
+
+/** The longest range of a distinct count or an hour aggregate (NFR-2 of the console API data PRD). */
+const MAX_AGGREGATE_RANGE_MS = 7 * 86_400_000
+
+/** `from` and `to` of an aggregate route: 7 days or less, else 422. */
+function readAggregateRange(url: URL): { from: string; to: string } {
+  const range = readRange(url)
+  if (Date.parse(range.to) - Date.parse(range.from) > MAX_AGGREGATE_RANGE_MS) {
+    throw invalid('The time range must be 7 days or less')
+  }
+  return range
 }
 
 /** The most bytes of events that `GET /observe/replays/:id` gives (NFR-1 of the replay PRD). */
@@ -2158,6 +2171,26 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             ...(name ? { name } : {}),
           }),
         })
+      },
+    ],
+    // The console API data PRD, FR-1 and FR-2 (WI-1): the exposures of each flag by hour.
+    [
+      'GET',
+      /^\/observe\/exposures$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readAggregateRange(url)
+        const rows = await observe.exposureCounts(env, range)
+        const flag = url.searchParams.get('flag')
+        const flags: Record<string, { total: number; hours: HourCount[] }> = {}
+        for (const { flag: key, bucket, count } of rows) {
+          if (flag !== null && key !== flag) continue
+          const entry = (flags[key] ??= { total: 0, hours: [] })
+          entry.total += count
+          entry.hours.push({ bucket, count })
+        }
+        // `any` is for the environment, not the flag: with no exposure at all, the page shows —.
+        return json({ any: rows.length > 0, flags })
       },
     ],
     [

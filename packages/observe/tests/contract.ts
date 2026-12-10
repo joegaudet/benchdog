@@ -241,6 +241,12 @@ export class ObserveStoreHarness extends ComponentHarness {
     return counts.map(c => `${c.bucket} ${c.name} ${c.count}`)
   }
 
+  /** Each exposure count of `experiment` as `<flag> <bucket ISO> <count>`. */
+  async exposureCounts(range: TimeRange): Promise<string[]> {
+    const counts = await this.store.exposureCounts(this.prefix + 'experiment', range)
+    return counts.map(c => `${c.flag} ${new Date(c.bucket * 1000).toISOString()} ${c.count}`)
+  }
+
   /** Each reject count as `<name> <reason> <count>`. */
   async rejectCounts(environment: string, query: TimeRange): Promise<string[]> {
     const counts = await this.store.rejectCounts(this.prefix + environment, query)
@@ -609,6 +615,14 @@ export function observeStoreContract(
           'user:b treatment 1 0',
           'user:d control 0 0',
         ])
+    })
+
+    it('counts the exposures of each flag by hour', async () => {
+      await store.exposureCounts(range).should.eql([`checkout ${at(10)} 5`, `search ${at(11)} 1`])
+      await store
+        .exposureCounts({ from: at(10, 5), to: at(12) })
+        .should.eql([`checkout ${at(10)} 1`, `search ${at(11)} 1`])
+      await store.exposureCounts({ from: at(12), to: at(13) }).should.eql([])
     })
 
     it('counts only the units with a first exposure in the range', async () => {

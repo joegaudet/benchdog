@@ -5,6 +5,7 @@ import {
   FRAMES_ATTRIBUTE,
   MAX_CODE_FILES,
   MAX_CODE_LINES,
+  MAX_EXPOSURE_FLAGS,
   MAX_FACET_DURATIONS,
   REPLAY_ID_ATTRIBUTE,
   applyObserveChange,
@@ -18,6 +19,7 @@ import type {
   CodeQuery,
   TraceFacets,
   EventCount,
+  ExposureCount,
   EventCountQuery,
   LogQuery,
   LogRecord,
@@ -401,6 +403,24 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       bucket: new Date(r.bucket * 1000).toISOString(),
       count: Number(r.count),
     }))
+  }
+
+  async exposureCounts(environment: string, range: TimeRange): Promise<ExposureCount[]> {
+    const exposures = `Environment = {env:String} AND EventName = 'feature_flag.evaluation'
+         AND ${RANGE} AND LogAttributes['feature_flag.key'] != ''`
+    const rows = await this.client.query<{ flag: string; bucket: number; count: string }>(
+      `SELECT LogAttributes['feature_flag.key'] AS flag,
+              toUnixTimestamp(toStartOfHour(Timestamp, 'UTC')) AS bucket, count() AS count
+       FROM ${this.db}.bd_events
+       WHERE ${exposures}
+         AND flag IN (SELECT LogAttributes['feature_flag.key'] AS f FROM ${this.db}.bd_events
+                      WHERE ${exposures}
+                      GROUP BY f ORDER BY count() DESC, f LIMIT ${MAX_EXPOSURE_FLAGS})
+       GROUP BY flag, bucket
+       ORDER BY flag, bucket`,
+      { env: environment, ...rangeParams(range) },
+    )
+    return rows.map(r => ({ flag: r.flag, bucket: Number(r.bucket), count: Number(r.count) }))
   }
 
   async rejectCounts(environment: string, range: TimeRange): Promise<RejectCount[]> {
