@@ -247,6 +247,12 @@ export class ObserveStoreHarness extends ComponentHarness {
     return counts.map(c => `${c.flag} ${new Date(c.bucket * 1000).toISOString()} ${c.count}`)
   }
 
+  /** The users of each event name as `<name> <users>`, with `-` for a name with no identity. */
+  async eventUsers(environment: string, range: TimeRange): Promise<string[]> {
+    const users = await this.store.eventUsers(this.prefix + environment, range)
+    return users.map(u => `${u.name} ${u.users ?? '-'}`)
+  }
+
   /** Each reject count as `<name> <reason> <count>`. */
   async rejectCounts(environment: string, query: TimeRange): Promise<string[]> {
     const counts = await this.store.rejectCounts(this.prefix + environment, query)
@@ -623,6 +629,16 @@ export function observeStoreContract(
         .exposureCounts({ from: at(10, 5), to: at(12) })
         .should.eql([`checkout ${at(10)} 1`, `search ${at(11)} 1`])
       await store.exposureCounts({ from: at(12), to: at(13) }).should.eql([])
+    })
+
+    it('counts the users of each event name, and null for a name with no identity', async () => {
+      await store
+        .eventUsers('experiment', range)
+        .should.eql(['feature_flag.evaluation 5', 'page.viewed -', 'purchase 3'])
+      await store
+        .eventUsers('experiment', { from: at(10, 6), to: at(12) })
+        .should.eql(['feature_flag.evaluation 2', 'purchase 2'])
+      await store.eventUsers('staging', range).should.eql([])
     })
 
     it('counts only the units with a first exposure in the range', async () => {

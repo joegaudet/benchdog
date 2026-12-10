@@ -153,6 +153,7 @@ export type {
   SubjectExport,
   EventCount,
   EventCountQuery,
+  EventUsers,
   ExposureCount,
   HourCount,
   LogQuery,
@@ -164,6 +165,7 @@ export type {
 } from './observe-store.js'
 export {
   FINGERPRINT_ATTRIBUTE,
+  MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
   MAX_CODE_FILES,
   MAX_CODE_LINES,
