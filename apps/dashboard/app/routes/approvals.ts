@@ -15,8 +15,13 @@ export default class ApprovalsRoute extends Route {
   async model() {
     const env = this.session.environment
     // The flags and the segments of today, for the diff of each change.
-    const [approvals, { set }] = await Promise.all([this.api.approvals(env), this.api.flagSet(env)])
-    return { approvals, set }
+    // The decided requests fill the Approved and Rejected chips (console API data PRD, FR-7).
+    const [approvals, decided, { set }] = await Promise.all([
+      this.api.approvals(env),
+      this.api.approvals(env, 'decided'),
+      this.api.flagSet(env),
+    ])
+    return { approvals, decided, set }
   }
 
   /**

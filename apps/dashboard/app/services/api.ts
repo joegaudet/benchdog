@@ -458,9 +458,15 @@ export default class ApiService extends Service {
       )
     ).data
   }
-  async approvals(env: string) {
-    return (await this.#call<{ approvals: Approval[] }>('GET', `/environments/${env}/approvals`))
-      .data.approvals
+  /**
+   * The approval requests of `state`: `pending` (the default), or the decided ones (`applied`,
+   * `rejected` or `decided`), newest decision first.
+   */
+  async approvals(env: string, state = 'pending') {
+    const q = state === 'pending' ? '' : `?state=${state}`
+    return (
+      await this.#call<{ approvals: Approval[] }>('GET', `/environments/${env}/approvals${q}`)
+    ).data.approvals
   }
   async decide(env: string, id: string, decision: 'approve' | 'reject', reason: string) {
     return (

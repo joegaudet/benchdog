@@ -152,7 +152,7 @@ module('Acceptance | release boards', function (hooks) {
     await page()
       .cells('approval', 'approval-new-checkout')
       .should.eql(['Save the flag new-checkout', 'Flag', 'eve', 'Staging is clean', 'now'])
-    await page().chips().should.eql(['[Pending · 2]', 'Mine · 1'])
+    await page().chips().should.eql(['[Pending · 2]', 'Approved', 'Rejected', 'Mine · 1'])
     await page().keyHints().should.equal('J K move · Esc close inspector')
 
     await inspector().badge().should.equal('Pending')
@@ -175,6 +175,58 @@ module('Acceptance | release boards', function (hooks) {
     await visit('/approvals?sel=approval-segment')
     await inspector().tabs().should.eql(['[Diff]', 'Segment'])
     await inspector().textOf('approval-own').should.equal('You cannot approve your own change.')
+  })
+
+  // Console API data PRD, FR-7 (WI-6): the decided requests, with who decided and when.
+  test('Approvals: the Approved and Rejected chips show the decided requests (FR-7)', async function (assert) {
+    await pending(backend(), 'a', { boolean: true })
+    await pending(backend(), 'b', { boolean: true })
+    await backend().approvals.decide('regulated', 'approval-b', {
+      state: 'rejected',
+      decidedBy: 'amy',
+      decisionReason: 'not now',
+      decidedAt: new Date().toISOString(),
+    })
+    // A request that was applied before the decision time existed.
+    await backend().approvals.create({
+      id: 'approval-old',
+      environment: 'regulated',
+      state: 'applied',
+      requestedBy: 'eve',
+      requestedAt: new Date().toISOString(),
+      reason: 'Old change',
+      decidedBy: 'bo',
+      decisionReason: 'fine',
+      change: { kind: 'putFlag', flag: { key: 'old', gates: {} } },
+    })
+    await asApprover(this, backend())
+    await visit('/approvals')
+    await page().chips().should.eql(['[Pending · 1]', 'Approved', 'Rejected', 'Mine · 0'])
+
+    await page().chip('Rejected')
+    assert.true(currentURL().includes('chip=rejected'))
+    await page()
+      .columns()
+      .should.eql(['Change', 'Kind', 'Asked by', 'Decided by', 'Reason', 'Decided'])
+    await page()
+      .cells('approval', 'approval-b')
+      .should.eql(['Save the flag b', 'Flag', 'eve', 'amy', 'not now', 'now'])
+    assert.dom('[data-test-approval]').exists({ count: 1 })
+    await auditA11y(assert)
+
+    await visit('/approvals?chip=rejected&sel=approval-b')
+    await inspector().badge().should.equal('Rejected')
+    await inspector().textOf('approval-decision').should.contain('Rejected by amy')
+    await inspector().textOf('approval-decision').should.contain('“not now”')
+    assert.dom('[data-test-approve]').doesNotExist()
+
+    await page().chip('Approved')
+    await page()
+      .cells('approval', 'approval-old')
+      .should.eql(['Save the flag old', 'Flag', 'eve', 'bo', 'fine', '—'])
+    await page()
+      .titles('decided-unknown')
+      .should.eql(['This request was decided before Benchdog kept the decision time'])
   })
 
   test('Segments: the pane fits, and the list has search, Kind and tabs (A-R3-Segments)', async function (assert) {
