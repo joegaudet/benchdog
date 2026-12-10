@@ -3,12 +3,14 @@ import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
+import type RouterService from '@ember/routing/router-service'
 import { Form } from '@ember-formwright/ember'
-import { Alert, Button } from '@ember-joinery/ember'
-import type { SubjectExport } from '@benchdog-ts/core'
+import { Alert, Button, Table } from '@ember-joinery/ember'
+import type { ObserveAuditEntry, SubjectExport } from '@benchdog-ts/core'
 
 import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
+import RelativeTime from '../components/relative-time.gts'
 import type SubjectsController from '../controllers/subjects.ts'
 import { SubjectRequest, validateSubjectDelete, validateSubjectExport } from '../observe.ts'
 import type ApiService from '../services/api.ts'
@@ -17,13 +19,29 @@ import type SessionService from '../services/session.ts'
 const eq = (a: unknown, b: unknown) => a === b
 const NO_IDS: string[] = []
 
+// A data request of the audit log (FR-8 of the console API data PRD): the person is in `after`.
+const subjectOf = (e: ObserveAuditEntry) => {
+  const after = e.after as { subject?: unknown } | null
+  return typeof after?.subject === 'string' ? after.subject : ''
+}
+const kindText = (e: ObserveAuditEntry) =>
+  e.action === 'observe.subject.export' ? 'Export' : 'Deletion'
+const isList = (value: unknown) => Array.isArray(value)
+
 /**
  * GDPR and CCPA requests for one person, as the A-T3 board shows them: New export and New
  * deletion open their form in the inspector. A deletion needs the person id typed again. The
  * subject is an actor id or an anonymous id. An alias links the two.
  */
-export default class SubjectsPage extends Component<{ Args: { controller: SubjectsController } }> {
+export default class SubjectsPage extends Component<{
+  Args: {
+    /** The data requests, newest first, or `null` when the page cannot read them (NFR-1). */
+    model: { requests: ObserveAuditEntry[] | null }
+    controller: SubjectsController
+  }
+}> {
   @service declare api: ApiService
+  @service declare router: RouterService
   @service declare session: SessionService
   @tracked error = ''
   @tracked found: SubjectExport | null = null
@@ -44,7 +62,13 @@ export default class SubjectsPage extends Component<{ Args: { controller: Subjec
   doExport = async (m: SubjectRequest) => {
     this.error = ''
     try {
-      this.found = await this.api.exportSubject(this.session.environment, m.subject.trim())
+      this.found = await this.api.exportSubject(
+        this.session.environment,
+        m.subject.trim(),
+        m.reason.trim(),
+      )
+      // The export is a new data request: the list reads the audit log again.
+      await this.router.refresh('subjects')
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e)
     }
@@ -58,6 +82,7 @@ export default class SubjectsPage extends Component<{ Args: { controller: Subjec
       this.deleted = m.subject.trim()
       this.found = null
       this.deleteModel = new SubjectRequest()
+      await this.router.refresh('subjects')
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e)
     }
@@ -80,9 +105,39 @@ export default class SubjectsPage extends Component<{ Args: { controller: Subjec
           <Alert class="bd-trust-chain" data-test-deleted as |a|><a.Description>The data of {{this.deleted}} is deleted.</a.Description></Alert>
         {{/if}}
         <p class="bd-muted bd-trust-small bd-trust-chain" data-test-requests-note>
-          Each deletion writes an entry in the audit log. Use New export or New deletion for one person.
+          Each export and each deletion writes an entry in the audit log. Use New export or New deletion for one person.
           <LinkTo @route="audit">Open the audit log</LinkTo>
         </p>
+        {{#if @model.requests}}
+          <section class="bd-card bd-trust-chain" aria-labelledby="bd-data-requests-title">
+            <div class="bd-card-head"><h2 id="bd-data-requests-title">Requests</h2></div>
+            {{! No download link and no record count: the API keeps neither (FR-8). }}
+            <Table as |t|>
+              <t.Header>
+                <t.Row>
+                  <t.Head>Person</t.Head>
+                  <t.Head>Kind</t.Head>
+                  <t.Head>Admin</t.Head>
+                  <t.Head>Reason</t.Head>
+                  <t.Head>Done</t.Head>
+                </t.Row>
+              </t.Header>
+              <t.Body>
+                {{#each @model.requests as |r|}}
+                  <t.Row data-test-data-request={{r.seq}}>
+                    <t.Cell class="bd-mono">{{subjectOf r}}</t.Cell>
+                    <t.Cell>{{kindText r}}</t.Cell>
+                    <t.Cell>{{r.actor.id}}</t.Cell>
+                    <t.Cell class="bd-muted bd-wrap">{{if r.reason r.reason "—"}}</t.Cell>
+                    <t.Cell class="bd-muted"><RelativeTime @iso={{r.at}} /></t.Cell>
+                  </t.Row>
+                {{/each}}
+              </t.Body>
+            </Table>
+          </section>
+        {{else if (isList @model.requests)}}
+          <p class="bd-muted bd-trust-small bd-trust-chain" data-test-no-data-requests>No data requests in {{this.session.environment}}.</p>
+        {{/if}}
       </:list>
       <:pane as |pane Header|>
         {{#if (eq @controller.sel "delete")}}
@@ -113,6 +168,7 @@ export default class SubjectsPage extends Component<{ Args: { controller: Subjec
             {{/if}}
             <Form @model={{this.exportModel}} @name="subject-export" @validator={{validateSubjectExport}} @onSubmit={{this.doExport}} class="bd-trust-form" as |f|>
               <f.Field @for="subject" @label="Person to export" @placeholder="user:42" />
+              <f.Field @for="reason" @control="textarea" @label="Reason" @hint="Optional, for example the ticket of the request. The audit log keeps it." />
               <f.Submit>Export</f.Submit>
             </Form>
             {{#if this.found}}
