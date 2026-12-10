@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/dashboard",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The Benchdog control dashboard: a static Ember app that every Benchdog host mounts.",
   "keywords": [
     "feature-flags",
@@ -14,7 +14,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/dashboard"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "exports": {

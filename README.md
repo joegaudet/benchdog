@@ -28,10 +28,10 @@ the work. When it is down, the bench is clear.
 `benchdog-rails`, `benchdog-flipper`) are on RubyGems, and the Python packages (`benchdog`,
 `benchdog-django`) are on PyPI. Experiments, Observe and Authz are on `main`, and come in the
 next release. The plan and the specification are in the
-[knowledge base](https://joegaudet.com/benchdog/docs/index.html). Benchdog is part of
-[Ember Workbench](https://joegaudet.com/ember-workbench/).
+[knowledge base](https://ember-workbench.dev/benchdog/docs/index.html). Benchdog is part of
+[Ember Workbench](https://ember-workbench.dev/).
 
-**Website:** [joegaudet.com/benchdog](https://joegaudet.com/benchdog/)
+**Website:** [ember-workbench.dev/benchdog](https://ember-workbench.dev/benchdog/)
 
 ## Layout
 

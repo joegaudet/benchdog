@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://joegaudet.com/benchdog/schema/authz/policy.schema.json",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/policy.schema.json",
   "title": "Authz policy (SPEC 11.2)",
   "type": "object",
   "required": ["roles", "rules"],

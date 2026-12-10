@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/admin-api",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The Benchdog admin and client HTTP API as one Fetch handler, for any JavaScript host.",
   "keywords": [
     "feature-flags",
@@ -13,7 +13,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/admin-api"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

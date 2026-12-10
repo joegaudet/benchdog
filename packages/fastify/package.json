@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/fastify",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Benchdog for Fastify: the admin API as a plugin.",
   "keywords": [
     "feature-flags",
@@ -14,7 +14,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/fastify"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

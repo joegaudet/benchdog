@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/identity-clerk",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "Clerk identity for Benchdog Authz: the Clerk session token mapper (version 1 and 2, organizations) and a reader for @clerk/* auth().",
   "keywords": [
     "authorization",
@@ -15,7 +15,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/identity-clerk"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

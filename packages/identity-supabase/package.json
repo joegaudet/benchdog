@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/identity-supabase",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "Supabase identity for Benchdog Authz: the Supabase Auth claim mapper (app_metadata roles and tenant, amr, aal) and readers for supabase-js.",
   "keywords": [
     "authorization",
@@ -15,7 +15,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/identity-supabase"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

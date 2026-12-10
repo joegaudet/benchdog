@@ -1,7 +1,7 @@
 # @benchdog-ts/authz
 
 RBAC and ABAC for the host application: "can this user do this action on this resource". It is
-part of [Benchdog](https://joegaudet.com/benchdog/). It does not do the login and it does not
+part of [Benchdog](https://ember-workbench.dev/benchdog/). It does not do the login and it does not
 make tokens. Identity comes from the auth library of the host. Decisions come from a policy
 engine (Casbin, Cerbos, OPA or OpenFGA) behind one port.
 

@@ -1,6 +1,6 @@
 # @benchdog-ts/redis
 
-A shared cache and a change feed for [Benchdog](https://joegaudet.com/benchdog/) on Redis or
+A shared cache and a change feed for [Benchdog](https://ember-workbench.dev/benchdog/) on Redis or
 Valkey, with ioredis or node-redis.
 
 ```ts

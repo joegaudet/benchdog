@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/identity-firebase",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "Firebase identity for Benchdog Authz: the Firebase ID token mapper (custom claims, Identity Platform tenants) and a reader for firebase-admin.",
   "keywords": [
     "authorization",
@@ -15,7 +15,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/identity-firebase"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

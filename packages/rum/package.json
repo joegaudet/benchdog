@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/rum",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "The Benchdog Observe browser core: errors, web vitals, fetch and XHR spans, interaction spans, breadcrumbs and typed events, over OTLP, within 15 kB gzip.",
   "keywords": [
     "benchdog",
@@ -15,7 +15,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/rum"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

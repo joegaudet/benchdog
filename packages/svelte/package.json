@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/svelte",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Benchdog for Svelte: stores that update when a flag changes.",
   "keywords": [
     "feature-flags",
@@ -14,7 +14,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/svelte"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

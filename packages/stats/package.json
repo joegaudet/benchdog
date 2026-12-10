@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/stats",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "The experiment statistics of Benchdog Observe: the mSPRT, CUPED and the sample ratio check.",
   "keywords": [
     "benchdog",
@@ -15,7 +15,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/stats"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

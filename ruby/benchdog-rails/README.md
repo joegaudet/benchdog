@@ -1,6 +1,6 @@
 # benchdog-rails
 
-[Benchdog](https://joegaudet.com/benchdog/) for Rails 7.1 and later. The gem has:
+[Benchdog](https://ember-workbench.dev/benchdog/) for Rails 7.1 and later. The gem has:
 
 - `Benchdog::Rails::ActiveRecordStore`: the flags and the audit log in two tables.
 - `Benchdog::Rails::Engine`: the dashboard and the admin API at one mount path.

@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/react",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Benchdog for React: a provider and hooks that re-render when a flag changes.",
   "keywords": [
     "feature-flags",
@@ -14,7 +14,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/react"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

@@ -1,6 +1,6 @@
 # benchdog-fastapi
 
-[Benchdog](https://joegaudet.com/benchdog/) Authz for FastAPI. The package has dependencies for
+[Benchdog](https://ember-workbench.dev/benchdog/) Authz for FastAPI. The package has dependencies for
 the principal of a request, for a check, and for `scope`. It uses `benchdog-authz`.
 
 Benchdog does not do the login flow. Your app checks the token (for example with PyJWT) and

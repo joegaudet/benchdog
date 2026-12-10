@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/authz-openfga",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "OpenFGA engine for Benchdog Authz: the default model as an OpenFGA model with CEL conditions, and a sync of the policy tuples.",
   "keywords": [
     "authorization",
@@ -16,7 +16,7 @@
     "url": "git+https://github.com/joegaudet/benchdog.git",
     "directory": "packages/authz-openfga"
   },
-  "homepage": "https://joegaudet.com/benchdog/",
+  "homepage": "https://ember-workbench.dev/benchdog/",
   "bugs": "https://github.com/joegaudet/benchdog/issues",
   "type": "module",
   "types": "./dist/index.d.ts",

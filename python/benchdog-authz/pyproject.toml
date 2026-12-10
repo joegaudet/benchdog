@@ -24,7 +24,7 @@ openfga = []
 workos = ["workos>=10.9"]
 
 [project.urls]
-Homepage = "https://joegaudet.com/benchdog/"
+Homepage = "https://ember-workbench.dev/benchdog/"
 Source = "https://github.com/joegaudet/benchdog/tree/main/python/benchdog-authz"
 Issues = "https://github.com/joegaudet/benchdog/issues"
 
