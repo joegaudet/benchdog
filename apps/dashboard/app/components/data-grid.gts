@@ -1,6 +1,7 @@
 import Component from '@glimmer/component'
 import { cached } from '@glimmer/tracking'
 import { htmlSafe } from '@ember/template'
+import { hash } from '@ember/helper'
 import { on } from '@ember/modifier'
 import { modifier } from 'ember-modifier'
 import {
@@ -54,9 +55,9 @@ interface Signature<T extends object> {
   /**
    * The template form of Lattice 1.1 (Lattice ADR 0028): the block declares the columns with
    * `<g.Column>`, and a `<:cell>` block gives the content of a cell. A column sorts only with
-   * `@sortable={{true}}`.
+   * `@sortable={{true}}`. Each column resizes: drag the edge of its header, or use the arrow keys.
    */
-  Blocks: { default: [GridColumns<T>] }
+  Blocks: { default: [{ Column: GridColumns<T>['Column'] }] }
 }
 
 /** The row height of the Lattice theme (`--lt-row-height`) at the default density. */
@@ -212,7 +213,8 @@ export default class DataGrid<T extends object> extends Component<Signature<T>> 
         @onCellActivate={{this.activate}}
         as |g|
       >
-        {{yield g}}
+        {{! Lattice 1.1 makes resize opt-in for each column; every dashboard column resizes. }}
+        {{yield (hash Column=(component g.Column resizable=true))}}
       </LatticeGrid>
     </div>
   </template>

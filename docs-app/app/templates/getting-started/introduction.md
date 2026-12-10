@@ -45,6 +45,7 @@ The versions are below 1.0, so an API can change before 1.0.
 | [`@benchdog-ts/remix`](/servers/remix.md)                | A loader and an action for Remix and React Router                   |
 | [`@benchdog-ts/nestjs`](/servers/nestjs.md)              | The admin API on a NestJS app                                       |
 | [`@benchdog-ts/prisma`](/servers/prisma.md)              | The store on PostgreSQL, MySQL or SQLite                            |
+| [`@benchdog-ts/kysely`](/servers/kysely.md)              | The store on Kysely and PostgreSQL: Neon, Supabase or any Postgres  |
 | [`@benchdog-ts/redis`](/servers/redis.md)                | A cache in front of the store, and a change feed on pub/sub         |
 | [`@benchdog-ts/client`](/front-ends/browser-client.md)   | The browser client                                                  |
 | [`@benchdog-ts/ember`](/front-ends/ember.md)             | The Ember service, helpers, components and test support             |
