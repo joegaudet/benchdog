@@ -51,10 +51,20 @@
     },
     {
       "id": "trace-flame",
-      "title": "Open the trace as a flame graph",
+      "title": "Open the trace and switch to the flame graph",
       "actions": [
         {
           "goto": "#/traces/7bf92f3577b34da6a3ce929d0e0e4736"
+        },
+        {
+          "waitFor": {
+            "css": "[data-test-trace-views]"
+          }
+        },
+        {
+          "click": {
+            "css": "[data-test-trace-views] [data-test-option=\"flame\"]"
+          }
         },
         {
           "waitFor": {
@@ -63,7 +73,7 @@
         }
       ],
       "highlight": {
-        "css": ".bd-trace-main"
+        "css": ".bd-trace-view"
       },
       "after": [
         {
@@ -77,9 +87,9 @@
           }
         }
       ],
-      "expected": "The trace page shows 16 spans in 6 services. The flame graph has one row for each depth, in the colour of each service. The error spans have red stripes.",
+      "expected": "The trace page shows 16 spans in 6 services. The waterfall opens first. After the click on Flame graph, the flame graph has one row for each depth, in the colour of each service. The error spans have red stripes.",
       "expectedAfter": "The span PaymentService.charge is selected, and the span panel shows it.",
-      "help": "Open the trace. The flame graph shows where the time goes. Select a bar to see its span."
+      "help": "Open the trace. It opens on the waterfall. Select Flame graph in the View switch to see where the time goes. Select a bar to see its span."
     },
     {
       "id": "span-origin",
