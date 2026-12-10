@@ -699,12 +699,21 @@ export default class ApiService extends Service {
    * The traces of the last `hours` hours that match, newest first, and the facets of the same
    * search (FR-10).
    */
-  async searchTraces(env: string, search: TraceListQuery, hours = 24 * 7) {
+  /**
+   * The traces of the search and its facets. `window` gives the range; with none, the range is the
+   * last `hours` hours to now.
+   */
+  async searchTraces(
+    env: string,
+    search: TraceListQuery,
+    hours = 24 * 7,
+    window?: { from: string; to: string },
+  ) {
     const to = Date.now()
     const q = new URLSearchParams({
       environment: env,
-      from: new Date(to - hours * 3_600_000).toISOString(),
-      to: new Date(to + 1).toISOString(),
+      from: window?.from ?? new Date(to - hours * 3_600_000).toISOString(),
+      to: window?.to ?? new Date(to + 1).toISOString(),
       ...(search.service ? { service: search.service } : {}),
       ...(search.name ? { name: search.name } : {}),
       ...(search.errors ? { errors: 'true' } : {}),

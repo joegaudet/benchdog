@@ -2,6 +2,7 @@ import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { visit } from '@ember/test-helpers'
 
+import { demoTraceOtlp } from 'benchdog-dashboard/demo-trace'
 import { auditA11y, setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
 import { DashboardPageHarness } from '../harnesses/observe.ts'
@@ -181,5 +182,69 @@ module('Acceptance | console API data: users on Events', function (hooks) {
     await visit('/events')
     await observePage().events().events().should.eql(['checkout_started 1 No events file'])
     await observePage().events().users().should.eql([])
+  })
+})
+
+/** A one-span trace of shop-api, `ago` ms ago, as OTLP of the development environment. */
+const oneSpanTrace = (traceId: string, ago: number, error = false) =>
+  demoTraceOtlp(
+    [
+      {
+        timestamp: new Date(Date.now() - ago).toISOString(),
+        traceId,
+        spanId: '00000000000000a1',
+        parentSpanId: '',
+        name: 'GET /cart',
+        kind: 'Server',
+        serviceName: 'shop-api',
+        durationNs: 50_000_000,
+        statusCode: error ? 'Error' : 'Unset',
+        statusMessage: '',
+        attributes: {},
+        resource: { 'service.name': 'shop-api' },
+      },
+    ],
+    [],
+    'development',
+  ).traces
+
+// The console API data PRD (2026-12-09), WI-3: FR-4.
+module('Acceptance | console API data: traces per hour', function (hooks) {
+  setupApplicationTest(hooks)
+  const backend = setupBackend(hooks)
+
+  hooks.beforeEach(function () {
+    // 4 traces in the hour of 2 hours ago, and 1 of them with an error span.
+    for (const [i, error] of [false, false, false, true].entries()) {
+      backend().observe.ingestTraces(oneSpanTrace(`${i + 1}`.padStart(32, 'a'), 2 * HOUR, error))
+    }
+  })
+
+  test('FR-4: the chart has one bar for each hour of 24 h, with the errors', async function (assert) {
+    await visit('/traces?range=24h')
+    const bars = await chart().bars('traces')
+    assert.strictEqual(bars.length, 24, 'one bar for each hour')
+    assert.strictEqual(bars[21], 4, 'the 4 traces of 2 hours ago')
+    assert.strictEqual((await chart().errors('traces'))[21], 1, 'the trace with an error span')
+    await chart().label('traces').should.equal('Traces by hour: 4 traces, 1 with an error')
+    await auditA11y(assert)
+  })
+
+  test('FR-4: the 7 d range has at most 168 bars, and the 1 h range has no chart', async function (assert) {
+    await visit('/traces?range=7d')
+    assert.strictEqual(
+      (await chart().bars('traces')).length,
+      168,
+      'one bar for each hour of 7 days',
+    )
+    await visit('/traces?range=1h')
+    await chart().bars('traces').should.eql([])
+  })
+
+  test('FR-4: the chart uses the search of the list', async function (assert) {
+    await visit('/traces?range=24h&q=status%3Aerror')
+    const bars = await chart().bars('traces')
+    assert.strictEqual(bars[21], 1, 'only the trace with an error span')
+    await chart().label('traces').should.equal('Traces by hour: 1 trace, 1 with an error')
   })
 })
