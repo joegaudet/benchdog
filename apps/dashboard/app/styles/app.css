@@ -6253,6 +6253,19 @@ h3.bd-sechead {
   text-decoration: none;
 }
 
+/*
+ * The heading of the trace beside the replay keeps the width of its text. The inspector title rule
+ * gives it `flex: 1` (a basis of 0), so the long trace id took the line and "Trace" broke after
+ * each letter. The id takes the rest of the line and ends with an ellipsis.
+ */
+.bd-trace-panel-head .bd-inspector-title {
+  flex: none;
+}
+
+.bd-trace-panel-id {
+  flex: 1 1 0;
+}
+
 /* WI-1 (console API data): Exposures 24 h and the hour chart */
 
 /* One bar for each hour, the error part in red, and a dashed amber line for each change. */
