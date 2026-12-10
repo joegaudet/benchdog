@@ -780,6 +780,18 @@ export class ObserveApiHarness extends ComponentHarness {
    * ok<n> error<n> <release:count,...> d<durations> p<p50>/<p95>/<p99>`. A problem gives
    * `<status> <code>: <title>`.
    */
+  /**
+   * `facets.hours` of `GET /observe/traces` (WI-3 of the console API data PRD), each as
+   * `<bucket ISO> <traces> <errors>`.
+   */
+  async traceHours(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/traces?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}: ${String(body.title)}`]
+    const hours = (body.facets as { hours: { bucket: number; traces: number; errors: number }[] })
+      .hours
+    return hours.map(h => `${new Date(h.bucket * 1000).toISOString()} ${h.traces} ${h.errors}`)
+  }
+
   async traceList(query: string): Promise<string[]> {
     const { status, body } = await this.get(`/observe/traces?${query}`)
     if (status !== 200) return [`${status} ${String(body.code)}: ${String(body.title)}`]
@@ -1702,6 +1714,19 @@ export function observeApiContract(
         // The release of a span of the trace: the browser span of shop-web is 1.1.
         await api.traceList(`${code}&release=1.1&service=shop-api`).should.eql(orders)
         await api.traceList(`${code}&release=1.0`).should.eql(['facets  ok0 error0  d p0/0/0'])
+        // The console API data PRD, FR-4: the traces of the same search by hour.
+        await api.traceHours(query).should.eql(['2026-12-03T10:00:00.000Z 2 1'])
+        await api
+          .traceHours(`${query}&maxDurationMs=300`)
+          .should.eql(['2026-12-03T10:00:00.000Z 1 1'])
+        await api
+          .traceHours(`${code}&release=1.1&service=shop-api`)
+          .should.eql(['2026-12-04T10:00:00.000Z 1 1'])
+        await api.traceHours(`${code}&release=1.0`).should.eql([])
+        // A range of more than 7 days keeps the list, with no hours (NFR-2).
+        await api
+          .traceHours('environment=production&from=2026-11-26T00:00:00Z&to=2026-12-04T00:00:00Z')
+          .should.eql([])
         await api
           .traceList(`${query}&maxDurationMs=-1`)
           .should.eql(['422 INVALID: "maxDurationMs" must be a number of 0 or more'])

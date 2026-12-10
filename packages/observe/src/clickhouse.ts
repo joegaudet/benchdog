@@ -8,8 +8,10 @@ import {
   MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
   MAX_FACET_DURATIONS,
+  MAX_TRACE_HOURS,
   REPLAY_ID_ATTRIBUTE,
   applyObserveChange,
+  hasTraceHours,
   deviceName,
   observeAuditEntry,
 } from '@benchdog-ts/core'
@@ -674,6 +676,37 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
 
   async traceFacets(environment: string, query: TraceQuery): Promise<TraceFacets> {
     const { filters, having, params } = traceFilters(this.db, query)
+    const traces = `WITH t AS (
+         SELECT TraceId,
+                ${TRACE_DURATION_NS} AS durationNs,
+                durationNs / 1e6 AS ms,
+                min(Timestamp) AS start,
+                countIf(StatusCode = 'Error') > 0 AS failed,
+                groupUniqArray(toString(ServiceName)) AS services,
+                groupUniqArrayIf(ResourceAttributes['service.version'], ResourceAttributes['service.version'] != '') AS releases
+         FROM ${this.db}.otel_traces
+         WHERE Environment = {env:String} AND ${RANGE}
+           AND TraceId IN (SELECT TraceId FROM ${this.db}.otel_traces
+                           WHERE Environment = {env:String} AND ${RANGE} ${filters})
+         GROUP BY TraceId
+         HAVING ${having}
+       )`
+    const values = { env: environment, ...rangeParams(query), ...params }
+    // The traces by the hour of their first span (DEC-4 of the console API data PRD): one more
+    // SELECT on the same traces, so the hours and the facets have the same search. A range of 168
+    // hours that does not start on the hour touches 169 hours.
+    const hours = hasTraceHours(query)
+      ? await this.client.query<{ bucket: number; traces: string; errors: string }>(
+          `${traces}
+           SELECT toUnixTimestamp(toStartOfHour(start, 'UTC')) AS bucket,
+                  count() AS traces, countIf(failed) AS errors
+           FROM t
+           GROUP BY bucket
+           ORDER BY bucket
+           LIMIT ${MAX_TRACE_HOURS + 1}`,
+          values,
+        )
+      : []
     const [row] = await this.client.query<{
       n: string
       errors: string
@@ -684,20 +717,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       p95: number
       p99: number
     }>(
-      `WITH t AS (
-         SELECT TraceId,
-                ${TRACE_DURATION_NS} AS durationNs,
-                durationNs / 1e6 AS ms,
-                countIf(StatusCode = 'Error') > 0 AS failed,
-                groupUniqArray(toString(ServiceName)) AS services,
-                groupUniqArrayIf(ResourceAttributes['service.version'], ResourceAttributes['service.version'] != '') AS releases
-         FROM ${this.db}.otel_traces
-         WHERE Environment = {env:String} AND ${RANGE}
-           AND TraceId IN (SELECT TraceId FROM ${this.db}.otel_traces
-                           WHERE Environment = {env:String} AND ${RANGE} ${filters})
-         GROUP BY TraceId
-         HAVING ${having}
-       )
+      `${traces}
        SELECT count() AS n, countIf(failed) AS errors,
               sumMap(services, arrayMap(x -> toUInt64(1), services)) AS services,
               sumMap(releases, arrayMap(x -> toUInt64(1), releases)) AS releases,
@@ -706,7 +726,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
               quantileExact(${NEAREST_RANK(0.95)})(ms) AS p95,
               quantileExact(${NEAREST_RANK(0.99)})(ms) AS p99
        FROM t`,
-      { env: environment, ...rangeParams(query), ...params },
+      values,
     )
     const n = Number(row?.n ?? 0)
     const counts = ([keys, values]: [string[], string[]]) =>
@@ -720,9 +740,15 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
         p50Ms: 0,
         p95Ms: 0,
         p99Ms: 0,
+        hours: [],
       }
     }
     return {
+      hours: hours.map(h => ({
+        bucket: Number(h.bucket),
+        traces: Number(h.traces),
+        errors: Number(h.errors),
+      })),
       services: counts(row.services),
       status: { ok: n - Number(row.errors), error: Number(row.errors) },
       releases: counts(row.releases),

@@ -1690,7 +1690,7 @@ components:
           additionalProperties: { type: number }
     TraceFacets:
       type: object
-      required: [services, status, releases, durationsMs, p50Ms, p95Ms, p99Ms]
+      required: [services, status, releases, durationsMs, p50Ms, p95Ms, p99Ms, hours]
       properties:
         services:
           type: object
@@ -1714,6 +1714,19 @@ components:
         p50Ms: { type: number, description: The nearest-rank p50, or 0 with no trace }
         p95Ms: { type: number }
         p99Ms: { type: number }
+        hours:
+          type: array
+          description: >-
+            The traces of the search by the UTC hour of their first span, oldest first. An hour
+            with no trace has no entry. Empty when the range is more than 7 days.
+          items:
+            type: object
+            required: [bucket, traces, errors]
+            properties:
+              bucket: { type: integer, description: The start of the hour, in Unix seconds }
+              traces: { type: integer, minimum: 1 }
+              errors:
+                { type: integer, minimum: 0, description: The traces with one or more error spans }
     Span:
       type: object
       required:

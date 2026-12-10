@@ -327,6 +327,12 @@ export class ObserveStoreHarness extends ComponentHarness {
     return `services ${counts(f.services)} ok${f.status.ok} error${f.status.error} releases ${counts(f.releases)} d${f.durationsMs.join(',')} p${f.p50Ms}/${f.p95Ms}/${f.p99Ms}`
   }
 
+  /** The hours of the facets (WI-3 of the console API data PRD) as `<bucket ISO> <traces> <errors>`. */
+  async traceHours(query: TraceQuery, environment = 'code'): Promise<string[]> {
+    const f = await this.store.traceFacets(this.prefix + environment, this.service(query))
+    return f.hours.map(h => `${new Date(h.bucket * 1000).toISOString()} ${h.traces} ${h.errors}`)
+  }
+
   /** The query with the run prefix on its service. */
   private service<T extends { service?: string }>(query: T): T {
     return query.service === undefined ? query : { ...query, service: this.prefix + query.service }
@@ -594,6 +600,19 @@ export function observeStoreContract(
       await store
         .traceFacets({ ...range, release: '3.0', limit }, 'traces')
         .should.equal('services  ok0 error0 releases  d p0/0/0')
+    })
+
+    it('counts the traces of a search by hour, with the traces that have an error span', async () => {
+      const limit = 1
+      await store.traceHours({ ...range, limit }, 'traces').should.eql([`${at(10)} 2 1`])
+      await store
+        .traceHours({ ...range, service: 'db', release: '2.0', limit }, 'traces')
+        .should.eql([`${at(10)} 1 1`])
+      await store.traceHours({ ...range, release: '3.0', limit }, 'traces').should.eql([])
+      // A range of more than 7 days gives no hours (NFR-2).
+      await store
+        .traceHours({ from: at(10 - 7 * 24 - 1), to: at(12), limit }, 'traces')
+        .should.eql([])
     })
 
     it('gives the units of an experiment: the first variation, the metric after and before', async () => {

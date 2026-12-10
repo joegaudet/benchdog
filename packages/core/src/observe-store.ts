@@ -225,7 +225,28 @@ export interface TraceFacets {
   p50Ms: number
   p95Ms: number
   p99Ms: number
+  /**
+   * The traces of the search by the hour of their first span, oldest first, with no entry for an
+   * hour with no trace (DEC-4 of the console API data PRD). `[]` for a range of more than
+   * {@link MAX_TRACE_HOURS} hours.
+   */
+  hours: TraceHour[]
 }
+
+/** The traces of one UTC hour, and the ones of them with an error span. */
+export interface TraceHour {
+  /** The start of the hour, in Unix seconds. */
+  bucket: number
+  traces: number
+  errors: number
+}
+
+/** The longest range, in hours, of {@link TraceFacets.hours}: 7 days. */
+export const MAX_TRACE_HOURS = 168
+
+/** `true` when the range is {@link MAX_TRACE_HOURS} hours or less: the facets then have hours. */
+export const hasTraceHours = (range: TimeRange) =>
+  Date.parse(range.to) - Date.parse(range.from) <= MAX_TRACE_HOURS * 3_600_000
 
 /**
  * The query of the Code page (FR-18 of the code links PRD). A file matches the code file of a
