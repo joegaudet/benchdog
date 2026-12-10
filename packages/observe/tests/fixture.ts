@@ -55,7 +55,14 @@ export function contractData(run: string, base: number) {
   })
 
   // An error record of the RUM or a backend SDK: the fingerprint puts it in an issue.
-  const error = (ms: number, print: string, type: string, message: string) => ({
+  // `ids`: the identity of a RUM error record (`user.id` or `benchdog.anonymous_id`).
+  const error = (
+    ms: number,
+    print: string,
+    type: string,
+    message: string,
+    ids: Record<string, string> = {},
+  ) => ({
     timeUnixNano: ns(ms),
     severityText: 'ERROR',
     severityNumber: 17,
@@ -65,6 +72,7 @@ export function contractData(run: string, base: number) {
       { key: 'exception.type', value: { stringValue: type } },
       { key: 'exception.message', value: { stringValue: message } },
       { key: 'benchdog.fingerprint', value: { stringValue: print } },
+      ...Object.entries(ids).map(([key, value]) => ({ key, value: { stringValue: value } })),
     ],
   })
   const A = 'a'.repeat(64)
@@ -393,12 +401,13 @@ export function contractData(run: string, base: number) {
           },
         ],
       },
+      // The records of issue A have 2 identities: user:1 two times, and anon-2. B has none.
       errorsOf('1.0', [
-        error(0, A, 'TypeError', 'No user 1'),
-        error(60_000, A, 'TypeError', 'No user 1'),
+        error(0, A, 'TypeError', 'No user 1', { 'user.id': 'user:1' }),
+        error(60_000, A, 'TypeError', 'No user 1', { 'user.id': 'user:1' }),
       ]),
       errorsOf('1.1', [
-        error(120_000, A, 'TypeError', 'No user 2'),
+        error(120_000, A, 'TypeError', 'No user 2', { 'benchdog.anonymous_id': 'anon-2' }),
         error(30_000, B, 'RangeError', 'Bad page'),
         // Out of the range of the contract.
         error(2 * 86_400_000, B, 'RangeError', 'Bad page'),

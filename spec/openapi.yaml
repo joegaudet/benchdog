@@ -1064,6 +1064,115 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /observe/issues:
+    get:
+      tags: [observe]
+      operationId: listIssues
+      summary: The issues with an error record in the range, the newest last record first
+      description: >-
+        With no `from` and `to`, the range is the last 14 days. Each issue has `users`: the
+        distinct identities (`user.id`, else `benchdog.anonymous_id`) of its records in the
+        range, or `null` when no record has one (the console API data PRD, FR-5).
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: state
+          in: query
+          schema: { enum: [open, resolved, ignored, regressed] }
+        - name: hours
+          in: query
+          description: >-
+            `24` to add `hours` to each issue: the error records of the 24 UTC hours before `to`,
+            oldest first, with 0 for an hour with no record. The store counts at most 500 issues;
+            another issue gets `null`. Any other value is 422.
+          schema: { enum: [24] }
+      responses:
+        '200':
+          description: The issues
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issues]
+                properties:
+                  issues:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Issue'
+                        - type: object
+                          properties:
+                            hours:
+                              oneOf:
+                                - type: array
+                                  minItems: 24
+                                  maxItems: 24
+                                  items: { $ref: '#/components/schemas/HourCount' }
+                                - type: 'null'
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/issues/{fingerprint}:
+    get:
+      tags: [observe]
+      operationId: getIssue
+      summary: One issue and its newest error records
+      parameters:
+        - name: fingerprint
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/environmentQuery'
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: The issue and its events, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issue, events]
+                properties:
+                  issue: { $ref: '#/components/schemas/Issue' }
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      description: >-
+                        An error record of the issue. The list of properties is not complete:
+                        it has the stack, the frames, the code and the causes too.
+                      required: [timestamp, traceId, release, type, message, userId]
+                      properties:
+                        timestamp: { type: string, format: date-time }
+                        traceId: { type: string }
+                        release: { type: string }
+                        type: { type: string }
+                        message: { type: string }
+                        replayId: { type: string }
+                        userId:
+                          type: string
+                          description: >-
+                            `user.id` of the record, or an empty string (the console API data
+                            PRD, FR-5).
+                  codeHosts: { type: object }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /observe/traces/{traceId}:
     get:
       tags: [observe]
@@ -1657,6 +1766,35 @@ components:
       properties:
         bucket: { type: integer, description: The start of the hour, in Unix seconds }
         count: { type: integer, minimum: 0 }
+    Issue:
+      type: object
+      description: The error records of one fingerprint, with the state of the issue.
+      required:
+        [fingerprint, type, message, count, firstSeen, lastSeen, releases, users, state, status]
+      properties:
+        fingerprint: { type: string }
+        type: { type: string, description: '`exception.type` of the newest record' }
+        message: { type: string, description: '`exception.message` of the newest record' }
+        count: { type: integer, minimum: 1 }
+        firstSeen: { type: string, format: date-time }
+        lastSeen: { type: string, format: date-time }
+        releases:
+          type: array
+          items:
+            type: object
+            required: [release, firstSeen, lastSeen]
+            properties:
+              release: { type: string }
+              firstSeen: { type: string, format: date-time }
+              lastSeen: { type: string, format: date-time }
+        users:
+          type: [integer, 'null']
+          minimum: 1
+          description: >-
+            The distinct identities of the records in the range, or `null` when no record has
+            one. A backend error record has no identity.
+        state: { enum: [open, resolved, ignored, regressed] }
+        status: { type: [object, 'null'] }
     TraceSummary:
       type: object
       required:
