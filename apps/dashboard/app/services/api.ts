@@ -9,6 +9,7 @@ import type {
   FlagSet,
   FlagUsage,
   EventCount,
+  HourCount,
   EventsFile,
   ObserveAuditEntry,
   ObserveConfig,
@@ -102,6 +103,15 @@ export interface ExperimentResults {
   arms: Record<string, number>
   srm: { p: number; mismatch: boolean }
   metrics: { id: string; role: 'primary' | 'guardrail'; comparisons: ResultComparison[] }[]
+}
+
+/**
+ * `GET /observe/exposures`: the exposures of each flag with one in the range. `any` is false when
+ * the environment has no exposure at all.
+ */
+export interface Exposures {
+  any: boolean
+  flags: Record<string, { total: number; hours: HourCount[] }>
 }
 
 /** An issue, as `GET /observe/issues` gives it: the group, its state and its status. */
@@ -492,6 +502,11 @@ export default class ApiService extends Service {
   async eventCounts(env: string, from: string, to: string, interval: 'hour' | 'day' = 'day') {
     const q = new URLSearchParams({ environment: env, from, to, interval })
     return (await this.#call<{ counts: EventCount[] }>('GET', `/observe/events?${q}`)).data.counts
+  }
+  /** The exposures of each flag by hour (`GET /observe/exposures`, WI-1 of the console API data PRD). */
+  async exposures(env: string, from: string, to: string, flag?: string) {
+    const q = new URLSearchParams({ environment: env, from, to, ...(flag ? { flag } : {}) })
+    return (await this.#call<Exposures>('GET', `/observe/exposures?${q}`)).data
   }
   async rejectCounts(env: string, from: string, to: string) {
     const q = new URLSearchParams({ environment: env, from, to })
