@@ -201,6 +201,20 @@ export class EventsSummaryHarness extends GridHostHarness {
     return this.gridRows('Rejected events')
   }
 
+  /** The text of each Users cell, in row order. `[]` when the grid has no Users column. */
+  async users(): Promise<string[]> {
+    if ((await this.elementBy(role('grid', { name: 'Events' })).count()) === 0) return []
+    const grid = this.grid('Events')
+    return (await grid.columnIds()).includes('users') ? grid.column('users') : []
+  }
+
+  /** The title of each Users cell with no count (—), in row order. */
+  async unknownUsers(): Promise<string[]> {
+    return this.elementBy(testId('event-users-unknown')).map(
+      async s => (await s.attribute('title')) ?? '',
+    )
+  }
+
   /** Clicks the event `name`: it shows in the inspector (the console workspace PRD, FR-1). */
   async select(name: string): Promise<void> {
     await this.elementBy(role('link', { name })).click()
