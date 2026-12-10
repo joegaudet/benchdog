@@ -184,7 +184,7 @@ abstract class GridHostHarness extends ComponentHarness {
 
 /** `<EventsSummary>`: a region named "Event summary", with a table of events and of rejects. */
 export class EventsSummaryHarness extends GridHostHarness {
-  /** Each event as `<name> <count> <schema>`. No grid (the empty state) gives `[]`. */
+  /** Each event as `<name> <count> <users> <schema>`, with no users with no Users column. No grid (the empty state) gives `[]`. */
   async events(): Promise<string[]> {
     return this.gridRows('Events')
   }

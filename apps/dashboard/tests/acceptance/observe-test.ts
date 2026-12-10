@@ -98,9 +98,9 @@ module('Acceptance | Observe', function (hooks) {
       .events()
       .events()
       .should.eql([
-        'cart.viewed 1 Not in the file',
-        'checkout.completed 2 In the file',
-        'page.opened 0 In the file',
+        'cart.viewed 1 — Not in the file',
+        'checkout.completed 2 — In the file',
+        'page.opened 0 0 In the file',
       ])
     await page().events().rejects().should.eql(['checkout.completed REQUIRED /total 1'])
   })
@@ -126,7 +126,7 @@ module('Acceptance | Observe', function (hooks) {
     await page().fill('Reason', 'First events')
     await page().submit('Save the events file')
     await page().heading().should.equal('Events')
-    await page().events().events().should.eql(['page.opened 0 In the file'])
+    await page().events().events().should.eql(['page.opened 0 0 In the file'])
     await StoredHarness.of(backend()).audit().should.eql(['observe.events First events'])
   })
 
