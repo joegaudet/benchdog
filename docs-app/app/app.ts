@@ -4,6 +4,7 @@ import Resolver from 'ember-resolver'
 import loadInitializers from 'ember-load-initializers'
 import config from 'docs-app/config/environment'
 // Joinery: the tokens, a theme and the component styles, before the guide's own styles.
+// The Scribe palette is a Joinery component, so it needs them too.
 import '@ember-joinery/ember/tokens.css'
 import '@ember-joinery/ember/themes/zinc.css'
 import '@ember-joinery/ember/joinery.css'
