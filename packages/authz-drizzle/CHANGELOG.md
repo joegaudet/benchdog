@@ -1,5 +1,11 @@
 # @benchdog-ts/authz-drizzle
 
+## 0.7.0
+
+### Patch Changes
+
+- @benchdog-ts/authz@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
