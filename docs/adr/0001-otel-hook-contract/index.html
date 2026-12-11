@@ -894,7 +894,16 @@ table.matrix td[data-score='bad']::before {
       <li>Benchdog reads Switchyard through one structural hook, <code>watchMachine</code>: <code class="path">packages/rum/src/index.ts:101</code>.</li>
       <li>Foreman is the only module with OpenTelemetry code. Its server uses <code>@opentelemetry/api</code>, and its spans are no-ops with no SDK.</li>
       <li>The consent service of the page decides what leaves the browser: <code class="path">packages/rum/src/index.ts:110</code>.</li>
-      <li>The size of the API package in a browser module is not measured yet. WI-1 of the PRD measures it, and this ADR stays Proposed until then.</li>
+      <li>The size spike of WI-1 ran on 2026-12-11, with esbuild, minified, gzip level 9, and <code>@opentelemetry/api</code> 1.10.0:
+        <ul>
+          <li>The RUM core is 8,105 bytes today. The budget is 15,360 bytes.</li>
+          <li>A prototype of the bridge that does not import the API is 543 bytes.</li>
+          <li>The API in a module is 2,917 bytes, one time for each app.</li>
+          <li>The web SDK with the OTLP exporter is 19,190 bytes, so it cannot be in the core.</li>
+        </ul></li>
+      <li>The spike also ran the prototype against the real API. A tracer that a module got before the registration reaches the bridge, if the registration uses <code>trace.setGlobalTracerProvider</code>.</li>
+      <li>Two copies of the API work together only in one direction. A provider that API 1.10 registered got the spans of modules on 1.4 and 1.9. A provider that 1.4 or 1.9 registered got no span from a module on 1.10.</li>
+      <li>This ADR stays Proposed until Joe chooses the kind of dependency.</li>
     </ul>
   </div></details>
 </section>
@@ -915,7 +924,7 @@ table.matrix td[data-score='bad']::before {
   <p>There are three options. The matrix under them gives the score of each option on each driver.</p>
   <article class="option" id="OPT-1">
     <h3><span class="option-id">OPT-1</span>API in the modules, bridge in the core, web SDK as opt-in <span data-status="accepted"><span class="tag">Chosen</span></span></h3>
-    <p>Each module calls the OpenTelemetry API of its language. The RUM core registers a small bridge as the global tracer provider. A second entry point uses the official web SDK.</p>
+    <p>Each module calls the OpenTelemetry API of its language. The RUM core has a small bridge, and it does not import the API. The host passes the <code>trace</code> object of the API, and the bridge registers through it. A second entry point uses the official web SDK.</p>
     <ul class="pros"><li>One standard contract, in the browser and on the server.</li><li>The core keeps its encoder and its budget.</li><li>An app with its own web SDK keeps one provider.</li></ul>
     <ul class="cons"><li>Each browser module gets one small dependency.</li><li>Two browser paths need the same tests.</li></ul>
   </article>
@@ -935,7 +944,7 @@ table.matrix td[data-score='bad']::before {
     <thead><tr><th>Driver</th><th data-option="OPT-1">OPT-1 API and bridge</th><th data-option="OPT-2">OPT-2 Structural seams</th><th data-option="OPT-3">OPT-3 SDK in the core</th></tr></thead>
     <tbody>
       <tr data-driver="D-1"><th><a href="#D-1">D-1</a> One contract</th><td data-score="good">The same API in each language.</td><td data-score="bad">One contract for browsers, one for servers.</td><td data-score="good">The same API in each language.</td></tr>
-      <tr data-driver="D-2"><th><a href="#D-2">D-2</a> 15 kB core</th><td data-score="good">The bridge is small. WI-1 confirms the number.</td><td data-score="good">No change to the core.</td><td data-score="bad">The SDK and its exporter are larger than the budget.</td></tr>
+      <tr data-driver="D-2"><th><a href="#D-2">D-2</a> 15 kB core</th><td data-score="good">The prototype of the bridge adds 543 bytes to 8,105 bytes.</td><td data-score="good">No change to the core.</td><td data-score="bad">The SDK and its exporter are 19,190 bytes, more than the budget.</td></tr>
       <tr data-driver="D-3"><th><a href="#D-3">D-3</a> No Benchdog in a module</th><td data-score="neutral">No Benchdog, but one API package.</td><td data-score="good">No dependency at all.</td><td data-score="neutral">No Benchdog, but one API package.</td></tr>
       <tr data-driver="D-4"><th><a href="#D-4">D-4</a> Consent</th><td data-score="good">The bridge and the processors call the consent hook.</td><td data-score="good">Each adapter calls the consent hook.</td><td data-score="good">A span processor calls the consent hook.</td></tr>
     </tbody>
@@ -955,6 +964,9 @@ table.matrix td[data-score='bad']::before {
     <li data-kind="good">A module works with each OpenTelemetry provider that the host app chooses.</li>
     <li data-kind="good">Consent and redaction are in one place, so no module has that logic.</li>
     <li data-kind="bad">The bridge and the web SDK entry point are two paths to test and to document.</li>
+    <li data-kind="bad">The copy of the API that registers must be as new as the newest copy in a module. One copy for each app prevents the problem, so the recommendation is a peer dependency with a wide range.</li>
+    <li data-kind="bad">The growth guard in <code>packages/rum/tests/size.test.ts</code> permits 8,281 bytes. The core with the bridge is about 8,648 bytes, so WI-3 must give that guard a new base.</li>
+    <li data-kind="bad">After <code>trace.disable()</code>, a tracer that a module keeps continues to call the bridge. The bridge needs its own stop flag.</li>
     <li data-kind="bad"><code>watchMachine</code> and the new Switchyard hooks can record the same change two times. WI-7 of the PRD must prevent that.</li>
   </ul>
 </section>
@@ -991,7 +1003,7 @@ table.matrix td[data-score='bad']::before {
   <p>Proposed on 2026-12-11.</p>
   <details class="more"><summary>Show the changes</summary><div class="more-body"><div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Proposed.</td></tr></tbody>
+    <tbody><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Proposed.</td></tr><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Added the results of the size spike (WI-1). The core does not import the API: the host passes <code>trace</code>.</td></tr></tbody>
   </table></div></div></details>
 </section>
 

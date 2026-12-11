@@ -58,6 +58,10 @@
     "prd/2026-12-05-trace-code-links": {
       "url": "https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d",
       "hash": "f17808f1a183ab76fbe771187acf5b7ac4a22518b082e4b581cc850d4b33348d"
+    },
+    "adr/0001-otel-hook-contract": {
+      "url": "https://claude.ai/artifact/9yZY6S1wQhhgcA77tb7PNc",
+      "hash": "d94bc5a7cd2d8e8cb4403b6a7b8712ef0ce488e78049e15a29c2789deb563628"
     }
   },
   "up": {
