@@ -4,6 +4,7 @@ import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { createConsent } from '@benchdog-ts/client'
 import type { Consent } from '@benchdog-ts/client'
+import { SpanKind, SpanStatusCode, context, trace } from '@opentelemetry/api'
 import { afterEach, describe, it } from 'vitest'
 
 import { createRum } from '../src/index.js'
@@ -208,6 +209,16 @@ class RumHarness extends ComponentHarness {
     await this.flush()
     const span = this.spans().find(s => s.name === name)
     return Object.fromEntries((span?.attributes ?? []).map(a => [a.key, Object.values(a.value)[0]]))
+  }
+
+  /** The events of the span with this name, each as `<name> <key=value of its attributes>`. */
+  async spanEvents(name: string): Promise<string[]> {
+    await this.flush()
+    const span = this.spans().find(s => s.name === name) as
+      (Span & { events?: { name: string; attributes: Attr[] }[] }) | undefined
+    return (span?.events ?? []).map(e =>
+      [e.name, ...e.attributes.map(a => `${a.key}=${String(Object.values(a.value)[0])}`)].join(' '),
+    )
   }
 
   /** The breadcrumbs of the first error. */
@@ -457,5 +468,108 @@ describe('the code origin of an interaction (FR-12)', () => {
     rum = RumHarness.start({ codeOrigin: false })
     await rum.clickPay()
     await rum.codeOrigin('click [data-test-pay]').should.equal('none')
+  })
+})
+
+describe('the OpenTelemetry bridge (ADR-0001)', () => {
+  // A module takes its tracer when it loads, before the app starts the RUM core.
+  const early = trace.getTracer('@early/module')
+
+  it('sends a module span as a child of the interaction, in its trace, with the tracer name', async () => {
+    rum = RumHarness.start({ otel: trace })
+    await rum.click('<button data-test-join data-click>Join</button>')
+    trace
+      .getTracer('@dovetail-ts/core')
+      .startSpan('dovetail.join', { kind: SpanKind.CLIENT, attributes: { 'dovetail.room': 'r' } })
+      .end()
+    await rum
+      .spanList()
+      .should.eql([
+        'dovetail.join 3 child of click [data-test-join] 0 -',
+        'click [data-test-join] 1 root 0 -',
+      ])
+    await rum.oneTrace().should.be.true()
+    await rum
+      .spanAttributes('dovetail.join')
+      .should.eql({ 'dovetail.room': 'r', 'otel.scope.name': '@dovetail-ts/core' })
+  })
+
+  it('makes a span a child of the span in the context that the module gives', async () => {
+    rum = RumHarness.start({ otel: trace })
+    const tracer = trace.getTracer('m')
+    const parent = tracer.startSpan('parent')
+    tracer.startSpan('child', {}, trace.setSpan(context.active(), parent)).end()
+    parent.end()
+    await rum.spanList().should.eql(['child 1 child of parent 0 -', 'parent 1 root 0 -'])
+    await rum.oneTrace().should.be.true()
+  })
+
+  it('records a tracer that a module took before createRum', async () => {
+    rum = RumHarness.start({ otel: trace })
+    early.startSpan('early').end()
+    await rum.spanList().should.eql(['early 1 root 0 -'])
+  })
+
+  it('sends the events, the status and the exception of a span', async () => {
+    rum = RumHarness.start({ otel: trace })
+    const span = trace.getTracer('@switchyard/core').startSpan('switchyard.invoke')
+    span.addEvent('switchyard.transition', { 'switchyard.event': 'PAY' })
+    span.recordException(new TypeError('declined'))
+    span.setStatus({ code: SpanStatusCode.ERROR })
+    span.end()
+    await rum.spanList().should.eql(['switchyard.invoke 1 root 2 -'])
+    await rum
+      .spanEvents('switchyard.invoke')
+      .should.eql([
+        'switchyard.transition switchyard.event=PAY',
+        'exception exception.message=declined exception.type=TypeError',
+      ])
+  })
+
+  it('redacts the attributes of a module span with the Observe rules', async () => {
+    rum = RumHarness.start({
+      otel: trace,
+      rules: { redact: [{ id: 'mail', detect: ['email'], action: 'mask' }] },
+    })
+    const span = trace
+      .getTracer('m')
+      .startSpan('auth.sign_in', { attributes: { user: 'joe@example.com' } })
+    span.addEvent('note', { to: 'ann@example.com' })
+    span.end()
+    await rum
+      .spanAttributes('auth.sign_in')
+      .should.eql({ user: '[REDACTED]', 'otel.scope.name': 'm' })
+    await rum.spanEvents('auth.sign_in').should.eql(['note to=[REDACTED]'])
+  })
+
+  it('before consent: sends no module span', async () => {
+    rum = RumHarness.start({ otel: trace }, consent())
+    trace.getTracer('m').startSpan('op').end()
+    await rum.spanList().should.eql([])
+  })
+
+  it('without the otel option: a module span is a no-op', async () => {
+    rum = RumHarness.start()
+    early.startSpan('op').end()
+    await rum.spanList().should.eql([])
+  })
+
+  it('after stop(): records no span, also from a tracer that a module keeps', async () => {
+    rum = RumHarness.start({ otel: trace })
+    const kept = trace.getTracer('m')
+    kept.startSpan('before').end()
+    rum.rum.stop()
+    kept.startSpan('after').end()
+    early.startSpan('after').end()
+    trace.getTracer('new').startSpan('after').end()
+    await rum.spanList().should.eql(['before 1 root 0 -'])
+  })
+
+  it('records a tracer that a module keeps again, after a second createRum', async () => {
+    const kept = trace.getTracer('m')
+    RumHarness.start({ otel: trace }).rum.stop()
+    rum = RumHarness.start({ otel: trace })
+    kept.startSpan('again').end()
+    await rum.spanList().should.eql(['again 1 root 0 -'])
   })
 })

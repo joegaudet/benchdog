@@ -41,3 +41,19 @@ The Collector must allow the page origin: `benchdog collector-config --cors http
 Each one makes a route span for each transition. In Ember, each flag check of the `benchdog`
 service also goes on the active span. `rum.watchMachine(name, interpreter)` adds a breadcrumb for
 each state change of a Switchyard machine.
+
+## Spans of libraries
+
+A library that makes spans with `@opentelemetry/api` needs a tracer provider. Give the `trace`
+object of the API to the core, and the core is the provider of the page:
+
+```ts
+import { trace } from '@opentelemetry/api'
+
+const rum = createRum({ endpoint, service, environment, consent, otel: trace })
+```
+
+A span of a library is then a span of the core. It is a child of the active interaction or
+route span. The same consent and the same redaction rules apply to its attributes and its
+events. The name of the tracer is the attribute `otel.scope.name`. `rum.stop()` removes the
+provider. The core does not import the API, so an app with no such library does not load it.

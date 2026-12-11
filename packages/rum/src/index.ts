@@ -37,6 +37,18 @@ export interface RumOptions {
    * `false` turns it off (FR-12).
    */
   codeOrigin?: boolean
+  /**
+   * The `trace` object of `@opentelemetry/api`. With it, the core is the tracer provider of the
+   * page: a span that a library makes with the API is a span of the core, with the same consent
+   * and redaction. The core does not import the API (ADR-0001).
+   */
+  otel?: OtelTrace
+}
+
+/** The part of `trace` of `@opentelemetry/api` that the core calls. */
+export interface OtelTrace {
+  setGlobalTracerProvider(provider: never): unknown
+  disable(): void
 }
 
 /** A request that ended, for the replay (OBSERVE.md section 8.2). */
@@ -159,6 +171,109 @@ interface Span {
   children: number
   /** `true` when the code origin of the span was looked for. */
   coded?: boolean
+  /** The span events. Only a span of the OpenTelemetry bridge has them. */
+  events?: { name: string; time: number; attributes: Record<string, unknown> }[]
+}
+
+// ---- The OpenTelemetry bridge (ADR-0001) ----
+// The core does not import `@opentelemetry/api`. These are the parts of its `Tracer` and `Span`
+// that a library calls, and the key under which the API keeps the span of a context.
+const OTEL_SPAN = Symbol.for('OpenTelemetry Context Key SPAN')
+type OtelAttributes = Record<string, unknown>
+interface OtelSpanOptions {
+  kind?: number
+  attributes?: OtelAttributes
+  root?: boolean
+}
+interface OtelContext {
+  getValue(key: symbol): unknown
+}
+/** Starts a span of the core for a span of the API. No result: the core does not record. */
+type OtelSink = (
+  scope: string,
+  name: string,
+  options: OtelSpanOptions,
+  parent: TraceRef | undefined,
+) => { span: Span; end: () => void } | undefined
+
+// One sink for the page: a library keeps its tracer, so the tracer must find the core of now.
+let otelSink: OtelSink | undefined
+
+const otelSpan = (scope: string, name: string, o: OtelSpanOptions = {}, ctx?: OtelContext) => {
+  const given = o.root
+    ? undefined
+    : (ctx?.getValue(OTEL_SPAN) as { spanContext?: () => TraceRef } | undefined)?.spanContext?.()
+  const made = otelSink?.(
+    scope,
+    name,
+    o,
+    given && /[1-9a-f]/.test(given.spanId) ? given : undefined,
+  )
+  let span = made?.span
+  const event = (eventName: string, attributes?: unknown) => {
+    span?.events?.push({
+      name: eventName,
+      time: Date.now(),
+      attributes: attributes && typeof attributes === 'object' ? { ...attributes } : {},
+    })
+  }
+  const api = {
+    spanContext: () => ({
+      traceId: made?.span.traceId ?? '0'.repeat(32),
+      spanId: made?.span.spanId ?? '0'.repeat(16),
+      traceFlags: made ? 1 : 0,
+    }),
+    setAttribute(key: string, value: unknown) {
+      if (span) span.attributes[key] = value
+      return api
+    },
+    setAttributes(attributes: OtelAttributes) {
+      if (span) Object.assign(span.attributes, attributes)
+      return api
+    },
+    addEvent(eventName: string, attributes?: unknown) {
+      event(eventName, attributes)
+      return api
+    },
+    addLink: () => api,
+    addLinks: () => api,
+    setStatus(status: { code: number }) {
+      if (span && status.code === 2) span.error = true
+      return api
+    },
+    updateName(to: string) {
+      if (span) span.name = to
+      return api
+    },
+    recordException(error: unknown) {
+      const e = error as { name?: string; message?: string } | string
+      event('exception', {
+        ...(typeof e === 'object' && e.name ? { 'exception.type': e.name } : {}),
+        'exception.message': typeof e === 'string' ? e : (e.message ?? ''),
+      })
+    },
+    end() {
+      span = undefined
+      made?.end()
+    },
+    isRecording: () => !!span,
+  }
+  return api
+}
+
+const otelProvider = {
+  getTracer(scope: string) {
+    const tracer = {
+      startSpan: (name: string, o?: OtelSpanOptions, ctx?: OtelContext) =>
+        otelSpan(scope, name, o, ctx),
+      // startActiveSpan(name, fn), (name, options, fn) or (name, options, context, fn).
+      startActiveSpan(name: string, ...rest: unknown[]) {
+        const fn = rest.pop() as (span: unknown) => unknown
+        return fn(tracer.startSpan(name, rest[0] as OtelSpanOptions, rest[1] as OtelContext))
+      },
+    }
+    return tracer
+  },
 }
 
 /** The trace id and the span id of a span: a parent. */
@@ -347,11 +462,54 @@ export function createRum(options: RumOptions): Rum {
   }
 
   const endSpan = (span: Span) => {
-    span.end = Date.now()
+    span.end ??= Date.now()
     if (gate('span')) spans.push(span)
     for (const open of [routeSpan, interaction]) {
       if (open && span.parentSpanId === open.spanId) open.children--
     }
+  }
+
+  // ---- The OpenTelemetry bridge ----
+  if (options.otel) {
+    const api = options.otel
+    const sink: OtelSink = (scope, name, o, parent) => {
+      // The kinds of the API start at 0, and the kinds of OTLP start at 1.
+      const span = startSpan(
+        name,
+        (o.kind ?? 0) + 1,
+        { ...o.attributes, 'otel.scope.name': scope },
+        parent ? { ...parent, children: 0 } : undefined,
+      )
+      const events = (span.events = [] as NonNullable<Span['events']>)
+      let ended = false
+      const end = () => {
+        if (ended || otelSink !== sink) return
+        ended = true
+        span.end = Date.now()
+        // With no rules, the span is ready now: a flush when the page hides gets it.
+        if (!options.rules) return endSpan(span)
+        const rules = options.rules
+        const done: Promise<void> = Promise.all([
+          redact(span.attributes, rules),
+          ...events.map(e => redact(e.attributes, rules)),
+        ])
+          .then(([attributes, ...rest]) => {
+            span.attributes = attributes!
+            events.forEach((e, i) => (e.attributes = rest[i]!))
+            endSpan(span)
+          })
+          .finally(() => pending.delete(done))
+        pending.add(done)
+      }
+      return { span, end }
+    }
+    otelSink = sink
+    api.setGlobalTracerProvider(otelProvider as never)
+    cleanups.push(() => {
+      if (otelSink !== sink) return
+      otelSink = undefined
+      api.disable()
+    })
   }
 
   const endInteraction = () => {
@@ -674,6 +832,15 @@ export function createRum(options: RumOptions): Rum {
                     startTimeUnixNano: ns(s.start),
                     endTimeUnixNano: ns(s.end ?? s.start),
                     attributes: otlpAttributes(s.attributes),
+                    ...(s.events?.length
+                      ? {
+                          events: s.events.map(e => ({
+                            timeUnixNano: ns(e.time),
+                            name: e.name,
+                            attributes: otlpAttributes(e.attributes),
+                          })),
+                        }
+                      : {}),
                     status: { code: s.error ? 2 : 0 },
                   })),
                 },

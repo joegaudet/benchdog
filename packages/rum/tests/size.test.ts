@@ -13,11 +13,12 @@ import { it } from 'vitest'
 const BUDGET = 15 * 1024
 
 /**
- * `createRum` before the document trace and the code origin of Phase 31d (WI-1 base), gzip
- * bytes. They can add 600 bytes or less (NFR-2 of the trace and code links PRD).
+ * `createRum` before the OpenTelemetry bridge (ADR-0001), gzip bytes. It is 424 bytes more than
+ * the base before the document trace and the code origin (7,681), which could add 600 bytes or
+ * less (NFR-2 of the trace and code links PRD). The bridge can add 700 bytes or less.
  */
-const RUM_BASE = 7_681
-const RUM_GROWTH = 600
+const BRIDGE_BASE = 8_105
+const BRIDGE_GROWTH = 700
 
 /**
  * The replay entry before the Replay Inspector (WI-2: rrweb and the masks, no capture), gzip
@@ -78,8 +79,8 @@ it('the replay entry, with rrweb and the console plugin, grows by 6 kB gzip or l
     .should.be.below(REPLAY_BASE + REPLAY_GROWTH + 1)
 })
 
-it('the document trace and the code origin grow createRum by 600 bytes gzip or less', async () => {
+it('the OpenTelemetry bridge grows createRum by 700 bytes gzip or less', async () => {
   await BundleHarness.create()
     .gzipBytes()
-    .should.be.below(RUM_BASE + RUM_GROWTH + 1)
+    .should.be.below(BRIDGE_BASE + BRIDGE_GROWTH + 1)
 })
