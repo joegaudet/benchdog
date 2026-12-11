@@ -10,7 +10,7 @@
     {
       "id": "observe",
       "title": "Observe",
-      "summary": "The PRDs of Benchdog Observe: session replay, traces and code links."
+      "summary": "The PRDs of Benchdog Observe: session replay, traces, code links and module hooks."
     }
   ],
   "place": {
@@ -31,6 +31,9 @@
     },
     "walkthrough/2026-12-05-trace-code-links": {
       "parent": "prd/2026-12-05-trace-code-links"
+    },
+    "prd/2026-12-11-otel-module-hooks": {
+      "group": "observe"
     }
   },
   "published": {
