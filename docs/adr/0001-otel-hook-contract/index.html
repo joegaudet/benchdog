@@ -863,7 +863,7 @@ table.matrix td[data-score='bad']::before {
     break-inside: avoid;
   }
 }
-</style><!-- /skillsaw:style --><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://ember-workbench.dev/knowledge-base/">Ember Workbench</a></li><li><a href="https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#group-observe">Observe</a></li><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html">OpenTelemetry hooks in the Workbench modules</a></li><li><span aria-current="page">Modules call the OpenTelemetry API, and Benchdog RUM is the provider</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"adr/0001-otel-hook-contract","kb":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC","groups":[{"title":"Plan","projects":[{"title":"Benchdog: plan","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-01-benchdog-plan","docs":[{"key":"prd/2026-12-01-benchdog-plan","label":"PRD","title":"Benchdog: plan","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html","status":"Building","state":"building"},{"key":"prd/2026-12-01-benchdog-spec","label":"PRD","title":"Benchdog specification","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html","status":"Shipped","state":"shipped"}]}]},{"title":"Observe","projects":[{"title":"Replay Inspector","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-04-replay-inspector","docs":[{"key":"prd/2026-12-04-replay-inspector","label":"PRD","title":"Replay Inspector","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html","status":"Shipped","state":"shipped"},{"key":"walkthrough/2026-12-04-replay-inspector","label":"Walkthrough","title":"Replay Inspector","href":"https://ember-workbench.dev/benchdog/docs/walkthroughs/2026-12-04-replay-inspector/index.html","status":"Draft","state":"draft"}]},{"title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-05-trace-code-links","docs":[{"key":"prd/2026-12-05-trace-code-links","label":"PRD","title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d","status":"Shipped","state":"shipped"},{"key":"walkthrough/2026-12-05-trace-code-links","label":"Walkthrough","title":"Distributed traces and code links","href":"https://ember-workbench.dev/benchdog/docs/walkthroughs/2026-12-05-trace-code-links/index.html","status":"Draft","state":"draft"}]},{"title":"OpenTelemetry hooks in the Workbench modules","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-11-otel-module-hooks","docs":[{"key":"prd/2026-12-11-otel-module-hooks","label":"PRD","title":"OpenTelemetry hooks in the Workbench modules","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html","status":"Draft","state":"draft"},{"key":"adr/0001-otel-hook-contract","label":"ADR","title":"Modules call the OpenTelemetry API, and Benchdog RUM is the provider","href":"#","status":"Proposed","state":"proposed"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"adr/0001-otel-hook-contract","title":"Modules call the OpenTelemetry API, and Benchdog RUM is the provider","publicBase":"https://ember-workbench.dev/benchdog","links":[{"kind":"public","url":"https://ember-workbench.dev/benchdog/docs/adr/0001-otel-hook-contract/index.html"}]}</script><!-- /skillsaw:crumbs -->
+</style><!-- /skillsaw:style --><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://ember-workbench.dev/knowledge-base/">Ember Workbench</a></li><li><a href="https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#group-observe">Observe</a></li><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html">OpenTelemetry hooks in the Workbench modules</a></li><li><span aria-current="page">Modules call the OpenTelemetry API, and Benchdog RUM is the provider</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"adr/0001-otel-hook-contract","kb":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC","groups":[{"title":"Plan","projects":[{"title":"Benchdog: plan","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-01-benchdog-plan","docs":[{"key":"prd/2026-12-01-benchdog-plan","label":"PRD","title":"Benchdog: plan","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html","status":"Building","state":"building"},{"key":"prd/2026-12-01-benchdog-spec","label":"PRD","title":"Benchdog specification","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html","status":"Shipped","state":"shipped"}]}]},{"title":"Observe","projects":[{"title":"Replay Inspector","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-04-replay-inspector","docs":[{"key":"prd/2026-12-04-replay-inspector","label":"PRD","title":"Replay Inspector","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html","status":"Shipped","state":"shipped"},{"key":"walkthrough/2026-12-04-replay-inspector","label":"Walkthrough","title":"Replay Inspector","href":"https://ember-workbench.dev/benchdog/docs/walkthroughs/2026-12-04-replay-inspector/index.html","status":"Draft","state":"draft"}]},{"title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-05-trace-code-links","docs":[{"key":"prd/2026-12-05-trace-code-links","label":"PRD","title":"Distributed Traces and Code Links","href":"https://claude.ai/artifact/PCNnMXJfb8A54W6Rci137d","status":"Shipped","state":"shipped"},{"key":"walkthrough/2026-12-05-trace-code-links","label":"Walkthrough","title":"Distributed traces and code links","href":"https://ember-workbench.dev/benchdog/docs/walkthroughs/2026-12-05-trace-code-links/index.html","status":"Draft","state":"draft"}]},{"title":"OpenTelemetry hooks in the Workbench modules","href":"https://claude.ai/artifact/An8H3j5as3ZmjhyLeRNtWC#p-prd-2026-12-11-otel-module-hooks","docs":[{"key":"prd/2026-12-11-otel-module-hooks","label":"PRD","title":"OpenTelemetry hooks in the Workbench modules","href":"https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html","status":"Draft","state":"draft"},{"key":"adr/0001-otel-hook-contract","label":"ADR","title":"Modules call the OpenTelemetry API, and Benchdog RUM is the provider","href":"#","status":"Accepted","state":"accepted"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"adr/0001-otel-hook-contract","title":"Modules call the OpenTelemetry API, and Benchdog RUM is the provider","publicBase":"https://ember-workbench.dev/benchdog","links":[{"kind":"public","url":"https://ember-workbench.dev/benchdog/docs/adr/0001-otel-hook-contract/index.html"}]}</script><!-- /skillsaw:crumbs -->
 
 <div class="shell">
 <nav class="toc" aria-label="Contents"></nav>
@@ -874,7 +874,7 @@ table.matrix td[data-score='bad']::before {
   <h1>Modules call the OpenTelemetry API, and Benchdog RUM is the provider</h1>
   <p class="lead">Each Workbench module makes spans through the OpenTelemetry API only, and Benchdog RUM registers as the tracer provider of the page.</p>
   <dl class="meta">
-    <div><dt>Status</dt><dd data-meta="status" data-status="proposed"><span class="tag">Proposed</span></dd></div>
+    <div><dt>Status</dt><dd data-meta="status" data-status="accepted"><span class="tag">Accepted</span></dd></div>
     <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-11</time></dd></div>
     <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-11</time></dd></div>
@@ -903,7 +903,7 @@ table.matrix td[data-score='bad']::before {
         </ul></li>
       <li>The spike also ran the prototype against the real API. A tracer that a module got before the registration reaches the bridge, if the registration uses <code>trace.setGlobalTracerProvider</code>.</li>
       <li>Two copies of the API work together only in one direction. A provider that API 1.10 registered got the spans of modules on 1.4 and 1.9. A provider that 1.4 or 1.9 registered got no span from a module on 1.10.</li>
-      <li>This ADR stays Proposed until Joe chooses the kind of dependency.</li>
+      <li>Joe chose the kind of dependency on 2026-12-11: a peer dependency with a wide range.</li>
     </ul>
   </div></details>
 </section>
@@ -956,6 +956,17 @@ table.matrix td[data-score='bad']::before {
   <p>The decision is <a href="#decide">at the top of this page</a>. It gives away a browser module with zero dependencies.</p>
 </section>
 
+<section id="rules">
+  <h2>Rules of the contract</h2>
+  <p>Four rules complete the decision. Joe made each one on 2026-12-11.</p>
+  <ul>
+    <li>A browser module has <code>@opentelemetry/api</code> as a peer dependency, with a wide range (<code>^1.0.0</code>, or the first version that the code needs). Each app then has one copy.</li>
+    <li>A very small library with one event and no spans uses a plain optional callback, and no API package. Real Enums gets <code>onUnknown</code>, and msgid gets <code>onMissing</code>.</li>
+    <li>The <code>gen_ai</code> chat span is made on the server, by the helper of the <code>benchdog-otel</code> packages. Marquetry makes a run span and tool spans in the browser, with metadata only.</li>
+    <li>The new hooks are the source for Switchyard transitions. <code>watchMachine</code> is deprecated. For one release, it does not record a machine that the hooks record.</li>
+  </ul>
+</section>
+
 <section id="consequences">
   <h2>Consequences</h2>
   <p>The modules get one standard hook contract, and each browser module gets one small dependency.</p>
@@ -987,23 +998,27 @@ table.matrix td[data-score='bad']::before {
 
 <section id="interview">
   <h2>Interview record</h2>
-  <p>3 questions made this ADR.</p>
+  <p>7 questions made this ADR.</p>
   <details class="more"><summary>Show the questions</summary><div class="more-body"><div class="table-wrap"><table class="interview">
     <thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead>
     <tbody>
       <tr><td>What is the hook contract, when the RUM core has no OpenTelemetry SDK?</td><td>"Can we add OTel, we also need to add GDPR as well."</td><td>User</td></tr>
       <tr><td>Where does OpenTelemetry go in the browser?</td><td>Both: the API in the modules with a bridge, and the web SDK as an opt-in.</td><td>User</td></tr>
       <tr><td>Where is the consent check?</td><td>One consent hook on the pages of the host app.</td><td>User</td></tr>
+      <tr><td>How do browser modules depend on the API?</td><td>A peer dependency with a wide range.</td><td>User</td></tr>
+      <tr><td>Where is the <code>gen_ai</code> chat span made?</td><td>In the helper of <code>benchdog-otel</code>, on the server of the host.</td><td>User</td></tr>
+      <tr><td>Can a very small library use a plain callback?</td><td>Yes, a callback only.</td><td>User</td></tr>
+      <tr><td>Which source records Switchyard transitions?</td><td>The new hooks. <code>watchMachine</code> is deprecated.</td><td>User</td></tr>
     </tbody>
   </table></div></div></details>
 </section>
 
 <section id="changelog">
   <h2>Changelog</h2>
-  <p>Proposed on 2026-12-11.</p>
+  <p>Accepted on 2026-12-11.</p>
   <details class="more"><summary>Show the changes</summary><div class="more-body"><div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Proposed.</td></tr><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Added the results of the size spike (WI-1). The core does not import the API: the host passes <code>trace</code>.</td></tr></tbody>
+    <tbody><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Proposed.</td></tr><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Added the results of the size spike (WI-1). The core does not import the API: the host passes <code>trace</code>.</td></tr><tr><td class="num">2026-12-11</td><td>Joe Gaudet</td><td>Accepted, with the four rules of the contract.</td></tr></tbody>
   </table></div></div></details>
 </section>
 
