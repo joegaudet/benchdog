@@ -29,7 +29,11 @@ with `registerInstrumentations`.
 - `traceModelCall(call, fn, describe, options)`: a model call as a client span with the OTel
   GenAI conventions (`gen_ai.provider.name`, `gen_ai.request.model`, the tokens and the finish
   reasons), and `benchdog.gen_ai.cost_usd` from `options.prices`. The messages go in the span
-  only with `captureContent: true`, and the exporter redacts them. Marquetry calls this.
+  only with `captureContent: true`, and the exporter redacts them. The server that calls the
+  model uses this.
+- `traceModelStream(call, fn, describe, options)`: the same span for a streamed call. It returns
+  the chunks of `fn`. The span ends after the last chunk, on an error, or when the caller stops.
+  `describe(result, chunk)` returns the new result for each chunk.
 - `otel.logger`: the OpenTelemetry logger. The export redacts the body and the attributes.
 
 ## Code origin and issues

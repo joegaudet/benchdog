@@ -67,7 +67,8 @@ and the trace, and the attributes.
 ## AI spans
 
 A model call is a span with the OTel GenAI conventions. `traceModelCall` from
-`@benchdog-ts/otel` makes one. Marquetry calls it, and any model client can.
+`@benchdog-ts/otel` makes one. Call it on the server that calls the model. Marquetry makes no
+model call.
 
 ```ts
 import { traceModelCall } from '@benchdog-ts/otel'
@@ -83,6 +84,29 @@ const answer = await traceModelCall(
   }),
   { prices: { 'claude-sonnet-5-5': { input: 3, output: 15 } } },
 )
+```
+
+For a streamed call, use `traceModelStream`. The span stays open until the last chunk. It also
+ends on an error and when the caller stops.
+
+```ts
+import { traceModelStream } from '@benchdog-ts/otel'
+
+const chunks = traceModelStream(
+  { provider: 'anthropic', model: 'claude-sonnet-5-5', input: messages },
+  () => client.messages.stream({ model: 'claude-sonnet-5-5', messages, max_tokens: 1024 }),
+  (result, event) =>
+    event.type === 'message_delta'
+      ? { ...result, outputTokens: event.usage.output_tokens }
+      : event.type === 'message_start'
+        ? {
+            ...result,
+            responseModel: event.message.model,
+            inputTokens: event.message.usage.input_tokens,
+          }
+        : result,
+)
+for await (const event of chunks) send(event)
 ```
 
 - The span has the provider, the model, the tokens, the finish reasons and

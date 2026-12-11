@@ -525,9 +525,39 @@ export interface ModelCallOptions {
   prices?: Record<string, { input: number; output: number }>
 }
 
+/** The attributes of the result of a model call: the model, the tokens, the cost, the messages. */
+function modelResultAttributes(
+  call: ModelCall,
+  r: ModelResult,
+  options: ModelCallOptions,
+): Attributes {
+  const model = r.responseModel ?? call.model
+  const price = options.prices?.[model] ?? options.prices?.[call.model]
+  return {
+    ...(r.responseModel ? { 'gen_ai.response.model': r.responseModel } : {}),
+    ...(r.inputTokens === undefined ? {} : { 'gen_ai.usage.input_tokens': r.inputTokens }),
+    ...(r.outputTokens === undefined ? {} : { 'gen_ai.usage.output_tokens': r.outputTokens }),
+    ...(r.finishReasons ? { 'gen_ai.response.finish_reasons': r.finishReasons } : {}),
+    ...(price
+      ? {
+          'benchdog.gen_ai.cost_usd':
+            Math.round(
+              ((r.inputTokens ?? 0) * price.input + (r.outputTokens ?? 0) * price.output) * 1e3,
+            ) / 1e9,
+        }
+      : {}),
+    ...(options.captureContent && call.input !== undefined
+      ? { 'gen_ai.input.messages': JSON.stringify(call.input) }
+      : {}),
+    ...(options.captureContent && r.output !== undefined
+      ? { 'gen_ai.output.messages': JSON.stringify(r.output) }
+      : {}),
+  }
+}
+
 /**
  * Runs a model call in a client span with the OTel GenAI conventions: the provider, the model,
- * the tokens, the finish reasons and the cost. Marquetry and other model clients call this.
+ * the tokens, the finish reasons and the cost. The server that calls the model uses this.
  * `describe` reads the result. An error ends the span with the error status, and is thrown again.
  */
 export async function traceModelCall<R>(
@@ -550,32 +580,7 @@ export async function traceModelCall<R>(
       async span => {
         try {
           const result = await fn()
-          const r = describe(result)
-          const model = r.responseModel ?? call.model
-          const price = options.prices?.[model] ?? options.prices?.[call.model]
-          span.setAttributes({
-            ...(r.responseModel ? { 'gen_ai.response.model': r.responseModel } : {}),
-            ...(r.inputTokens === undefined ? {} : { 'gen_ai.usage.input_tokens': r.inputTokens }),
-            ...(r.outputTokens === undefined
-              ? {}
-              : { 'gen_ai.usage.output_tokens': r.outputTokens }),
-            ...(r.finishReasons ? { 'gen_ai.response.finish_reasons': r.finishReasons } : {}),
-            ...(price
-              ? {
-                  'benchdog.gen_ai.cost_usd':
-                    Math.round(
-                      ((r.inputTokens ?? 0) * price.input + (r.outputTokens ?? 0) * price.output) *
-                        1e3,
-                    ) / 1e9,
-                }
-              : {}),
-            ...(options.captureContent && call.input !== undefined
-              ? { 'gen_ai.input.messages': JSON.stringify(call.input) }
-              : {}),
-            ...(options.captureContent && r.output !== undefined
-              ? { 'gen_ai.output.messages': JSON.stringify(r.output) }
-              : {}),
-          })
+          span.setAttributes(modelResultAttributes(call, describe(result), options))
           return result
         } catch (error) {
           span.setAttribute('error.type', (error as Error).name ?? 'Error')
@@ -587,4 +592,53 @@ export async function traceModelCall<R>(
         }
       },
     )
+}
+
+/**
+ * A streamed model call in a client span, with the same attributes as {@link traceModelCall}.
+ * The span starts when the caller reads the first chunk. It ends after the last chunk, on an
+ * error of the stream, or when the caller stops. `fn` runs with the span as the active span.
+ * `describe` gets the result so far and each chunk, and returns the new result.
+ */
+export async function* traceModelStream<C>(
+  call: ModelCall,
+  fn: () => AsyncIterable<C> | Promise<AsyncIterable<C>>,
+  describe: (result: ModelResult, chunk: C) => ModelResult,
+  options: ModelCallOptions = {},
+): AsyncGenerator<C, void, undefined> {
+  const operation = call.operation ?? 'chat'
+  const span = trace.getTracer('benchdog').startSpan(`${operation} ${call.model}`, {
+    kind: SpanKind.CLIENT,
+    attributes: {
+      'gen_ai.operation.name': operation,
+      'gen_ai.provider.name': call.provider,
+      'gen_ai.request.model': call.model,
+    },
+  })
+  const active = trace.setSpan(context.active(), span)
+  let result: ModelResult = {}
+  let done = false
+  try {
+    const chunks = (await context.with(active, fn))[Symbol.asyncIterator]()
+    try {
+      for (;;) {
+        // The stream of the caller runs in `next`, so the span is the active span there.
+        const step = await context.with(active, () => chunks.next())
+        if (step.done) break
+        result = describe(result, step.value)
+        yield step.value
+      }
+      done = true
+    } finally {
+      if (!done) await chunks.return?.()
+    }
+    span.setAttributes(modelResultAttributes(call, result, options))
+  } catch (error) {
+    span.setAttribute('error.type', (error as Error).name ?? 'Error')
+    span.recordException(error as Error)
+    span.setStatus({ code: SpanStatusCode.ERROR })
+    throw error
+  } finally {
+    span.end()
+  }
 }
