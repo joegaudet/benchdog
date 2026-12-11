@@ -78,7 +78,7 @@ test('the stories build from the Ember test app, as in the siblings', () => {
 
 test('the landing page has an Authz section that links the Authz guide', () => {
   const html = readFileSync(new URL('index.html', site), 'utf8')
-  assert.match(html, /<h2 id="authz-title">Authz/)
+  assert.match(html, /<h2 id="authz-title">\s*Authz/)
   assert.match(html, /href="guide\/authz\/concepts\.md"/)
   for (const engine of ['Casbin', 'OPA', 'Cerbos', 'OpenFGA'])
     assert.match(html, new RegExp(engine))
