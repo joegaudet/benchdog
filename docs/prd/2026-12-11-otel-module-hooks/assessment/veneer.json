@@ -1,0 +1,185 @@
+{
+  "module": "veneer",
+  "tier": 1,
+  "summary": "Veneer renders an Ember app on the server for Rails, Rack, Django, WSGI/ASGI, FastAPI, Laravel and Node hosts. Non-Node hosts always call a Node sidecar over HTTP (POST /render, /island, /function with a JSON body and a bearer token); Node hosts render in-process or through the same sidecar; the browser then rehydrates from a veneer-state script tag. There is no telemetry of any kind today, but every operation has one choke point and the server-to-browser link already works with Benchdog's Server-Timing middleware because the host owns the HTML response; the weak spot is the host-to-sidecar hop, which only carries trace context if the host's HTTP-library auto-instrumentation injects it and the sidecar process is started with an OTel SDK preloaded.",
+  "packages": {
+    "npm": ["@veneer-ts/ssr", "@veneer-ts/ember", "@veneer-ts/express", "@veneer-ts/fastify", "@veneer-ts/hono", "@veneer-ts/nestjs", "@veneer-ts/next", "@veneer-ts/test-support", "@veneer-ts/compiler", "@veneer-ts/query-params", "@veneer-ts/router", "@veneer-ts/shims", "@veneer-ts/codemod", "@veneer-ts/ember-source", "@veneer-ts/skills"],
+    "gem": ["veneer-core", "veneer-rails"],
+    "python": ["veneer-core", "veneer-django", "veneer-fastapi"],
+    "php": ["joegaudet/veneer-laravel"]
+  },
+  "existing_telemetry": "none. No OpenTelemetry, no Benchdog binding, no performance marks, no traceparent or Server-Timing handling in any port. Only logging: an injectable VeneerLogger (warn/error) in Node hosts for fallback and function failures, console.error/onError in the sidecar, logging.getLogger('veneer_django') in Django, Log::warning in Laravel, a yielded Unavailable error in Ruby, console.warn/console.error in the browser package.",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": ["packages/ssr/src/host.ts:185", "packages/ssr/src/host.ts:260", "packages/ssr/src/client.ts:58", "packages/ssr/src/sidecar.ts:196", "packages/ssr/src/ember.ts:169", "packages/ssr/src/ember.ts:270", "packages/ssr/src/server-function.ts:263", "packages/ember/src/rehydrate.ts:81", "packages/ember/src/islands.ts:80", "packages/ember/src/services/veneer.ts:155"],
+      "note": "Each operation is one async function that starts and ends the work: host page/island, sidecar client send, sidecar handler, Ember render (boot, visit, serialise), function call, rehydrate, island boot, props refresh."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": ["packages/ssr/src/host.ts:27", "packages/ssr/src/client.ts:14", "packages/ssr/src/sidecar.ts:181", "ruby/veneer-core/lib/veneer/render.rb:25", "ruby/veneer-rails/lib/veneer/rendering.rb:84", "php/veneer-laravel/src/Client.php:214"],
+      "note": "Node: `render`/`renderIsland` are plain functions a host can wrap, the sidecar client takes a `fetch`, and there is `logger`/`onError`; other ports have no callbacks or events (Ruby `client:` exists on Veneer.render_page but the Rails adapter does not pass it), so only HTTP-library auto-instrumentation (Net::HTTP, urllib, httpx, Laravel Http) attaches there. No seam inside the sidecar for render phases."
+    },
+    "propagation": {
+      "score": 2,
+      "evidence": ["ruby/veneer-core/lib/veneer/client.rb:131", "python/veneer-core/src/veneer/client.py:149", "python/veneer-core/src/veneer/aio.py:101", "php/veneer-laravel/src/Client.php:214", "packages/ssr/src/client.ts:86", "packages/ssr/src/sidecar.ts:203", "packages/ssr/src/parse.ts:10", "packages/ssr/src/headers.ts:5", "packages/ssr/src/ember.ts:78", "packages/ssr/src/page.ts:13", "packages/ssr/src/client.ts:205", "packages/express/src/index.ts:76", "packages/ember/src/server-functions.ts:186"],
+      "note": "Host to sidecar is HTTP with fixed headers (accept, content-type, authorization) and no traceparent, but each port uses a standard client that OTel auto-instrumentation injects into; the sidecar reads no trace header, hides transport headers from the renderer, and refuses unknown body keys, so continuation depends on preloading an SDK into the `veneer-sidecar` process (not verified). Server to browser works today: the host owns the response so Benchdog's Server-Timing middleware applies, and browser calls use global fetch which RUM patches."
+    },
+    "conventions": {
+      "score": 3,
+      "evidence": ["packages/ssr/src/contract.ts:8", "packages/ssr/src/island.ts:7", "packages/ssr/src/contract.ts:118", "packages/ssr/src/sidecar.ts:183"],
+      "note": "Stable names fall out directly (veneer.render, veneer.island.render, veneer.function.call, veneer.rehydrate); the sidecar hop is plain HTTP client/server semconv with three fixed routes; URL, island name and function name are attributes."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": ["packages/ssr/src/island.ts:7", "packages/ember/src/islands.ts:6", "packages/ssr/src/state.ts:4", "packages/ssr/src/contract.ts:171", "packages/ember/src/head.ts:34"],
+      "note": "Island names match a fixed pattern and are registered, function names are kebab-case manifest entries, and the DOM carries data-veneer-island, data-veneer-root, data-veneer-head and id veneer-state."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": ["packages/ssr/src/contract.ts:14", "packages/ssr/src/contract.ts:20", "packages/ssr/src/contract.ts:41", "packages/ssr/src/client.ts:55", "packages/ssr/src/host.ts:195", "packages/ssr/src/sidecar.ts:131"],
+      "note": "Risky fields are easy to keep out because names and payloads are separate: props (host-loaded records), csrf.token, form.values, the form cookie, the sidecar bearer token, function args and context (often the user), the query string of url, forwarded headers, and render error messages."
+    },
+    "cost": {
+      "score": 3,
+      "evidence": ["packages/ssr/src/host.ts:218", "packages/ssr/src/ember.ts:193", "packages/ember/src/rehydrate.ts:92", "packages/ssr/src/fetch.ts:1", "python/veneer-core/pyproject.toml:13", "ruby/veneer-core/lib/veneer/client.rb:9"],
+      "note": "Every hook is once per request or once per page boot, never per component; the constraints are packaging ones: @veneer-ts/ssr/fetch must stay Web-API only, and the Ruby and Python cores have zero runtime dependencies, so the OTel API should be an optional dependency there."
+    },
+    "parity": {
+      "score": 2,
+      "evidence": ["ruby/veneer-core/lib/veneer/render.rb:25", "python/veneer-core/src/veneer/pages.py:294", "python/veneer-core/src/veneer/pages.py:329", "php/veneer-laravel/src/Veneer.php:201", "packages/ssr/src/host.ts:171", "ruby/veneer-core/lib/veneer/js_functions.rb:45", "ruby/veneer-core/test/support/page_html_cases.rb:1"],
+      "note": "All ports share one wire contract (render, island, function forward, props answer, page HTML) checked by shared JSON fixtures, so the same four server hooks fit; differences are that only Node can render in-process and inject `fetch`, PHP exists only as a Laravel package, and logging and fallback callbacks differ per port."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": ["packages/ssr/tests/client.test.ts:234", "php/veneer-laravel/tests/Pest.php:26", "ruby/veneer-core/test/support/fake_sidecar.rb:1", "packages/test-support/src/render.ts:109", "packages/ssr/tests/host/suite.ts:1"],
+      "note": "Each port already fakes the sidecar (injected fetch, Http::fake, a Ruby fake sidecar, a real Node sidecar for e2e) and there is a shared host suite, so an in-memory span exporter can assert spans and the outgoing traceparent header; the fake_sidecar.rb and suite.ts files were listed, not read in full."
+    }
+  },
+  "hooks": [
+    {
+      "name": "veneer.render",
+      "kind": "span",
+      "where": "packages/ssr/src/host.ts:185",
+      "attributes": ["url.path", "veneer.renderer (in_process|sidecar)", "veneer.fallback", "veneer.props_only", "http.response.status_code", "veneer.redirect"],
+      "semconv": "custom (url.* for the path); same span in ruby/veneer-core/lib/veneer/render.rb:25, python/veneer-core/src/veneer/pages.py:294 and php/veneer-laravel/src/Veneer.php:201",
+      "pii": "url query string, props, csrf.token, form.values: record url.path only"
+    },
+    {
+      "name": "veneer.island.render",
+      "kind": "span",
+      "where": "packages/ssr/src/host.ts:260",
+      "attributes": ["veneer.island.name", "veneer.renderer", "veneer.fallback"],
+      "semconv": "custom",
+      "pii": "props (never record)"
+    },
+    {
+      "name": "POST",
+      "kind": "span",
+      "where": "packages/ssr/src/client.ts:58",
+      "attributes": ["http.request.method", "server.address", "server.port", "url.path (/render|/island|/function)", "http.response.status_code", "error.type"],
+      "semconv": "http client; this is where traceparent must be injected (Ruby client.rb:131, Python client.py:149 and aio.py:92, PHP Client.php:209)",
+      "pii": "authorization bearer token and JSON body: never record headers or body"
+    },
+    {
+      "name": "veneer.sidecar.render",
+      "kind": "span",
+      "where": "packages/ssr/src/sidecar.ts:196",
+      "attributes": ["http.route", "http.response.status_code", "veneer.island.name", "error.type"],
+      "semconv": "http server; extract traceparent from the request headers here and run the route inside that context",
+      "pii": "request body (props, csrf, form, function context)"
+    },
+    {
+      "name": "veneer.ember.visit",
+      "kind": "span",
+      "where": "packages/ssr/src/ember.ts:193",
+      "attributes": ["url.path", "veneer.rehydrate", "http.response.status_code", "veneer.redirect", "veneer.html.body_bytes"],
+      "semconv": "custom; add veneer.ember.boot (ember.ts:183) and veneer.serialize (ember.ts:207) as events or child spans; first-request app boot (ember.ts:148) as an event",
+      "pii": "props, rendered HTML, render error messages"
+    },
+    {
+      "name": "veneer.function.call",
+      "kind": "span",
+      "where": "packages/ssr/src/server-function.ts:263",
+      "attributes": ["veneer.function.name", "veneer.function.runtime (host|js)", "veneer.function.outcome (ok|invalid|forbidden|not-found|failed)", "veneer.function.refresh", "http.response.status_code"],
+      "semconv": "custom (rpc-like: rpc.method could carry the name); forward hop to the sidecar is sidecar.ts:141 and ruby/veneer-core/lib/veneer/js_functions.rb:45",
+      "pii": "args, context (user identity), 422 field messages, thrown error text"
+    },
+    {
+      "name": "veneer.rehydrate",
+      "kind": "span",
+      "where": "packages/ember/src/rehydrate.ts:81",
+      "attributes": ["veneer.rehydrate.mode (rehydrate|render|rerender_unsupported_version)", "url.path", "ember.version"],
+      "semconv": "custom; child of the RUM page-load span, which Benchdog already links to the server trace through Server-Timing",
+      "pii": "url query string"
+    },
+    {
+      "name": "veneer.islands.boot",
+      "kind": "span",
+      "where": "packages/ember/src/islands.ts:80",
+      "attributes": ["veneer.island.count", "veneer.island.names"],
+      "semconv": "custom; add veneer.props.refresh at packages/ember/src/services/veneer.ts:155 as a span around the props fetch and router.refresh()",
+      "pii": "island props read from the DOM (never record)"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "No trace context on the host-to-sidecar hop",
+      "owner": "module",
+      "size": "M",
+      "detail": "No client sets traceparent/tracestate and the sidecar handler never reads them; it works only if the host has auto-instrumentation for Net::HTTP, urllib, httpx, Guzzle or fetch. Inject with the language's OTel propagation API in the four clients and extract in createSidecarHandler, so the render span is a child of the host's request span on every port."
+    },
+    {
+      "title": "The veneer-sidecar process has no way to get a tracer provider",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "The CLI builds its own server and takes no instrumentation option, so spans made there are no-ops unless an OTel SDK is preloaded (for example node --import); Benchdog needs a documented preload entry for it, and it is not verified that preload works together with the CLI's module-resolution hooks (cli.ts registers ./hooks.js)."
+    },
+    {
+      "title": "Render-time context is not reliable under concurrency",
+      "owner": "module",
+      "size": "L",
+      "detail": "ember.ts:78 says one Ember run loop renders the instances of all concurrent requests after visit() resolves, so AsyncLocalStorage context can belong to another request while templates render. Spans started by app code during a render (data fetches in model hooks or components) may get the wrong parent unless Veneer binds the context per instance, for example on the veneer:request registration."
+    },
+    {
+      "title": "The app cannot read the server's trace context during a render",
+      "owner": "module",
+      "size": "S",
+      "detail": "The renderer sees only the JSON body's `headers` (default accept-language), never the transport headers, and parseRenderRequest refuses unknown keys. Adding traceparent to forward_headers would forward the browser's inbound header, not the host's current span, so the contract needs either an optional trace field or the sidecar must copy the extracted context into veneer:request."
+    },
+    {
+      "title": "No server-trace link in the page itself",
+      "owner": "module",
+      "size": "S",
+      "detail": "Benchdog's RUM reads only Server-Timing `traceparent;desc=...` from the navigation entry, which the host middleware adds; that entry is empty for a cross-origin document without Timing-Allow-Origin and can be dropped by a CDN or cache. A `<meta name=\"traceparent\">` fallback is possible today in Node through assets.head but has no equivalent option in the Rails layout, Django template or Blade view, and the state script cannot carry it because the clients keep only url and props."
+    },
+    {
+      "title": "Benchdog has Server-Timing middleware for Rack only as far as verified",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "Only ruby/benchdog-otel/lib/benchdog/otel/server_timing.rb was opened; the Django/ASGI, Laravel and Node (Express, Fastify, Hono, Nest, Next) equivalents were not verified and are needed for parity with Veneer's hosts. A cached HTML page would also replay a stale traceparent, so the middleware should skip cacheable responses."
+    },
+    {
+      "title": "No hook points outside Node",
+      "owner": "module",
+      "size": "M",
+      "detail": "Ruby, Python and PHP expose no notification, callback or middleware around render, island and function forward; the Rails adapter builds its own Client. Emitting the spans in the cores through the optional OTel API (and ActiveSupport::Notifications in veneer-rails) removes the need for seams."
+    },
+    {
+      "title": "Fallback and refused renders are invisible",
+      "owner": "module",
+      "size": "S",
+      "detail": "When the sidecar is down the host silently sends a browser-only page and logs one warning; a span event or attribute (veneer.fallback, error.type) on veneer.render would make fallback rate measurable. The 2 s default timeout makes this a likely production signal."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Should trace context travel as an HTTP header on the sidecar request (works with standard auto-instrumentation) or as a field of the render contract (works without any SDK in the host, but changes the strict contract and all four parsers)? The header is the smaller change.",
+    "Is the sidecar meant to be instrumented by Benchdog at all, or should the host's client span be the only record of a render, with sidecar timings returned to the host (for example a Server-Timing header on the sidecar answer) and recorded as attributes?",
+    "Rehydration is a shim on private Ember APIs pinned to 7.4.x; is a rehydration mismatch detectable at all (Glimmer repairs silently, not verified), and should the span record it?",
+    "Do apps fetch data during a server render in practice? The design says the host loads everything as props, in which case render-time fetch spans matter only for apps that keep model-hook fetches.",
+    "The Ruby and Python cores are standard-library only: is an optional dependency on the opentelemetry-api gem/package acceptable, or should the OTel calls live in separate veneer-*-otel packages?",
+    "Veneer is unreleased and each package is at 0.0.0: can the contract still change (adding a trace field) without a compatibility path?",
+    "For server functions forwarded to the sidecar, `context` is host-defined and trusted; should trace context ride in the HTTP headers there too, and must Benchdog guarantee that `context` is never recorded?"
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "module": "truss",
+  "tier": 2,
+  "summary": "Truss is planned as constraints, rules and step pipelines on OR-Tools CP-SAT for Ember and Rails, but the repo has no runtime code yet: @truss-ts/spec exports only SPEC_VERSION and the test-support package has one base harness. Every hook below is a design input for the PRD, which already plans a solve event, a run log and an HTTP solve endpoint; the scores describe the code today.",
+  "packages": {
+    "npm": [
+      "@truss-ts/spec",
+      "@truss-ts/test-support"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none in code. The PRD plans a solve event (state, runtime, threads, number of solutions) in a SolveMachine log, a conflict set size in an Explain log, and a RunLog table (docs/prd/2026-12-08-truss/index.html:447).",
+  "scores": {
+    "operations": {
+      "score": 0,
+      "evidence": [
+        "packages/spec/src/index.ts:5",
+        "docs/prd/2026-12-08-truss/index.html:269",
+        "docs/prd/2026-12-08-truss/index.html:294"
+      ],
+      "note": "No operation exists in code. The plan has clear choke points: one solve call (POST /truss/solve and the Switchyard solve machine), one rule run with a run log, and pipeline steps."
+    },
+    "seams": {
+      "score": 0,
+      "evidence": [
+        "packages/spec/src/index.ts:5"
+      ],
+      "note": "Nothing public exists to attach to."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "docs/prd/2026-12-08-truss/index.html:390",
+        "docs/prd/2026-12-08-truss/index.html:525"
+      ],
+      "note": "The module owns no boundary yet. The plan adds three: the HTTP solve endpoint on Node and Rack with a streamed response, the WASM solver (threads are opt-in), and retried rule actions; none is built."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "docs/prd/2026-12-08-truss/index.html:269",
+        "docs/prd/2026-12-08-truss/index.html:447"
+      ],
+      "note": "From the plan only: the endpoint maps to the HTTP conventions, and the solve states and runtimes are small fixed sets for custom names (truss.solve); rule and group names are app-defined and must be attributes."
+    },
+    "naming": {
+      "score": 1,
+      "evidence": [
+        "packages/test-support/src/truss-harness.ts:12",
+        "packages/spec/src/index.ts:5"
+      ],
+      "note": "Only the base harness (data-test-truss and data-state) and the spec version exist; state and rule names are planned."
+    },
+    "privacy": {
+      "score": 1,
+      "evidence": [
+        "docs/prd/2026-12-08-truss/index.html:435",
+        "docs/prd/2026-12-08-truss/index.html:294"
+      ],
+      "note": "From the plan: a run log keeps the value of each fact, so it can hold data of host app records, and a change request records the approver. Risky fields: fact values, record ids, rule expressions, the approver."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "docs/prd/2026-12-08-truss/index.html:269",
+        "docs/prd/2026-12-08-truss/index.html:580"
+      ],
+      "note": "From the plan: a solve is long and coarse, so a span is free; the reactive rules engine fires on events and could be hot, so a span for each fact is not safe. Not verified in code."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "docs/prd/2026-12-08-truss/index.html:114",
+        "docs/prd/2026-12-08-truss/index.html:229"
+      ],
+      "note": "No port exists. The plan has a TS and a Ruby compiler of one JSON spec with shared conformance fixtures, which is the right place to make the span names equal."
+    },
+    "testability": {
+      "score": 1,
+      "evidence": [
+        "packages/test-support/src/truss-harness.ts:12",
+        "docs/prd/2026-12-08-truss/index.html:541"
+      ],
+      "note": "Only the base harness exists; the plan has conformance fixtures and an HTTP test for the stream, where span checks could go."
+    }
+  },
+  "hooks": [
+    {
+      "name": "truss.solve",
+      "kind": "span",
+      "where": "docs/prd/2026-12-08-truss/index.html:447",
+      "attributes": [
+        "truss.spec.version",
+        "truss.solver.runtime",
+        "truss.solve.state",
+        "truss.solve.solutions",
+        "truss.solve.threads"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "POST /truss/solve",
+      "kind": "span",
+      "where": "docs/prd/2026-12-08-truss/index.html:390",
+      "attributes": [
+        "http.request.method",
+        "http.route",
+        "http.response.status_code"
+      ],
+      "semconv": "http (server)",
+      "pii": "the spec in the body can hold host data"
+    },
+    {
+      "name": "truss.explain",
+      "kind": "span",
+      "where": "docs/prd/2026-12-08-truss/index.html:448",
+      "attributes": [
+        "truss.conflict.size",
+        "truss.conflict.irreducible"
+      ],
+      "semconv": "custom",
+      "pii": "rule group names are app-defined"
+    },
+    {
+      "name": "truss.rule.run",
+      "kind": "span",
+      "where": "docs/prd/2026-12-08-truss/index.html:294",
+      "attributes": [
+        "truss.rule.trigger",
+        "truss.rule.outcome",
+        "truss.rule.attempt"
+      ],
+      "semconv": "custom",
+      "pii": "fact values, record ids"
+    },
+    {
+      "name": "truss.pipeline.step",
+      "kind": "span",
+      "where": "docs/prd/2026-12-08-truss/index.html:595",
+      "attributes": [
+        "truss.pipeline.variant",
+        "truss.pipeline.budget_exceeded"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "truss.change_request.approved",
+      "kind": "event",
+      "where": "docs/prd/2026-12-08-truss/index.html:310",
+      "attributes": [
+        "truss.spec.version",
+        "truss.impact.fixtures"
+      ],
+      "semconv": "custom",
+      "pii": "the approver"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "No runtime code",
+      "owner": "module",
+      "size": "L",
+      "detail": "There is nothing to hook. Add the spans to the work items of the solve machine, the HTTP endpoint and the rules engine while they are built, so no retrofit is needed."
+    },
+    {
+      "title": "The run log and the trace are two records of one run",
+      "owner": "module",
+      "size": "M",
+      "detail": "The plan writes each run to a RunLog table. Decide now whether the table gets a trace id column, so a run in the control plane opens its trace in Benchdog."
+    },
+    {
+      "title": "The streamed solve response crosses a boundary",
+      "owner": "module",
+      "size": "M",
+      "detail": "POST /truss/solve streams each solution. The span must stay open for the stream on Node and Rack, and the Ruby gem needs the same names as TS; the conformance suite can check it."
+    },
+    {
+      "title": "Fact values are host data",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "A rule run must record names and outcomes only. Benchdog needs a redaction rule for truss.* attributes in case an app adds values."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "The PRD is a draft and the one-pager is in review: are the package names (solve-http, rules, pipeline) stable enough to name tracers after them?",
+    "Does the or-tools gem give a solution callback that Ruby can use to add span events? The PRD has this as spike FW-1.",
+    "Is a solve in the browser (WASM, single thread by default) run in a worker? If so, it is a boundary with the same question as the ELK worker of Spline."
+  ]
+}

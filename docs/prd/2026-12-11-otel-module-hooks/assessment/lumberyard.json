@@ -1,0 +1,239 @@
+{
+  "module": "lumberyard",
+  "tier": 2,
+  "summary": "Lumberyard is a host app: a Hono server with a Dovetail server and Postgres, and an Ember app, for comment threads and co-edited notes on Skillsaw pages, one tenant for each GitHub organization. It uses Benchdog for feature flags only: the server evaluates with @benchdog-ts/core and the app shows the values through @benchdog-ts/ember with live: false. It has no RUM, no benchdog-otel and no OpenTelemetry, but it is the easiest dogfood target in the family: browser and API are same-origin, the server is one Hono app with injected log and onError, and there is no content security policy in the way.",
+  "packages": {
+    "npm": [
+      "kb (app, private)",
+      "server (private)",
+      "docs-app (private)"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "Benchdog flags only: evaluate() of @benchdog-ts/core on the server (server/src/flags.ts:5) and the benchdog service of @benchdog-ts/ember in the app (app/app/services/flags.ts:43, app/config/environment.js:18). No RUM, no @benchdog-ts/otel, no OpenTelemetry. Logging is console.log and console.error through the log and onError options (server/src/app.ts:140).",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": [
+        "server/src/app.ts:392",
+        "server/src/app.ts:454",
+        "server/src/publish.ts:66",
+        "server/src/app.ts:289",
+        "app/app/services/api.ts:42",
+        "server/src/flags.ts:60"
+      ],
+      "note": "One Hono app holds every route, the cron jobs are one route with a job name, a publish has one start, the Dovetail server is made in one place, and the app sends every request through ApiService.fetch."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "server/src/app.ts:397",
+        "server/src/app.ts:141",
+        "app/app/services/api.ts:43",
+        "server/src/flags.ts:67"
+      ],
+      "note": "Hono middleware, the log and onError options and the global fetch of the app let Benchdog attach with a few lines in the entry files. The flags are the exception: the server calls evaluate() directly, so there is no onEvaluation hook to give flagChecked."
+    },
+    "propagation": {
+      "score": 2,
+      "evidence": [
+        "app/app/services/api.ts:43",
+        "server/src/app.ts:373",
+        "server/src/app.ts:814",
+        "server/src/app.ts:519"
+      ],
+      "note": "Browser to server is a same-origin fetch, so traceparent passes with no CORS change. Context is lost in the background work (waitUntil), in the interval jobs and on the Dovetail WebSocket; the bus between instances was not verified."
+    },
+    "conventions": {
+      "score": 3,
+      "evidence": [
+        "server/src/app.ts:405",
+        "server/src/db.ts:88",
+        "server/src/flags.ts:67",
+        "app/app/router.ts:12"
+      ],
+      "note": "HTTP server routes with templates, a pg pool for the db conventions, flag evaluation for feature_flag, and named Ember routes."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "app/app/router.ts:14",
+        "server/src/flags.ts:10",
+        "app/app/services/flags.ts:12",
+        "server/src/app.ts:457"
+      ],
+      "note": "Named routes, declared flag keys on both sides and named cron jobs; the app has harness tests (app/tests/harnesses, listed and not opened)."
+    },
+    "privacy": {
+      "score": 1,
+      "evidence": [
+        "app/app/router.ts:14",
+        "server/src/flags.ts:62",
+        "server/src/app.ts:726",
+        "app/app/services/api.ts:43"
+      ],
+      "note": "Risky fields: the org slug (the tenant) and the page id path in each URL, the GitHub login in the flag actor and in a log line, the session cookie, API tokens, comment text and note content. Route templates separate the ids, but every span of a tenant names the tenant unless it is redacted."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "server/src/app.ts:397",
+        "server/src/app.ts:519"
+      ],
+      "note": "Request, job and publish hooks are coarse; the Dovetail update path for notes is hot and should get counts, not spans (not verified in code)."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:17"
+      ],
+      "note": "TypeScript only."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "server/src/main.ts:15",
+        "server/src/app.ts:140",
+        "README.md:17"
+      ],
+      "note": "createKb takes the config, the database (PGlite in tests), the bus, log and onError, so a test can start the server with the in-memory span exporter of @benchdog-ts/otel (benchdog/packages/otel/src/index.ts:49); the app has acceptance tests, one for flags."
+    }
+  },
+  "hooks": [
+    {
+      "name": "{method} {route} (Hono)",
+      "kind": "span",
+      "where": "server/src/app.ts:392",
+      "attributes": [
+        "http.request.method",
+        "http.route",
+        "http.response.status_code",
+        "lumberyard.tenant"
+      ],
+      "semconv": "http (server)",
+      "pii": "org slug, page id path, session cookie"
+    },
+    {
+      "name": "feature_flag.evaluation",
+      "kind": "event",
+      "where": "server/src/flags.ts:67",
+      "attributes": [
+        "feature_flag.key",
+        "feature_flag.result.variant",
+        "feature_flag.provider.name"
+      ],
+      "semconv": "feature_flag",
+      "pii": "the login in the actor attributes"
+    },
+    {
+      "name": "lumberyard.publish",
+      "kind": "span",
+      "where": "server/src/publish.ts:66",
+      "attributes": [
+        "lumberyard.publish.state",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "repo name, note title, pull request number"
+    },
+    {
+      "name": "lumberyard.job {job}",
+      "kind": "span",
+      "where": "server/src/app.ts:454",
+      "attributes": [
+        "lumberyard.job.name"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "db query (pg)",
+      "kind": "span",
+      "where": "server/src/db.ts:88",
+      "attributes": [
+        "db.system.name",
+        "db.operation.name",
+        "db.collection.name"
+      ],
+      "semconv": "db",
+      "pii": "query parameters hold comment text and logins"
+    },
+    {
+      "name": "route (Ember)",
+      "kind": "span",
+      "where": "app/app/router.ts:12",
+      "attributes": [
+        "http.route"
+      ],
+      "semconv": "custom (the Benchdog route span)",
+      "pii": "org slug and page id in the URL"
+    },
+    {
+      "name": "lumberyard.index.reload",
+      "kind": "span",
+      "where": "server/src/app.ts:386",
+      "attributes": [
+        "lumberyard.index.pages.changed"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "lumberyard.dovetail.session",
+      "kind": "event",
+      "where": "server/src/app.ts:289",
+      "attributes": [
+        "lumberyard.room.kind"
+      ],
+      "semconv": "custom",
+      "pii": "room name holds the tenant and the note id"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "No RUM in the app",
+      "owner": "module",
+      "size": "S",
+      "detail": "Add @benchdog-ts/rum and call createRum at boot. The API is same-origin, so interaction, route and fetch spans join the server trace with no CORS work."
+    },
+    {
+      "title": "No benchdog-otel on the server",
+      "owner": "module",
+      "size": "M",
+      "detail": "Call startBenchdogOtel before createKb in server/src/main.ts and server/src/vercel.ts, add the Hono and pg instrumentations, and send log and onError through it. On Vercel the export must flush inside waitUntil."
+    },
+    {
+      "title": "Flag evaluations make no telemetry",
+      "owner": "module",
+      "size": "S",
+      "detail": "server/src/flags.ts calls evaluate() directly. Use a client with onEvaluation: flagChecked (benchdog/packages/core/src/client.ts:30), or call flagChecked after each evaluate; in the app the payload is computed by the server with live: false, so the browser records no exposure either."
+    },
+    {
+      "title": "Background work loses the trace",
+      "owner": "module",
+      "size": "M",
+      "detail": "The waitUntil work (server/src/app.ts:373), the interval jobs (server/src/app.ts:814) and the cron route start outside any request context. Wrap them with enqueueJob and runJob of @benchdog-ts/otel or a root span for each job."
+    },
+    {
+      "title": "Tenant and login are in every record",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "Observe rules must turn the org slug and the page id into attributes that can be dropped, and remove logins; a tenant may not want its page paths in a shared Benchdog."
+    },
+    {
+      "title": "PGlite is not instrumented",
+      "owner": "module",
+      "size": "S",
+      "detail": "The pg instrumentation covers production; in dev and tests the database is PGlite, so db spans are missing there. Not verified."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Does Lumberyard have a Benchdog environment to send to? The app reads flags from its own server, not from the Benchdog API.",
+    "Is tenant data (org slug, page paths) allowed in the Workbench Benchdog, or must each tenant opt in?",
+    "The Dovetail server is a library inside the process: will Dovetail make its own spans, or should Lumberyard wrap the room events?",
+    "Node runs the server from TypeScript source (node src/main.ts): does the OTel auto-instrumentation load order work without a --import flag? Not verified."
+  ]
+}

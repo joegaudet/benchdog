@@ -1,0 +1,368 @@
+{
+  "module": "dovetail",
+  "tier": 1,
+  "summary": "Dovetail keeps an Ember app in sync with a server over one JSON wire protocol (WebSocket, SSE or ActionCable): connect/hello, join and leave rooms, a store feed, optimistic writes with an IndexedDB offline queue drained by one leader tab, CRDT doc relay, presence and notifications; a Node server and two Ruby gems speak the same protocol. Operations are well bounded and testable, but no trace context crosses any boundary today. The envelope has room for it without a breaking change: both parsers ignore unknown top-level fields and the spec says an optional field is not a version change, yet the client API, the offline queue record, the server handlers and the host hooks all drop such a field, so real propagation needs module work on both sides.",
+  "packages": {
+    "npm": [
+      "@dovetail-ts/protocol",
+      "@dovetail-ts/core",
+      "@dovetail-ts/ember",
+      "@dovetail-ts/warp-drive",
+      "@dovetail-ts/transport-ws",
+      "@dovetail-ts/transport-sse",
+      "@dovetail-ts/transport-cable",
+      "@dovetail-ts/server",
+      "@dovetail-ts/neon",
+      "@dovetail-ts/notifications",
+      "@dovetail-ts/tiptap",
+      "@dovetail-ts/crdt",
+      "@dovetail-ts/crdt-yjs",
+      "@dovetail-ts/crdt-loro",
+      "@dovetail-ts/crdt-automerge",
+      "@dovetail-ts/hocuspocus",
+      "@dovetail-ts/liveblocks",
+      "@dovetail-ts/partykit",
+      "@dovetail-ts/supabase",
+      "@dovetail-ts/integrations",
+      "@dovetail-ts/inspector",
+      "@dovetail-ts/conformance",
+      "@dovetail-ts/test-support",
+      "@dovetail-ts/skills"
+    ],
+    "gem": [
+      "dovetail",
+      "dovetail-rails"
+    ],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "No OpenTelemetry and no trace context anywhere. Present: error/warning callbacks that default to console (Connection onError, server onWarning/onError, Ruby on_error/on_warning); a console.error in the reload path of the sync client; a transition log of the connection statechart in @dovetail-ts/integrations/switchyard and the @dovetail-ts/inspector panel built on it (debug UI, not telemetry); the Rails channel filters the hello token out of ActionCable's action log. packages/integrations/src/benchdog.ts is a feature-flag binding only (flag changes and approval notifications travel through a Dovetail room); it emits no telemetry.",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": [
+        "packages/core/src/connection.ts:466",
+        "packages/core/src/connection.ts:657",
+        "packages/core/src/connection.ts:448",
+        "packages/core/src/connection.ts:730",
+        "packages/core/src/sync.ts:199",
+        "packages/core/src/sync.ts:445",
+        "packages/server/src/server.ts:627",
+        "packages/server/src/server.ts:725",
+        "packages/server/src/server.ts:548",
+        "ruby/dovetail/lib/dovetail/server.rb:293"
+      ],
+      "note": "Single choke points on every side: handshake(), #sendJoin(), leave(), write() and the shared #request() on the client; SyncClient.write() (enqueue) and #send() (replay); #handle() dispatch, #join, #write and #feed on the Node server; dispatch/join/write/feed in Ruby."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/connection.ts:67",
+        "packages/core/src/connection.ts:307",
+        "packages/core/src/connection.ts:323",
+        "packages/core/src/connection.ts:402",
+        "packages/core/src/sync.ts:142",
+        "packages/integrations/src/switchyard.ts:62",
+        "packages/server/src/server.ts:97",
+        "packages/server/src/server.ts:118",
+        "packages/server/src/server.ts:317"
+      ],
+      "note": "Benchdog can attach today by wrapping the host-supplied transport factory (sees every frame both ways, so request/answer pairs by id/ref), plus onStateChange, onFeed, onJoin, onReset, SyncClient.onChange and machine.inspect; server side through authenticate/authorize/handleWrite/onError/onSessionEnd and by wrapping the ServerTransport given to accept(). Missing: no per-write enqueue/replay/dead-letter event (only an aggregate state), and no server hook around join, feed fan-out or the whole frame."
+    },
+    "propagation": {
+      "score": 1,
+      "evidence": [
+        "docs/protocol.md:5",
+        "docs/protocol.md:95",
+        "packages/protocol/src/parse.ts:313",
+        "packages/protocol/src/messages.ts:96",
+        "ruby/dovetail/lib/dovetail/protocol.rb:46",
+        "packages/server/src/server.ts:737",
+        "packages/server/src/server.ts:577",
+        "ruby/dovetail/lib/dovetail/server.rb:385",
+        "packages/core/src/db.ts:8",
+        "packages/core/src/queue.ts:19",
+        "packages/server/src/http.ts:153",
+        "packages/transport-sse/src/index.ts:25",
+        "ruby/dovetail-rails/lib/dovetail/rails/channel.rb:24",
+        "ruby/dovetail-rails/lib/dovetail/rails/cable_fanout.rb:14",
+        "packages/server/src/bus.ts:6",
+        "packages/warp-drive/src/index.ts:105"
+      ],
+      "note": "Nothing carries context today across any of the owned boundaries (client-server frames, SSE POST, ActionCable, server bus, IndexedDB queue, cross-tab BroadcastChannel). The envelope is a flat JSON object and neither parser (TS, Ruby) rejects unknown top-level keys, and the spec allows an optional field without a new version (it needs a conformance case), so optional traceparent/tracestate fields are a non-breaking addition; but every layer rebuilds or narrows the message (typed interfaces, QueuedWrite, WriteContext, the feed message, the bus message), so the field is dropped. Only workaround with no module change: op.document.meta (free JSON) survives queue, write, handleWrite and the relayed feed for upserts, but it is pushed into the store and does not cover hello, join, leave or delete."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/protocol/src/messages.ts:217",
+        "packages/protocol/src/messages.ts:56",
+        "packages/protocol/src/messages.ts:180",
+        "packages/core/src/connection.ts:25"
+      ],
+      "note": "Maps well to OTel messaging: room = messaging.destination.name, write id = messaging.message.id, session = messaging.client.id, ops length = messaging.batch.message_count, error code or reject status = error.type, operation types send/process/receive; join, leave and connect have no exact convention (custom operation names), and room names carry record and user ids so the span name must use the operation only, or a room template the module does not have."
+    },
+    "naming": {
+      "score": 2,
+      "evidence": [
+        "packages/protocol/src/messages.ts:217",
+        "packages/protocol/src/messages.ts:229",
+        "packages/protocol/src/messages.ts:56",
+        "packages/core/src/connection.ts:25",
+        "packages/integrations/src/benchdog.ts:10"
+      ],
+      "note": "Message types, error codes and connection state names are fixed constants; rooms are free host strings (note:1, user:<id>, benchdog:<env>) with no registered kind or template, so there is no stable low-cardinality destination name."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/protocol/src/messages.ts:76",
+        "packages/protocol/src/messages.ts:130",
+        "packages/protocol/src/messages.ts:112",
+        "packages/protocol/src/messages.ts:41",
+        "docs/protocol.md:174",
+        "ruby/dovetail-rails/lib/dovetail/rails/channel.rb:36"
+      ],
+      "note": "Envelope fields (type, id/ref, cursor, op kind, resource type, counts, codes) separate cleanly from payload. Risky fields: hello.token, op.document attributes/relationships/meta (record content), awareness.state (user name, color, cursor, typing), doc-update/doc-sync bytes (document text), JSON:API errors[].detail, error.message, welcome.user.id, room names that embed ids (user:<id>), notification attributes (body, url), and the base snapshot in the queued write."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/connection.ts:730",
+        "packages/core/src/connection.ts:546",
+        "packages/core/src/presence-room.ts:281",
+        "packages/core/src/doc-session.ts:206",
+        "packages/server/src/server.ts:76",
+        "packages/server/src/server.ts:329"
+      ],
+      "note": "connect, join, leave, write, replay and reconnect are cold and coarse; awareness, doc-update, heartbeat ping and each fed op are hot (server allows 200 frames/s per connection), so hooks must skip those or only count them, and a trace field must not be added to awareness or doc frames."
+    },
+    "parity": {
+      "score": 2,
+      "evidence": [
+        "ruby/dovetail/lib/dovetail/server.rb:112",
+        "ruby/dovetail/lib/dovetail/server.rb:377",
+        "ruby/dovetail/lib/dovetail/protocol.rb:46",
+        "packages/server/src/server.ts:92",
+        "packages/protocol/tests/parity.json:1",
+        "packages/conformance/src/cases.ts:1"
+      ],
+      "note": "Node and Ruby servers implement the same messages and the same host hooks (authenticate, authorize, handle_write, on_error, on_session_end) under one conformance suite, so the same server hooks fit; they differ in scale-out (Node ServerBus vs Ruby fanout + feed_log through ActionCable), the client exists in TS only, and there is no Python or PHP port."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/test-support/src/fake-transport.ts:141",
+        "packages/test-support/src/index.ts:1",
+        "packages/core/src/sync.ts:33",
+        "packages/core/src/connection.ts:72",
+        "packages/server/src/server.ts:86",
+        "packages/server/src/bus.ts:53",
+        "packages/server/tests/server.test.ts:314",
+        "ruby/dovetail/spec/dovetail/server_spec.rb:19",
+        "packages/conformance/src/runner.ts:1",
+        "packages/test-support/src/fake-transport.ts:71"
+      ],
+      "note": "FakeHub (in-memory transport pair), FakeClock, NetworkSwitch, fake IndexedDB, MemoryServerBus, injectable clock/random/locks/channel, and a conformance runner that drives both servers; an in-memory span exporter can assert spans, and a conformance case can assert that a traceparent field is accepted and echoed. FakeHub frames go through parseMessage as text, which keeps unknown fields, so propagation can be tested in-page."
+    }
+  },
+  "hooks": [
+    {
+      "name": "dovetail.connect",
+      "kind": "span",
+      "where": "packages/core/src/connection.ts:466",
+      "attributes": [
+        "messaging.system",
+        "messaging.operation.name",
+        "network.transport",
+        "dovetail.protocol.version",
+        "dovetail.connection.attempt",
+        "messaging.client.id",
+        "error.type"
+      ],
+      "semconv": "messaging (custom operation 'connect'; messaging.system=dovetail)",
+      "pii": "hello.token (never record); welcome.user.id; session id is a per-connection identifier"
+    },
+    {
+      "name": "dovetail.connection.state",
+      "kind": "event",
+      "where": "packages/core/src/connection.ts:307",
+      "attributes": [
+        "dovetail.connection.state",
+        "dovetail.connection.previous_state",
+        "dovetail.connection.attempt",
+        "dovetail.network.online",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "dovetail.join",
+      "kind": "span",
+      "where": "packages/core/src/connection.ts:657",
+      "attributes": [
+        "messaging.system",
+        "messaging.operation.name",
+        "messaging.destination.name",
+        "messaging.destination.template",
+        "dovetail.join.resume",
+        "dovetail.join.reset",
+        "error.type"
+      ],
+      "semconv": "messaging (custom operation 'join'; leave is the same shape at connection.ts:428)",
+      "pii": "messaging.destination.name (room can embed record or user id, e.g. user:<id>); keep it out of the span name"
+    },
+    {
+      "name": "send dovetail.write",
+      "kind": "span",
+      "where": "packages/core/src/connection.ts:448",
+      "attributes": [
+        "messaging.system",
+        "messaging.operation.type",
+        "messaging.operation.name",
+        "messaging.destination.name",
+        "messaging.message.id",
+        "messaging.message.body.size",
+        "dovetail.op",
+        "dovetail.resource.type",
+        "dovetail.write.outcome",
+        "dovetail.write.attempts",
+        "http.response.status_code",
+        "error.type"
+      ],
+      "semconv": "messaging (operation.type=send, PRODUCER); injects traceparent into the write frame",
+      "pii": "op.document attributes/relationships/meta, reject errors[].detail, room name"
+    },
+    {
+      "name": "dovetail.queue.enqueue",
+      "kind": "event",
+      "where": "packages/core/src/sync.ts:199",
+      "attributes": [
+        "messaging.message.id",
+        "messaging.destination.name",
+        "dovetail.op",
+        "dovetail.resource.type",
+        "dovetail.queue.size",
+        "dovetail.network.online"
+      ],
+      "semconv": "messaging (operation.type=create); the context captured here is stored with the queued write and becomes a span LINK on the later replay",
+      "pii": "op.document content and the base snapshot; room name"
+    },
+    {
+      "name": "dovetail.queue.replay",
+      "kind": "span",
+      "where": "packages/core/src/sync.ts:445",
+      "attributes": [
+        "messaging.message.id",
+        "messaging.destination.name",
+        "dovetail.write.attempts",
+        "dovetail.queue.size",
+        "dovetail.write.outcome",
+        "dovetail.queue.dead_lettered",
+        "dovetail.sync.leader"
+      ],
+      "semconv": "messaging (parent of 'send dovetail.write'; link to the enqueue context, which may be from an earlier page load or another tab)",
+      "pii": "reject errors[].detail; room name"
+    },
+    {
+      "name": "process dovetail.write",
+      "kind": "span",
+      "where": "packages/server/src/server.ts:725",
+      "attributes": [
+        "messaging.system",
+        "messaging.operation.type",
+        "messaging.destination.name",
+        "messaging.message.id",
+        "messaging.client.id",
+        "dovetail.op",
+        "dovetail.resource.type",
+        "dovetail.write.outcome",
+        "http.response.status_code",
+        "error.type"
+      ],
+      "semconv": "messaging (operation.type=process, CONSUMER; extracts traceparent from the frame so handleWrite runs inside it); Ruby twin at ruby/dovetail/lib/dovetail/server.rb:377",
+      "pii": "user id, op.document content, room name"
+    },
+    {
+      "name": "send dovetail.feed",
+      "kind": "span",
+      "where": "packages/server/src/server.ts:548",
+      "attributes": [
+        "messaging.system",
+        "messaging.operation.type",
+        "messaging.destination.name",
+        "messaging.batch.message_count",
+        "dovetail.room.members",
+        "dovetail.feed.source"
+      ],
+      "semconv": "messaging (operation.type=send for publish/remove/notify/write fan-out; inject into the feed frame and the bus message; client side records a 'dovetail.feed.receive' event with a link, not a span, at packages/core/src/connection.ts:323); Ruby twin at ruby/dovetail/lib/dovetail/server.rb:270",
+      "pii": "ops document content, notification attributes (body, url), per-user room name"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "Optional trace context field in the wire protocol",
+      "owner": "module",
+      "size": "M",
+      "detail": "Add optional traceparent/tracestate (or one `trace` object) to hello, join, leave, write and feed in messages.ts, parse.ts and protocol.rb, with a parity.json entry and a conformance case as docs/protocol.md requires; validate as bounded strings (tracestate can reach 512 chars, above maxNameLength 256, so not as a `name`). No version bump: old receivers already ignore unknown fields."
+    },
+    {
+      "title": "Client never injects context and the API has no place for it",
+      "owner": "module",
+      "size": "M",
+      "detail": "Connection.write/join/leave and SyncClient.write build the message from fixed arguments; they must read the active context through @opentelemetry/api (propagation.inject) at send time. Until then the only attach point is a host transport wrapper that rewrites outgoing frames."
+    },
+    {
+      "title": "Offline queue does not persist the originating context",
+      "owner": "module",
+      "size": "M",
+      "detail": "QueuedWrite (IndexedDB) has no trace field, and the replay runs later, possibly after a reload or in the leader tab on behalf of another tab; store the enqueue traceparent with the write and attach it as a span link on replay (and on dead-letter retry), which needs an IndexedDB schema change. The cross-tab ack/reject BroadcastChannel messages carry no context either."
+    },
+    {
+      "title": "Node server drops the field and gives hooks no context",
+      "owner": "module",
+      "size": "M",
+      "detail": "#handle destructures known fields; WriteContext, the feed message and BusMessage have no trace slot, and the POST /sse route ignores request headers (only the body text is passed on), so an HTTP traceparent on SSE is lost too. Extract in #handle, run handleWrite/authorize inside the process span, and inject into feed frames and bus messages."
+    },
+    {
+      "title": "Ruby gems: same extraction, plus the ActionCable hop",
+      "owner": "module",
+      "size": "M",
+      "detail": "Dovetail::Server#dispatch/write/feed need opentelemetry-api (no-op without SDK) extract and inject; the channel receives {frame, seq} on a worker pool and CableFanout broadcasts {frame, except}, so context must travel inside the frame, not in thread state."
+    },
+    {
+      "title": "No per-write queue events and no server-side frame/join/feed hook",
+      "owner": "module",
+      "size": "S",
+      "detail": "SyncClient exposes only an aggregate onChange state; enqueue, replay start/end, retry and dead-letter are not observable per write, and the server has hooks for auth and writes but none around join, feed fan-out or errors by message type."
+    },
+    {
+      "title": "No room template for low-cardinality destinations",
+      "owner": "module",
+      "size": "S",
+      "detail": "Rooms are free strings with embedded ids; a small convention (prefix before ':' as messaging.destination.template, or a host roomKind callback) is needed so spans can be grouped without ids in names. user:<id> rooms also expose the user id."
+    },
+    {
+      "title": "Bridge and redaction rules for Dovetail spans",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "RUM must act as global tracer provider AND global propagator so inject works in the browser, decide whether replayed writes are linked to or parented by the original interaction, drop/hash room names and user ids, and never record token, document attributes, awareness state or error detail. An interim transport-wrapper adapter could give connect/join/write spans with no module change, but not server-side continuation."
+    },
+    {
+      "title": "Hot message types must stay un-spanned",
+      "owner": "module",
+      "size": "S",
+      "detail": "awareness, doc-update, doc-sync, ping/pong and each fed op must not get spans or a trace field; expose counters or sampled events at most, and keep @opentelemetry/api an optional peer of @dovetail-ts/core so the core stays small."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Field shape: top-level traceparent/tracestate on each request message, or one optional `trace`/`meta` object reusable by all message types? The spec only shows precedent for a top-level optional field (ack.reset).",
+    "Replay semantics: should a write sent after minutes or days offline be a child of the original interaction trace (often already closed and exported) or a new trace with a link? Links look right; needs a Benchdog Observe decision.",
+    "Feed fan-out: one write reaches N clients; should each receiving client link back to the writer's trace, and is exposing one user's trace id to other users in a feed frame acceptable?",
+    "Hosted adapters (@dovetail-ts/partykit, liveblocks, supabase, hocuspocus, neon) were not opened: whether a third-party relay preserves an extra envelope field is not verified.",
+    "Whether the WebSocket upgrade request (GET /ws) should also start a server span and how it relates to per-message spans; browsers cannot set headers on a WebSocket, so only the hello frame can carry context.",
+    "Rails: ActionCable has its own ActiveSupport::Notifications events; whether the opentelemetry ActionCable instrumentation would double-count with gem-level spans was not verified.",
+    "handleWrite may replace the client op with its own document before the feed, so document.meta is not a reliable carrier even as a stopgap; should it be discouraged in docs?"
+  ]
+}

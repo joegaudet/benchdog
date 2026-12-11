@@ -1,0 +1,327 @@
+{
+  "module": "foreman",
+  "tier": 1,
+  "summary": "Foreman runs agent turns: an Ember chat (ChatSession over a Dovetail connection) posts JSON:API turns to a Node, Rails or FastAPI server, whose runtime runs the agent loop (model requests, tool runs, approvals) and streams session events back. The three servers already make HTTP and GenAI spans, but the whole browser side has no span and no OpenTelemetry dependency, no server reads `traceparent`, and the agent turn is a new trace root (Node: linked to the request span; Ruby and Python: no link), so a Benchdog interaction span cannot reach the model and tool spans today.",
+  "packages": {
+    "npm": [
+      "@foreman-ts/agent-a2a",
+      "@foreman-ts/agent-acp",
+      "@foreman-ts/agent-ag-ui",
+      "@foreman-ts/agent-mcp",
+      "@foreman-ts/agent-sdk",
+      "@foreman-ts/authz-benchdog",
+      "@foreman-ts/cli",
+      "@foreman-ts/conformance",
+      "@foreman-ts/core",
+      "@foreman-ts/ember",
+      "@foreman-ts/evals",
+      "@foreman-ts/inspector",
+      "@foreman-ts/livery",
+      "@foreman-ts/machines",
+      "@foreman-ts/memory",
+      "@foreman-ts/protocol",
+      "@foreman-ts/provider-anthropic",
+      "@foreman-ts/provider-ollama",
+      "@foreman-ts/provider-openai",
+      "@foreman-ts/provider-webllm",
+      "@foreman-ts/registry",
+      "@foreman-ts/server",
+      "@foreman-ts/skills",
+      "@foreman-ts/store-browser",
+      "@foreman-ts/store-fs",
+      "@foreman-ts/store-http",
+      "@foreman-ts/store-sql",
+      "@foreman-ts/test-support",
+      "@foreman-ts/voice"
+    ],
+    "gem": [
+      "foreman-harness",
+      "foreman-rails"
+    ],
+    "python": [
+      "foreman-fastapi"
+    ],
+    "php": []
+  },
+  "existing_telemetry": "OTel spans in the three servers only (ADR 0065, ADR 0134). Node: `@opentelemetry/api` ^1.10.0 is a hard dependency (not a peer) of `@foreman-ts/server` alone; `@opentelemetry/sdk-trace` is a devDependency for tests. Spans: `<method> <route>` (SERVER), `invoke_agent <agent>`, `chat <model>` (CLIENT), `execute_tool <tool>`; default tracer is the global API, option `tracer` overrides. `@foreman-ts/core` has no OTel dependency: it exposes a `TurnTracer` seam that only the server fills. Ruby and Python make the same four span names but through a host-given tracer object, with no opentelemetry-api dependency and no span when the tracer is nil/None. No other package (ember, voice, agent-*, provider-*, store-*, skills, memory, inspector, cli) has spans, perf marks or Benchdog bindings; `authz-benchdog` is authorization only. A cost tracker and an `onError` callback exist on the server.",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": [
+        "packages/server/src/runtime.ts:540",
+        "packages/core/src/runner.ts:445",
+        "packages/core/src/runner.ts:548",
+        "packages/ember/src/chat/session.ts:732",
+        "packages/ember/src/chat/session.ts:682"
+      ],
+      "note": "Server turn, model request and tool run are single choke points and already spanned; the browser equivalents (ChatSession.send, client tool run, ForemanConnection request) are equally well bounded but have no span."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/server/src/server.ts:71",
+        "packages/core/src/runner.ts:130",
+        "packages/ember/src/chat/connection.ts:72",
+        "packages/ember/src/chat/dovetail.ts:58",
+        "packages/ember/src/chat/session.ts:632"
+      ],
+      "note": "Server side attaches today through the global tracer or the `tracer` option; in the browser Benchdog can only wrap the public ChatConnection (send/connect) or inject `fetch`, there is no turn or tool lifecycle callback on ChatSession (onNotice is notices only) and LocalConnection passes no tracer to the in-page agent."
+    },
+    "propagation": {
+      "score": 1,
+      "evidence": [
+        "packages/ember/src/chat/dovetail.ts:341",
+        "packages/server/src/http.ts:387",
+        "packages/server/src/runtime.ts:539",
+        "packages/server/src/telemetry.ts:49",
+        "packages/ember/src/chat/dovetail.ts:261",
+        "ruby/foreman-harness/lib/foreman/harness/runtime.rb:32",
+        "python/foreman-fastapi/foreman_fastapi/runtime.py:178"
+      ],
+      "note": "Browser requests use the global fetch so Benchdog RUM can add `traceparent`, but no server extracts it (no propagation API call in any package; the SERVER span only nests if host HTTP auto-instrumentation set the active context), the turn span is a separate trace joined by a link (Node only), Dovetail session events and the client tool round trip carry no context, and chat spans are not made active so outbound provider fetches are not their children."
+    },
+    "conventions": {
+      "score": 3,
+      "evidence": [
+        "packages/core/src/trace.ts:35",
+        "packages/server/src/http.ts:646",
+        "docs/adr/0065-opentelemetry-spans.md:17"
+      ],
+      "note": "Server spans follow GenAI and HTTP conventions with route templates; names carry agent, model and tool names, which are registry-bounded; no convention is chosen yet for the browser operations."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/ember/src/chat/agent-picker.gts:72",
+        "packages/core/src/trace.ts:59",
+        "packages/server/src/runtime.ts:1081"
+      ],
+      "note": "data-test-foreman-* attributes on components, Switchyard machine states, and registered agent, tool and resource type names give stable identifiers."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/runner.ts:503",
+        "packages/core/src/runner.ts:566",
+        "packages/server/src/runtime.ts:578",
+        "packages/server/src/http.ts:392",
+        "packages/ember/src/chat/connection.ts:24"
+      ],
+      "note": "Today no prompt, message text or tool argument is put on a span; risk fields are the span status message (raw model, tool and turn error text), url.path with resource ids, gen_ai.conversation.id, and for new browser hooks the message text, tool arguments/results, attachment names and the bearer token."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/runner.ts:531",
+        "packages/ember/src/chat/session.ts:478",
+        "packages/server/package.json:50"
+      ],
+      "note": "Core is free when unused (optional tracer, null span) and server spans are per request/model call/tool; the browser hot path is ChatSession.receive for every text delta, so hooks must stay on send, turn and tool boundaries, and @foreman-ts/ember would gain @opentelemetry/api in the bundle."
+    },
+    "parity": {
+      "score": 2,
+      "evidence": [
+        "ruby/foreman-harness/lib/foreman/harness/telemetry.rb:38",
+        "ruby/foreman-harness/lib/foreman/harness/runtime.rb:308",
+        "python/foreman-fastapi/foreman_fastapi/telemetry.py:69",
+        "python/foreman-fastapi/foreman_fastapi/runtime.py:454",
+        "ruby/foreman-rails/lib/foreman/rails/configuration.rb:26"
+      ],
+      "note": "Ruby and Python make the same four span names, but only with a host-given tracer (default none, not the global API), with fewer attributes (no cost, cache tokens or finish reasons; Ruby chat has no provider name) and no link from the turn to the request; there is no PHP port."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/server/tests/telemetry.test.ts:9",
+        "packages/server/tests/wave7.test.ts:252",
+        "ruby/foreman-harness/test/opentelemetry_test.rb:23",
+        "python/foreman-fastapi/tests/test_otel.py:28",
+        "packages/test-support/src/chat/fake-connection.ts:60"
+      ],
+      "note": "Reusable pattern: build a real SDK TracerProvider with SimpleSpanProcessor + InMemorySpanExporter, pass its tracer by option, await `runtime.settled(turn)`, then assert name, kind, attributes, parentSpanContext and links from getFinishedSpans(); Ruby and Python do the same with the real SDK as a dev/test dependency and a synchronous `spawn`; FakeProvider and FakeChatConnection give the seams for browser tests."
+    }
+  },
+  "hooks": [
+    {
+      "name": "foreman.chat.send",
+      "kind": "span",
+      "where": "packages/ember/src/chat/session.ts:732",
+      "attributes": [
+        "gen_ai.conversation.id",
+        "foreman.turn.mode",
+        "foreman.agent.count",
+        "foreman.attachment.count",
+        "foreman.message.queued"
+      ],
+      "semconv": "custom (gen_ai.conversation.id from gen_ai)",
+      "pii": "text, attachments[].name, attachments[].url (do not record)"
+    },
+    {
+      "name": "execute_tool {tool}",
+      "kind": "span",
+      "where": "packages/ember/src/chat/session.ts:682",
+      "attributes": [
+        "gen_ai.operation.name",
+        "gen_ai.tool.name",
+        "gen_ai.tool.call.id",
+        "gen_ai.tool.type",
+        "foreman.tool.execution",
+        "error.type"
+      ],
+      "semconv": "gen_ai",
+      "pii": "call.arguments, tool result, error message"
+    },
+    {
+      "name": "foreman.turn",
+      "kind": "span",
+      "where": "packages/ember/src/chat/session.ts:492",
+      "attributes": [
+        "foreman.turn.id",
+        "foreman.turn.state",
+        "gen_ai.agent.id",
+        "gen_ai.conversation.id",
+        "foreman.turn.time_to_first_token_ms"
+      ],
+      "semconv": "custom",
+      "pii": "message text deltas (do not record)"
+    },
+    {
+      "name": "foreman.approval",
+      "kind": "event",
+      "where": "packages/ember/src/chat/session.ts:812",
+      "attributes": [
+        "foreman.approval.kind",
+        "foreman.approval.approved",
+        "gen_ai.tool.name"
+      ],
+      "semconv": "custom",
+      "pii": "answer (form values), prompt"
+    },
+    {
+      "name": "{method} {route} (extract traceparent)",
+      "kind": "span",
+      "where": "packages/server/src/http.ts:387",
+      "attributes": [
+        "http.request.method",
+        "http.route",
+        "url.path",
+        "http.response.status_code",
+        "foreman.resource.type",
+        "error.type"
+      ],
+      "semconv": "http",
+      "pii": "url.path holds resource ids"
+    },
+    {
+      "name": "invoke_agent {agent}",
+      "kind": "span",
+      "where": "packages/server/src/runtime.ts:540",
+      "attributes": [
+        "gen_ai.operation.name",
+        "gen_ai.agent.name",
+        "gen_ai.agent.id",
+        "gen_ai.conversation.id",
+        "gen_ai.request.model",
+        "gen_ai.usage.input_tokens",
+        "gen_ai.usage.output_tokens",
+        "foreman.turn.id",
+        "foreman.turn.state",
+        "foreman.cost_usd"
+      ],
+      "semconv": "gen_ai",
+      "pii": "status message = raw turn error text"
+    },
+    {
+      "name": "chat {model}",
+      "kind": "span",
+      "where": "packages/core/src/runner.ts:532",
+      "attributes": [
+        "gen_ai.operation.name",
+        "gen_ai.provider.name",
+        "gen_ai.request.model",
+        "gen_ai.response.finish_reasons",
+        "gen_ai.usage.input_tokens",
+        "gen_ai.usage.output_tokens",
+        "foreman.cost_usd"
+      ],
+      "semconv": "gen_ai",
+      "pii": "status message = raw provider error text; prompts not recorded"
+    },
+    {
+      "name": "foreman.voice.connect",
+      "kind": "span",
+      "where": "packages/voice/src/webrtc.ts:204",
+      "attributes": [
+        "foreman.voice.transport",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "apiKey in Authorization header, audio, transcript"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "No spans and no OTel dependency in any browser package",
+      "owner": "module",
+      "size": "L",
+      "detail": "@foreman-ts/ember (ChatSession send, turn lifecycle, client tool run, approvals, ForemanConnection requests, LocalConnection in-page agent), @foreman-ts/voice, provider-webllm and inspector make no span; add `@opentelemetry/api` (peer or dependency) to ember and voice and span the coarse boundaries only."
+    },
+    {
+      "title": "No server extracts incoming trace context",
+      "owner": "module",
+      "size": "S",
+      "detail": "The Hono middleware, the Rack API and the FastAPI handler start the SERVER span from the active context only; call the propagation API on the request headers (or document that host HTTP instrumentation is required) so the browser `traceparent` becomes the parent."
+    },
+    {
+      "title": "Agent turn is a detached trace",
+      "owner": "module",
+      "size": "M",
+      "detail": "Node makes `invoke_agent` a root with a link to the POST /foreman/turns span because the run outlives the request; Ruby and Python run it in a new thread with no link at all. Decide parent vs link and give Ruby/Python the same link so Benchdog can join interaction to turn."
+    },
+    {
+      "title": "No trace context on Dovetail session events or the client tool round trip",
+      "owner": "module",
+      "size": "M",
+      "detail": "The `tool.call` event to the browser and the `tool.result` write back carry no traceparent, and streamed events cannot be tied to the server turn span; a trace field in the protocol event (or turn resource) is needed for browser client-tool spans to be children of the server `execute_tool` span."
+    },
+    {
+      "title": "Ruby and Python do not use the global OTel API",
+      "owner": "module",
+      "size": "S",
+      "detail": "They need a host-given tracer and make no span otherwise, which differs from the contract (API of the language, no-op with no provider); also attribute parity is short of Node (cost, cache tokens, finish reasons, provider name in Ruby)."
+    },
+    {
+      "title": "Core tracer reaches only the loop agent and only from the server",
+      "owner": "module",
+      "size": "M",
+      "detail": "`chat` spans come from the core runner; external agents (agent-a2a, agent-ag-ui, agent-acp, agent-sdk, agent-mcp) have no tracer use, so their turns show `invoke_agent` with no children, and LocalConnection passes no tracer to `agent.run`. Not verified whether those adapters forward `RunOptions.tracer`."
+    },
+    {
+      "title": "Model and tool spans are not the active context",
+      "owner": "module",
+      "size": "S",
+      "detail": "`turnTracer` sets the parent explicitly and never runs the work inside `context.with`, so auto-instrumented fetch spans of provider, webhook and MCP calls are not children of `chat`/`execute_tool`, and no traceparent goes to webhook tools."
+    },
+    {
+      "title": "Raw error text in span status",
+      "owner": "module",
+      "size": "S",
+      "detail": "`span.fail(message)` puts provider, tool and turn error messages in the status; these can carry user text or tool output, so Benchdog redaction must cover status messages or the module should record only error.type."
+    },
+    {
+      "title": "RUM is not an OTel tracer provider yet",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "benchdog/packages/rum/src/index.ts makes its own fetch spans and injects `traceparent` but has no @opentelemetry/api reference, so browser module spans would be no-ops until the bridge registers a global provider."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Should `invoke_agent` become a child of the request span (long child of a short parent) or stay a linked root? Benchdog's trace view must handle whichever is chosen.",
+    "Should `@opentelemetry/api` be a peerDependency of @foreman-ts/server and @foreman-ts/ember, to guarantee one copy of the global API in the host?",
+    "Should core keep its dependency-free TurnTracer seam for the browser (ember fills it from the OTel API) or depend on `@opentelemetry/api` directly?",
+    "How is context carried over Dovetail: a field in the session event envelope, or on the turn resource?",
+    "Is there an opt-in for content capture (gen_ai input/output messages, tool arguments), or does Foreman never record content?",
+    "Does the outbound provider request get `traceparent` (third-party hosts), and who decides the allow list?"
+  ]
+}

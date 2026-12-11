@@ -1,0 +1,122 @@
+{
+  "module": "real-enums",
+  "tier": 3,
+  "summary": "real-enums gives enum classes and data-layer adapters that turn API strings into enum members. It does run in the host app at runtime, so it is scored, but the work is a synchronous map lookup for each field of each record: there is no operation worth a span. The one useful signal is a wire value that no member matches, which today becomes undefined with no notice.",
+  "packages": {
+    "npm": [
+      "@real-enums/core",
+      "@real-enums/warp-drive",
+      "@real-enums/tanstack-query",
+      "@real-enums/swr",
+      "@real-enums/rtk-query",
+      "@real-enums/apollo",
+      "@real-enums/urql"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none",
+  "scores": {
+    "operations": {
+      "score": 1,
+      "evidence": [
+        "packages/real-enums/src/index.ts:129",
+        "packages/real-enums/src/index.ts:165"
+      ],
+      "note": "Only one candidate, and it is an event, not a span: valueFor finds no member for a raw value."
+    },
+    "seams": {
+      "score": 0,
+      "evidence": [
+        "packages/real-enums/src/index.ts:160",
+        "packages/real-enums/src/map-fields.ts:12"
+      ],
+      "note": "The lenient parse returns undefined with no callback, so nothing can observe a miss today."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "packages/real-enums/src/index.ts:165"
+      ],
+      "note": "The module owns no boundary."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/real-enums/src/index.ts:145"
+      ],
+      "note": "No semantic convention fits; the class name of the enum is a stable attribute for one custom event."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/real-enums/src/index.ts:138",
+        "packages/real-enums/src/index.ts:145"
+      ],
+      "note": "Each enum is a named class with unique member values."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/real-enums/src/index.ts:129"
+      ],
+      "note": "The unknown raw value comes from an API response; it is normally a short token, but it is server data and should be cut to a short length. Risky field: the raw value."
+    },
+    "cost": {
+      "score": 1,
+      "evidence": [
+        "packages/warp-drive/src/index.ts:25",
+        "packages/real-enums/package.json:49"
+      ],
+      "note": "The lookup runs for each enum field of each record, so only the miss branch can hold a call; the core has one small dependency, and @opentelemetry/api would be larger than the library's own logic."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:10"
+      ],
+      "note": "TypeScript only."
+    },
+    "testability": {
+      "score": 2,
+      "evidence": [
+        "packages/real-enums/src/index.ts:165",
+        "packages/real-enums/package.json:49"
+      ],
+      "note": "The codec is a pure function; unit tests exist (tests/codec.test.ts, listed and not opened)."
+    }
+  },
+  "hooks": [
+    {
+      "name": "real_enums.unknown_value",
+      "kind": "event",
+      "where": "packages/real-enums/src/index.ts:129",
+      "attributes": [
+        "real_enums.enum",
+        "real_enums.raw_value"
+      ],
+      "semconv": "custom",
+      "pii": "the raw value (server data; cut to 64 characters)"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "A miss is silent",
+      "owner": "module",
+      "size": "S",
+      "detail": "valueFor returns undefined for an unknown value and no one is told. An optional onUnknown callback on the class or the codec would let Benchdog make the event with no OpenTelemetry dependency in the library."
+    },
+    {
+      "title": "The contract's API dependency is out of proportion here",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "The ADR asks each module to call @opentelemetry/api. For a library this small a plain callback that the Benchdog bridge sets is the better fit; the ADR should allow it."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Is one event for an unknown enum value worth a change at all? The recommendation is no spans and, at most, the callback.",
+    "Tier 3 expected 'not applicable': the scores are filled because the library does run in the host app; treat the module as 'no hooks' if the event is not wanted."
+  ]
+}

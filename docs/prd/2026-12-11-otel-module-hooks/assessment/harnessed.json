@@ -1,0 +1,152 @@
+{
+  "module": "harnessed",
+  "tier": 1,
+  "summary": "Harnessed is a test-time library: component/page harnesses, selectors, `.should` assertions and API mocking over 12 test drivers; no part of it ships in a production bundle, so it emits no production spans. Its role for Observe is (a) the naming source for interaction spans, where Benchdog's elementName() and Harnessed's default convention do NOT agree (`data-test-*` presence vs default `data-testid=\"x\"` by value) and nothing guarantees the attributes survive a production build, and (b) the natural home for a shared span-recorder harness, which Benchdog already hand-rolls per test file.",
+  "packages": {
+    "npm": [
+      "@harnessed-ts/core", "@harnessed-ts/dom", "@harnessed-ts/resolve", "@harnessed-ts/page", "@harnessed-ts/should",
+      "@harnessed-ts/chai", "@harnessed-ts/qunit", "@harnessed-ts/mock", "@harnessed-ts/playwright", "@harnessed-ts/ember",
+      "@harnessed-ts/vitest-browser", "@harnessed-ts/puppeteer", "@harnessed-ts/webdriverio", "@harnessed-ts/cypress",
+      "@harnessed-ts/testcafe", "@harnessed-ts/nightwatch", "@harnessed-ts/angular", "@harnessed-ts/storybook",
+      "@harnessed-ts/gherkin", "@harnessed-ts/route", "@harnessed-ts/eslint-plugin", "@harnessed-ts/claude",
+      "@harnessed-ts/config", "@harnessed-ts/conformance", "@harnessed-ts/skills"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "No OTel, no Benchdog binding, no perf marks. Test-time only: one console.warn for unhandled mock requests (packages/mock/src/api-mock.ts:748), a request log `api.calls()` with headers (packages/mock/src/api-mock.ts:417), HAR recording (packages/mock/src/api-mock.ts:370), Storybook step wrapping of harness methods (packages/storybook/src/steps.ts:58) and an assertion reporter slot (packages/core/src/should.ts:113).",
+  "scores": {
+    "operations": {
+      "score": 2,
+      "evidence": ["packages/page/src/page-harness.ts:148", "packages/mock/src/api-mock.ts:643", "packages/core/src/query.ts:53", "packages/storybook/src/steps.ts:58"],
+      "note": "Well-bounded choke points exist (PageHarness.goto, mock #dispatch, harness-method wrapper), but all are test-time; Query actions are abstract and implemented once per driver, so there is no single place for them."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": ["packages/core/src/should.ts:21", "packages/core/src/should.ts:113", "packages/core/src/registry.ts:52", "packages/core/src/index.ts:39"],
+      "note": "Public registerHarnessWrapper, registerAssertionReporter and keyed registerBeforeNavigate are exported, but the wrapper and reporter are single slots already taken by @harnessed-ts/should and @harnessed-ts/qunit, and Query actions have no hook."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": ["packages/mock/src/types.ts:129", "packages/mock/src/matchers.ts:13"],
+      "note": "Owns no production process boundary; the mock keeps request headers in RecordedCall, so a test can already assert that `traceparent` was sent."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": ["packages/mock/src/api-harness.ts:127", "packages/storybook/src/steps.ts:58"],
+      "note": "Harness class + method names (`UsersApi.byId`, step labels) are stable low-cardinality names and map to code.function.name / OTel test.* attributes; step labels include call arguments, which must stay out of names."
+    },
+    "naming": {
+      "score": 2,
+      "evidence": ["packages/core/src/globals.ts:6", "packages/core/src/test-id.ts:24", "packages/core/src/config.ts:9", "packages/claude/src/detect.ts:42"],
+      "note": "Stable test ids are the product, but the convention is configurable (default `data-testid` by value; `data-test-*` by presence is opt-in) and Benchdog's elementName() only reads `data-test-*`, so the default setup gives Benchdog no names."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": ["packages/core/src/query.ts:54", "packages/mock/src/types.ts:129", "packages/mock/src/matchers.ts:24"],
+      "note": "Risky fields if test-time spans were made: fill(value) and other method arguments, Storybook step labels with args, mock request body/headers/url; all are test data, not user data. For production naming the risk is the VALUE of a test-id attribute (see gaps)."
+    },
+    "cost": {
+      "score": 3,
+      "evidence": ["packages/core/src/config.ts:80", "packages/core/src/vite.ts:28", "packages/should/package.json:76"],
+      "note": "Nothing ships to production; hooks would sit on per-action test paths. Core is deliberately dependency-free, so OTel must live in a separate package, not in core."
+    },
+    "parity": {
+      "score": null,
+      "evidence": ["packages/core/package.json:71"],
+      "note": "TypeScript only; no Ruby, Python or PHP port exists, so backend modules have no shared span-assertion harness in those languages."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": ["packages/core/src/should.ts:10", "packages/core/src/scoped-harness.ts:58", "packages/should/src/register.ts:16", "packages/mock/src/api-mock.ts:433"],
+      "note": "Any ComponentHarness subclass gets `.should` on each async method, with retry and waitFor support; Benchdog already wraps InMemorySpanExporter in such a harness (benchdog/packages/otel/tests/otel.test.ts:28)."
+    }
+  },
+  "hooks": [
+    {
+      "name": "harnessed.step",
+      "kind": "span",
+      "where": "packages/core/src/should.ts:21",
+      "attributes": ["code.function.name", "harnessed.harness", "harnessed.driver"],
+      "semconv": "code.* + custom",
+      "pii": "method arguments (fill values); keep out of span"
+    },
+    {
+      "name": "harnessed.goto",
+      "kind": "span",
+      "where": "packages/page/src/page-harness.ts:148",
+      "attributes": ["harnessed.page", "url.template", "harnessed.driver"],
+      "semconv": "url.* + custom",
+      "pii": "route params in the built URL; use the pattern, not the URL"
+    },
+    {
+      "name": "harnessed.mock.request",
+      "kind": "event",
+      "where": "packages/mock/src/api-mock.ts:643",
+      "attributes": ["http.request.method", "url.template", "http.response.status_code", "harnessed.mock.handler"],
+      "semconv": "http",
+      "pii": "body, headers, query (test data); do not record"
+    },
+    {
+      "name": "harnessed.assertion",
+      "kind": "event",
+      "where": "packages/core/src/should.ts:113",
+      "attributes": ["harnessed.assertion.message"],
+      "semconv": "custom",
+      "pii": "actual / expected values"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "Selector convention mismatch between elementName() and Harnessed's default",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "benchdog/packages/rum/src/element.ts:4 matches only attributes whose name starts with `data-test-`; Harnessed's default is `data-testid=\"x\"` by value (harnessed/packages/core/src/globals.ts:6), which does not start with `data-test-`, and prefixes such as `data-qa-*` are also allowed. Benchdog's own components use `data-testid` (benchdog/packages/ember/src/components/member-list.gts:59), so their clicks fall back to tag / aria-label. elementName() needs the same `testIdAttribute` grammar (plain name by value, or prefix ending in `*` by presence) as a RUM option."
+    },
+    {
+      "title": "No statement or guarantee that test-id attributes exist in production builds",
+      "owner": "module",
+      "size": "M",
+      "detail": "Harnessed strips nothing itself (its Babel and Vite plugins only lower decorators in harness files: packages/core/src/babel.ts:58, packages/core/src/vite.ts:43) and its docs say nothing on production. The `data-test-*` style it points to is ember-test-selectors, which by default removes those attributes from production builds (not verified in these repos), so the one convention Benchdog reads is the one most likely to be absent. Needs a documented 'keep test ids in production' setup plus a check (doc, lint rule or a Benchdog RUM startup warning when no element on the page carries the attribute)."
+    },
+    {
+      "title": "elementName() puts the attribute VALUE in the span name",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "benchdog/packages/rum/src/element.ts:5 returns `[data-test-x=\"value\"]` when the attribute has a value, while Harnessed's presence style ignores the value (packages/core/src/test-id.ts:13). Values are where apps put row ids (`role-picker-{{m.id}}` at benchdog/packages/ember/src/components/member-list.gts:69), which breaks low cardinality and can carry personal data; with several `data-test-*` attributes it also picks whichever comes first."
+    },
+    {
+      "title": "No shared span-recorder harness (`@harnessed-ts/otel`)",
+      "owner": "module",
+      "size": "M",
+      "detail": "Does not exist; every consumer re-builds it: benchdog/packages/otel/tests/otel.test.ts:28 (a ComponentHarness over InMemorySpanExporter with spanTree()/traceIds()), benchdog/test-apps/ember/tests/acceptance/rum-test.ts:12 (a RUM call recorder), foreman/packages/server/tests/telemetry.test.ts:10 (raw exporter). Proposed: new package harnessed/packages/otel exporting SpanRecorderHarness (registers a global tracer provider with an in-memory exporter, resets per test) with methods names(), tree(), attributes(name), events(name), status(name), traceIds() so `.should.eql/include` and retry work, plus a waitForSpan(name). @opentelemetry/api and the trace SDK as peer deps; core stays dependency-free."
+    },
+    {
+      "title": "No first-class non-DOM harness base",
+      "owner": "module",
+      "size": "S",
+      "detail": "A recorder harness must extend ComponentHarness, pass `{ driver: 'none' }` (no such driver is registered: packages/core/src/registry.ts:78) and satisfy the host requirement (packages/core/src/scoped-harness.ts:52); Benchdog works around it by applying @Harness by hand with a fake host (benchdog/test-apps/ember/tests/acceptance/rum-test.ts:30). A small host-less base class in core that still gets `.should` would make the span recorder and similar recorders clean."
+    },
+    {
+      "title": "Harness / component names are not available to RUM",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "The readable names (harness class, page name, `testIdPattern` such as `ui-<kebab>` at README.md:626) live only in test code and config; the page carries only the raw attribute. If spans and replays should show 'LoginForm > submit' rather than `[data-test-submit]`, a build step must emit a test-id -> name manifest that the Benchdog dashboard reads; nothing does this today."
+    },
+    {
+      "title": "Hook slots are single-owner",
+      "owner": "module",
+      "size": "S",
+      "detail": "registerHarnessWrapper and registerAssertionReporter each hold one function (packages/core/src/should.ts:21, packages/core/src/should.ts:113) already used by should and qunit; a test-trace integration would need them keyed like registerBeforeNavigate (packages/core/src/registry.ts:52). Only matters if test-time spans (harnessed.step) are wanted."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Is the plan sentence 'Harnessed's stable selectors name the elements' meant to cover the default `data-testid` convention, or does Observe require apps to adopt `data-test-*`? benchdog/spec/OBSERVE.md:398 equates Harnessed selectors with `[data-test-*]`, which is only the opt-in style.",
+    "Do Workbench apps keep test ids in production today? ember-test-selectors' default stripping was not verified in these repos; no module documents a setting.",
+    "Which OTel SDK should the recorder harness peer on? Benchdog uses @opentelemetry/sdk-trace-base 2.5.1 (benchdog/packages/otel/package.json:58) and Foreman uses @opentelemetry/sdk-trace ^3.1.2 (foreman/packages/server/package.json:60); an API-only recording TracerProvider inside the harness would avoid the choice but must then implement context parenting itself.",
+    "Are test-time spans (harnessed.step / harnessed.goto into a CI trace) wanted at all, or is Harnessed's role only naming plus the recorder harness? The hooks listed are low value for production APM.",
+    "Backend ports (Ruby, Python, PHP) have no Harnessed; who provides the span-assertion helper for those modules?"
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "module": "inlay",
+  "tier": 2,
+  "summary": "Inlay maps each kind of co-edited document (board, outline, code, sheet, whiteboard, slides, poll, form, map) onto records in a Dovetail shared map, with presence on the Dovetail awareness; it runs in the browser and owns no transport. The writes are single choke points (Records.put/patch/move/remove), but they run once per pointer move or keystroke and carry document content, so hooks belong on the coarse edges (open a document, sheet apply/undo, capability error, remote merge counts), not on each write.",
+  "packages": {
+    "npm": [
+      "@inlay-ts/core",
+      "@inlay-ts/ember",
+      "@inlay-ts/lattice",
+      "@inlay-ts/codemirror",
+      "@inlay-ts/formwright",
+      "@inlay-ts/spline",
+      "@inlay-ts/meridian",
+      "@inlay-ts/conformance",
+      "@inlay-ts/test-support"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none. No OpenTelemetry, no Benchdog binding, no performance marks. The only reporting is an optional onError of sheetCollab that defaults to console.error (packages/lattice/src/sheet.ts:906) and the onError of the demo relay (relay/src/relay.ts:99).",
+  "scores": {
+    "operations": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/records.ts:86",
+        "packages/core/src/records.ts:108",
+        "packages/core/src/kinds.ts:141",
+        "packages/lattice/src/sheet.ts:1050",
+        "packages/core/src/poll.ts:79"
+      ],
+      "note": "Each write is one method (put, patch, move, remove; openDoc; sheet apply and undo; poll vote), but a user gesture such as a drag is many writes with no method that starts and ends it."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/records.ts:121",
+        "packages/spline/src/index.ts:108",
+        "packages/lattice/src/sheet.ts:903",
+        "packages/core/src/poll.ts:122"
+      ],
+      "note": "Records.onChange gives the changed ids and the origin (local or merged), SplineSync.subscribe gives remote changes and sheetCollab takes onError, so counts and errors are reachable today; nothing public gives a duration or the open of a document."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "packages/core/src/map.ts:1",
+        "relay/src/relay.ts:1"
+      ],
+      "note": "Inlay owns no process boundary: core only reads and writes a RecordMap, and the WebSocket belongs to Dovetail. A merged change arrives with an origin and no trace context, which is a Dovetail question; the relay in the repo is a demo deployment of the Dovetail server."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/kinds.ts:14",
+        "packages/core/src/kinds.ts:89"
+      ],
+      "note": "No semantic convention fits a CRDT document, but the fixed list of kinds and the named error classes give stable custom names (inlay.doc.open with inlay.kind)."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/ember/src/components/inlay/slides.gts:175",
+        "packages/ember/src/components/inlay/outline.gts:193",
+        "packages/ember/src/components/inlay/code.gts:81",
+        "packages/test-support/src/inlay-harness.ts:12"
+      ],
+      "note": "Each component has data-test-inlay-* attributes, a data-state and a harness; the kinds are a fixed list."
+    },
+    "privacy": {
+      "score": 1,
+      "evidence": [
+        "packages/core/src/records.ts:7",
+        "packages/core/src/presence.ts:18",
+        "packages/formwright/src/index.ts:9",
+        "packages/ember/src/components/inlay/presence-ring.gts:73"
+      ],
+      "note": "A record is the document content itself and presence holds the id and name of each person. Risky fields: every record field except id, rank and parent; form answers; sheet cell values in SheetWireOp; code text; poll question, options and voter ids; PeerUser.id and name. Only kind, operation type and counts are safe."
+    },
+    "cost": {
+      "score": 1,
+      "evidence": [
+        "relay/src/relay.ts:23",
+        "packages/core/src/presence.ts:85",
+        "packages/core/src/map.ts:2"
+      ],
+      "note": "A drag makes one write and one awareness frame per pointer move and the view presence writes up to 10 times a second, so a call per write matters; core also has no runtime dependency today, so even @opentelemetry/api is a new one."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:20"
+      ],
+      "note": "TypeScript only."
+    },
+    "testability": {
+      "score": 2,
+      "evidence": [
+        "packages/test-support/src/inlay-harness.ts:12",
+        "packages/lattice/src/sheet.ts:905",
+        "packages/core/src/records.ts:41"
+      ],
+      "note": "Records takes any RecordMap (an in-memory map exists in core), sheetCollab takes a clock, and each component has a harness; there is no tracer to inject yet, so a test would register a global in-memory provider."
+    }
+  },
+  "hooks": [
+    {
+      "name": "inlay.doc.open",
+      "kind": "span",
+      "where": "packages/core/src/kinds.ts:141",
+      "attributes": [
+        "inlay.kind",
+        "inlay.kind.version",
+        "inlay.doc.created"
+      ],
+      "semconv": "custom",
+      "pii": "none (do not record the room or document name)"
+    },
+    {
+      "name": "inlay.capability.error",
+      "kind": "event",
+      "where": "packages/core/src/kinds.ts:89",
+      "attributes": [
+        "inlay.kind",
+        "error.type"
+      ],
+      "semconv": "custom (error.type from the general conventions)",
+      "pii": "none"
+    },
+    {
+      "name": "inlay.sheet.apply",
+      "kind": "span",
+      "where": "packages/lattice/src/sheet.ts:1050",
+      "attributes": [
+        "inlay.sheet.op.count",
+        "inlay.sheet.op.types",
+        "inlay.sheet.applied.count"
+      ],
+      "semconv": "custom",
+      "pii": "SheetWireOp carries cell values and formulas: record the op types and counts only"
+    },
+    {
+      "name": "inlay.sheet.undo",
+      "kind": "span",
+      "where": "packages/lattice/src/sheet.ts:1059",
+      "attributes": [
+        "inlay.sheet.op.count",
+        "inlay.sheet.direction"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "inlay.sheet.error",
+      "kind": "event",
+      "where": "packages/lattice/src/sheet.ts:906",
+      "attributes": [
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "the error message can name a cell or a value"
+    },
+    {
+      "name": "inlay.remote.merge",
+      "kind": "breadcrumb",
+      "where": "packages/core/src/records.ts:121",
+      "attributes": [
+        "inlay.kind",
+        "inlay.change.count"
+      ],
+      "semconv": "custom",
+      "pii": "record ids only as a count; coalesce to at most one each second"
+    },
+    {
+      "name": "inlay.poll.vote",
+      "kind": "event",
+      "where": "packages/core/src/poll.ts:79",
+      "attributes": [
+        "inlay.poll.closed"
+      ],
+      "semconv": "custom",
+      "pii": "user id and option id"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "No boundary for a user gesture",
+      "owner": "module",
+      "size": "M",
+      "detail": "A drag or a typed word is many map.set calls. A span needs one start and one end for each gesture, for example a transaction helper in core or a hook at the component level."
+    },
+    {
+      "title": "A merged change has no trace context",
+      "owner": "module",
+      "size": "L",
+      "detail": "Records.onChange gets only ids and an origin, so a remote merge cannot link to the trace of the peer that wrote it. The update frame belongs to Dovetail, so the fix is there, not in Inlay."
+    },
+    {
+      "title": "Core has no runtime dependency",
+      "owner": "module",
+      "size": "S",
+      "detail": "ADR 0001 keeps @inlay-ts/core free of dependencies. The hook contract needs @opentelemetry/api, as an optional peer or only in @inlay-ts/ember and the bindings."
+    },
+    {
+      "title": "Document content and names are in reach of every hook",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "Benchdog redaction needs a rule that drops any inlay attribute outside an allow-list (kind, op type, counts), because records and presence hold content and person names."
+    },
+    {
+      "title": "No public signal for open, sync state or duration",
+      "owner": "module",
+      "size": "M",
+      "detail": "onChange gives counts only. The time to open a document and to settle (InlaySheetCollab.settled exists for the sheet only) has no hook."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Should the hooks be in @inlay-ts/core (it would get its first dependency) or only in @inlay-ts/ember and the bindings?",
+    "Does Dovetail plan to carry traceparent in an update frame? Without it a remote merge is a root event.",
+    "Is the demo relay (relay/) in scope? It is a private Vercel deployment of @dovetail-ts/server, not a package."
+  ]
+}

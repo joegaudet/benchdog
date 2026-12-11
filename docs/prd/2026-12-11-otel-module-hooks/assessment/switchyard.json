@@ -1,0 +1,283 @@
+{
+  "module": "switchyard",
+  "tier": 1,
+  "summary": "Switchyard compiles decorated Machine classes into an in-process SCXML interpreter that runs events, guards, actions, delayed transitions and invoked actors (promises, child machines, observables, callbacks) in the browser. Every operation has one choke point in packages/core/src/interpreter.ts and a public inspect() stream already carries event names and microsteps, so transitions can be traced today with no module change; invoked work (start, cancel, duration), guard results, action names and a stable machine name are not exposed. Benchdog's watchMachine fits the raw Interpreter only, not a Machine instance, and records only the resulting configuration.",
+  "packages": {
+    "npm": [
+      "@switchyard-ts/core",
+      "@switchyard-ts/ember",
+      "@switchyard-ts/ember-concurrency",
+      "@switchyard-ts/graph",
+      "@switchyard-ts/test",
+      "@switchyard-ts/harnessed",
+      "@switchyard-ts/interop",
+      "@switchyard-ts/inspector",
+      "@switchyard-ts/cli",
+      "@switchyard-ts/eslint-plugin",
+      "@switchyard-ts/skills"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "No OpenTelemetry, no Benchdog dependency, no performance marks. What exists: Interpreter/Machine.inspect() streaming '@xstate.event', '@xstate.microstep' and '@xstate.snapshot' (used by @switchyard-ts/inspector for the Stately Inspector), subscribe() after each macrostep, dev-only console.warn for unhandled events, async event bodies, missing actors and missing parents. Benchdog reads it from outside through rum.watchMachine (breadcrumb plus a 'state' record).",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": [
+        "packages/core/src/interpreter.ts:507",
+        "packages/core/src/interpreter.ts:585",
+        "packages/core/src/interpreter.ts:419",
+        "packages/core/src/interpreter.ts:537",
+        "packages/core/src/interpreter.ts:246"
+      ],
+      "note": "One function each for the macrostep (drain), the microstep, actor start and finish (startActor), guard evaluation (passes) and action blocks (run); only actor cancellation ends elsewhere (cancel at :496 and halt at :400)."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/interpreter.ts:111",
+        "packages/core/src/interpreter.ts:145",
+        "packages/core/src/machine.ts:895",
+        "packages/core/src/machine.ts:900",
+        "packages/core/src/machine.ts:490",
+        "packages/core/src/machine.ts:740"
+      ],
+      "note": "inspect() gives event types, microstep source and targets, and snapshots per instance today; there is no seam for invoke start or cancel, guard results, action names or unhandled events on a Machine (onUnhandled is taken by the class for its warning), and no global hook that sees every machine."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "packages/core/src/interpreter.ts:443",
+        "packages/core/src/interpreter.ts:491",
+        "packages/inspector/src/index.ts:56"
+      ],
+      "note": "The module owns no process boundary (the inspector stream is a dev tool, not a trace hop); the only context question is in-process: invoke completion and @after timers fire outside the context that started them, so a span must capture its parent at start."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/machine.ts:408",
+        "packages/core/src/machine.ts:383",
+        "packages/core/src/interpreter.ts:430"
+      ],
+      "note": "No OTel semantic convention covers statecharts, so names are custom (switchyard.*), but event names, invoke ids and state paths are code identifiers and make stable low-cardinality names; error.type and code.function.name apply to failures and actions."
+    },
+    "naming": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/machine.ts:310",
+        "packages/core/src/machine.ts:408",
+        "packages/core/src/machine.ts:881",
+        "packages/core/src/interpreter.ts:81"
+      ],
+      "note": "State paths, event names (method names stored as strings) and invoke ids are stable, but the interpreter has no machine name and the class uses constructor.name, which minifies in production builds."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/machine.ts:806",
+        "packages/core/src/interpreter.ts:430",
+        "packages/core/src/machine.ts:708",
+        "packages/core/src/machine.ts:864"
+      ],
+      "note": "Names are separable from data, but the inspect stream hands listeners the whole event object; risky fields: event.args (method arguments), xstate.done.actor output, xstate.error.actor and error.execution error objects, xstate.snapshot.<id> values, persisted context in snapshot(), emit() payloads."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/interpreter.ts:587",
+        "packages/core/src/interpreter.ts:264",
+        "packages/core/src/machine.ts:800",
+        "packages/core/package.json:37"
+      ],
+      "note": "The microstep already skips work when no inspector is attached and core is sideEffects:false with one dependency, but send() can sit on pointer or keystroke paths and guards also run in can() probes during render, so hooks must skip probes and stay behind a listener check; @opentelemetry/api belongs in a separate package or optional peer."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:33"
+      ],
+      "note": "TypeScript only; no gem, Python or PHP package in the repo."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/core/src/interpreter.ts:813",
+        "packages/core/src/machine.ts:655",
+        "packages/core/tests/dsl/dsl.test.ts:329",
+        "packages/core/tests/conformance/trace.ts:4",
+        "packages/test/src/index.ts:7"
+      ],
+      "note": "manualClock, static clock, vitest suites that already assert the inspect stream, and model paths in @switchyard-ts/test give deterministic drivers; asserting spans needs only an in-memory tracer provider as a dev dependency."
+    }
+  },
+  "hooks": [
+    {
+      "name": "switchyard.transition",
+      "kind": "event",
+      "where": "packages/core/src/interpreter.ts:585",
+      "attributes": [
+        "switchyard.machine",
+        "switchyard.event",
+        "switchyard.state.source",
+        "switchyard.state.targets",
+        "switchyard.transition.guard",
+        "switchyard.transition.actions"
+      ],
+      "semconv": "custom",
+      "pii": "none if only event.type is read; event.args must not be attached"
+    },
+    {
+      "name": "switchyard.invoke",
+      "kind": "span",
+      "where": "packages/core/src/interpreter.ts:419",
+      "attributes": [
+        "switchyard.machine",
+        "switchyard.invoke.id",
+        "switchyard.state",
+        "switchyard.invoke.kind",
+        "switchyard.invoke.outcome",
+        "error.type"
+      ],
+      "semconv": "custom (error.type from the general conventions)",
+      "pii": "output and error values (done/error event payloads); error message"
+    },
+    {
+      "name": "switchyard.event.unhandled",
+      "kind": "event",
+      "where": "packages/core/src/interpreter.ts:514",
+      "attributes": [
+        "switchyard.machine",
+        "switchyard.event",
+        "switchyard.state"
+      ],
+      "semconv": "custom",
+      "pii": "none (event.args excluded)"
+    },
+    {
+      "name": "switchyard.guard.rejected",
+      "kind": "event",
+      "where": "packages/core/src/interpreter.ts:537",
+      "attributes": [
+        "switchyard.machine",
+        "switchyard.event",
+        "switchyard.guard",
+        "switchyard.state.source"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "exception",
+      "kind": "event",
+      "where": "packages/core/src/interpreter.ts:250",
+      "attributes": [
+        "exception.type",
+        "exception.message",
+        "code.function.name",
+        "switchyard.machine",
+        "switchyard.event"
+      ],
+      "semconv": "exception event, code.*",
+      "pii": "exception.message, exception.stacktrace"
+    },
+    {
+      "name": "switchyard.after",
+      "kind": "breadcrumb",
+      "where": "packages/core/src/interpreter.ts:491",
+      "attributes": [
+        "switchyard.machine",
+        "switchyard.state",
+        "switchyard.delay.name",
+        "switchyard.delay.ms"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "switchyard.machine.lifecycle",
+      "kind": "event",
+      "where": "packages/core/src/interpreter.ts:272",
+      "attributes": [
+        "switchyard.machine",
+        "switchyard.status",
+        "switchyard.actor.id",
+        "switchyard.actor.parent"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "switchyard.restore",
+      "kind": "event",
+      "where": "packages/core/src/interpreter.ts:323",
+      "attributes": [
+        "switchyard.machine",
+        "switchyard.state"
+      ],
+      "semconv": "custom",
+      "pii": "snapshot.context (persisted fields) must not be attached"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "Invoked work is invisible: no start, cancel or duration",
+      "owner": "module",
+      "size": "M",
+      "detail": "startActor has no inspection event; only the later xstate.done.actor.<id> / xstate.error.actor.<id> events show in inspect(), and a cancelled actor (state exit, stop) shows nothing. Add actor start/stop/finish to the inspection stream or a span around startActor that captures the active context at start."
+    },
+    {
+      "title": "watchMachine does not accept a Machine instance",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "watchMachine reads machine.configuration and the listener argument's configuration; Machine has no configuration property (only snapshot().configuration and state) and subscribe passes the Machine, so only a raw createInterpreter() result fits. Accept Machine (snapshot/inspect) or ship an adapter."
+    },
+    {
+      "title": "No stable machine name",
+      "owner": "module",
+      "size": "S",
+      "detail": "The interpreter is built from config alone and the class layer uses constructor.name, which a production minifier changes. Add a static id (and an InterpreterOptions name) that hooks and the inspect stream carry."
+    },
+    {
+      "title": "Guards and action names are not in the inspect stream",
+      "owner": "module",
+      "size": "S",
+      "detail": "The microstep event lists source and targets only; guard results (including rejections that leave an event unhandled) and the named actions that ran are dropped, though both functions already carry names."
+    },
+    {
+      "title": "No global attach point",
+      "owner": "module",
+      "size": "S",
+      "detail": "inspect() and subscribe() are per instance, so the host must hand every machine (and each spawned or invoked child) to Benchdog. configure() could take an inspect/onCreate hook; note configure() is Object.assign over single slots and track is already used by @switchyard-ts/ember."
+    },
+    {
+      "title": "Transitions would be recorded twice",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "watchMachine writes a breadcrumb and a 'state' record per macrostep; a switchyard.transition span event through the bridge is the same fact. Pick one source per machine (drop watchMachine's record when the bridge sees switchyard events, or keep watchMachine for breadcrumbs and have the module emit only invoke spans and failures)."
+    },
+    {
+      "title": "Where @opentelemetry/api lives",
+      "owner": "module",
+      "size": "M",
+      "detail": "Core has one dependency and is sideEffects:false; the API import fits a new @switchyard-ts/otel package built on inspect() plus the new actor/guard events, rather than core."
+    },
+    {
+      "title": "Event payloads reach inspect listeners unredacted",
+      "owner": "module",
+      "size": "S",
+      "detail": "Inspection events carry the whole event object (args, output, error). The OTel hook must read type only and leave payloads out, since redaction in Benchdog cannot tell a form value from a flag."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Should a transition be a span event on the active interaction/route span, or a zero-length span? A span per send() is costly for machines driven by pointer or key events.",
+    "Per macrostep (what subscribers see) or per microstep (always and raised events included)? watchMachine today is per macrostep.",
+    "Should the invoke span parent be the span active when the state was entered, given the browser has no async context and invokes start at the end of the macrostep?",
+    "Is the Stately Inspector naming ('@xstate.*', 'xstate.done.actor.<id>') to be kept in telemetry attributes, or mapped to switchyard.* names? Actor ids inside event types make them unfit as span names.",
+    "Are spawned and invoked child machines traced as their own machines with a parent attribute, or folded into the parent's invoke span?",
+    "Machine.subscribe also fires on spawn() with no state change, and targetless transitions notify with an unchanged configuration; should Benchdog drop records where from equals to?",
+    "Not verified: how @switchyard-ts/graph's viewer and the CLI design player use inspect/subscribe, and whether they would also produce telemetry in development."
+  ]
+}

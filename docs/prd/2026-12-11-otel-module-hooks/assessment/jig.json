@@ -1,0 +1,121 @@
+{
+  "module": "jig",
+  "tier": 3,
+  "summary": "Jig is a component workshop for Ember: stories in a shell on the dev server or in a static build, and the same stories as tests. No part runs inside a host app in production; the one piece that loads in a production page, <jig-showcase>, only puts an iframe to a Jig static build into the page.",
+  "packages": {
+    "npm": [
+      "@jig-ts/core",
+      "@jig-ts/ember",
+      "@jig-ts/vite",
+      "@jig-ts/harnessed",
+      "@jig-ts/test",
+      "@jig-ts/snapshot",
+      "@jig-ts/showcase",
+      "@jig-ts/msw",
+      "@jig-ts/mirage",
+      "@jig-ts/warp-drive",
+      "@jig-ts/cli",
+      "@jig-ts/skills"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none",
+  "scores": {
+    "operations": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "seams": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "conventions": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "naming": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "privacy": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "cost": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    },
+    "testability": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "packages/vite/src/index.ts:113",
+        "packages/showcase/src/index.ts:10"
+      ],
+      "note": "Not scored: dev-time tool."
+    }
+  },
+  "hooks": [],
+  "gaps": [
+    {
+      "title": "Stories could assert spans, later",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "Not a gap of Jig itself: once modules emit spans, a Jig play function is a place to check them. Nothing is needed in Jig for the hook contract."
+    }
+  ],
+  "not_applicable": "Jig runs on the dev server, in a static stories build and in tests; no package runs inside a host app at runtime, and <jig-showcase> is only an iframe to that static build.",
+  "open_questions": [
+    "A Jig static build on a public site is a page of its own: should it carry Benchdog RUM as a site, apart from this assessment?"
+  ]
+}

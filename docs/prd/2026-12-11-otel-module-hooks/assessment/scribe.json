@@ -1,0 +1,276 @@
+{
+  "module": "scribe",
+  "tier": 2,
+  "summary": "Scribe gives Ember a <Search> state over pluggable providers and a command palette, plus a command server (catalog, runs, jobs, history, undo/redo, search proxy) in TS, Rails, Django, FastAPI and Laravel. Operations are well bounded and command ids are validated stable identifiers; context can cross HTTP through host-controlled fetch/headers, but nothing carries it into queued jobs, and the search text is the main privacy risk.",
+  "packages": {
+    "npm": [
+      "@scribe-ts/core",
+      "@scribe-ts/ember",
+      "@scribe-ts/palette",
+      "@scribe-ts/commands-client",
+      "@scribe-ts/protocol",
+      "@scribe-ts/server",
+      "@scribe-ts/express",
+      "@scribe-ts/fastify",
+      "@scribe-ts/hono",
+      "@scribe-ts/next",
+      "@scribe-ts/local",
+      "@scribe-ts/typesense",
+      "@scribe-ts/meilisearch",
+      "@scribe-ts/algolia",
+      "@scribe-ts/elasticsearch",
+      "@scribe-ts/postgres",
+      "@scribe-ts/postgrest",
+      "@scribe-ts/pinecone",
+      "@scribe-ts/conformance",
+      "@scribe-ts/test-support",
+      "@scribe-ts/skills"
+    ],
+    "gem": [
+      "scribe-rails"
+    ],
+    "python": [
+      "scribe-django",
+      "scribe-fastapi"
+    ],
+    "php": [
+      "joegaudet/scribe-laravel"
+    ]
+  },
+  "existing_telemetry": "none. No OTel or Benchdog code in the runtime packages (the OpenTelemetry hits are a lockfile and docs). SearchResult.tookMs reports engine time; the Rails controller logs errors to Rails.logger; the command log (X-Command-Seq) is an audit trail, not telemetry.",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": [
+        "packages/ember/src/search-state.ts:226",
+        "packages/palette/src/machine.ts:491",
+        "packages/commands-client/src/client.ts:173",
+        "packages/server/src/server.ts:397",
+        "packages/server/src/server.ts:614"
+      ],
+      "note": "SearchState.run, PaletteMachine.perform, client.run/wait and the server's runCommand, startJob, undoOrRedo and searchResults are single functions around the work."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/types.ts:115",
+        "packages/ember/src/search-state.ts:48",
+        "packages/palette/src/machine.ts:80",
+        "packages/commands-client/src/client.ts:20"
+      ],
+      "note": "SearchProvider is an interface a host can wrap, and onResult/onChange, palette onResult, client fetch and wait.onProgress are public; missing are a search error callback, a palette failure callback and any server-side hook."
+    },
+    "propagation": {
+      "score": 2,
+      "evidence": [
+        "packages/commands-client/src/client.ts:22",
+        "packages/typesense/src/index.ts:31",
+        "packages/server/src/server.ts:392",
+        "ruby/scribe-rails/app/controllers/scribe/runs_controller.rb:70"
+      ],
+      "note": "HTTP is covered: client fetch and headers and provider fetch are host options, and the server is a fetch handler inside the host request. Jobs are not: the Run record stores no trace context, so poll-mode steps, ActiveJob, Celery and Laravel queue runs start new traces unless the queue's own instrumentation carries it."
+    },
+    "conventions": {
+      "score": 3,
+      "evidence": [
+        "packages/protocol/src/headers.ts:34",
+        "packages/core/src/types.ts:117",
+        "packages/server/src/server.ts:695"
+      ],
+      "note": "Command ids match a strict pattern, provider names and index names are config, routes are fixed, and search maps to db.* (db.system.name = provider, db.collection.name = index, db.operation.name = search)."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/protocol/src/headers.ts:34",
+        "packages/palette/src/machine.ts:20",
+        "packages/ember/src/search-state.ts:71",
+        "packages/palette/src/components/command-palette.gts:220"
+      ],
+      "note": "Command ids, PaletteState and SearchPhase machine states, index names and data-test-scribe-* attributes are all stable."
+    },
+    "privacy": {
+      "score": 1,
+      "evidence": [
+        "packages/core/src/types.ts:52",
+        "packages/commands-client/src/client.ts:64",
+        "packages/commands-client/src/client.ts:162",
+        "packages/server/src/server.ts:49"
+      ],
+      "note": "Risky: SearchQuery.q (also in provider URLs and filter[q] query strings), filter values, hit documents and highlights, command arguments and context, scope (<kind>:<id>), results, search tokens, the actor. Separation is possible (command id, index, counts, status) but the query text travels in URLs that http spans capture."
+    },
+    "cost": {
+      "score": 3,
+      "evidence": [
+        "packages/ember/src/search-state.ts:156",
+        "packages/palette/src/machine.ts:491",
+        "packages/server/src/server.ts:711"
+      ],
+      "note": "Search is debounced (200 ms) and aborted on retype, commands are user actions, and the server does one span per request; none are hot loops."
+    },
+    "parity": {
+      "score": 2,
+      "evidence": [
+        "packages/server/src/server.ts:397",
+        "ruby/scribe-rails/app/controllers/scribe/runs_controller.rb:6",
+        "python/scribe-django/src/scribe_django/_core/service.py:146",
+        "php/scribe-laravel/src/Http/Controllers/RunController.php:85"
+      ],
+      "note": "All ports serve the same protocol routes (commands, runs, history, undo, search, tokens), but the code shape differs: one createServer in TS, a shared _core Service in Python, controllers in Rails and Laravel, and four different job backends."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/test-support/src/index.ts:1",
+        "packages/commands-client/src/client.ts:26",
+        "packages/ember/src/search-state.ts:50"
+      ],
+      "note": "FakeSearchProvider, a fake command server, palette/search harnesses, injectable fetch and sleep, and begin/end hooks give full control for span assertions; a conformance package exists (not read)."
+    }
+  },
+  "hooks": [
+    {
+      "name": "scribe.search",
+      "kind": "span",
+      "where": "packages/ember/src/search-state.ts:226",
+      "attributes": [
+        "db.system.name (provider)",
+        "db.collection.name (index)",
+        "db.operation.name=search",
+        "scribe.search.page",
+        "scribe.search.per_page",
+        "scribe.search.total",
+        "scribe.search.took_ms",
+        "scribe.search.query_length",
+        "scribe.search.aborted",
+        "error.type"
+      ],
+      "semconv": "db (client)",
+      "pii": "q, filter and refinement values, hits; record the length, never the text"
+    },
+    {
+      "name": "scribe.command.run",
+      "kind": "span",
+      "where": "packages/palette/src/machine.ts:491",
+      "attributes": [
+        "scribe.command.id",
+        "scribe.command.source (local|server)",
+        "scribe.command.step_count",
+        "scribe.command.outcome",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "args, context, result, scope ids"
+    },
+    {
+      "name": "scribe.command.wait",
+      "kind": "span",
+      "where": "packages/commands-client/src/client.ts:206",
+      "attributes": [
+        "scribe.command.id",
+        "scribe.run.status",
+        "scribe.run.poll_count"
+      ],
+      "semconv": "custom",
+      "pii": "run id is an id (attribute only)"
+    },
+    {
+      "name": "execute_command (server)",
+      "kind": "span",
+      "where": "packages/server/src/server.ts:397",
+      "attributes": [
+        "scribe.command.id",
+        "scribe.run.kind (sync|job)",
+        "http.response.status_code",
+        "scribe.command.replayed",
+        "scribe.log.seq"
+      ],
+      "semconv": "custom on top of the http server span",
+      "pii": "arguments, context, actor"
+    },
+    {
+      "name": "scribe.job",
+      "kind": "span",
+      "where": "packages/server/src/server.ts:370",
+      "attributes": [
+        "scribe.command.id",
+        "scribe.run.status",
+        "scribe.job.mode (background|poll|queue)",
+        "messaging.operation.type=process"
+      ],
+      "semconv": "messaging (process) where a queue is used, else custom",
+      "pii": "result, error detail"
+    },
+    {
+      "name": "scribe.undo / scribe.redo",
+      "kind": "span",
+      "where": "packages/server/src/server.ts:543",
+      "attributes": [
+        "scribe.history.change_count",
+        "scribe.history.outcome (done|stale|not-writable)"
+      ],
+      "semconv": "custom",
+      "pii": "entry id, changed record ids"
+    },
+    {
+      "name": "scribe.palette.open",
+      "kind": "breadcrumb",
+      "where": "packages/palette/src/machine.ts:334",
+      "attributes": [
+        "scribe.palette.trigger"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "scribe.search.server",
+      "kind": "span",
+      "where": "packages/server/src/server.ts:614",
+      "attributes": [
+        "db.collection.name (index)",
+        "scribe.search.count",
+        "scribe.search.allowed"
+      ],
+      "semconv": "db",
+      "pii": "q and filters in the body"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "Trace context is not carried into jobs",
+      "owner": "module",
+      "size": "M",
+      "detail": "Run records have no trace fields, and poll mode executes steps inside later GET requests. Store traceparent on the run at enqueue and link or parent the job span from it, in all five servers."
+    },
+    {
+      "title": "Search text leaks through URLs",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "q is sent as a query string to providers and as filter[q] to the options route, so http client spans capture it; RUM redaction must scrub these URLs and the hook must record query length only."
+    },
+    {
+      "title": "No error or failure callbacks in the browser",
+      "owner": "module",
+      "size": "S",
+      "detail": "SearchState has onResult but no onError, and the palette has onResult but no failure hook; spans via @opentelemetry/api in run() and perform() close both without new options."
+    },
+    {
+      "title": "Server has no hook at all",
+      "owner": "module",
+      "size": "M",
+      "detail": "createServer and the Rails, Django, FastAPI and Laravel controllers expose no event or middleware around a command run; add API-only spans named by a fixed operation with scribe.command.id as an attribute."
+    },
+    {
+      "title": "Ports differ in structure and job backend",
+      "owner": "module",
+      "size": "M",
+      "detail": "The same hook list needs four placements (TS server, Python _core Service, Rails and Laravel controllers plus job classes); agree on one attribute set and cover it in the conformance suite."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Is scribe.command.id safe in a span name ('scribe.command <id>')? Ids are a validated, registered set, so cardinality is bounded by the catalog.",
+    "Should zero-result searches be an explicit event (scribe.search.empty)? Product analytics value versus query privacy.",
+    "Do ActiveJob, Celery and Laravel queue instrumentations in benchdog-otel already propagate context? If so the job gap is only the TS poll mode and thread backends."
+  ]
+}

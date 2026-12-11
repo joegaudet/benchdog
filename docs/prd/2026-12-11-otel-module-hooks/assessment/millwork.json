@@ -1,0 +1,188 @@
+{
+  "module": "millwork",
+  "tier": 2,
+  "summary": "Millwork is an in-process value layer: codecs that hydrate and serialize wire fields (money, dates, decimals, phones), editable shapes with change tracking, WarpDrive transformations, and a dev-time codegen CLI. It owns no network or process boundary and its work is per-field and synchronous, so spans do not fit; the one valuable signal is the invalid-wire-data report (onInvalid), which is already a public hook.",
+  "packages": {
+    "npm": [
+      "@millwork-ts/core",
+      "@millwork-ts/warp-drive",
+      "@millwork-ts/contract",
+      "@millwork-ts/codegen",
+      "@millwork-ts/temporal",
+      "@millwork-ts/luxon",
+      "@millwork-ts/date-fns",
+      "@millwork-ts/dayjs",
+      "@millwork-ts/dinero",
+      "@millwork-ts/decimal",
+      "@millwork-ts/phone",
+      "@millwork-ts/color",
+      "@millwork-ts/quantity",
+      "@millwork-ts/semver",
+      "@millwork-ts/ip",
+      "@millwork-ts/rrule",
+      "@millwork-ts/cron",
+      "@millwork-ts/geo",
+      "@millwork-ts/skills"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none. A global onInvalid(handler) receives {codec, raw, error} for each wire value that cannot be hydrated; the default is one console.warn per codec and raw value.",
+  "scores": {
+    "operations": {
+      "score": 1,
+      "evidence": [
+        "packages/core/src/codec.ts:112",
+        "packages/contract/src/to-json-api.ts:119",
+        "packages/warp-drive/src/transformation.ts:93"
+      ],
+      "note": "Hydrate/serialize are per-field and synchronous (events at most); contractHandler.request and checkout are the only bounded async operations, and both are thin."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/codec.ts:87",
+        "packages/core/src/codec.ts:93",
+        "packages/core/src/shapes/shape.ts:952"
+      ],
+      "note": "onInvalid is public and covers the key signal, but it is one global slot (it replaces the console warning and any other handler) and the report has no record type or field name. Serialize errors only throw."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "packages/contract/src/to-json-api.ts:124"
+      ],
+      "note": "The module owns no boundary: contractHandler sits in the host's WarpDrive handler chain before Fetch and only reshapes the response."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/codec.ts:13",
+        "packages/core/src/codec.ts:136"
+      ],
+      "note": "Codec names (money, decimal, array:money) are stable and low cardinality, so millwork.codec.invalid with codec.name works; there is no OTel convention for data decoding."
+    },
+    "naming": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/codec.ts:13",
+        "packages/core/src/shapes/registry.ts:1",
+        "packages/warp-drive/src/fields.ts:1"
+      ],
+      "note": "Codecs and shape classes are registered by name and fields carry names, but the invalid report does not include the field or resource type (registry and fields files only the file heads were read)."
+    },
+    "privacy": {
+      "score": 1,
+      "evidence": [
+        "packages/core/src/codec.ts:59",
+        "packages/core/src/codec.ts:76",
+        "packages/core/src/codec.ts:124"
+      ],
+      "note": "InvalidReport.raw is the raw wire value (could be a phone number, amount, address), and error messages from parse and serialize embed the value; only codec name and error class are safe."
+    },
+    "cost": {
+      "score": 1,
+      "evidence": [
+        "packages/core/src/codec.ts:112",
+        "packages/warp-drive/src/transformation.ts:181"
+      ],
+      "note": "Hydrate runs per field per record on every read path, so nothing may be added to the success path; a hook is free only in the catch branch (reportInvalid) and in the per-request contractHandler."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:1"
+      ],
+      "note": "TypeScript only."
+    },
+    "testability": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/codec.ts:87",
+        "packages/codegen/src/generate.ts:21"
+      ],
+      "note": "onInvalid is swappable per test and codegen takes injectable read/warn/format; pure functions make assertions easy, but there is no test-support package."
+    }
+  },
+  "hooks": [
+    {
+      "name": "millwork.codec.invalid",
+      "kind": "event",
+      "where": "packages/core/src/codec.ts:117",
+      "attributes": [
+        "millwork.codec.name",
+        "error.type",
+        "millwork.field.name (not available today)",
+        "millwork.resource.type (not available today)"
+      ],
+      "semconv": "custom (could map to an exception event without the message)",
+      "pii": "raw value and error message (both contain wire data)"
+    },
+    {
+      "name": "millwork.serialize.error",
+      "kind": "event",
+      "where": "packages/core/src/codec.ts:123",
+      "attributes": [
+        "millwork.codec.name",
+        "error.type"
+      ],
+      "semconv": "exception (without message)",
+      "pii": "TypeError message embeds the value"
+    },
+    {
+      "name": "millwork.contract.transform",
+      "kind": "breadcrumb",
+      "where": "packages/contract/src/to-json-api.ts:124",
+      "attributes": [
+        "millwork.contract.entity",
+        "millwork.contract.source (rest|graphql)",
+        "millwork.contract.resource_count"
+      ],
+      "semconv": "custom",
+      "pii": "none (entity names are schema names)"
+    },
+    {
+      "name": "millwork.shape.rollback",
+      "kind": "breadcrumb",
+      "where": "packages/core/src/shapes/shape.ts:956",
+      "attributes": [
+        "millwork.shape.name",
+        "millwork.shape.change_count"
+      ],
+      "semconv": "custom",
+      "pii": "change values (record count and paths only)"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "onInvalid is a single global slot",
+      "owner": "module",
+      "size": "S",
+      "detail": "A Benchdog handler would displace the app's own handler and the default warning. Emit an OTel event on the active span inside reportInvalid (codec name and error class only) and leave onInvalid to the host."
+    },
+    {
+      "title": "Invalid report lacks field and resource context",
+      "owner": "module",
+      "size": "M",
+      "detail": "The codec does not know which record type and field it hydrates; the WarpDrive transformation does (transformation.ts:181) and could add them so a bad-data event is actionable."
+    },
+    {
+      "title": "Raw values in reports and error messages",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "Any bridge must drop report.raw and error.message by default; only codec name, field name and error type are safe to export."
+    },
+    {
+      "title": "No span-worthy operations",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "Record in the ADR that Millwork is event-only: hydrate is a hot per-field path, and request timing belongs to the WarpDrive/fetch spans."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Is a per-request aggregate (count of invalid fields per response) more useful than one event per bad value? A list response can produce hundreds.",
+    "Should the codegen CLI (a dev tool) be out of scope entirely? Assumed yes."
+  ]
+}

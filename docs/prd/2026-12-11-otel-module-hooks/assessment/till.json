@@ -1,0 +1,251 @@
+{
+  "module": "till",
+  "tier": 3,
+  "summary": "Till is one manifest for secrets and settings. Most of it is build and CLI time, but the loaders run in the host process: load() of @till-ts/node reads the stores at boot, can watch and refresh keys, and the Ruby gem, the Rails railtie and the Django app check the env at boot. So it is scored. The operations are few and cold (boot, refresh, a store read for each provider), and Till already keeps values out of its messages; the hooks must record key names, kinds, counts and error codes only.",
+  "packages": {
+    "npm": [
+      "@till-ts/core",
+      "@till-ts/node",
+      "@till-ts/edge",
+      "@till-ts/next",
+      "@till-ts/ember",
+      "@till-ts/vite",
+      "@till-ts/dovetail",
+      "@till-ts/cli",
+      "@till-ts/1password",
+      "@till-ts/aws",
+      "@till-ts/vault",
+      "@till-ts/gcp",
+      "@till-ts/azure",
+      "@till-ts/skills"
+    ],
+    "gem": [
+      "till",
+      "till-rails"
+    ],
+    "python": [
+      "till-core",
+      "till-django"
+    ],
+    "php": []
+  },
+  "existing_telemetry": "none from OpenTelemetry or Benchdog. A boot line through the log option of load() (packages/node/src/index.ts:228), Rails.logger in the railtie (ruby/till-rails/lib/till/rails/boot.rb:34) and the till_django logger (python/till-django/src/till_django/apps.py:28). All of them print counts and the environment, never a value.",
+  "scores": {
+    "operations": {
+      "score": 2,
+      "evidence": [
+        "packages/node/src/index.ts:156",
+        "packages/node/src/index.ts:236",
+        "packages/core/src/manifest/resolve.ts:78",
+        "ruby/till-rails/lib/till/rails/boot.rb:23",
+        "python/till-django/src/till_django/apps.py:20"
+      ],
+      "note": "load(), refresh() and resolveEnvironment() are single async functions and the boot checks are one call each; there are few of them and they run at boot or on a slow watch tick."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/node/src/index.ts:50",
+        "packages/node/src/index.ts:66",
+        "packages/node/src/index.ts:43",
+        "python/till-django/src/till_django/apps.py:8"
+      ],
+      "note": "The log option gives the boot line, on('change') gives key, kind and version, and providers can be passed in, so a wrapped Provider can time a store read today; a failed watch tick is swallowed with no callback."
+    },
+    "propagation": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/manifest/resolve.ts:116",
+        "packages/node/src/index.ts:279"
+      ],
+      "note": "The boundaries are the outbound store calls, made by each provider (HTTP or the op CLI), and the Dovetail notice. Host HTTP instrumentation carries context to a store; a notice has key, kind, environment and version only, which is right for a config push. The provider request code was not read line by line."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/node/src/index.ts:117",
+        "packages/core/src/provider.ts:4"
+      ],
+      "note": "No semantic convention for a secret store read; the scheme names and the store error codes are small fixed sets for custom names."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/node/src/index.ts:54",
+        "packages/core/src/provider.ts:4",
+        "packages/node/src/index.ts:117"
+      ],
+      "note": "Key names come from the manifest, and kinds, schemes and error codes are fixed lists."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/node/src/index.ts:324",
+        "packages/node/src/index.ts:333",
+        "packages/core/src/manifest/resolve.ts:160",
+        "packages/core/src/manifest/resolve.ts:163",
+        "packages/core/src/types.ts:52",
+        "ruby/till/lib/till/env.rb:34"
+      ],
+      "note": "Till separates names from values well (fixed coercion messages, guarded inspect and toJSON, provider exceptions cut to the class name), but the value is one step away from each hook point. Risky fields: Resolution.value, KeyResult.raw and value, ResolveResult.envVars, the enumerable getters of the env object, process.env under till run, and the version of a literal, which is a 12-digit hash of the value."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "packages/node/src/index.ts:293",
+        "ruby/till/lib/till/env.rb:12",
+        "python/till-core/src/till/_env.py:219"
+      ],
+      "note": "Node hooks sit on boot and a 60-second tick, which is free. In Ruby and Python each read of a key reads and coerces the env again, so a hook for each read would be on a hot path."
+    },
+    "parity": {
+      "score": 1,
+      "evidence": [
+        "packages/node/src/index.ts:156",
+        "ruby/till/lib/till/env.rb:4",
+        "ruby/till-rails/lib/till/rails/boot.rb:23",
+        "python/till-django/src/till_django/apps.py:20"
+      ],
+      "note": "Only the boot check is common to all three. Store reads, refresh, watch and change events are Node only; Ruby and Python read the env that till run gave them. There is no PHP port."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/node/src/index.ts:43",
+        "packages/node/src/index.ts:45",
+        "packages/1password/src/index.ts:122",
+        "spec/THREAT-MODEL.md:33"
+      ],
+      "note": "Providers, the env source and the op runner are injected, and the CLI tests already check that no output holds a value; the same check fits spans (no attribute equals a secret of the fixture)."
+    }
+  },
+  "hooks": [
+    {
+      "name": "till.load",
+      "kind": "span",
+      "where": "packages/node/src/index.ts:156",
+      "attributes": [
+        "till.environment",
+        "till.source",
+        "till.key.count",
+        "till.key.missing.count",
+        "till.key.invalid.count",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "none if only counts and key names are set; never state.values or first.raw"
+    },
+    {
+      "name": "till.store.resolve",
+      "kind": "span",
+      "where": "packages/core/src/manifest/resolve.ts:116",
+      "attributes": [
+        "till.store.scheme",
+        "till.store.key.count",
+        "till.store.describe_only",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "the returned Map holds each value (Resolution.value); reference paths name vaults and items"
+    },
+    {
+      "name": "till.refresh",
+      "kind": "span",
+      "where": "packages/node/src/index.ts:236",
+      "attributes": [
+        "till.environment",
+        "till.key.count",
+        "till.key.changed.count"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "till.key.changed",
+      "kind": "event",
+      "where": "packages/node/src/index.ts:255",
+      "attributes": [
+        "till.key.name",
+        "till.key.kind",
+        "till.key.version"
+      ],
+      "semconv": "custom",
+      "pii": "version of a literal is a short hash of the value: drop it for kind secret"
+    },
+    {
+      "name": "till.watch.error",
+      "kind": "event",
+      "where": "packages/node/src/index.ts:299",
+      "attributes": [
+        "till.environment",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "till.notice.applied",
+      "kind": "event",
+      "where": "packages/node/src/index.ts:279",
+      "attributes": [
+        "till.key.name",
+        "till.key.kind"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "till.boot_check",
+      "kind": "event",
+      "where": "ruby/till-rails/lib/till/rails/boot.rb:23",
+      "attributes": [
+        "till.environment",
+        "till.key.count",
+        "till.key.missing.count",
+        "till.key.invalid.count",
+        "till.check.skipped"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "Can a secret VALUE reach a log line, an error message or a natural attribute? Not through Till's own messages, but yes through four paths next to the hook points",
+      "owner": "module",
+      "size": "M",
+      "detail": "Safe by design: coercion errors use fixed messages (packages/core/src/types.ts:50, ruby/till/lib/till/errors.rb:11, python/till-core/src/till/_coerce.py:54), reports name keys only (packages/core/src/env.ts:60), store errors name the reference (packages/core/src/provider.ts:7), a thrown provider error is cut to its class name (packages/core/src/manifest/resolve.ts:121), and console.log and JSON.stringify of the env show no value (packages/node/src/index.ts:329, packages/node/src/index.ts:333). Leak paths: (1) the env object has an enumerable getter for each key (packages/node/src/index.ts:324), so {...env}, Object.entries(env) or span.setAttributes(env) copy every secret, and toJSON does not stop that; (2) a hook that records the result of provider.resolve or resolveEnvironment records values (packages/core/src/provider.ts:13, packages/core/src/manifest/resolve.ts:160, packages/core/src/manifest/resolve.ts:168); (3) the version of a literal value is the first 12 hex digits of its SHA-256 (packages/core/src/manifest/resolve.ts:55, packages/core/src/manifest/resolve.ts:163) and reaches KeyChange.version (packages/node/src/index.ts:252), a natural attribute, though a literal secret is allowed only in a local environment; (4) parseReference puts its whole input in the error message (packages/core/src/references.ts:159): it has no caller in the packages, but it is public, and a value passed by mistake would be in the message."
+    },
+    {
+      "title": "The env object leaks through spread and Object.entries",
+      "owner": "module",
+      "size": "S",
+      "detail": "Make the key getters non-enumerable for kind secret, or give a documented names() list, so a generic attribute or log helper cannot copy values."
+    },
+    {
+      "title": "No telemetry on a failed watch tick",
+      "owner": "module",
+      "size": "S",
+      "detail": "The watch catches every error and keeps the old values (packages/node/src/index.ts:299). A store that stopped answering is invisible; an event or an onError option fixes it."
+    },
+    {
+      "title": "Ruby and Python have only the boot check",
+      "owner": "module",
+      "size": "M",
+      "detail": "Store reads and change events exist in Node only, so till.load and till.store.resolve have no place in the gems or the Python packages; parity is the boot event alone."
+    },
+    {
+      "title": "Values live in process.env under till run",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "spec/THREAT-MODEL.md:48 says Till does not protect the env of a process. A Benchdog resource or error reporter must never record the process env; the Observe rules should name the Till secret keys (the manifest lists them) as a deny-list."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Can a secret value reach a log line, an error message or an attribute a telemetry hook would naturally record? Till's own log lines and error messages hold no value: packages/core/src/types.ts:50 (fixed coercion messages), packages/core/src/env.ts:60 (reports name keys), packages/node/src/index.ts:88 (TillStoreError: key names and store messages), packages/core/src/manifest/resolve.ts:121 (a provider exception is cut to its class name), packages/node/src/index.ts:329 and packages/node/src/index.ts:333 (inspect and toJSON), ruby/till/lib/till/env.rb:34 and ruby/till/lib/till/key.rb:140 (inspect). But a hook can pick a value up in four ways: the enumerable getters of the env object (packages/node/src/index.ts:324), the return values of provider.resolve and resolveEnvironment (packages/core/src/provider.ts:13, packages/core/src/manifest/resolve.ts:160), the hash-of-value version of a literal (packages/core/src/manifest/resolve.ts:163 to packages/node/src/index.ts:252), and parseReference, which puts its input in the message (packages/core/src/references.ts:159). Under till run the values are also in process.env (spec/THREAT-MODEL.md:48).",
+    "Do the store SDK and HTTP instrumentations of the host record anything from a secret response (body, the X-Vault-Token header)? Not verified; the OTel defaults do not capture bodies or headers.",
+    "Reference paths such as aws-sm://acme/production/app#database_url appear in store error messages (packages/core/src/manifest/resolve.ts:134). They are not values, but should Benchdog treat them as sensitive names?",
+    "Is the browser side (@till-ts/ember, public keys only) in scope? It was not read beyond its exports."
+  ]
+}

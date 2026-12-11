@@ -1,0 +1,308 @@
+{
+  "module": "ember-marquetry",
+  "tier": 1,
+  "summary": "Marquetry is a browser-side generative-UI renderer: it reads a stream of JSONL spec patches or agent events (AI SDK, AG-UI, A2UI), builds a spec, and renders catalog components, chat threads, tool-call parts and MCP Apps. It never calls a model: the only network call it owns is one browser fetch per run to the host's own endpoint (streamFrom); the real model call lives in host server code, which the repo shows only as unpublished examples (Node and Rails, Anthropic SDK). So the plan's 'Marquetry model calls are AI spans (gen_ai.*)' cannot be met by the published packages as they stand: the browser can give an `invoke_agent`-style run span and tool spans, and the true `chat <model>` span (model, tokens, finish reasons) must be made on the host server. Benchdog's traceModelCall says 'Marquetry calls this' but nothing in Marquetry does.",
+  "packages": {
+    "npm": [
+      "@ember-marquetry/core",
+      "@ember-marquetry/ember",
+      "@ember-marquetry/joinery",
+      "@ember-marquetry/formwright",
+      "@ember-marquetry/chat",
+      "@ember-marquetry/markdown",
+      "@ember-marquetry/a2ui",
+      "@ember-marquetry/ag-ui",
+      "@ember-marquetry/ai-sdk",
+      "@ember-marquetry/sse",
+      "@ember-marquetry/mcp-apps",
+      "@ember-marquetry/inspector",
+      "@ember-marquetry/test-support",
+      "@ember-marquetry/eslint-plugin",
+      "@ember-marquetry/skills",
+      "ember-marquetry"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none in Marquetry: no @opentelemetry or benchdog dependency in any package.json, no perf marks; only console.error / Rails.logger.error in the example servers (examples/server-node/src/handler.ts:129, examples/server-rails/app/controllers/ui_controller.rb:37) and the dev-only inspector package. On the Benchdog side there is one generic helper, traceModelCall (benchdog/packages/otel/src/index.ts:533), whose doc comment and README say 'Marquetry calls this'; it is not imported anywhere outside benchdog/packages/otel and its tests, and @benchdog-ts/rum has no Marquetry or gen_ai code. Benchdog therefore has no Marquetry-specific code, only that claim.",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": [
+        "packages/ember/src/generation.ts:116",
+        "packages/chat/src/components/chat.gts:207",
+        "packages/sse/src/index.ts:109",
+        "packages/ember/src/components/render.gts:272",
+        "packages/mcp-apps/src/host.ts:257",
+        "examples/server-node/src/stream-spec.ts:78"
+      ],
+      "note": "Each operation has one choke point: Generation.read (one spec run), Chat.#read (one agent run), streamFrom (the fetch), Render action dispatch, the MCP Apps tools/call bridge; the model call itself is one call in host/example code (streamSpec)."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/thread.ts:63",
+        "packages/chat/src/components/chat.gts:52",
+        "packages/ember/src/components/render.gts:71",
+        "packages/ember/src/generation.ts:40",
+        "packages/sse/src/index.ts:93",
+        "packages/mcp-apps/src/host.ts:78"
+      ],
+      "note": "A host can wrap today: ChatTransport is a one-method interface (wrap send to span a run and see every AgentEvent, tool events included), GenerationSource is a function, streamFrom takes a custom fetch, Render has @onAction/@onError, Chat has @onThreadChange, MCP host has onCallTool/onLog; but all are per-instance args the app must wire, there is no global subscribe, @onAction fires only after the action (no start time), and Generation exposes no lifecycle callback."
+    },
+    "propagation": {
+      "score": 2,
+      "evidence": [
+        "packages/sse/src/index.ts:106",
+        "packages/sse/src/transport.ts:68",
+        "packages/ag-ui/src/transport.ts:44",
+        "packages/ai-sdk/src/transport.ts:27",
+        "examples/server-node/src/handler.ts:56",
+        "packages/mcp-apps/src/host.ts:187"
+      ],
+      "note": "The one boundary Marquetry owns (browser to the host endpoint) goes through globalThis.fetch or a host-supplied fetch with host-controlled headers, so Benchdog RUM's fetch wrapper adds traceparent (benchdog/packages/rum/src/index.ts:447) with no module change; the server side is host code and the examples extract nothing; the MCP Apps postMessage bridge to the sandbox iframe carries no context."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/agent-events.ts:7",
+        "packages/core/src/agent-events.ts:13",
+        "examples/server-node/src/stream-spec.ts:78",
+        "packages/ag-ui/src/index.ts:116",
+        "packages/ai-sdk/src/index.ts:131"
+      ],
+      "note": "Server model call maps cleanly to `chat {gen_ai.request.model}` and tool events to `execute_tool {gen_ai.tool.name}` (toolName, toolCallId are in AgentEvent); but in the browser the AgentEvent shape has no model, provider, token usage or response id (finish has only reason/aborted), so the browser run can only be `invoke_agent` (or custom marquetry.run) with almost no gen_ai.* attributes."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/test-support/src/harness.ts:16",
+        "packages/chat/src/components/parts.gts:218",
+        "packages/ember/src/generation.ts:16",
+        "packages/ember/src/errors.ts:7",
+        "packages/chat/src/components/chat.gts:243"
+      ],
+      "note": "Stable names exist everywhere: data-test-mq-* attributes are documented public API, GenerationState is a Switchyard machine (idle/streaming/done/error/aborted), catalog action names and tool names are registered, MarquetryError has a closed code set; element ids and toolCallId are model-made so they belong in attributes only."
+    },
+    "privacy": {
+      "score": 1,
+      "evidence": [
+        "packages/sse/src/transport.ts:36",
+        "packages/sse/src/transport.ts:66",
+        "packages/ag-ui/src/request.ts:44",
+        "packages/ag-ui/src/request.ts:92",
+        "packages/ai-sdk/src/request.ts:48",
+        "packages/core/src/thread.ts:17",
+        "packages/ember/src/components/render.gts:46",
+        "examples/server-node/src/stream-spec.ts:76"
+      ],
+      "note": "High risk: every natural payload is user or model content (see hooks pii); separation is possible because ids, names, statuses and counts are distinct fields from text, so a hook can emit metadata only and leave content opt-in, but nothing enforces that today."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "packages/ember/src/generation.ts:143",
+        "packages/core/src/stream.ts:160",
+        "packages/chat/src/components/chat.gts:210",
+        "packages/core/package.json:38"
+      ],
+      "note": "Run, fetch, tool-call and action hooks are cold and coarse (one per run or user action) and core/sse are sideEffects:false; the per-chunk loops (Generation.read, createSpecStream.push, Chat.#read apply) are hot and must only accumulate counters, never emit a span or event per chunk or patch. Adding @opentelemetry/api as a dependency of core/ember bundle size: not verified."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "examples/server-rails/lib/marquetry/ui_stream.rb:30",
+        "examples/server-rails/app/controllers/ui_controller.rb:16"
+      ],
+      "note": "TS only: no gem, Python or PHP package is published; the Rails side is an unpublished example class that does the model call, with the catalog prompt exported from JS."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/test-support/src/stream.ts:29",
+        "packages/chat/src/test-support/index.ts:284",
+        "packages/sse/src/index.ts:93",
+        "examples/server-node/src/stream-spec.ts:22",
+        "packages/chat/src/test-support/index.ts:46"
+      ],
+      "note": "scriptedStream and scriptedTransport drive runs with no model or network, streamFrom takes an injected fetch, the example server takes an injected UiClient, and Chat/ToolPart/McpApp harnesses exist; an in-memory span exporter can be asserted against each (no fake clock seen, durations not verified)."
+    }
+  },
+  "hooks": [
+    {
+      "name": "chat {gen_ai.request.model}",
+      "kind": "span",
+      "where": "examples/server-node/src/stream-spec.ts:78",
+      "attributes": [
+        "gen_ai.operation.name",
+        "gen_ai.provider.name",
+        "gen_ai.request.model",
+        "gen_ai.request.max_tokens",
+        "gen_ai.response.model",
+        "gen_ai.response.finish_reasons",
+        "gen_ai.usage.input_tokens",
+        "gen_ai.usage.output_tokens",
+        "error.type"
+      ],
+      "semconv": "gen_ai (client span, SpanKind.CLIENT); server-side only, host/example code, Ruby twin at examples/server-rails/lib/marquetry/ui_stream.rb:34. Span must stay open until the stream is fully read; usage comes from the final message, which the example reads only on the empty path (stream-spec.ts:99).",
+      "pii": "prompt (user text), current spec JSON incl. spec.state (form values), system prompt = catalog.prompt() (not personal, but app-internal); model output patches. gen_ai.input.messages / gen_ai.output.messages / gen_ai.system_instructions must be opt-in."
+    },
+    {
+      "name": "invoke_agent marquetry.chat",
+      "kind": "span",
+      "where": "packages/chat/src/components/chat.gts:207",
+      "attributes": [
+        "gen_ai.operation.name",
+        "gen_ai.conversation.id",
+        "marquetry.transport",
+        "marquetry.run.outcome",
+        "marquetry.run.event_count",
+        "marquetry.run.tool_call_count",
+        "marquetry.run.time_to_first_event_ms",
+        "error.type"
+      ],
+      "semconv": "gen_ai invoke_agent (closest fit; the browser does not know the model) with custom marquetry.* attributes; child of the Benchdog interaction span for the submit click, parent of the fetch span",
+      "pii": "thread.messages[].parts (user text, assistant text, reasoning), thread.state, error message text; runId/threadId/chatId are ids (attributes only, never in the name)"
+    },
+    {
+      "name": "marquetry.generation",
+      "kind": "span",
+      "where": "packages/ember/src/generation.ts:116",
+      "attributes": [
+        "marquetry.generation.outcome",
+        "marquetry.generation.patch_count",
+        "marquetry.generation.stream_error_count",
+        "marquetry.generation.issue_count",
+        "marquetry.generation.time_to_first_patch_ms",
+        "marquetry.generation.mixed",
+        "error.type"
+      ],
+      "semconv": "custom (one spec run: source open to stream end; outcome done/error/aborted from GenerationState)",
+      "pii": "spec (model output), text (mixed-mode prose), StreamError.source (the raw bad line), patches[].op.value; emit counts only"
+    },
+    {
+      "name": "execute_tool {gen_ai.tool.name}",
+      "kind": "span",
+      "where": "packages/core/src/thread.ts:257",
+      "attributes": [
+        "gen_ai.operation.name",
+        "gen_ai.tool.name",
+        "gen_ai.tool.call.id",
+        "gen_ai.tool.type",
+        "marquetry.tool.status",
+        "marquetry.tool.approval_required",
+        "marquetry.tool.approved",
+        "error.type"
+      ],
+      "semconv": "gen_ai execute_tool. In the browser this is an observed span (tool-call to tool-result at thread.ts:274, or to the app's answer via Chat.output chat.gts:181): server-run tools really execute on the host server and should get the true span there; client tools and MCP App tools/call (packages/mcp-apps/src/host.ts:257, chat mcp-app.gts:125) are executed by host callbacks.",
+      "pii": "input, inputText, output, error, approval reason (gen_ai.tool.call.arguments / gen_ai.tool.call.result must be opt-in); toolName is catalog/server-defined and low cardinality"
+    },
+    {
+      "name": "marquetry.tool.approval",
+      "kind": "event",
+      "where": "packages/chat/src/components/chat.gts:176",
+      "attributes": [
+        "gen_ai.tool.name",
+        "gen_ai.tool.call.id",
+        "marquetry.tool.approved"
+      ],
+      "semconv": "custom",
+      "pii": "reason (free text from the user or agent)"
+    },
+    {
+      "name": "marquetry.action",
+      "kind": "span",
+      "where": "packages/ember/src/components/render.gts:272",
+      "attributes": [
+        "marquetry.action.name",
+        "marquetry.action.event",
+        "marquetry.element.id",
+        "marquetry.action.confirmed",
+        "error.type"
+      ],
+      "semconv": "custom (catalog action handler run; state.* actions at render.gts:231 are breadcrumb-grade only)",
+      "pii": "params (resolved from spec.state, i.e. form values), detail (DOM event payload), result; element id is model-made (attribute only)"
+    },
+    {
+      "name": "marquetry.error",
+      "kind": "event",
+      "where": "packages/ember/src/components/render.gts:192",
+      "attributes": [
+        "marquetry.error.code",
+        "marquetry.element.id",
+        "marquetry.action.name",
+        "exception.type"
+      ],
+      "semconv": "exception event + custom code (MarquetryErrorCode is a closed set, packages/ember/src/errors.ts:7)",
+      "pii": "error.message can quote model-made names; issues[] can hold prop values; cause is a host error"
+    },
+    {
+      "name": "marquetry.mcp_app.request",
+      "kind": "breadcrumb",
+      "where": "packages/mcp-apps/src/host.ts:257",
+      "attributes": [
+        "rpc.system",
+        "rpc.method",
+        "gen_ai.tool.name",
+        "marquetry.mcp_app.state"
+      ],
+      "semconv": "rpc (jsonrpc) + custom; tools/call from the sandboxed app could instead be an execute_tool span around options.onCallTool",
+      "pii": "params.arguments, resource uri (ui://, server-defined), onMessage / onUpdateModelContext params (app-made content sent to the model)"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "No published code makes the model call, so the promised gen_ai `chat` span has no home in Marquetry",
+      "owner": "module",
+      "size": "M",
+      "detail": "The model call exists only in examples/server-node and examples/server-rails (unpublished). Either ship a small server helper (Node, and a gem if Rails parity is wanted) that wraps the provider stream in a `chat <model>` span through @opentelemetry/api, or change the plan wording to 'the host server makes the chat span; Marquetry makes the browser run and tool spans'."
+    },
+    {
+      "title": "Benchdog docs claim 'Marquetry calls traceModelCall' but nothing does, and the ADR forbids it",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "benchdog/packages/otel/src/index.ts:530, its README and docs-app traces-and-logs.md state Marquetry calls the helper; Marquetry has no Benchdog or OTel import, and the hook contract says modules must not depend on Benchdog. Fix the text; the helper stays a host-side convenience."
+    },
+    {
+      "title": "traceModelCall does not fit streaming",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "It ends the span when fn() resolves and reads tokens from that result; Marquetry's server path is an async generator (streamSpec) whose usage is only known after the stream ends, so a streaming variant (span open across iteration, time-to-first-token, abort = not an error) is needed."
+    },
+    {
+      "title": "AgentEvent carries no model, provider, usage or response id",
+      "owner": "module",
+      "size": "M",
+      "detail": "packages/core/src/agent-events.ts has no usage/metadata event and the AG-UI and AI SDK readers drop such data, so browser spans cannot hold gen_ai.request.model or token counts. Add an optional metadata/usage event (or fields on run-start/finish) and map AI SDK message metadata and AG-UI custom events to it."
+    },
+    {
+      "title": "No OTel API spans in Generation, Chat, Render actions or MCP host",
+      "owner": "module",
+      "size": "M",
+      "detail": "Add @opentelemetry/api (optional peer) spans at the four choke points with metadata-only attributes and counters accumulated in the chunk loops; today a host must hand-wrap ChatTransport/GenerationSource and gets no start time for actions (@onAction fires after)."
+    },
+    {
+      "title": "Content capture and redaction policy for prompts, specs and tool payloads",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "Decide the opt-in switch (OTel uses OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT) and make sure RUM fetch detail capture never records the request body of the generation endpoint, which holds the prompt, the whole thread and surface state."
+    },
+    {
+      "title": "Trace context is not extracted on the server and not linked across multi-run turns",
+      "owner": "module",
+      "size": "S",
+      "detail": "Example servers ignore traceparent (host OTel HTTP instrumentation would cover it, the examples do not show it); a tool approval or app tool output starts a new run (chat.gts:190) from a later click, so runs of one conversation need gen_ai.conversation.id or span links; the MCP Apps iframe bridge carries no context."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Should Marquetry publish a server package (Node helper, maybe a gem) that owns the model call, or is the model call permanently host code? This decides who makes the `chat <model>` span.",
+    "Is `invoke_agent` the right gen_ai operation for the browser run span when the agent name and model are unknown to the browser, or should it be a custom `marquetry.run` span with gen_ai.conversation.id only?",
+    "Should the browser emit observed `execute_tool` spans for server-run tools (duplicating the server's span, with clock-skewed timing), or only for client tools, approvals and MCP App tools/call?",
+    "Does Benchdog RUM's fetch detail capture (benchdog/packages/rum/src/index.ts:448-449 reads init.body when a listener wants detail) ever store the POST body of the generation endpoint? Not verified.",
+    "Does RUM's fetch span stay open for the whole streamed response body or end at headers? This decides whether a Marquetry run span is needed for stream duration. Not verified.",
+    "Cross-origin agent endpoints (AG-UI / AI SDK servers on another origin) get traceparent only if listed in RUM's allowed origins (rum index.ts:21); who documents that for Marquetry users?",
+    "The demo playground in test-app calls providers straight from the browser with a visitor key (test-app/app/demo/providers.ts:47); is browser-direct model calling a supported pattern that needs a browser-side `chat` span, or demo only?"
+  ]
+}

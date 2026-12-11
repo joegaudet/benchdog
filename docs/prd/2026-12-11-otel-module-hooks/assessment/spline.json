@@ -1,0 +1,239 @@
+{
+  "module": "spline",
+  "tier": 2,
+  "summary": "Spline renders flowcharts and node editors in Ember: an engine port of @xyflow/system, a Flow component, layout engines (ELK in a worker, d3), importers and exporters, charts and a WebGL layer. The work worth a span is already in single async functions (layout(), importMermaid and its siblings, exportPng, applyLayout), and they are cold; the drag, pan and zoom paths are hot and must stay free of hooks.",
+  "packages": {
+    "npm": [
+      "@spline-ts/core",
+      "@spline-ts/ember",
+      "@spline-ts/webgl",
+      "@spline-ts/layout",
+      "@spline-ts/io",
+      "@spline-ts/charts",
+      "@spline-ts/test-support",
+      "@spline-ts/skills"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none. No OpenTelemetry and no Benchdog binding. performance.now() is used only to time the layout animation (packages/ember/src/components/flow.gts:504). The demo servers log with console.error (servers/model-proxy/src/proxy.js:26).",
+  "scores": {
+    "operations": {
+      "score": 3,
+      "evidence": [
+        "packages/layout/src/layout.ts:13",
+        "packages/layout/src/engines/elk.ts:140",
+        "packages/io/src/mermaid.ts:190",
+        "packages/io/src/png.ts:62",
+        "packages/ember/src/components/flow.gts:761"
+      ],
+      "note": "Layout, import, export and applyLayout are each one function that starts and ends the work."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/ember/src/components/flow.gts:190",
+        "packages/ember/src/components/flow.gts:214",
+        "packages/layout/src/registry.ts:18",
+        "packages/layout/src/layout.ts:13"
+      ],
+      "note": "The Flow callbacks (onNodesChange, onConnect, onDelete, onAction, onViewportChange) are arguments that the host app passes, and layout and io are plain functions the host can wrap; registerEngine lets a wrapped engine in. Benchdog cannot attach without the app wiring it, because there is no flow-level subscribe."
+    },
+    "propagation": {
+      "score": 1,
+      "evidence": [
+        "packages/layout/src/elk-protocol.ts:147",
+        "packages/layout/src/engines/elk.ts:145"
+      ],
+      "note": "The one boundary Spline owns is the ELK worker: the message has a fixed shape (id, cmd, graph) with no place for context. The main thread awaits the reply, so one span covers the call, but queue time and compute time in the worker cannot be told apart."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/layout/src/engines/elk.ts:159",
+        "packages/io/src/index.ts:23",
+        "packages/ember/src/components/flow.gts:210"
+      ],
+      "note": "No semantic convention exists for layout or diagram import, but the engine names, the format names and the data-spline-action names are small fixed sets, so custom names stay low in cardinality."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/ember/src/components/flow.gts:773",
+        "packages/ember/src/components/flow.gts:458",
+        "packages/ember/src/components/flow.gts:210",
+        "packages/test-support/src/watch.ts:10"
+      ],
+      "note": "data-test-spline-* on the flow parts, data-id on each node, data-spline-action for node buttons, data-state on the host, and a harness for each component."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/ember/src/components/flow.gts:214",
+        "packages/io/src/mermaid.ts:190",
+        "servers/model-proxy/src/proxy.js:2"
+      ],
+      "note": "Node ids, labels, node data and the source text of an import are app content; counts, engine and format are clean to separate. Risky fields: nodeId in onAction, node and edge data, the Mermaid or DOT text, and the prompt of the demo model proxy."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "packages/core/src/xydrag/XYDrag.ts:84",
+        "packages/ember/src/components/flow.gts:364",
+        "packages/layout/src/layout.ts:7",
+        "packages/ember/src/components/flow.gts:504"
+      ],
+      "note": "Layout, import and export are cold and each entry is its own subpath; drag, viewport change and the animation frame loop are hot, so no hook can go there."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:11"
+      ],
+      "note": "TypeScript only."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/layout/src/engines/elk.ts:137",
+        "packages/test-support/src/watch.ts:22",
+        "packages/ember/src/components/flow.gts:773"
+      ],
+      "note": "layoutElk takes a peer and a worker factory for tests, the WatchHarness reads what a callback received, and each component has a harness; a global in-memory tracer provider is the only new piece."
+    }
+  },
+  "hooks": [
+    {
+      "name": "spline.layout",
+      "kind": "span",
+      "where": "packages/layout/src/layout.ts:13",
+      "attributes": [
+        "spline.layout.engine",
+        "spline.node.count",
+        "spline.edge.count",
+        "spline.layout.direction",
+        "spline.layout.worker"
+      ],
+      "semconv": "custom",
+      "pii": "none (never the node ids or the graph)"
+    },
+    {
+      "name": "spline.layout.apply",
+      "kind": "span",
+      "where": "packages/ember/src/components/flow.gts:761",
+      "attributes": [
+        "spline.node.moved.count",
+        "spline.layout.duration_ms",
+        "spline.layout.reduced_motion"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "spline.import",
+      "kind": "span",
+      "where": "packages/io/src/mermaid.ts:190",
+      "attributes": [
+        "spline.io.format",
+        "spline.io.input.bytes",
+        "spline.node.count",
+        "spline.edge.count",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "the source text and the labels"
+    },
+    {
+      "name": "spline.export",
+      "kind": "span",
+      "where": "packages/io/src/png.ts:62",
+      "attributes": [
+        "spline.io.format",
+        "spline.export.width",
+        "spline.export.height"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "spline.connect",
+      "kind": "event",
+      "where": "packages/ember/src/components/flow.gts:571",
+      "attributes": [
+        "spline.connection.reconnect"
+      ],
+      "semconv": "custom",
+      "pii": "source and target node ids"
+    },
+    {
+      "name": "spline.delete",
+      "kind": "event",
+      "where": "packages/ember/src/components/flow.gts:434",
+      "attributes": [
+        "spline.node.count",
+        "spline.edge.count"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    },
+    {
+      "name": "spline.action",
+      "kind": "event",
+      "where": "packages/ember/src/components/flow.gts:583",
+      "attributes": [
+        "spline.action"
+      ],
+      "semconv": "custom",
+      "pii": "nodeId"
+    },
+    {
+      "name": "spline.webgl.unsupported",
+      "kind": "event",
+      "where": "packages/webgl/src/renderer.ts:245",
+      "attributes": [
+        "spline.webgl.reason"
+      ],
+      "semconv": "custom",
+      "pii": "none"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "Flow callbacks belong to the host app",
+      "owner": "module",
+      "size": "M",
+      "detail": "Benchdog cannot hear a connect, a delete or an action unless the app passes its own callback. Flow must make these events itself, at the places where it calls the argument."
+    },
+    {
+      "title": "The ELK worker is opaque",
+      "owner": "module",
+      "size": "S",
+      "detail": "The worker message has no context field and the reply has no timing, so a slow layout does not show whether it waited for the worker or computed. A timing field in the reply, set as span attributes, is enough."
+    },
+    {
+      "title": "No rule that keeps hooks off the hot paths",
+      "owner": "module",
+      "size": "S",
+      "detail": "Drag, pan, zoom and the frame loop of applyLayout must have no tracer call. A bench check should guard this; the bench/ folder exists but was not verified."
+    },
+    {
+      "title": "Layout engines are entered from two places",
+      "owner": "module",
+      "size": "S",
+      "detail": "layout() is the choke point, but layoutElk and each engine object are also exported, so a span in layout() alone misses direct calls. Put the span in a shared wrapper of the engine."
+    },
+    {
+      "title": "Demo servers have no telemetry",
+      "owner": "module",
+      "size": "S",
+      "detail": "The sync server and the model proxy are outside the pnpm workspace. The proxy would map to the gen_ai conventions, but it is a demo, not a package."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Is the statechart viewer (@spline-ts/ember/switchyard) in scope, or do state signals stay with Switchyard?",
+    "Are the demo servers in servers/ in scope for the Observe dogfood?",
+    "Should node ids ever be attributes? They are app-defined and can be user text."
+  ]
+}

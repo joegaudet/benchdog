@@ -1,0 +1,238 @@
+{
+  "module": "ember-joinery",
+  "tier": 2,
+  "summary": "Joinery is a shadcn-style component library for Ember on a headless primitives layer, with add-ons for auth sessions, file upload, data table and more. Most of it is presentational and already covered by Benchdog RUM interaction spans plus stable data-slot / data-test-jn-part attributes; the operations worth their own spans are in the auth package (sign-in, callback, token renew in authFetch) and file upload, and those have only partial public seams.",
+  "packages": {
+    "npm": [
+      "@ember-joinery/ember",
+      "@ember-joinery/primitives",
+      "@ember-joinery/auth",
+      "@ember-joinery/file-upload",
+      "@ember-joinery/data-table",
+      "@ember-joinery/chart",
+      "@ember-joinery/carousel",
+      "@ember-joinery/code-block",
+      "@ember-joinery/scene",
+      "@ember-joinery/formwright",
+      "@ember-joinery/maskito",
+      "@ember-joinery/power-calendar",
+      "@ember-joinery/tiptap",
+      "@ember-joinery/test-support",
+      "@ember-joinery/skills",
+      "ember-joinery (packages/cli)"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "No OTel. A Benchdog binding exists for identity, not telemetry: each auth adapter is documented as a Benchdog SessionBridge (token, subscribe, signIn, signOut) for authz.connect of @benchdog-ts/ember, with no import of Benchdog. Dev warnings go through @ember/debug.",
+  "scores": {
+    "operations": {
+      "score": 2,
+      "evidence": [
+        "packages/auth/src/session.ts:101",
+        "packages/auth/src/session.ts:119",
+        "packages/auth/src/auth-fetch.ts:50",
+        "packages/file-upload/src/-private/upload-actor.ts:47"
+      ],
+      "note": "Auth sign-in, sign-out, callback, 401-renew-retry and per-file upload are well bounded; the hundreds of UI components have no operation beyond the user interaction itself."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/auth/src/adapter.ts:47",
+        "packages/auth/src/auth-fetch.ts:11",
+        "packages/primitives/src/controllable-state.ts:77",
+        "packages/file-upload/src/components/file-upload/state.ts:17"
+      ],
+      "note": "adapter.subscribe, authFetch's fetch and onUnauthorized options, the host-supplied UploadFn and per-component @onOpenChange/@onValueChange exist today, but there is no global observer for overlays, and renew attempts and sign-in errors are not surfaced."
+    },
+    "propagation": {
+      "score": 3,
+      "evidence": [
+        "packages/auth/src/auth-fetch.ts:36",
+        "packages/file-upload/src/-private/upload-actor.ts:19"
+      ],
+      "note": "authFetch wraps a host-given fetch and keeps headers, and uploads are a host function, so Benchdog's fetch instrumentation carries context; provider SDK calls and redirects are outside the module."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/auth/src/adapter.ts:41",
+        "packages/auth/src/adapter.ts:61",
+        "packages/file-upload/src/-private/upload-actor.ts:6"
+      ],
+      "note": "auth.sign_in with provider name, transport and AuthErrorCode map to stable names and error.type; uploads map to http; UI state changes have no OTel convention and need custom names."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/primitives/src/part.ts:34",
+        "packages/ember/src/components/dialog.gts:63",
+        "packages/test-support/src/harness.ts:152"
+      ],
+      "note": "Every part carries data-slot, data-state and data-test-jn-part, kept up to date by the part system, and each component has a harness; ideal targets for RUM interaction naming."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/auth/src/adapter.ts:12",
+        "packages/auth/src/adapter.ts:45",
+        "packages/auth/src/auth-fetch.ts:13",
+        "packages/primitives/src/command.gts:599"
+      ],
+      "note": "Risky: AuthUser (id, name, email, picture), bearer token, returnTo and callback URLs (code/state query), onUnauthorized url, file names, command/combobox selected values and typed text. Provider, transport, method and error code are cleanly separate."
+    },
+    "cost": {
+      "score": 2,
+      "evidence": [
+        "packages/auth/src/session.ts:90",
+        "packages/primitives/src/controllable-state.ts:72",
+        "packages/auth/src/auth-fetch.ts:50"
+      ],
+      "note": "Auth and upload are cold; ControllableState.set runs for every slider tick and input change, and authFetch wraps every API call, so hooks there must be events on rare branches (open/close, 401) only."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:1"
+      ],
+      "note": "TypeScript only."
+    },
+    "testability": {
+      "score": 3,
+      "evidence": [
+        "packages/test-support/src/harness.ts:152",
+        "packages/auth/src/memory.ts:1",
+        "packages/auth/src/auth-fetch.ts:11",
+        "packages/file-upload/src/test-support/file-upload.ts:1"
+      ],
+      "note": "A harness per component, a memory auth adapter, auth test-support and an injectable fetch give direct seams (memory adapter and upload test-support only the file heads were read)."
+    }
+  },
+  "hooks": [
+    {
+      "name": "auth.sign_in",
+      "kind": "span",
+      "where": "packages/auth/src/session.ts:101",
+      "attributes": [
+        "auth.provider",
+        "auth.transport (bearer|cookie)",
+        "auth.method (password|passkey|redirect)",
+        "auth.outcome",
+        "error.type (AuthErrorCode)"
+      ],
+      "semconv": "custom (user.* attributes are set by Benchdog identity, not here)",
+      "pii": "returnTo, email, user id"
+    },
+    {
+      "name": "auth.callback",
+      "kind": "span",
+      "where": "packages/auth/src/session.ts:119",
+      "attributes": [
+        "auth.provider",
+        "auth.outcome",
+        "error.type"
+      ],
+      "semconv": "custom",
+      "pii": "callback URL carries code and state: never record the URL"
+    },
+    {
+      "name": "auth.token.renew",
+      "kind": "event",
+      "where": "packages/auth/src/auth-fetch.ts:57",
+      "attributes": [
+        "auth.provider",
+        "auth.renew.success",
+        "http.response.status_code"
+      ],
+      "semconv": "custom (event on the http client span)",
+      "pii": "token, request URL"
+    },
+    {
+      "name": "auth.unauthorized",
+      "kind": "event",
+      "where": "packages/auth/src/auth-fetch.ts:61",
+      "attributes": [
+        "auth.provider",
+        "auth.transport"
+      ],
+      "semconv": "custom",
+      "pii": "url argument of onUnauthorized"
+    },
+    {
+      "name": "auth.session.change",
+      "kind": "breadcrumb",
+      "where": "packages/auth/src/session.ts:90",
+      "attributes": [
+        "auth.session.status (unknown|signed-out|signed-in)",
+        "auth.signed_out_elsewhere"
+      ],
+      "semconv": "custom",
+      "pii": "AuthUser fields"
+    },
+    {
+      "name": "joinery.upload",
+      "kind": "span",
+      "where": "packages/file-upload/src/-private/upload-actor.ts:47",
+      "attributes": [
+        "joinery.upload.state (done|failed)",
+        "joinery.upload.retry",
+        "file.size",
+        "error.type"
+      ],
+      "semconv": "custom (http client span is the child)",
+      "pii": "file name"
+    },
+    {
+      "name": "joinery.overlay.open_change",
+      "kind": "breadcrumb",
+      "where": "packages/primitives/src/controllable-state.ts:77",
+      "attributes": [
+        "joinery.component (dialog|sheet|popover|...)",
+        "joinery.state.name (open)",
+        "joinery.open"
+      ],
+      "semconv": "custom",
+      "pii": "none for open state; value states can hold user input, so restrict to name=open"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "Auth flow emits nothing",
+      "owner": "module",
+      "size": "M",
+      "detail": "Session.signIn/signOut/handleCallback and authFetch's renew-and-retry are silent; add @opentelemetry/api spans and events with provider, transport and AuthErrorCode. This is the highest-value hook in the module."
+    },
+    {
+      "title": "RUM should name interactions from data-slot / data-test-jn-part",
+      "owner": "benchdog",
+      "size": "M",
+      "detail": "The part system already stamps stable identifiers on every element; teaching the RUM interaction span to read them covers nearly all components with no module change."
+    },
+    {
+      "title": "No global open/close observer",
+      "owner": "module",
+      "size": "S",
+      "detail": "@onOpenChange is per component; a breadcrumb in ControllableState.set limited to states named 'open' would give dialog and sheet breadcrumbs without touching hot value states."
+    },
+    {
+      "title": "Copied components escape package hooks",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "`npx ember-joinery add` copies component source into the app, so hooks in copied files drift; keep hooks in primitives/auth/file-upload packages that stay as dependencies (which files the CLI copies was not verified)."
+    },
+    {
+      "title": "Upload span needs the host's UploadFn to be traced",
+      "owner": "module",
+      "size": "S",
+      "detail": "UploadActor.upload only awaits a host promise; wrap it in a span so progress, retry and abort are visible even when the host uses XHR."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Should the SessionBridge contract (identity) and the telemetry hooks share one package boundary, or stay separate as the ADR implies?",
+    "Does the CLI copy primitives too, or only the styled layer? Not verified; it changes where hooks can live.",
+    "Are toast errors (toaster) wanted as breadcrumbs? They often carry user-facing text; toaster source was not read."
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "module": "msgid",
+  "tier": 3,
+  "summary": "msgid is the translator contract of Joinery, Formwright and real-enums: a Message type, an English formatter, adapters for gettext, i18next, FormatJS and Lingui, and a catalog CLI. The formatter and the adapters do run in the host app, so it is scored, but t() is a synchronous call for each string of each render: no span belongs there. The one signal of value is a missing translation, and a host can already get it by wrapping the Translator it passes in.",
+  "packages": {
+    "npm": [
+      "msgid",
+      "msgid-skills"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none",
+  "scores": {
+    "operations": {
+      "score": 0,
+      "evidence": [
+        "packages/msgid/src/format.ts:8",
+        "packages/msgid/src/i18next.ts:26"
+      ],
+      "note": "String formatting in the render path; nothing is bounded work. A fall back to English is the only event candidate."
+    },
+    "seams": {
+      "score": 2,
+      "evidence": [
+        "packages/msgid/src/types.ts:15",
+        "packages/msgid/src/i18next.ts:6"
+      ],
+      "note": "Translator is an interface that the host app supplies, so the host or Benchdog can wrap t() today; the adapters do not report a miss themselves."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "packages/msgid/src/types.ts:15"
+      ],
+      "note": "The module owns no boundary."
+    },
+    "conventions": {
+      "score": 2,
+      "evidence": [
+        "packages/msgid/src/types.ts:4"
+      ],
+      "note": "No semantic convention fits; message ids are stable keys (library.component.name) and fit an attribute."
+    },
+    "naming": {
+      "score": 3,
+      "evidence": [
+        "packages/msgid/src/types.ts:4"
+      ],
+      "note": "Every message has a stable id."
+    },
+    "privacy": {
+      "score": 2,
+      "evidence": [
+        "packages/msgid/src/format.ts:20"
+      ],
+      "note": "The values put into a string can be user data; the id and the locale are clean. Risky fields: values, and the formatted text."
+    },
+    "cost": {
+      "score": 0,
+      "evidence": [
+        "packages/msgid/src/format.ts:8",
+        "packages/msgid/src/gettext.ts:23"
+      ],
+      "note": "t() runs for each string of each render, so even a no-op tracer call is overhead; only the miss branch could hold one."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:8"
+      ],
+      "note": "TypeScript only."
+    },
+    "testability": {
+      "score": 2,
+      "evidence": [
+        "packages/msgid/src/types.ts:15",
+        "packages/msgid/src/i18next.ts:6"
+      ],
+      "note": "Each adapter is a pure function of its library instance, so a miss is easy to test; the test folder was not opened."
+    }
+  },
+  "hooks": [
+    {
+      "name": "msgid.translation.missing",
+      "kind": "event",
+      "where": "packages/msgid/src/i18next.ts:26",
+      "attributes": [
+        "msgid.message.id",
+        "msgid.locale"
+      ],
+      "semconv": "custom",
+      "pii": "none (never the values or the text)"
+    }
+  ],
+  "gaps": [
+    {
+      "title": "A missing translation is silent",
+      "owner": "module",
+      "size": "S",
+      "detail": "Each adapter falls back to English with no notice (i18next.ts:26, gettext.ts:26). An optional onMissing(id, locale) option on the adapters would give the event without a dependency."
+    },
+    {
+      "title": "No recipe for a wrapped Translator",
+      "owner": "benchdog",
+      "size": "S",
+      "detail": "Benchdog can ship a small wrapper that counts fall backs once per id and locale; it needs the adapter to say that it fell back, so it depends on the gap above."
+    }
+  ],
+  "not_applicable": null,
+  "open_questions": [
+    "Tier 3 expected 'not applicable': the scores are filled because format() and the adapters run in the host app; the recommendation is no hooks, or one event at most.",
+    "Should a missing translation be Observe data at all, or a build-time check of the catalog CLI?"
+  ]
+}

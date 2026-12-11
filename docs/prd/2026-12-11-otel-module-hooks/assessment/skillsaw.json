@@ -1,0 +1,103 @@
+{
+  "module": "skillsaw",
+  "tier": 3,
+  "summary": "Skillsaw is a set of skills (SKILL.md files), agent hooks and a CLI for AI coding agents; they run in an agent session or on a developer machine and write HTML pages and reports. Nothing from it is loaded by a host app at runtime.",
+  "packages": {
+    "npm": [
+      "@skillsaw/cli"
+    ],
+    "gem": [],
+    "python": [],
+    "php": []
+  },
+  "existing_telemetry": "none",
+  "scores": {
+    "operations": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "seams": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "propagation": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "conventions": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "naming": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "privacy": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "cost": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "parity": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    },
+    "testability": {
+      "score": null,
+      "evidence": [
+        "README.md:5",
+        "hooks/hooks.json:2",
+        "packages/cli/package.json:1"
+      ],
+      "note": "Not scored: skills, agent hooks and a CLI."
+    }
+  },
+  "hooks": [],
+  "gaps": [],
+  "not_applicable": "Skillsaw is skills, agent hooks and a CLI that run in a coding agent session or a terminal; no part runs inside a host app at runtime.",
+  "open_questions": [
+    "Should the skills teach agents the hook contract (span names, no ids in names) when they write code for a Workbench module? That is a content change, not a runtime hook."
+  ]
+}
