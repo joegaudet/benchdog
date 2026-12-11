@@ -1,7 +1,10 @@
-/** The name of an element for an interaction span: its Harnessed selector if it has one. */
+/** The name of an element for an interaction span: its Harnessed selector if it has one:
+ * `data-testid` (the default of Harnessed) or a `data-test-*` attribute. */
 export function elementName(target: Element | null): string {
   for (let e = target; e; e = e.parentElement) {
-    const test = [...e.attributes].find(a => a.name.startsWith('data-test-'))
+    const test = [...e.attributes].find(
+      a => a.name === 'data-testid' || a.name.startsWith('data-test-'),
+    )
     if (test) return `[${test.name}${test.value ? `="${test.value}"` : ''}]`
   }
   if (!target) return 'unknown'

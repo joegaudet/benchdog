@@ -22,7 +22,8 @@ const rum = createRum({
 - Page views, and the web vitals LCP, CLS and INP (sent when the page hides).
 - Errors, with the fingerprint, the stack, the last 30 breadcrumbs and the release.
 - An interaction span for each click or submit. Its name is the Harnessed selector of the
-  element (`click [data-test-save]`), never its text.
+  element (`click [data-test-save]` or `click [data-testid="save"]`), never its text. Do not put
+  the id of a record in a test id, because the name of a span must have few values.
 - Fetch and XHR spans, children of the interaction. `traceparent` goes to the page origin and
   to the `propagate` origins only, so the backend span is a child of the click.
 - Typed events with `rum.track(name, properties)`.

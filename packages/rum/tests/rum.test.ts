@@ -311,6 +311,14 @@ describe('createRum', () => {
     await rum.oneTrace().should.be.true()
   })
 
+  it('names an interaction by the data-testid attribute, the default of Harnessed', async () => {
+    rum = RumHarness.start()
+    await rum.click(
+      '<form data-test-form><button data-testid="save" data-click>Save</button></form>',
+    )
+    await rum.spanList().should.eql(['click [data-testid="save"] 1 root 0 -'])
+  })
+
   it('names an interaction with no data-test attribute by its tag and label, not its text', async () => {
     rum = RumHarness.start()
     await rum.click('<a href="#" aria-label="Open cart" data-click>joe@example.com</a>')
