@@ -413,6 +413,25 @@ describe('createRum', () => {
     await rum.throwError('declined')
     await rum.breadcrumbs().should.eql(['state checkout: paying paying.card'])
   })
+  it('watches a Switchyard Machine: the configuration comes from its snapshot', async () => {
+    rum = RumHarness.start()
+    let configuration = ['idle']
+    type MachineLike = { snapshot(): { configuration: string[] } }
+    let listener = (_: MachineLike) => {}
+    // The shape of the `Machine` class of Switchyard: no `configuration` field.
+    const machine = {
+      snapshot: () => ({ configuration }),
+      subscribe(l: (m: MachineLike) => void) {
+        listener = l
+        return () => {}
+      },
+    }
+    rum.rum.watchMachine('checkout', machine)
+    configuration = ['paying', 'paying.card']
+    listener(machine)
+    await rum.throwError('declined')
+    await rum.breadcrumbs().should.eql(['state checkout: paying paying.card'])
+  })
 })
 
 describe('the document trace (FR-8)', () => {

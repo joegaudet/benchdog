@@ -39,5 +39,5 @@ The Collector must allow the page origin: `benchdog collector-config --cors http
 | Svelte    | `routeSpans(rum, pathStore)`                           |
 
 Each one makes a route span for each transition. In Ember, each flag check of the `benchdog`
-service also goes on the active span. `rum.watchMachine(name, interpreter)` adds a breadcrumb for
-each state change of a Switchyard machine.
+service also goes on the active span. `rum.watchMachine(name, machine)` adds a breadcrumb for
+each state change of a Switchyard machine. It accepts a `Machine` or an interpreter.

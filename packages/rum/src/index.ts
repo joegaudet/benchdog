@@ -98,14 +98,11 @@ export interface Rum {
   route(to: string, from?: string): () => void
   /** Adds the variation of a flag check to the active span: `feature_flag.<key>`. */
   flagChecked(key: string, variation: string | null): void
-  /** Adds a breadcrumb for each state change of a Switchyard machine (an interpreter). */
-  watchMachine(
-    name: string,
-    machine: {
-      configuration: string[]
-      subscribe(listener: (m: { configuration: string[] }) => void): () => void
-    },
-  ): () => void
+  /**
+   * Adds a breadcrumb for each state change of a Switchyard machine: an interpreter (it has
+   * `configuration`) or a `Machine` (it has `snapshot()`).
+   */
+  watchMachine(name: string, machine: WatchedMachine): () => void
   /** What consent lets through for one kind of record (`full`, `anonymous` or `drop`). */
   decision(kind: string): 'full' | 'anonymous' | 'drop'
   /**
@@ -144,6 +141,15 @@ export interface Rum {
   settled(): Promise<void>
   /** Removes the instrumentation. */
   stop(): void
+}
+
+/** What `watchMachine` reads the configuration from: an interpreter or a `Machine`. */
+type MachineSource = { configuration: string[] } | { snapshot(): { configuration: string[] } }
+
+/** A Switchyard interpreter, or a Switchyard `Machine`: what `watchMachine` takes. */
+export type WatchedMachine = MachineSource & {
+  // Switchyard passes the machine (or the interpreter) to the listener.
+  subscribe(listener: (machine: MachineSource) => void): () => void
 }
 
 interface Span {
@@ -751,9 +757,12 @@ export function createRum(options: RumOptions): Rum {
       tell({ kind: 'flag', key, value: variation, ...(variation ? { variation } : {}) })
     },
     watchMachine(name, machine) {
-      let from = machine.configuration.join(' ')
-      return machine.subscribe(m => {
-        const to = m.configuration.join(' ')
+      const read = (m: MachineSource) =>
+        ('snapshot' in m ? m.snapshot() : m).configuration.join(' ')
+      let from = read(machine)
+      // An interpreter can give a new object to the listener, so read the one that it gives.
+      return machine.subscribe((m?: MachineSource) => {
+        const to = read(m ?? machine)
         breadcrumb(`state ${name}: ${to}`)
         tell({ kind: 'state', machine: name, from, to })
         from = to
