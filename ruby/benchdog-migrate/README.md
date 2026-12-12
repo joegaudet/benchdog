@@ -100,6 +100,20 @@ A person moves a migration forward. The cut over and the cleanup need a second p
 (`--approved-by`). Automation (`--automation`) takes only the edges that do not change what the
 app reads or writes.
 
+### Deploy phases
+
+A contract migration is a post-deploy migration: it removes columns that the old code reads.
+Its ledger guard stops it when the phase is not `cleanup_merged`. Do not run `db:migrate` in
+the deploy. Run the two tasks:
+
+```bash
+bin/rails benchdog:migrate:pre    # before the new code is live
+bin/rails benchdog:migrate:post   # after the new code is live
+```
+
+A migration of the app is post-deploy when it has the comment `# benchdog:phase post`.
+`benchdog migrate lint` gives an error for a removal or a rename that is not post-deploy.
+
 Limits of this version:
 
 - A process that does not have this gem is not in the writer rows. Deploy the gem before the

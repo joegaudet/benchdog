@@ -1,8 +1,16 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
 
-import { compilePlan, initFiles, manifestPath } from '@benchdog-ts/migrate/compiler'
-import type { Manifest } from '@benchdog-ts/migrate/compiler'
+import {
+  WRAPPED_LINTERS,
+  compilePlan,
+  djangoModelOf,
+  initFiles,
+  lintMigration,
+  manifestPath,
+} from '@benchdog-ts/migrate/compiler'
+import type { LintMigrator, Manifest } from '@benchdog-ts/migrate/compiler'
 
 export interface MigrateResult {
   /** 0 for success, 1 for a plan with problems. */
@@ -12,7 +20,8 @@ export interface MigrateResult {
 
 export interface MigrateInitOptions {
   dir: string
-  migrator: string
+  /** The default comes from the files of the app: `manage.py` is Django. */
+  migrator?: string
   railsVersion?: string
   now?: Date
 }
@@ -23,6 +32,10 @@ export interface MigrateCompileOptions {
   contract?: boolean
   model?: string
   railsVersion?: string
+  /** Django: the label of the app that has the model. */
+  app?: string
+  /** Django: the directory of the app, from the root of the project. */
+  appDir?: string
   /** Check the plan and print the result. Do not write a file. */
   check?: boolean
   now?: Date
@@ -55,10 +68,46 @@ async function takenVersions(dir: string): Promise<string[]> {
   }
 }
 
+const exists = (path: string): Promise<boolean> =>
+  access(path).then(
+    () => true,
+    () => false,
+  )
+
+/** The migrator of an app, from its files: `manage.py` is Django, `Gemfile` is Rails. */
+export async function detectMigrator(dir: string): Promise<LintMigrator | undefined> {
+  if (await exists(join(dir, 'manage.py'))) return 'django'
+  if ((await exists(join(dir, 'Gemfile'))) || (await exists(join(dir, 'Gemfile.lock')))) {
+    return 'rails'
+  }
+  return undefined
+}
+
+/** The names of the migrations of a Django app, with no `.py`, in order. */
+async function djangoMigrations(dir: string, appDir: string): Promise<string[]> {
+  try {
+    const names = await readdir(join(dir, appDir, 'migrations'))
+    return names
+      .filter(name => /^\d+_.*\.py$/.test(name))
+      .map(name => name.slice(0, -3))
+      .sort()
+  } catch {
+    return []
+  }
+}
+
+const DJANGO_INIT = `The ledger of Django is an app of the benchdog-migrate package.
+1. Install it: pip install "benchdog-migrate[django]"
+2. Add "benchdog_migrate.django" to INSTALLED_APPS.
+3. Run: python manage.py migrate benchdog_migrate
+`
+
 /** `benchdog migrate init`: writes the migration that makes the ledger tables. */
 export async function migrateInit(options: MigrateInitOptions): Promise<MigrateResult> {
-  if (options.migrator !== 'rails') {
-    return { code: 1, output: `The migrator ${options.migrator} is not available yet.\n` }
+  const migrator = options.migrator ?? (await detectMigrator(options.dir)) ?? 'rails'
+  if (migrator === 'django') return { code: 0, output: DJANGO_INIT }
+  if (migrator !== 'rails') {
+    return { code: 1, output: `The migrator ${migrator} is not available yet.\n` }
   }
   try {
     const existing = await readdir(join(options.dir, 'db/migrate'))
@@ -102,9 +151,17 @@ export async function migrateCompile(options: MigrateCompileOptions): Promise<Mi
     // The first compile of this plan.
   }
   const railsVersion = options.railsVersion ?? (await railsVersionOf(options.dir))
+  let django = {}
+  if (first.plan.adapter.migrator === 'django') {
+    const app = options.app ?? previous?.host.app ?? djangoModelOf(first.plan.source.table).app
+    const appDir = options.appDir ?? previous?.host.appDir ?? app
+    const names = await djangoMigrations(options.dir, appDir)
+    django = { app, appDir, latest: names.at(-1) ?? null, taken: names }
+  }
   const result = compilePlan(text, {
     previous,
     taken: await takenVersions(options.dir),
+    ...django,
     ...(options.now ? { now: options.now } : {}),
     ...(options.contract ? { contract: true } : {}),
     ...(options.model ? { model: options.model } : {}),
@@ -121,4 +178,139 @@ export async function migrateCompile(options: MigrateCompileOptions): Promise<Mi
     `Plan hash: ${result.manifest.planHash}\n`,
   ]
   return { code: 0, output: output.join('') }
+}
+
+export interface MigrateLintOptions {
+  dir: string
+  migrator?: string
+  /** Check only the migration files that are new after this git ref. */
+  base?: string
+  /** A linter that is not there is an error, not a warning. */
+  strict?: boolean
+  /** Also run the wrapped linters that have a command. */
+  runLinters?: boolean
+  /** Runs a command. The tests replace it. */
+  run?: (command: string, args: string[], cwd: string) => { code: number; output: string }
+}
+
+const SKIP_DIRS = new Set(['node_modules', '.git', '.venv', 'venv', 'site-packages', 'vendor'])
+
+async function walk(dir: string, found: string[] = []): Promise<string[]> {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (!SKIP_DIRS.has(entry.name)) await walk(join(dir, entry.name), found)
+    } else found.push(join(dir, entry.name))
+  }
+  return found
+}
+
+/** The migration files of an app, as paths from its root. */
+async function migrationFiles(dir: string, migrator: LintMigrator): Promise<string[]> {
+  if (migrator === 'rails') {
+    try {
+      const names = await readdir(join(dir, 'db/migrate'))
+      return names
+        .filter(name => /^\d+_.*\.rb$/.test(name))
+        .sort()
+        .map(name => `db/migrate/${name}`)
+    } catch {
+      return []
+    }
+  }
+  const all = await walk(dir)
+  return all
+    .map(path => relative(dir, path).split('\\').join('/'))
+    .filter(path => /(^|\/)migrations\/\d+_[^/]*\.py$/.test(path))
+    .sort()
+}
+
+const spawnRun = (
+  command: string,
+  args: string[],
+  cwd: string,
+): { code: number; output: string } => {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8' })
+  if (result.error) return { code: 127, output: `${result.error.message}\n` }
+  return { code: result.status ?? 1, output: `${result.stdout}${result.stderr}` }
+}
+
+const DEPENDENCY_FILES = [
+  'Gemfile.lock',
+  'requirements.txt',
+  'requirements-dev.txt',
+  'requirements/dev.txt',
+  'pyproject.toml',
+  'uv.lock',
+  'poetry.lock',
+  'Pipfile',
+]
+
+/**
+ * `benchdog migrate lint`: the rules for the migration chain of an app. A data change does
+ * not go in the chain. A removal is a post-deploy migration. It also checks that the wrapped
+ * linter of the migrator is there.
+ */
+export async function migrateLint(options: MigrateLintOptions): Promise<MigrateResult> {
+  const run = options.run ?? spawnRun
+  const migrator = options.migrator ?? (await detectMigrator(options.dir))
+  if (migrator !== 'rails' && migrator !== 'django') {
+    return {
+      code: 2,
+      output: migrator
+        ? `migrate lint does not read ${migrator} migrations yet.\n`
+        : 'migrate lint did not find a Rails or a Django app. Use --migrator.\n',
+    }
+  }
+  let files = await migrationFiles(options.dir, migrator)
+  if (options.base) {
+    const diff = run(
+      'git',
+      ['diff', '--name-only', '--diff-filter=A', '--relative', `${options.base}...HEAD`],
+      options.dir,
+    )
+    if (diff.code !== 0) return { code: 2, output: `git diff failed: ${diff.output}` }
+    const added = new Set(diff.output.split('\n').map(line => line.trim()))
+    files = files.filter(file => added.has(file))
+  }
+  const lines: string[] = []
+  let errors = 0
+  let allowed = 0
+  for (const file of files) {
+    const report = lintMigration(await readFile(join(options.dir, file), 'utf8'), migrator)
+    for (const finding of report.findings) {
+      if (finding.allowed) allowed++
+      else {
+        errors++
+        lines.push(`${file}: ${finding.code}: ${finding.message}\n`)
+      }
+    }
+  }
+  let dependencies = ''
+  for (const name of DEPENDENCY_FILES) {
+    try {
+      dependencies += await readFile(join(options.dir, name), 'utf8')
+    } catch {
+      // The app does not have this file.
+    }
+  }
+  let warnings = 0
+  for (const linter of WRAPPED_LINTERS[migrator]) {
+    if (!linter.evidence.test(dependencies)) {
+      if (options.strict) errors++
+      else warnings++
+      lines.push(
+        `${options.strict ? 'error' : 'warning'}: linter_missing: ${linter.name} is not in the app. ${linter.install}\n`,
+      )
+    } else if (linter.name === 'django-migration-linter' && options.runLinters) {
+      const result = run('python', ['manage.py', 'lintmigrations'], options.dir)
+      if (result.code !== 0) {
+        errors++
+        lines.push(`error: linter_failed: django-migration-linter\n${result.output}`)
+      }
+    }
+  }
+  lines.push(
+    `${files.length} migrations, ${errors} errors, ${warnings} warnings, ${allowed} allowed.\n`,
+  )
+  return { code: errors > 0 ? 1 : 0, output: lines.join('') }
 }

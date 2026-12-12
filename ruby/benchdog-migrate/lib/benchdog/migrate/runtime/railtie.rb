@@ -13,6 +13,22 @@ module Benchdog
         end
       end
 
+      rake_tasks do
+        namespace :benchdog do
+          namespace :migrate do
+            desc "Run the pre-deploy migrations: each pending migration that is not post-deploy"
+            task pre: :environment do
+              Benchdog::Migrate::Deploy.run("pre")
+            end
+
+            desc "Run the post-deploy migrations: each pending migration"
+            task post: :environment do
+              Benchdog::Migrate::Deploy.run("post")
+            end
+          end
+        end
+      end
+
       config.to_prepare do
         Benchdog::Migrate.runtime.load_manifests
         Benchdog::Migrate.runtime.install_models

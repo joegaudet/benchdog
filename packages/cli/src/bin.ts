@@ -14,6 +14,7 @@ import {
   codeTelemetry,
   migrateCompile,
   migrateInit,
+  migrateLint,
   parsePathMap,
   setReleaseCode,
   uploadSourceMaps,
@@ -61,14 +62,25 @@ const HELP = `benchdog: the Benchdog command line
       then sends the events that fail the events file to the rejects table.
       ClickHouse user and password come from $CLICKHOUSE_USER and $CLICKHOUSE_PASSWORD.
 
-  benchdog migrate init [--dir <app>] [--migrator rails] [--rails-version <7.1>]
-      Writes the migration that makes the ledger tables of Benchdog Migrate.
+  benchdog migrate init [--dir <app>] [--migrator rails|django] [--rails-version <7.1>]
+      Rails: writes the migration that makes the ledger tables of Benchdog Migrate.
+      Django: shows how to add the ledger app.
 
   benchdog migrate compile <plan.yaml> [--dir <app>] [--contract] [--model <Model>]
-      [--rails-version <7.1>]
+      [--rails-version <7.1>] [--app <label>] [--app-dir <path>]
       Checks a plan, then writes its files into the app: the expand migration, the manifest
       (benchdog/migrate/<id>.lock.json) and the cleanup checklist. --contract also writes the
       post-deploy migration that removes the old columns. Use it only for the cleanup PR.
+      --app and --app-dir are for a Django app that the table name does not show.
+
+  benchdog migrate lint [--dir <app>] [--migrator rails|django] [--base <git ref>] [--strict]
+      [--run-linters]
+      Checks the migration chain of the app. A data change in a migration is an error. A
+      schema change and a data change in one migration is an error. A removal or a rename
+      that is not a post-deploy migration is an error. The comment "benchdog:allow <code>"
+      permits a finding. --base checks only the migrations that are new after the git ref.
+      It also checks that strong_migrations (Rails) or django-migration-linter (Django) is in
+      the app. --strict makes that an error. --run-linters runs the linter that has a command.
 
   benchdog migrate check <plan.yaml>
       Checks a plan against the schema, the plan rules and the expression grammar.
@@ -333,10 +345,15 @@ async function migrate(argv: string[]) {
     allowPositionals: true,
     options: {
       dir: { type: 'string', default: '.' },
-      migrator: { type: 'string', default: 'rails' },
+      migrator: { type: 'string' },
       'rails-version': { type: 'string' },
       model: { type: 'string' },
       contract: { type: 'boolean' },
+      app: { type: 'string' },
+      'app-dir': { type: 'string' },
+      base: { type: 'string' },
+      strict: { type: 'boolean' },
+      'run-linters': { type: 'boolean' },
     },
   })
   const dir = resolve(values.dir!)
@@ -345,9 +362,18 @@ async function migrate(argv: string[]) {
   if (sub === 'init') {
     result = await migrateInit({
       dir,
-      migrator: values.migrator!,
+      ...(values.migrator ? { migrator: values.migrator } : {}),
       ...(railsVersion ? { railsVersion } : {}),
     })
+  } else if (sub === 'lint') {
+    result = await migrateLint({
+      dir,
+      ...(values.migrator ? { migrator: values.migrator } : {}),
+      ...(values.base ? { base: values.base } : {}),
+      ...(values.strict ? { strict: true } : {}),
+      ...(values['run-linters'] ? { runLinters: true } : {}),
+    })
+    if (result.code === 2) fail(result.output.trim())
   } else if (sub === 'compile' || sub === 'check') {
     const plan = positionals[0]
     if (!plan) fail(`migrate ${sub} needs a plan file`)
@@ -358,9 +384,11 @@ async function migrate(argv: string[]) {
       ...(values.contract ? { contract: true } : {}),
       ...(values.model ? { model: values.model } : {}),
       ...(railsVersion ? { railsVersion } : {}),
+      ...(values.app ? { app: values.app } : {}),
+      ...(values['app-dir'] ? { appDir: values['app-dir'] } : {}),
     })
   } else {
-    return fail('migrate needs a command: init, compile or check')
+    return fail('migrate needs a command: init, compile, check or lint')
   }
   process.stdout.write(result.output)
   if (result.code) process.exit(result.code)

@@ -15,6 +15,7 @@ require_relative "runtime/backfill"
 require_relative "runtime/verify"
 require_relative "runtime/control"
 require_relative "runtime/api"
+require_relative "runtime/deploy"
 require_relative "runtime/cli"
 require_relative "runtime/jobs"
 require_relative "runtime/railtie" if defined?(Rails::Railtie)

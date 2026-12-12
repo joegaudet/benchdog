@@ -77,3 +77,6 @@ Layout/LineLength:
 RSpec/DescribeClass:
   Exclude:
     - spec/runtime/**/*
+RSpec/SpecFilePathFormat:
+  Exclude:
+    - spec/runtime/**/*

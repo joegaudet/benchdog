@@ -30,6 +30,14 @@ export type { ParamStyle, Statement } from './statements.js'
 export { cleanupChecklist } from './checklist.js'
 export { railsModelName, railsVersion } from './rails.js'
 export { djangoField, djangoModelOf } from './django.js'
+export { WRAPPED_LINTERS, lintMigration } from '../lint.js'
+export type {
+  LintCode,
+  LintFinding,
+  LintMigrator,
+  MigrationReport,
+  WrappedLinter,
+} from '../lint.js'
 export {
   CAST_TYPES,
   ExprError,
