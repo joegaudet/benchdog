@@ -8,6 +8,7 @@ import {
   MAX_CODE_LINES,
   MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
+  MAX_ISSUE_BROWSERS,
   MAX_ISSUE_HOUR_ISSUES,
   REPLAY_ID_ATTRIBUTE,
   codeOrigin,
@@ -46,6 +47,8 @@ import type {
   ReplaySummary,
   TraceQuery,
   TraceSummary,
+  BrowserCount,
+  IssueBrowserQuery,
   IssueEventQuery,
   IssueGroup,
   IssueHour,
@@ -483,6 +486,20 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
             ? -1
             : 1,
       )
+  }
+
+  async issueBrowsers(environment: string, query: IssueBrowserQuery): Promise<BrowserCount[]> {
+    const counts = new Map<string, number>()
+    for (const { record } of this.errors(environment, query)) {
+      const a = record.attributes
+      if (a[FINGERPRINT_ATTRIBUTE] !== query.fingerprint || !a['user_agent.name']) continue
+      const browser = `${a['user_agent.name']} ${a['user_agent.version'] ?? ''}`.trim()
+      counts.set(browser, (counts.get(browser) ?? 0) + 1)
+    }
+    return [...counts]
+      .map(([browser, count]) => ({ browser, count }))
+      .sort((a, b) => b.count - a.count || (a.browser < b.browser ? -1 : 1))
+      .slice(0, MAX_ISSUE_BROWSERS)
   }
 
   async issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]> {

@@ -172,6 +172,23 @@ export interface IssueHour extends HourCount {
  */
 export const MAX_ISSUE_HOUR_ISSUES = 500
 
+/**
+ * The error records of one issue in one browser (FR-6 of the console API data PRD). `browser` is
+ * `user_agent.name` and `user_agent.version` of the record, for example `Safari 18`.
+ */
+export interface BrowserCount {
+  browser: string
+  count: number
+}
+
+/** The most browsers that {@link ObserveStore.issueBrowsers} gives (NFR-2). */
+export const MAX_ISSUE_BROWSERS = 10
+
+/** The query of {@link ObserveStore.issueBrowsers}. */
+export interface IssueBrowserQuery extends TimeRange {
+  fingerprint: string
+}
+
 /** The query of {@link ObserveStore.issueEvents}. */
 export interface IssueEventQuery extends TimeRange {
   fingerprint: string
@@ -457,6 +474,11 @@ export interface ObserveStore {
    * hour, with no entry for an hour with no record. At most {@link MAX_ISSUE_HOUR_ISSUES} issues.
    */
   issueHours(environment: string, range: TimeRange): Promise<IssueHour[]>
+  /**
+   * The error records of one issue for each browser, the most records first, then by browser
+   * name. A record with no `user_agent.name` is in no browser. At most {@link MAX_ISSUE_BROWSERS}.
+   */
+  issueBrowsers(environment: string, query: IssueBrowserQuery): Promise<BrowserCount[]>
   /** The error records of one issue, newest first. */
   issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]>
   /** The traces with a span that matches, the newest start first. */

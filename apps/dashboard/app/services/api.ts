@@ -17,6 +17,7 @@ import type {
   RejectCount,
   SubjectExport,
   Experiment,
+  BrowserCount,
   IssueGroup,
   IssueState,
   IssueStatus,
@@ -123,6 +124,11 @@ export interface Issue extends IssueGroup {
    * first, or `null` when the host did not count them.
    */
   hours?: HourCount[] | null
+  /**
+   * On the issue page (WI-5 of the console API data PRD): the error records of each browser, the
+   * most first. An older host does not give it.
+   */
+  browsers?: BrowserCount[]
 }
 
 /** An error event of an issue, with the spans and the logs of its trace. */

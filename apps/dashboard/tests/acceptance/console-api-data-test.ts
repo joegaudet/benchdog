@@ -340,3 +340,67 @@ module('Acceptance | console API data: users of an issue', function (hooks) {
     await observePage().columnOf('Events', 'user').should.eql(['—'])
   })
 })
+
+/**
+ * Issue A: 3 RUM error records, 2 in Safari 18 and 1 in Chrome 131, and 1 record from before
+ * OBSERVE.md 0.7 with no browser.
+ */
+function seedBrowsers(backend: Backend) {
+  const safari = { 'user_agent.name': 'Safari', 'user_agent.version': '18' }
+  backend.observe.ingestLogs({
+    resourceLogs: [
+      {
+        resource: {
+          attributes: [
+            attribute('deployment.environment.name', 'development'),
+            attribute('service.name', 'shop-web'),
+          ],
+        },
+        scopeLogs: [
+          {
+            logRecords: [
+              errorRecord(4 * HOUR, ISSUE_A, {}),
+              errorRecord(3 * HOUR, ISSUE_A, safari),
+              errorRecord(2 * HOUR, ISSUE_A, {
+                'user_agent.name': 'Chrome',
+                'user_agent.version': '131',
+              }),
+              errorRecord(HOUR, ISSUE_A, safari),
+            ],
+          },
+        ],
+      },
+    ],
+  })
+}
+
+// The console API data PRD (2026-12-09), WI-5: FR-6, with NFR-1.
+module('Acceptance | console API data: browser of an issue event', function (hooks) {
+  setupApplicationTest(hooks)
+  const backend = setupBackend(hooks)
+
+  test('FR-6: the Browser cell of each event, and — for a record with no browser', async function (assert) {
+    seedBrowsers(backend())
+    await visit(`/issues/${ISSUE_A}`)
+    // Newest first. The oldest record is from before OBSERVE.md 0.7.
+    await observePage()
+      .columnOf('Events', 'browser')
+      .should.eql(['Safari 18', 'Chrome 131', 'Safari 18', '—'])
+    await auditA11y(assert)
+  })
+
+  test('FR-6: the browser shares count only the records with a browser', async function () {
+    seedBrowsers(backend())
+    await visit(`/issues/${ISSUE_A}`)
+    await observePage()
+      .textOf('issue-browsers')
+      .should.equal('Browsers: Safari 18 67% · Chrome 131 33%')
+  })
+
+  test('FR-6: an issue with no browser shows no browser shares', async function () {
+    seedIssues(backend())
+    await visit(`/issues/${ISSUE_B}`)
+    await observePage().hasText('issue-browsers').should.equal(false)
+    await observePage().columnOf('Events', 'browser').should.eql(['—'])
+  })
+})

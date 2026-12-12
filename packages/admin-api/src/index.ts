@@ -498,6 +498,11 @@ export interface IssueEvent {
   replayId: string
   /** `user.id` of the record, or `''` (FR-5 of the console API data PRD). */
   userId: string
+  /**
+   * `user_agent.name` and `user_agent.version` of the record, for example `Safari 18`, or `''`
+   * (FR-6 of the console API data PRD, OBSERVE.md section 8.4).
+   */
+  browser: string
   /** The 5 lines of original code at the first mapped frame of the stack, or `null`. */
   code: CodeContext | null
   /**
@@ -902,6 +907,9 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       breadcrumbs: readBreadcrumbs(a['benchdog.breadcrumbs']),
       replayId: a['benchdog.replay.id'] ?? '',
       userId: a['user.id'] ?? '',
+      browser: a['user_agent.name']
+        ? `${a['user_agent.name']} ${a['user_agent.version'] ?? ''}`.trim()
+        : '',
       code,
       frames,
       releaseCode: codeOfRelease(stored, record.serviceName, record.resource),
@@ -1833,16 +1841,21 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         }
         const group = (await observe.issues(env, range)).find(g => g.fingerprint === fingerprint)
         if (!group) throw new Problem(404, 'NOT_FOUND', `No issue "${fingerprint}" in ${env}`)
-        const status = (await issueStatuses(env)).get(fingerprint!)
-        const records = await observe.issueEvents(env, {
-          ...range,
-          fingerprint: fingerprint!,
-          limit,
-        })
+        const [statuses, records, browsers] = await Promise.all([
+          issueStatuses(env),
+          observe.issueEvents(env, { ...range, fingerprint: fingerprint!, limit }),
+          observe.issueBrowsers(env, { ...range, fingerprint: fingerprint! }),
+        ])
+        const status = statuses.get(fingerprint!)
         const stored = await releaseCodes(env)
         const maps = sourceMapsOf(env)
         return json({
-          issue: { ...group, state: issueState(group, status), status: status ?? null },
+          issue: {
+            ...group,
+            state: issueState(group, status),
+            status: status ?? null,
+            browsers,
+          },
           events: await Promise.all(records.map(r => issueEvent(observe, env, r, stored, maps))),
           codeHosts: options.codeHosts ?? {},
         })

@@ -149,8 +149,16 @@ const replayChunk = (time: string, seq: number, events: unknown[]) => ({
   ],
 })
 
-/** A browser error on 2026-12-02, as the RUM sends it. */
-const browserError = (time: string, message: string, userId: string) => ({
+/**
+ * A browser error on 2026-12-02, as the RUM sends it. A record from before OBSERVE.md 0.7 has no
+ * browser.
+ */
+const browserError = (
+  time: string,
+  message: string,
+  userId: string,
+  browser?: [string, string],
+) => ({
   timeUnixNano: ns(time),
   severityText: 'ERROR',
   severityNumber: 17,
@@ -170,6 +178,12 @@ const browserError = (time: string, message: string, userId: string) => ({
     { key: 'benchdog.breadcrumbs', value: { stringValue: '["click [data-test-pay]"]' } },
     { key: 'url.path', value: { stringValue: '/cart' } },
     { key: 'benchdog.replay.id', value: { stringValue: 'replay-1' } },
+    ...(browser
+      ? [
+          { key: 'user_agent.name', value: { stringValue: browser[0] } },
+          { key: 'user_agent.version', value: { stringValue: browser[1] } },
+        ]
+      : []),
   ],
 })
 
@@ -477,7 +491,7 @@ export const OBSERVE_FIXTURE = {
           {
             logRecords: [
               browserError('2026-12-02T10:00:00Z', 'No user', 'user:eve'),
-              browserError('2026-12-02T11:00:00Z', 'No user 2', 'user:bo'),
+              browserError('2026-12-02T11:00:00Z', 'No user 2', 'user:bo', ['Safari', '18']),
             ],
           },
         ],
@@ -1036,7 +1050,11 @@ export class ObserveApiHarness extends ComponentHarness {
     const { status, body } = await this.get(`/observe/issues/${ISSUE}?${query}`)
     if (status !== 200) return `${status} ${String(body.code)}`
     const { issue, events } = body as {
-      issue: { state: string; status: { state: string; release?: string } | null }
+      issue: {
+        state: string
+        status: { state: string; release?: string } | null
+        browsers: { browser: string; count: number }[]
+      }
       events: {
         timestamp: string
         release: string
@@ -1047,11 +1065,13 @@ export class ObserveApiHarness extends ComponentHarness {
         traceId: string
         replayId: string
         userId: string
+        browser: string
       }[]
     }
     return {
       state: issue.state,
       release: issue.status?.release ?? null,
+      browsers: issue.browsers.map(b => `${b.browser} ${b.count}`),
       events: events.map(e => ({
         at: e.timestamp.slice(0, 19),
         release: e.release,
@@ -1062,8 +1082,19 @@ export class ObserveApiHarness extends ComponentHarness {
         traceId: e.traceId,
         replayId: e.replayId,
         userId: e.userId,
+        browser: e.browser,
       })),
     }
+  }
+
+  /**
+   * The browser shares of the issue as `<browser> <count>`, then each event as
+   * `<message> <browser or ->` (FR-6 of the console API data PRD).
+   */
+  async issueEventBrowsers(query: string): Promise<string[]> {
+    const page = await this.issue(query)
+    if (typeof page === 'string') return [page]
+    return [...page.browsers, ...page.events.map(e => `${e.message} ${e.browser || '-'}`)]
   }
 
   /** The stack lines of the newest event of the issue. */
@@ -2139,6 +2170,7 @@ export function observeApiContract(
           .should.eql({
             state: 'open',
             release: null,
+            browsers: ['Safari 18 1'],
             events: [
               {
                 at: '2026-12-02T11:00:00',
@@ -2153,9 +2185,15 @@ export function observeApiContract(
                 traceId: '2af7651916cd43dd8448eb211c80319c',
                 replayId: 'replay-1',
                 userId: 'user:bo',
+                browser: 'Safari 18',
               },
             ],
           })
+        // The console API data PRD, FR-6: a record from before OBSERVE.md 0.7 has no browser, and
+        // the shares count only the records with a browser.
+        await as(host, 'val')
+          .issueEventBrowsers(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['Safari 18 1', 'No user 2 Safari 18', 'No user -'])
         await as(host, 'val')
           .issue(`environment=development&${ISSUE_RANGE}`)
           .should.equal('404 NOT_FOUND')

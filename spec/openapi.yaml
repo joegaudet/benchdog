@@ -1147,7 +1147,25 @@ paths:
                 type: object
                 required: [issue, events]
                 properties:
-                  issue: { $ref: '#/components/schemas/Issue' }
+                  issue:
+                    allOf:
+                      - $ref: '#/components/schemas/Issue'
+                      - type: object
+                        required: [browsers]
+                        properties:
+                          browsers:
+                            type: array
+                            maxItems: 10
+                            description: >-
+                              The error records of the range for each browser, the most records
+                              first. A record with no browser is not counted (the console API
+                              data PRD, FR-6).
+                            items:
+                              type: object
+                              required: [browser, count]
+                              properties:
+                                browser: { type: string, examples: ['Safari 18'] }
+                                count: { type: integer, minimum: 1 }
                   events:
                     type: array
                     items:
@@ -1155,7 +1173,7 @@ paths:
                       description: >-
                         An error record of the issue. The list of properties is not complete:
                         it has the stack, the frames, the code and the causes too.
-                      required: [timestamp, traceId, release, type, message, userId]
+                      required: [timestamp, traceId, release, type, message, userId, browser]
                       properties:
                         timestamp: { type: string, format: date-time }
                         traceId: { type: string }
@@ -1168,6 +1186,12 @@ paths:
                           description: >-
                             `user.id` of the record, or an empty string (the console API data
                             PRD, FR-5).
+                        browser:
+                          type: string
+                          description: >-
+                            The browser name and major version of the record (OBSERVE.md section
+                            8.4), for example `Safari 18`, or an empty string (the console API
+                            data PRD, FR-6).
                   codeHosts: { type: object }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
