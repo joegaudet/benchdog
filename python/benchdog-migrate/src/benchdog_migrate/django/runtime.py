@@ -37,8 +37,20 @@ class Config:
     heartbeat_every: the seconds from one heartbeat to the next.
     signals: a callable. It gets the manifest and gives the throttle signals of SPEC backfill.
     variant: a callable. It gets (manifest, state, key) and gives "old", "shadow", "new" or None.
+    on_shadow: a callable. It gets (id, compared, mismatches) after each batch of shadow reads.
+        Use it to send the mismatch count to Benchdog Observe.
     clock: a callable that gives the time now.
     database: the alias of the Django database that has the ledger and the tables of the plans.
+
+    The admin API (`benchdog_migrate.django.urls`) uses these settings:
+
+    authenticate: a callable. It gets the Django request and gives the user as a mapping with
+        an "id", or None. With no callable, the admin API answers 401.
+    role_for: a callable. It gets (user, environment) and gives "viewer", "editor", "approver",
+        "admin" or None. With no callable, a user has no role.
+    environment: the environment of this app, for `role_for`.
+    enqueue: a callable. It gets the id of a migration and starts its backfill on the job
+        system of the host, for example `benchdog_migrate.celery.backfill.delay`.
     """
 
     def __init__(self) -> None:
@@ -50,6 +62,11 @@ class Config:
         self.heartbeat_every: float = 30
         self.signals: Callable[[Manifest], Mapping[str, Any] | None] | None = None
         self.variant: Callable[[Manifest, Mapping[str, Any], Any], str | None] | None = None
+        self.on_shadow: Callable[[str, int, int], Any] | None = None
+        self.authenticate: Callable[[Any], Mapping[str, Any] | None] | None = None
+        self.role_for: Callable[[Mapping[str, Any], str], str | None] | None = None
+        self.environment = "production"
+        self.enqueue: Callable[[str], Any] | None = None
         self.clock: Callable[[], datetime] = lambda: datetime.now(UTC)
         self.logger: logging.Logger | None = logging.getLogger("benchdog_migrate")
         self.database = "default"
@@ -168,6 +185,8 @@ class Runtime:
             self.ledger.bump(
                 id, kind="shadow", direction="forward", compared=compared, mismatches=mismatches
             )
+            if self.config.on_shadow:
+                self.config.on_shadow(id, compared, mismatches)
 
     def heartbeat(self) -> None:
         """Tells the ledger that this process is live, for each migration that did not end."""
@@ -186,6 +205,15 @@ class Runtime:
             )
             self.ledger.heartbeat(row["id"], self.config.service, self.config.build, ready=ready)
         self.flush_shadow()
+        self.guard_reads()
+
+    def guard_reads(self) -> None:
+        """Runs the guard of the reads for each migration that this process has."""
+        from .control import Control
+
+        for manifest in list(self.manifests.values()):
+            if self.ledger.find(manifest.id):
+                Control(self, manifest).guard_reads()
 
     def start_heartbeat(self) -> threading.Thread:
         """Starts the thread that sends a heartbeat each `heartbeat_every` seconds."""
@@ -276,9 +304,16 @@ def database_signals(db: Db) -> dict[str, Any]:
                 "SELECT max(extract(epoch FROM replay_lag) * 1000) FROM pg_stat_replication"
             )
             waits = db.value("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+            # The load is the part of the connection limit that runs a statement now.
+            load = db.value(
+                "SELECT (SELECT count(*) FROM pg_stat_activity WHERE state = 'active')::float8 / "
+                "current_setting('max_connections')::float8"
+            )
     except Exception:
         return {}
     signals: dict[str, Any] = {"lockWaits": int(waits)}
     if lag is not None:
         signals["replicationLagMs"] = float(lag)
+    if load is not None:
+        signals["load"] = float(load)
     return signals

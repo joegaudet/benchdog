@@ -30,10 +30,12 @@ packages = ["src/benchdog_migrate"]
 dev = [
     "celery>=5.3",
     "django>=4.2",
+    "jsonschema>=4.26.0",
     "mypy>=1.15",
     "psycopg[binary]>=3.2",
     "pytest>=8.3",
     "ruff>=0.11",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [tool.ruff]
@@ -43,6 +45,7 @@ line-length = 100
 extend-exclude = [
     "src/benchdog_migrate/django/models.py",
     "src/benchdog_migrate/django/migrations/0001_initial.py",
+    "tests/fixtures",
 ]
 
 [tool.ruff.lint]
@@ -55,6 +58,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+# The compiler of Benchdog wrote these files.
+exclude = ["tests/fixtures/"]
 
 # Django and Celery have no types.
 [[tool.mypy.overrides]]

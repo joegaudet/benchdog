@@ -97,6 +97,16 @@ class Manifest:
         """The model of the plan, as `app_label.Model`."""
         return cast("str | None", (self.data.get("host") or {}).get("model"))
 
+    @property
+    def triggers(self) -> dict[str, list[str]] | None:
+        """The statements that make and remove the sync triggers, or None."""
+        return cast("dict[str, list[str]] | None", self.data.get("triggers"))
+
+    @property
+    def trigger_sync(self) -> bool:
+        """True when the triggers do the dual write, and the app does not."""
+        return self.sync.get("mode") == "trigger"
+
     def has_statement(self, name: str) -> bool:
         return name in self.data["statements"]
 

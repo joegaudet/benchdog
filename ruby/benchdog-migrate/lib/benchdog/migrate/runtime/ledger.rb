@@ -148,8 +148,9 @@ module Benchdog
 
       def update_job(job_id, attrs)
         attrs = attrs.merge("updated_at" => now)
-        db.exec("UPDATE #{JOBS} SET #{attrs.keys.map { |name| "#{name} = ?" }.join(', ')} WHERE id = ?",
-                attrs.values + [job_id])
+        # `cursor` is a reserved word of MySQL, so each name has quotes.
+        set = attrs.keys.map { |name| "#{db.connection.quote_column_name(name)} = ?" }.join(", ")
+        db.exec("UPDATE #{JOBS} SET #{set} WHERE id = ?", attrs.values + [job_id])
       end
 
       # Stops each job of a migration that did not end. A retreat to backfilling uses it.

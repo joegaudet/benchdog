@@ -77,6 +77,7 @@ module Benchdog
         raise Refused, { "code" => "terminal" } if TERMINAL.include?(current["phase"])
         raise Refused, { "code" => "no_approval_needed" } unless APPROVAL.include?(to)
         raise Refused, { "code" => "not_active" } unless current["status"] == "active"
+        raise Refused, { "code" => "request_pending" } if pending_request(current)
 
         ledger.note(id, "request", current, to, actor, reason:)
       end

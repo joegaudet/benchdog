@@ -128,6 +128,7 @@ RSpec.describe Benchdog::Migrate::AdminApi, skip: RuntimeSupport::SKIP do
     control.advance(actor: ana)
     expect(act("approve", user: "ben").last).to include("refusal" => "no_request")
     act("request")
+    expect(act("request").last).to include("refusal" => "request_pending")
     expect(act("withdraw").last["pendingRequest"]).to be_nil
     act("request")
     control.retreat(to: "verifying", actor: ana)

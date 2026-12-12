@@ -31,8 +31,11 @@ class Sync:
     def direction(self) -> str | None:
         """ "forward" when the old side has the authority, "reverse" when the new side has it.
 
-        It is None when the app writes one side only.
+        It is None when the app writes one side only, and when the sync triggers do the dual
+        write.
         """
+        if self.manifest.trigger_sync:
+            return None
         mode = self.runtime.mode(self.manifest.id)
         if mode["write"] != "both":
             return None

@@ -5,6 +5,10 @@ from pathlib import Path
 
 from django.apps import AppConfig
 from django.conf import settings
+from django.utils.module_loading import import_string
+
+# The settings that are callables. A value is a callable or its dotted import path.
+CALLABLES = ("AUTHENTICATE", "ROLE_FOR", "ENQUEUE", "ON_SHADOW", "SIGNALS", "VARIANT")
 
 
 class BenchdogMigrateConfig(AppConfig):
@@ -37,6 +41,14 @@ class BenchdogMigrateConfig(AppConfig):
             config.cache_ttl = options["CACHE_TTL"]
         if options.get("WRITER_TTL") is not None:
             config.writer_ttl = options["WRITER_TTL"]
+        if options.get("ENVIRONMENT"):
+            config.environment = options["ENVIRONMENT"]
+        for name in CALLABLES:
+            value = options.get(name)
+            if value is not None:
+                setattr(
+                    config, name.lower(), import_string(value) if isinstance(value, str) else value
+                )
         current.load_manifests()
         current.install_models()
         if options.get("HEARTBEAT", True) and os.environ.get("BENCHDOG_MIGRATE_HEARTBEAT") != "0":

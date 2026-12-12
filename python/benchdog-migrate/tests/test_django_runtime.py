@@ -54,9 +54,9 @@ def reset_schema() -> None:
         cursor.execute(f"CREATE SCHEMA {SCHEMA}")
 
 
-def migrate(*target: str) -> None:
+def migrate(*target: str, database: str = "default") -> None:
     """Runs the migrations of the test project and of the compiler, up to a target."""
-    call_command("migrate", *target, verbosity=0, interactive=False)
+    call_command("migrate", *target, verbosity=0, interactive=False, database=database)
 
 
 def applied() -> set[tuple[str, str]]:

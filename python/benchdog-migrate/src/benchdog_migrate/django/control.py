@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final, cast
 
-from .. import AUTOMATION_OK, next_phase, transition
+from .. import APPROVAL, AUTOMATION_OK, RETREATS, next_phase, transition
 from ..types import MigrationState, TransitionRequest
 from .errors import MigrateError, Refused
 from .hooks import model_of
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 AUTOMATION: Final[Mapping[str, str]] = {"kind": "automation", "id": "benchdog-migrate"}
 DRAIN_FACTOR: Final = 5
+TERMINAL: Final = ("closed", "rolled_back")
 
 
 class Control:
@@ -108,6 +109,85 @@ class Control:
     ) -> dict[str, Any]:
         """The actions that change only the status: pause, resume, fail and retry."""
         return self._commit(self.row(), {"action": action, "actor": actor}, reason)
+
+    def request(self, actor: Mapping[str, Any], reason: str | None = None) -> None:
+        """Asks for the approval of the next phase. A second person approves it."""
+        current = self.row()
+        to = next_phase(current["phase"])
+        if actor["kind"] != "person":
+            raise Refused({"code": "person_required"})
+        if current["phase"] in TERMINAL:
+            raise Refused({"code": "terminal"})
+        if to not in APPROVAL:
+            raise Refused({"code": "no_approval_needed"})
+        if current["status"] != "active":
+            raise Refused({"code": "not_active"})
+        if self.pending_request(current):
+            raise Refused({"code": "request_pending"})
+        self._ledger.note(self.id, "request", current, to, actor, reason=reason)
+
+    def withdraw(self, actor: Mapping[str, Any], reason: str | None = None) -> None:
+        """Removes the request for the next phase."""
+        current = self.row()
+        pending = self.pending_request(current)
+        if pending is None:
+            raise Refused({"code": "no_request"})
+        self._ledger.note(self.id, "withdraw", current, pending["to_phase"], actor, reason=reason)
+
+    def approve(
+        self,
+        actor: Mapping[str, Any],
+        attest: Mapping[str, Any] | None = None,
+        reason: str | None = None,
+    ) -> dict[str, Any]:
+        """The second person approves the request: the migration goes to the next phase.
+
+        The person who asked is the actor of the event.
+        """
+        current = self.row()
+        pending = self.pending_request(current)
+        if pending is None:
+            raise Refused({"code": "no_request"})
+        request = {
+            "action": "advance",
+            "to": pending["to_phase"],
+            "actor": {"kind": "person", "id": pending["actor_id"]},
+            "approval": {"by": actor["id"]},
+            "facts": self.facts(current, attest),
+        }
+        return self._commit(current, request, reason or pending["reason"])
+
+    def pending_request(self, current: Row | None = None) -> Row | None:
+        """The request for the next phase that has no answer, or None."""
+        current = current or self.row()
+        pending: Row | None = None
+        for event in self._ledger.events(self.id):
+            if event["action"] == "request":
+                pending = event
+            elif event["action"] == "withdraw" or event["from_phase"] != event["to_phase"]:
+                pending = None
+        if pending is not None and pending["from_phase"] == current["phase"]:
+            return pending
+        return None
+
+    def guard_reads(self) -> dict[str, Any] | None:
+        """The guard of the reads.
+
+        Automation moves the reads back to the old side when the new side is not safe: too
+        many shadow mismatches, or harm from the Observe guard. It gives None when it does not
+        move the reads.
+        """
+        current = self.row()
+        if current["status"] != "active" or "verifying" not in RETREATS.get(current["phase"], ()):
+            return None
+        why = self._unsafe_reads(current)
+        if why is None:
+            return None
+        request = {"action": "retreat", "to": "verifying", "actor": AUTOMATION}
+        try:
+            return self._commit(current, request, f"read guard: {why}")
+        except Refused:
+            return None
 
     def ramp(self, percent: int, actor: Mapping[str, Any], reason: str | None = None) -> int:
         """Sets the percent of the reads that use the new side, in the reads_ramping phase."""
@@ -214,12 +294,34 @@ class Control:
         return None
 
     def _effects(self, request: Mapping[str, Any], result: Mapping[str, Any]) -> None:
-        if result["phase"] == "backfilling" and request["action"] in ("advance", "retreat"):
+        moved = request["action"] in ("advance", "retreat")
+        # The shadow counters are for one visit to one phase. A new visit starts from zero.
+        if result["phase"] in ("verifying", "reads_ramping") and moved:
+            self._ledger.reset_counters(self.id, "shadow")
+        if result["phase"] == "backfilling" and moved:
             self._ledger.cancel_jobs(self.id, "backfill")
             self._ledger.create_job(self.id, "backfill", batch_size=self.manifest.backfill["batch"])
             self._ledger.finalized_by(self.id, None)
+        elif request["action"] == "rollback":
+            # The app uses only the old side now. The sync triggers must not write it.
+            for sql in (self.manifest.triggers or {}).get("drop", []):
+                self._db.script(sql)
         elif request["action"] == "retry":
             self._ledger.retry_jobs(self.id)
+
+    def _unsafe_reads(self, current: Row) -> str | None:
+        """Why the reads of the new side are not safe, or None."""
+        policy = self.manifest.policy
+        if self._runtime.signals(self.manifest).get("observeGuard") == "harm":
+            return "observe_guard"
+        if current["phase"] != "reads_ramping" or not policy["shadowReads"]:
+            return None
+        entered = cast(datetime, utc_time(current["phase_entered_at"]))
+        shadow = self._ledger.counter(self.id, kind="shadow", direction="forward", since=entered)
+        if shadow["compared"] < policy["minSamples"] or shadow["compared"] == 0:
+            return None
+        rate = shadow["mismatches"] / shadow["compared"]
+        return f"shadow mismatch rate {round(rate, 5)}" if rate > policy["shadowRate"] else None
 
     def _writer_facts(self) -> dict[str, Any]:
         now = self._ledger.now()

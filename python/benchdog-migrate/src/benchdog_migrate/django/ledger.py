@@ -157,6 +157,27 @@ class Ledger:
                 at=at,
             )
 
+    def note(
+        self,
+        id: str,
+        action: str,
+        row: Mapping[str, Any],
+        to_phase: str,
+        actor: Mapping[str, Any],
+        reason: str | None = None,
+    ) -> None:
+        """An event that does not change the phase or the status: a request or its withdrawal."""
+        with self.db.transaction():
+            self._event(
+                id,
+                action,
+                (row["phase"], to_phase),
+                (row["status"], row["status"]),
+                actor,
+                reason=reason,
+                at=self.now(),
+            )
+
     def finalized_by(self, id: str, who: str | None) -> None:
         self.db.exec(
             f"UPDATE {MIGRATIONS} SET finalized_by = %s, updated_at = %s WHERE id = %s",
@@ -225,8 +246,10 @@ class Ledger:
 
     def update_job(self, job_id: int, attrs: Mapping[str, Any]) -> None:
         values = {**attrs, "updated_at": self.now()}
+        # `cursor` is a reserved word of MySQL.
+        sets = ", ".join(f"{self.db.quote(name)} = %s" for name in values)
         self.db.exec(
-            f"UPDATE {JOBS} SET {', '.join(f'{name} = %s' for name in values)} WHERE id = %s",
+            f"UPDATE {JOBS} SET {sets} WHERE id = %s",
             [*values.values(), job_id],
         )
 
@@ -266,6 +289,13 @@ class Ledger:
             [str(id), kind, direction, name, rows_compared, mismatches, keys, self.now()],
         )
 
+    def checks(self, id: str, limit: int) -> list[Row]:
+        """The newest checks of a migration."""
+        return self.db.select(
+            f"SELECT * FROM {CHECKS} WHERE migration_id = %s ORDER BY id DESC LIMIT {int(limit)}",
+            [str(id)],
+        )
+
     def latest_checks(
         self, id: str, *, kind: str, direction: str, since: datetime | None = None
     ) -> list[Row]:
@@ -291,6 +321,11 @@ class Ledger:
             f"INSERT INTO {COUNTERS} (compared, mismatches, migration_id, kind, direction, "
             "bucket_at) VALUES (%s, %s, %s, %s, %s, %s)",
             [compared, mismatches, *keys],
+        )
+
+    def reset_counters(self, id: str, kind: str) -> None:
+        self.db.exec(
+            f"DELETE FROM {COUNTERS} WHERE migration_id = %s AND kind = %s", [str(id), kind]
         )
 
     def counter(self, id: str, *, kind: str, direction: str, since: datetime) -> dict[str, int]:

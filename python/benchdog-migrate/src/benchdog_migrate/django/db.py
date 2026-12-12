@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, cast
 
 from django.conf import settings
@@ -15,7 +15,7 @@ class Db:
     """Runs SQL on one database of the app.
 
     The ledger SQL of this package and the statements of a Django manifest use `%s` for each
-    parameter.
+    parameter. The engine is PostgreSQL, MySQL or SQLite.
     """
 
     def __init__(self, alias: Callable[[], str] | None = None) -> None:
@@ -32,6 +32,20 @@ class Db:
     @property
     def postgres(self) -> bool:
         return bool(self.connection.vendor == "postgresql")
+
+    @property
+    def vendor(self) -> str:
+        """The engine: "postgresql", "mysql" or "sqlite"."""
+        return str(self.connection.vendor)
+
+    def quote(self, name: str) -> str:
+        """A column name, with the quotes of the engine."""
+        return str(self.connection.ops.quote_name(name))
+
+    def script(self, sql: str) -> None:
+        """Runs a statement that has no parameters, as it is. The sync triggers use it."""
+        with self.connection.cursor() as cursor:
+            cursor.execute(sql)
 
     def select(self, sql: str, binds: Sequence[Any] = ()) -> list[Row]:
         """Rows as dicts with string keys."""
@@ -81,13 +95,24 @@ class Db:
     def _binds(statement: Statement, values: Mapping[str, Any] | None) -> list[Any]:
         return [(values or {})[name] for name in statement["binds"]]
 
-    @staticmethod
-    def _cast(binds: Sequence[Any]) -> list[Any]:
-        return [_time(value) if isinstance(value, datetime) else value for value in binds]
+    def _cast(self, binds: Sequence[Any]) -> list[Any]:
+        vendor = self.vendor
+        return [_bind(value, vendor) if isinstance(value, date) else value for value in binds]
+
+
+def _bind(value: date, vendor: str) -> Any:
+    """The ledger holds UTC. An engine without time zones gets a UTC time with no zone."""
+    if not isinstance(value, datetime):
+        return value.isoformat() if vendor == "sqlite" else value
+    if vendor == "postgresql":
+        return _time(value)
+    naive = value if value.tzinfo is None else value.astimezone(UTC).replace(tzinfo=None)
+    # SQLite holds a time as text. The text has the same form each time, so it sorts.
+    return naive.strftime("%Y-%m-%d %H:%M:%S.%f") if vendor == "sqlite" else naive
 
 
 def _time(value: datetime) -> datetime:
-    """The ledger holds UTC. A database without time zones gets a naive UTC time."""
+    """A time for PostgreSQL: a UTC time, with a zone when the app uses time zones."""
     if value.tzinfo is None:
         return value if not settings.USE_TZ else value.replace(tzinfo=UTC)
     return value.astimezone(UTC) if settings.USE_TZ else value.astimezone(UTC).replace(tzinfo=None)

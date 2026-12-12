@@ -45,23 +45,27 @@ class Verifier:
         return results
 
     def full_diff(self, direction: str) -> dict[str, Any]:
-        hook = self._manifest.hook(direction)
-        if hook is None and not self._manifest.has_statement(f"diff{direction.capitalize()}"):
+        """The full diff of a direction.
+
+        The forward diff is exact: the new side is the transform of the old side. The reverse
+        diff runs after the cut over. A row passes it when the old side is the reverse
+        transform of the new side. A row also passes it when the row is as the forward
+        transform left it: no write changed the row after the cut over, and the old side is
+        still correct.
+        """
+        if not self._has_transform(direction):
             raise MigrateError(f"The plan of {self._manifest.id} has no {direction} transform.")
         compared = 0
-        mismatches = 0
         keys: list[Any] = []
         for low, high in self._ranges():
-            if hook:
-                count, bad, sample = self._diff_hook(low, high, hook, direction)
-            else:
-                count, bad, sample = self._diff_sql(low, high, direction)
+            count, bad = self._bad_rows(low, high, direction)
+            if direction == "reverse" and bad:
+                bad = self._forward_bad(bad, low, high)
             compared += count
-            mismatches += bad
-            keys.extend(sample)
+            keys.extend(row[self._manifest.key] for row in bad)
         # The database counts the mismatches of an expression transform, not the rows.
-        rows = compared if hook else self._total()
-        return self._record("full_diff", direction, rows, mismatches, keys)
+        rows = compared if self._manifest.hook(direction) else self._total()
+        return self._record("full_diff", direction, rows, len(keys), keys)
 
     @property
     def _db(self) -> Any:
@@ -109,25 +113,35 @@ class Verifier:
             yield low, high
             low = high
 
-    def _diff_sql(self, low: Any, high: Any, direction: str) -> tuple[int, int, list[Any]]:
-        suffix = "First" if low is None else ""
-        binds = {"lo": low, "hi": high}
-        name = f"diff{direction.capitalize()}"
-        bad = int(self._db.run(self._manifest.statement(f"{name}{suffix}"), binds)[0]["n"])
-        sample = []
-        if bad:
-            rows = self._db.run(self._manifest.statement(f"{name}Keys{suffix}"), binds)
-            sample = [row["k"] for row in rows]
-        return 0, bad, sample
+    def _has_transform(self, direction: str) -> bool:
+        return self._manifest.hook(direction) is not None or self._manifest.has_statement(
+            f"diff{direction.capitalize()}"
+        )
 
-    def _diff_hook(
-        self, low: Any, high: Any, hook: Hook, direction: str
-    ) -> tuple[int, int, list[Any]]:
+    def _bad_rows(self, low: Any, high: Any, direction: str) -> tuple[int, list[Row]]:
+        """The count of the rows of a range, and the rows that are not the transform."""
         suffix = "First" if low is None else ""
         binds = {"lo": low, "hi": high}
-        rows = self._db.run(self._manifest.statement(f"selectRange{suffix}"), binds)
-        bad = [row for row in rows if not self._same(row, hook, direction)]
-        return len(rows), len(bad), [row[self._manifest.key] for row in bad]
+        hook = self._manifest.hook(direction)
+        if hook:
+            rows = self._db.run(self._manifest.statement(f"selectRange{suffix}"), binds)
+            return len(rows), [row for row in rows if not self._same(row, hook, direction)]
+        name = f"diff{direction.capitalize()}"
+        count = int(self._db.run(self._manifest.statement(f"{name}{suffix}"), binds)[0]["n"])
+        if count == 0:
+            return 0, []
+        return 0, self._db.run(self._manifest.statement(f"{name}Rows{suffix}"), binds)
+
+    def _forward_bad(self, rows: list[Row], low: Any, high: Any) -> list[Row]:
+        """The rows that are not as the forward transform left them."""
+        if not self._has_transform("forward"):
+            return rows
+        hook = self._manifest.hook("forward")
+        if hook:
+            return [row for row in rows if not self._same(row, hook, "forward")]
+        key = self._manifest.key
+        bad = {row[key] for row in self._bad_rows(low, high, "forward")[1]}
+        return [row for row in rows if row[key] in bad]
 
     def _same(self, row: Row, hook: Hook, direction: str) -> bool:
         names = (self._manifest.key, *self._manifest.reads(direction))
