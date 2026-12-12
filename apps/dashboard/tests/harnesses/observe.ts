@@ -236,6 +236,15 @@ export class ExperimentListHarness extends GridHostHarness {
 }
 host(role('region', { name: 'Experiments' }))(ExperimentListHarness)
 
+/** `<GuardHealth>`: the guards of the rollouts and their state (Kiln Tracker WI-17). */
+export class GuardHealthHarness extends GridHostHarness {
+  /** Each guard as `<id> <flag> <metric> <state> <variations> <control> <action>`. */
+  async guards(): Promise<string[]> {
+    return this.gridRows('Guards')
+  }
+}
+host(role('region', { name: 'Guard health' }))(GuardHealthHarness)
+
 /** A form in a region of its own: the Releases page has two forms with the same labels. */
 abstract class RegionFormHarness extends ComponentHarness {
   protected abstract readonly button: string
