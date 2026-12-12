@@ -1,5 +1,6 @@
-import type { Flag, FlagUsage } from '@benchdog-ts/core'
+import type { Flag, FlagUsage, Serve } from '@benchdog-ts/core'
 
+import { fromExpression } from './expression-model.ts'
 import type { Node, Operator } from './expression-model.ts'
 
 /** A short state of a flag for the list: what decides who gets it. */
@@ -140,4 +141,60 @@ function phrase(node: Node, inAny = false): string {
 /** An expression as one plain sentence: `plan is pro, and country is CA or US.` */
 export function inWords(node: Node): string {
   return `${phrase(node)}.`
+}
+
+/** A part of the rollout bar: a variation, its share in percent, and its colour. */
+export interface Share {
+  variation: string
+  weight: number
+  /** `off` for the off variation, `on` for the first other variation, `alt` for the next. */
+  tone: 'on' | 'off' | 'alt'
+}
+
+/**
+ * What the flag serves now to the actors that no actor, group, expression gate or rule names
+ * (WI-10 of the console workspace PRD): the share of each variation. It reads the flag only.
+ */
+export function servingNow(flag: Flag): Share[] {
+  const off = flag.offVariation ?? 'off'
+  const on = flag.onVariation ?? 'on'
+  const g = flag.gates ?? {}
+  let parts: { variation: string; weight: number }[]
+  if (flag.enabled === false) parts = [{ variation: off, weight: 100 }]
+  else if (g.boolean) parts = [{ variation: on, weight: 100 }]
+  else if (flag.fallthrough && 'rollout' in flag.fallthrough) parts = flag.fallthrough.rollout
+  else if (g.percentageOfActors)
+    parts = [
+      { variation: on, weight: g.percentageOfActors },
+      { variation: off, weight: 100 - g.percentageOfActors },
+    ]
+  else parts = [{ variation: flag.fallthrough?.variation ?? off, weight: 100 }]
+  let others = 0
+  return parts
+    .filter(p => p.weight > 0)
+    .map(p => ({
+      ...p,
+      tone: p.variation === off ? 'off' : others++ === 0 ? 'on' : 'alt',
+    }))
+}
+
+const served = (serve: Serve) =>
+  'rollout' in serve
+    ? `rollout ${serve.rollout.map(r => `${r.variation} ${r.weight}%`).join(', ')}`
+    : serve.variation
+const short = (expression: Parameters<typeof fromExpression>[0]) =>
+  inWords(fromExpression(expression)).replace(/\.$/, '')
+
+/**
+ * The expression gate, the rules and the fallthrough of a flag as short lines, for the
+ * inspector: `if the actor is in staff → on`, then `else rollout on 50%, off 50%`.
+ */
+export function shortRules(flag: Flag): string[] {
+  const lines: string[] = []
+  const gate = flag.gates?.expression
+  if (gate !== undefined && gate !== null) lines.push(`gate: ${short(gate)}`)
+  for (const rule of flag.rules ?? [])
+    lines.push(`if ${short(rule.expression)} → ${served(rule.serve)}`)
+  if (lines.length && flag.fallthrough) lines.push(`else ${served(flag.fallthrough)}`)
+  return lines
 }
