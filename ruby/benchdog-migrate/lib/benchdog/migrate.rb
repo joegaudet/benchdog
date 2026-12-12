@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "migrate/version"
+require_relative "migrate/errors"
 require_relative "migrate/gates"
 require_relative "migrate/phases"
 require_relative "migrate/behaviour"

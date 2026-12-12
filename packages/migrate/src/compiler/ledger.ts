@@ -117,6 +117,7 @@ export const LEDGER_TABLES: readonly LedgerTable[] = [
       { name: 'actor_id', type: 'string' },
       { name: 'approved_by', type: 'string', null: true },
       { name: 'reason', type: 'text', null: true },
+      { name: 'hash', type: 'string', limit: 64 },
       { name: 'at', type: 'datetime' },
     ],
     indexes: [{ columns: ['migration_id', 'at'] }],

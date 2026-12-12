@@ -132,6 +132,12 @@
         "key"
       ]
     },
+    "lockKey": {
+      "sql": "SELECT \"id\", \"name\", \"first_name\", \"last_name\" FROM \"customers\" WHERE \"id\" = $1 FOR UPDATE",
+      "binds": [
+        "key"
+      ]
+    },
     "writeTarget": {
       "sql": "UPDATE \"customers\" SET \"first_name\" = $1, \"last_name\" = $2 WHERE \"id\" = $3",
       "binds": [

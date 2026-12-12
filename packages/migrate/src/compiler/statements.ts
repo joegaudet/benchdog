@@ -90,6 +90,11 @@ export function sameTableStatements(
   }
   make('selectKey', p => `SELECT ${all} FROM ${table} WHERE ${key} = ${p('key')}`)
   make(
+    'lockKey',
+    p =>
+      `SELECT ${all} FROM ${table} WHERE ${key} = ${p('key')}${dialect === 'sqlite' ? '' : ' FOR UPDATE'}`,
+  )
+  make(
     'writeTarget',
     p =>
       `UPDATE ${table} SET ${targets.map(name => `${q(name)} = ${p(name)}`).join(', ')} WHERE ${key} = ${p('key')}`,

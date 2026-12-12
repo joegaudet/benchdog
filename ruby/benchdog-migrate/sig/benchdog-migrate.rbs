@@ -4,6 +4,16 @@ module Benchdog
     type json_hash = Hash[String, json]
 
     VERSION: String
+
+    class Error < StandardError
+    end
+
+    class Refused < Error
+      attr_reader code: String?
+      attr_reader missing: Array[String]
+
+      def initialize: (Hash[String, untyped] result) -> void
+    end
     SPEC_VERSION: String
 
     PHASES: Array[String]

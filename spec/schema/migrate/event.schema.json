@@ -19,7 +19,17 @@
     "id": { "type": "string", "minLength": 1 },
     "migrationId": { "type": "string" },
     "action": {
-      "enum": ["create", "advance", "retreat", "rollback", "pause", "resume", "fail", "retry"]
+      "enum": [
+        "create",
+        "advance",
+        "retreat",
+        "rollback",
+        "pause",
+        "resume",
+        "fail",
+        "retry",
+        "ramp"
+      ]
     },
     "fromPhase": { "type": ["string", "null"] },
     "toPhase": { "type": "string" },
@@ -28,6 +38,7 @@
     "actor": { "$ref": "#/$defs/actor" },
     "approvedBy": { "type": ["string", "null"] },
     "reason": { "type": ["string", "null"] },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "at": { "type": "string", "format": "date-time" }
   },
   "$defs": {

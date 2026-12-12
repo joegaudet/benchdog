@@ -4,8 +4,8 @@ The Ruby core of Benchdog Migrate. It has the phase machine, the plan rules, the
 decisions and the compare rules of a data migration. It passes the same vectors as the
 TypeScript core (`spec/vectors/migrate`).
 
-The gem is pure logic. It reads no database and no flag store. It uses only the standard
-library.
+The core is pure logic. It reads no database and no flag store. It uses only the standard
+library. The runtime for Rails is a second entry point: see "The Rails runtime".
 
 ```ruby
 require "benchdog/migrate"
@@ -60,3 +60,53 @@ bundle exec rubocop
 bundle exec steep check
 bundle exec rspec
 ```
+
+## The Rails runtime
+
+`require "benchdog/migrate/rails"` adds the runtime for ActiveRecord. It needs the files that
+`benchdog migrate init` and `benchdog migrate compile` write: the ledger migration, the expand
+and contract migrations, and `benchdog/migrate/<id>.lock.json`. PostgreSQL is the engine of
+this version.
+
+In a Rails app, the Railtie loads the manifests, adds the dual-write hooks to the model of each
+plan, and starts the heartbeat of the writer rows.
+
+| Part | What it does |
+| --- | --- |
+| Dual write | A hook transform runs before the save. An expression transform runs in the database, in the transaction of the save. |
+| Bulk guard | `update_all`, `update_columns`, `insert_all` and `upsert_all` make the rows equal again. |
+| `Benchdog::Migrate.read(id, key:, old:, new:)` | Reads the side that the phase selects. In the shadow mode it compares the two sides. |
+| `Benchdog::Migrate.mode_of(id)` | The write mode, the authority and the read mode now. |
+| `Benchdog::Migrate.backfill_runner(id).run` | Copies the old side in key ranges, with the throttles of the plan. |
+| `Benchdog::Migrate::BackfillJob` | The same backfill as a Sidekiq job, when the app has Sidekiq. |
+| `Benchdog::Migrate.verifier(id).run` | Runs the invariants and the full diff, and records each result. |
+| `Benchdog::Migrate.control(id)` | Moves the phase: `advance`, `retreat`, `rollback`, `change`, `ramp`. |
+| `Benchdog::Migrate.guard!` | The ledger guard of the contract migration. |
+
+The command line does the same work:
+
+```bash
+bundle exec benchdog-migrate plan
+bundle exec benchdog-migrate status split_customer_name
+bundle exec benchdog-migrate advance split_customer_name --actor ana
+bundle exec benchdog-migrate backfill split_customer_name
+bundle exec benchdog-migrate verify split_customer_name
+bundle exec benchdog-migrate ramp split_customer_name 10
+bundle exec benchdog-migrate advance split_customer_name --actor ana --approved-by ben
+bundle exec benchdog-migrate events split_customer_name
+```
+
+A person moves a migration forward. The cut over and the cleanup need a second person
+(`--approved-by`). Automation (`--automation`) takes only the edges that do not change what the
+app reads or writes.
+
+Limits of this version:
+
+- A process that does not have this gem is not in the writer rows. Deploy the gem before the
+  plan.
+- The bulk guard reads the keys of the relation before `update_all`. Do not use it for a very
+  large relation in a dual-write phase.
+- The full diff of an expression transform is exact: the compare rules of the plan apply to
+  hook transforms and to shadow reads.
+
+The runtime specs need PostgreSQL: `BENCHDOG_TEST_POSTGRES_URL=postgresql://... bundle exec rspec`.

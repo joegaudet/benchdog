@@ -126,6 +126,12 @@
         "key"
       ]
     },
+    "lockKey": {
+      "sql": "SELECT \"id\", \"email\", \"email_normalized\" FROM \"users\" WHERE \"id\" = $1 FOR UPDATE",
+      "binds": [
+        "key"
+      ]
+    },
     "writeTarget": {
       "sql": "UPDATE \"users\" SET \"email_normalized\" = $1 WHERE \"id\" = $2",
       "binds": [

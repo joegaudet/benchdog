@@ -17,6 +17,8 @@ Gem::Specification.new do |spec|
   spec.metadata["bug_tracker_uri"] = "https://github.com/joegaudet/benchdog/issues"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "LICENSE", "README.md"]
+  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "exe/*", "LICENSE", "README.md"]
+  spec.bindir = "exe"
+  spec.executables = ["benchdog-migrate"]
   spec.require_paths = ["lib"]
 end

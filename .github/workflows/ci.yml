@@ -159,6 +159,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:databases
+      # The Rails runtime of Benchdog Migrate, against PostgreSQL. It uses a schema of its own.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: ruby/benchdog-migrate
+      - run: bundle exec rspec spec/runtime
+        working-directory: ruby/benchdog-migrate
 
   # ClickHouse and the OTel Collector of collector/docker-compose.yml (Benchdog Observe).
   observe:

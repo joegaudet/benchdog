@@ -80,6 +80,7 @@ class CreateBenchdogMigrateLedger < ActiveRecord::Migration[7.1]
       t.string :actor_id, null: false
       t.string :approved_by, null: true
       t.text :reason, null: true
+      t.string :hash, null: false, limit: 64
       t.datetime :at, null: false
     end
     add_index :benchdog_migration_events, [:migration_id, :at], name: "idx_bdm_events_migration_id_at"
