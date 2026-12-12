@@ -85,6 +85,7 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
         icon: 'M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5ZM7 10l2 2 4-4',
         count: { of: 'approvals', noun: 'pending' },
       },
+      { route: 'health', label: 'Health', icon: 'M2.5 10h3l2-5 4 10 2-5h4' },
     ],
   },
   {

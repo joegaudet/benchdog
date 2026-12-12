@@ -68,6 +68,9 @@
       "path": "./packages/prisma"
     },
     {
+      "path": "./packages/kysely"
+    },
+    {
       "path": "./packages/redis"
     },
     {
@@ -117,6 +120,9 @@
     },
     {
       "path": "./packages/openfeature"
+    },
+    {
+      "path": "./packages/skills"
     }
   ]
 }

@@ -25,6 +25,7 @@ module('Acceptance | shell', function (hooks) {
         'Segments',
         'Audience',
         'Approvals',
+        'Health',
         'Events',
         'Experiments',
         'Issues',
