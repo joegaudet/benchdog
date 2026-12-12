@@ -185,6 +185,18 @@ export type { AuditInput, Capability, Change, ChangeFeed, FlagStore } from './st
 export { applySchedule } from './evaluate.js'
 export { SCHEDULER_ACTOR, applyDueSchedules, startScheduler } from './schedule.js'
 export type { SchedulerOptions } from './schedule.js'
+export { exposure, writeRolloutStep } from './rollout.js'
+export {
+  MemoryMetricStore,
+  ROLLOUT_HOLD_MS,
+  checkGuard,
+  haltedFlag,
+  lastExposureChange,
+  metricMinute,
+  rollbackFlag,
+  rolloutComplete,
+} from './guards.js'
+export type { Guard, GuardHealth, MetricSample, MetricStore, MetricTotal } from './guards.js'
 export { MemoryApprovalStore } from './approvals.js'
 export type { Approval, ApprovalState, ApprovalStore } from './approvals.js'
 export { MemoryUsageStore, mergeUsage, staleFlags } from './usage.js'

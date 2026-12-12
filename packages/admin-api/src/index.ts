@@ -14,6 +14,12 @@ import {
   staleFlags,
   verifyAuditChain,
   codeOrigin,
+  checkGuard,
+  exposure,
+  haltedFlag,
+  lastExposureChange,
+  rollbackFlag,
+  rolloutComplete,
 } from '@benchdog-ts/core'
 import { analyzeMetric, sampleRatio } from '@benchdog-ts/stats'
 import type {
@@ -52,6 +58,10 @@ import type {
   ReplayQuery,
   ReplaySignal,
   SourceMapStore,
+  AuditEntry,
+  Guard,
+  GuardHealth,
+  MetricStore,
 } from '@benchdog-ts/core'
 
 import { channelProblem, deliver, ruleProblem } from './alerts.js'
@@ -68,6 +78,7 @@ import {
 } from './code.js'
 import type { ReleaseCodeInfo } from './code.js'
 import { releaseCodeProblem, releaseCodeRecord } from './release-code.js'
+import { guardProblem, readSamples, storedGuard } from './guards.js'
 import {
   validateEventsFile,
   validateExpression,
@@ -210,6 +221,12 @@ export interface AdminApiOptions {
   sendEmail?: (email: AlertEmail) => Promise<void>
   /** The fetch that sends Slack and webhook alerts. Default `globalThis.fetch`. */
   alertFetch?: (url: string, init: RequestInit) => Promise<Response>
+  /**
+   * Where the metric samples and the guards of rollouts are kept, for `POST /metrics`, the guard
+   * routes and the guard check of `POST /cron/rollouts`. A `MemoryMetricStore`, or a
+   * `KyselyMetricStore` from `@benchdog-ts/kysely`. Without it, these routes give 404.
+   */
+  metrics?: MetricStore
   /** Where flag usage is kept, for `GET /usage` and the stale-flag report. */
   usage?: UsageStore
   /** A flag is stale after this many days. Default 30. */
@@ -606,6 +623,9 @@ function readChoice(
 
 /** The actor of the writes that a guardrail makes (as `SCHEDULER_ACTOR` for schedules). */
 export const EXPERIMENTS_ACTOR = 'benchdog:experiments'
+
+/** The system actor of the halts and of `rollout.completed` (`POST /cron/rollouts`). */
+export const GUARDS_ACTOR = 'benchdog:guards'
 
 /** The system actor of the alert check (`POST /observe/alerts/check`). */
 export const ALERTS_ACTOR = 'benchdog:alerts'
@@ -1058,6 +1078,40 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       throw e
     }
     await feed.publish(env)
+  }
+
+  const metricStore = (): MetricStore => {
+    if (!options.metrics) throw new Problem(404, 'NOT_FOUND', 'The metric store is not configured')
+    return options.metrics
+  }
+
+  /** The health of a guard at `to`: the samples since the last step, inside its window. */
+  const guardHealth = async (
+    metrics: MetricStore,
+    env: string,
+    guard: Guard,
+    log: AuditEntry[],
+    to: number,
+  ): Promise<GuardHealth> => {
+    const from = Math.max(
+      to - guard.windowMinutes * 60_000,
+      lastExposureChange(log, guard.flag) ?? 0,
+    )
+    const totals = await metrics.totals(env, {
+      flag: guard.flag,
+      metric: guard.metric,
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+    })
+    return checkGuard(guard, totals)
+  }
+
+  /** The cron secret of a cron route. */
+  const cronOnly = (request: Request) => {
+    const secret = options.cronSecret
+    if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+      throw new Problem(401, 'UNAUTHENTICATED', 'The cron secret is wrong or not set')
+    }
   }
 
   /**
@@ -2469,6 +2523,113 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             ...(codeLine === undefined ? {} : { codeLine }),
           }),
         })
+      },
+    ],
+    [
+      'POST',
+      /^\/metrics$/,
+      async request => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const body = await readBody(request)
+        const env = environment(String(body.environment ?? ''))
+        await need(user, env, 'viewer', 'flag.read')
+        const read = readSamples(body.samples, await store.load(env), new Date().toISOString())
+        if ('problem' in read) throw invalid(read.problem)
+        await metrics.record(env, read.samples)
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/environments\/([^/]+)\/guards$/,
+      async (request, [name]) => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const env = environment(name!)
+        await need(user, env, 'viewer', 'flag.read')
+        const [guards, log] = await Promise.all([metrics.guards(env), store.auditLog(env)])
+        const now = Date.now()
+        const withHealth = await Promise.all(
+          guards.map(async g => ({ ...g, health: await guardHealth(metrics, env, g, log, now) })),
+        )
+        return json({ guards: withHealth.sort((a, b) => (a.id < b.id ? -1 : 1)) })
+      },
+    ],
+    [
+      'PUT',
+      /^\/environments\/([^/]+)\/guards\/([^/]+)$/,
+      async (request, [name, id]) => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const env = environment(name!)
+        await need(user, env, 'editor', 'flag.write')
+        const body = await readBody(request)
+        const problem = guardProblem(body, id!, await store.load(env))
+        if (problem) throw invalid(problem)
+        const guard = storedGuard(body as unknown as Guard)
+        await metrics.putGuard(env, guard)
+        return json(guard)
+      },
+    ],
+    [
+      'DELETE',
+      /^\/environments\/([^/]+)\/guards\/([^/]+)$/,
+      async (request, [name, id]) => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const env = environment(name!)
+        await need(user, env, 'editor', 'flag.write')
+        if (!(await metrics.deleteGuard(env, id!)))
+          throw new Problem(404, 'NOT_FOUND', `No guard "${id}"`)
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'POST',
+      /^\/cron\/rollouts$/,
+      async (request, _params, url) => {
+        cronOnly(request)
+        const to = Date.parse(url.searchParams.get('to') ?? '') || Date.now()
+        const halted: { environment: string; flag: string; guard: string; variation: string }[] = []
+        const completed: { environment: string; flag: string }[] = []
+        const audit = (action: AuditAction, reason: string): AuditInput => ({
+          actor: { id: GUARDS_ACTOR },
+          source: 'worker',
+          action,
+          reason,
+        })
+        for (const { name: env } of environments) {
+          let log = await store.auditLog(env)
+          // A halt never waits for an approval, as the kill switch: it lowers the exposure.
+          for (const g of options.metrics ? await options.metrics.guards(env) : []) {
+            const flag = (await store.load(env)).flags[g.flag]
+            if (!flag || exposure(flag) === 0) continue
+            const health = await guardHealth(options.metrics!, env, g, log, to)
+            const bad = health.variations.find(v => v.breach)
+            if (!bad) continue
+            const next =
+              (g.action === 'rollback' ? rollbackFlag(log, g.flag) : null) ??
+              haltedFlag(flag, g.control)
+            const reason =
+              `The guard "${g.id}" saw ${g.metric} ${bad.mean} for "${bad.variation}", ` +
+              `against ${health.control.mean} for "${g.control}"`
+            await write(env, { kind: 'putFlag', flag: next }, audit('rollout.halted', reason))
+            halted.push({ environment: env, flag: g.flag, guard: g.id, variation: bad.variation })
+            log = await store.auditLog(env)
+          }
+          const set = await store.load(env)
+          for (const flag of Object.values(set.flags)) {
+            if (!rolloutComplete(log, flag.key, to)) continue
+            await write(
+              env,
+              { kind: 'putFlag', flag },
+              audit('rollout.completed', 'The flag held at 100% for 24 hours with no halt'),
+            )
+            completed.push({ environment: env, flag: flag.key })
+          }
+        }
+        return json({ halted, completed })
       },
     ],
     [
