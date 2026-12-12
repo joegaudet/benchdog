@@ -62,16 +62,22 @@ const HELP = `benchdog: the Benchdog command line
       then sends the events that fail the events file to the rejects table.
       ClickHouse user and password come from $CLICKHOUSE_USER and $CLICKHOUSE_PASSWORD.
 
-  benchdog migrate init [--dir <app>] [--migrator rails|django] [--rails-version <7.1>]
+  benchdog migrate init [--dir <app>] [--migrator <name>] [--rails-version <7.1>]
+      [--store postgres|mysql|sqlite] [--migrations-dir <path>] [--head <revision>]
       Rails: writes the migration that makes the ledger tables of Benchdog Migrate.
       Django: shows how to add the ledger app.
+      The migrators sql, prisma, drizzle, kysely and alembic: writes the ledger migration as
+      SQL for the store. --head is the head revision of Alembic.
 
   benchdog migrate compile <plan.yaml> [--dir <app>] [--contract] [--model <Model>]
       [--rails-version <7.1>] [--app <label>] [--app-dir <path>]
+      [--migrations-dir <path>] [--head <revision>]
       Checks a plan, then writes its files into the app: the expand migration, the manifest
       (benchdog/migrate/<id>.lock.json) and the cleanup checklist. --contract also writes the
       post-deploy migration that removes the old columns. Use it only for the cleanup PR.
       --app and --app-dir are for a Django app that the table name does not show.
+      --migrations-dir is the folder of a SQL, Prisma, Drizzle, Kysely or Alembic app.
+      --head is the head revision of Alembic: the new migration comes after it.
 
   benchdog migrate lint [--dir <app>] [--migrator rails|django] [--base <git ref>] [--strict]
       [--run-linters]
@@ -354,6 +360,9 @@ async function migrate(argv: string[]) {
       base: { type: 'string' },
       strict: { type: 'boolean' },
       'run-linters': { type: 'boolean' },
+      store: { type: 'string' },
+      'migrations-dir': { type: 'string' },
+      head: { type: 'string' },
     },
   })
   const dir = resolve(values.dir!)
@@ -364,6 +373,9 @@ async function migrate(argv: string[]) {
       dir,
       ...(values.migrator ? { migrator: values.migrator } : {}),
       ...(railsVersion ? { railsVersion } : {}),
+      ...(values.store ? { store: values.store } : {}),
+      ...(values['migrations-dir'] ? { migrationsDir: values['migrations-dir'] } : {}),
+      ...(values.head ? { head: values.head } : {}),
     })
   } else if (sub === 'lint') {
     result = await migrateLint({
@@ -386,6 +398,8 @@ async function migrate(argv: string[]) {
       ...(railsVersion ? { railsVersion } : {}),
       ...(values.app ? { app: values.app } : {}),
       ...(values['app-dir'] ? { appDir: values['app-dir'] } : {}),
+      ...(values['migrations-dir'] ? { migrationsDir: values['migrations-dir'] } : {}),
+      ...(values.head ? { head: values.head } : {}),
     })
   } else {
     return fail('migrate needs a command: init, compile, check or lint')

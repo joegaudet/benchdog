@@ -7,12 +7,33 @@ export function cleanupChecklist(manifest: Manifest): string {
     .join(', ')
   const model = manifest.host.model ?? manifest.source.table
   const rails = manifest.migrator === 'rails'
-  const cli = rails ? 'bundle exec benchdog-migrate' : 'python manage.py benchdog_migrate'
-  const read = rails ? '`Benchdog::Migrate.read`' : '`benchdog_migrate.django.read`'
+  const django = manifest.migrator === 'django'
+  const alembic = manifest.migrator === 'alembic'
+  const cli = rails
+    ? 'bundle exec benchdog-migrate'
+    : django
+      ? 'python manage.py benchdog_migrate'
+      : alembic
+        ? 'benchdog-migrate'
+        : 'npx benchdog-migrate'
+  const read = rails
+    ? '`Benchdog::Migrate.read`'
+    : django
+      ? '`benchdog_migrate.django.read`'
+      : alembic
+        ? '`benchdog_migrate.sqlalchemy.read`'
+        : '`runtime.read`'
   const ignore = rails
     ? `Add \`self.ignored_columns += %w[${manifest.source.columns.join(' ')}]\` to \`${model}\`.`
-    : `Remove the fields of ${old} from the model \`${model}\`. Step 6 writes the migration that removes them.`
+    : django
+      ? `Remove the fields of ${old} from the model \`${model}\`. Step 6 writes the migration that removes them.`
+      : `Remove ${old} from the schema or the models of the app. Step 6 writes the migration that removes them.`
   const last = rails ? 'remove the ignore line and the hook class' : 'remove the hook function'
+  // A native migration of Rails or Django sets the phase. A SQL migration cannot write an event.
+  const contracted =
+    rails || django
+      ? `The contract migration checks the ledger, removes ${old} and sets the phase to \`contracted\`.`
+      : `The contract migration checks the ledger and removes ${old}. Then run \`${cli} tick\`: it sets the phase to \`contracted\`.`
   return `# Cleanup of ${manifest.id}
 
 Do these steps in order. Step 9 is the point of no return.
@@ -33,7 +54,7 @@ Do these steps in order. Step 9 is the point of no return.
 
 ## After the deploy
 
-9. [ ] Run the post-deploy migrations. The contract migration checks the ledger, removes ${old} and sets the phase to \`contracted\`.
+9. [ ] Run the post-deploy migrations. ${contracted}
 10. [ ] In a second PR, ${last}, and delete \`benchdog/migrate/${manifest.id}.lock.json\` and the plan file.
 11. [ ] Archive the flag \`${manifest.flag}\`. Then close the migration: \`${cli} advance ${manifest.id} --flag-archived --scaffolding-removed\`.
 `

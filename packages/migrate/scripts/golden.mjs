@@ -26,9 +26,20 @@ for (const name of readdirSync(root, { withFileTypes: true })) {
     writeFileSync(target, file.content)
   }
 }
-for (const migrator of ['rails', 'django']) {
-  for (const file of initFiles({ migrator, now: NOW })) {
-    const target = new URL(`init/${migrator}/${file.path}`, root)
+const inits = [
+  ['rails', {}],
+  ['django', {}],
+  ['sql', { migrator: 'sql', store: 'postgres' }],
+  ['sql_mysql', { migrator: 'sql', store: 'mysql' }],
+  ['sql_sqlite', { migrator: 'sql', store: 'sqlite' }],
+  ['prisma', { migrator: 'prisma', store: 'postgres' }],
+  ['drizzle', { migrator: 'drizzle', store: 'postgres' }],
+  ['kysely', { migrator: 'kysely', store: 'postgres' }],
+  ['alembic', { migrator: 'alembic', store: 'postgres' }],
+]
+for (const [name, options] of inits) {
+  for (const file of initFiles({ migrator: name, now: NOW, ...options })) {
+    const target = new URL(`init/${name}/${file.path}`, root)
     mkdirSync(dirname(target.pathname), { recursive: true })
     writeFileSync(target, file.content)
   }

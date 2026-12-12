@@ -3,6 +3,8 @@ import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 
 import {
+  SQL_DIRS,
+  SQL_MIGRATORS,
   WRAPPED_LINTERS,
   compilePlan,
   djangoModelOf,
@@ -23,6 +25,12 @@ export interface MigrateInitOptions {
   /** The default comes from the files of the app: `manage.py` is Django. */
   migrator?: string
   railsVersion?: string
+  /** The SQL migrators: `postgres`, `mysql` or `sqlite`. The default is `postgres`. */
+  store?: string
+  /** The SQL migrators: the directory of the migrations, from the root of the app. */
+  migrationsDir?: string
+  /** Alembic: the revision that is the head now. */
+  head?: string
   now?: Date
 }
 
@@ -36,6 +44,10 @@ export interface MigrateCompileOptions {
   app?: string
   /** Django: the directory of the app, from the root of the project. */
   appDir?: string
+  /** The SQL migrators: the directory of the migrations, from the root of the app. */
+  migrationsDir?: string
+  /** Alembic: the revision that is the head now. */
+  head?: string
   /** Check the plan and print the result. Do not write a file. */
   check?: boolean
   now?: Date
@@ -59,9 +71,9 @@ async function railsVersionOf(dir: string): Promise<string | undefined> {
 }
 
 /** The migration versions of the app: the digits at the start of each file in db/migrate. */
-async function takenVersions(dir: string): Promise<string[]> {
+async function takenVersions(dir: string, migrations = 'db/migrate'): Promise<string[]> {
   try {
-    const names = await readdir(join(dir, 'db/migrate'))
+    const names = await readdir(join(dir, migrations))
     return names.flatMap(name => /^(\d+)_/.exec(name)?.[1] ?? [])
   } catch {
     return []
@@ -81,6 +93,58 @@ export async function detectMigrator(dir: string): Promise<LintMigrator | undefi
     return 'rails'
   }
   return undefined
+}
+
+type SqlMigrator = (typeof SQL_MIGRATORS)[number]
+
+const sqlMigratorOf = (name: string | undefined): SqlMigrator | undefined =>
+  SQL_MIGRATORS.find(migrator => migrator === name)
+
+/**
+ * A migrator that takes SQL, from the files of the app: `alembic.ini` is Alembic, and a
+ * dependency in `package.json` is Prisma, Drizzle or Kysely.
+ */
+export async function detectSqlMigrator(dir: string): Promise<SqlMigrator | undefined> {
+  if (await exists(join(dir, 'alembic.ini'))) return 'alembic'
+  try {
+    const manifest = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>
+      devDependencies?: Record<string, string>
+    }
+    const names = { ...manifest.dependencies, ...manifest.devDependencies }
+    if ('prisma' in names || '@prisma/client' in names) return 'prisma'
+    if ('drizzle-orm' in names) return 'drizzle'
+    if ('kysely' in names) return 'kysely'
+  } catch {
+    // No package.json.
+  }
+  return undefined
+}
+
+const STORES = ['postgres', 'mysql', 'sqlite'] as const
+
+/** `benchdog migrate init` for a migrator that takes SQL. */
+async function sqlInit(options: MigrateInitOptions, migrator: SqlMigrator): Promise<MigrateResult> {
+  const store = STORES.find(name => name === (options.store ?? 'postgres'))
+  if (!store) return { code: 1, output: `The store ${options.store} has no SQL dialect.\n` }
+  const migrations = options.migrationsDir ?? SQL_DIRS[migrator]
+  try {
+    const existing = await readdir(join(options.dir, migrations))
+    const found = existing.find(name => name.includes('_create_benchdog_migrate_ledger'))
+    if (found) return { code: 0, output: `The ledger migration is there: ${migrations}/${found}\n` }
+  } catch {
+    // No migrations folder yet.
+  }
+  const files = initFiles({
+    migrator,
+    store,
+    dir: migrations,
+    taken: await takenVersions(options.dir, migrations),
+    latest: options.head ?? null,
+    ...(options.now ? { now: options.now } : {}),
+  })
+  for (const file of files) await write(options.dir, file.path, file.content)
+  return { code: 0, output: files.map(file => `wrote ${file.path}\n`).join('') }
 }
 
 /** The names of the migrations of a Django app, with no `.py`, in order. */
@@ -104,8 +168,14 @@ const DJANGO_INIT = `The ledger of Django is an app of the benchdog-migrate pack
 
 /** `benchdog migrate init`: writes the migration that makes the ledger tables. */
 export async function migrateInit(options: MigrateInitOptions): Promise<MigrateResult> {
-  const migrator = options.migrator ?? (await detectMigrator(options.dir)) ?? 'rails'
+  const migrator =
+    options.migrator ??
+    (await detectMigrator(options.dir)) ??
+    (await detectSqlMigrator(options.dir)) ??
+    'rails'
   if (migrator === 'django') return { code: 0, output: DJANGO_INIT }
+  const sql = sqlMigratorOf(migrator)
+  if (sql) return sqlInit(options, sql)
   if (migrator !== 'rails') {
     return { code: 1, output: `The migrator ${migrator} is not available yet.\n` }
   }
@@ -158,9 +228,17 @@ export async function migrateCompile(options: MigrateCompileOptions): Promise<Mi
     const names = await djangoMigrations(options.dir, appDir)
     django = { app, appDir, latest: names.at(-1) ?? null, taken: names }
   }
+  let sql = {}
+  let migrations = 'db/migrate'
+  const sqlMigrator = sqlMigratorOf(first.plan.adapter.migrator)
+  if (sqlMigrator) {
+    migrations = options.migrationsDir ?? previous?.host.dir ?? SQL_DIRS[sqlMigrator]
+    sql = { dir: migrations, latest: options.head ?? null }
+  }
   const result = compilePlan(text, {
     previous,
-    taken: await takenVersions(options.dir),
+    taken: await takenVersions(options.dir, migrations),
+    ...sql,
     ...django,
     ...(options.now ? { now: options.now } : {}),
     ...(options.contract ? { contract: true } : {}),

@@ -8,6 +8,14 @@ import {
   djangoModelOf,
 } from './django.js'
 import type { DjangoOptions } from './django.js'
+import {
+  SQL_DIRS,
+  SQL_MIGRATORS,
+  sqlContractMigration,
+  sqlExpandMigration,
+  sqlLedgerMigration,
+} from './sql.js'
+import type { SqlMigrator, SqlOptions } from './sql.js'
 import { syncTriggers } from './triggers.js'
 import type { TriggerSql } from './triggers.js'
 import { checkPlan, parsePlanText, planHash } from './load.js'
@@ -29,6 +37,18 @@ export { UnsupportedError, buildManifest, dialectOf } from './manifest.js'
 export type { Manifest, MigrationRef } from './manifest.js'
 export { sameTableStatements } from './statements.js'
 export { syncTriggers } from './triggers.js'
+export {
+  SQL_DIRS,
+  SQL_MIGRATORS,
+  STATEMENT_BREAK,
+  contractSql,
+  expandSql,
+  guardSql,
+  ledgerSql,
+  sqlType,
+} from './sql.js'
+export type { SqlMigrator } from './sql.js'
+export type { TriggerSql } from './triggers.js'
 export type { ParamStyle, Statement } from './statements.js'
 export { cleanupChecklist } from './checklist.js'
 export { railsModelName, railsVersion } from './rails.js'
@@ -69,8 +89,13 @@ export interface CompileOptions {
   app?: string
   /** Django: the directory of the app, from the root of the project. The default is the label. */
   appDir?: string
-  /** Django: the name of the last migration of the app, or null when the app has none. */
+  /**
+   * Django: the name of the last migration of the app, or null when the app has none.
+   * Alembic: the revision that is the head, or null.
+   */
   latest?: string | null
+  /** The SQL migrators: the directory of the migrations, from the root of the app. */
+  dir?: string
   /** The manifest of the last compile, so that a migration keeps its version. */
   previous?: Manifest | null
   /** The migration versions that the app has. A new migration does not take one of them. */
@@ -97,7 +122,8 @@ export function compilePlan(input: string | object, options: CompileOptions = {}
   if (!checked.ok) return checked
   const { plan, expressions } = checked
   const migrator = plan.adapter.migrator
-  if (migrator !== 'rails' && migrator !== 'django') {
+  const sqlMigrator = SQL_MIGRATORS.find(name => name === migrator)
+  if (migrator !== 'rails' && migrator !== 'django' && !sqlMigrator) {
     return {
       ok: false,
       problems: [
@@ -115,8 +141,9 @@ export function compilePlan(input: string | object, options: CompileOptions = {}
   }
   try {
     const triggers = syncTriggers(plan, expressions, dialectOf(plan))
-    const native =
-      migrator === 'rails'
+    const native = sqlMigrator
+      ? sqlFiles(plan, hash, sqlMigrator, options, previous, triggers)
+      : migrator === 'rails'
         ? railsFiles(plan, hash, options, previous, triggers)
         : djangoFiles(plan, hash, options, previous, triggers)
     const manifest = buildManifest(plan, expressions, native.host, native.migrations)
@@ -227,8 +254,68 @@ function djangoFiles(
   return { files, host, migrations: { expand: expand.ref, contract: contractRef } }
 }
 
+function sqlFiles(
+  plan: Plan,
+  hash: string,
+  migrator: SqlMigrator,
+  options: CompileOptions,
+  previous: Manifest | null,
+  triggers: TriggerSql | null,
+): NativeFiles {
+  const dialect = dialectOf(plan)
+  const sql: SqlOptions = {
+    migrator,
+    dir: options.dir ?? previous?.host.dir ?? SQL_DIRS[migrator],
+    now: options.now ?? new Date(),
+    taken: options.taken ?? [],
+    latest: options.latest ?? null,
+  }
+  // The parent revision of a migration that is there stays as it is. Only Alembic uses it.
+  const kept = sameRef(previous?.migrations.expand)
+  const expandAfter = kept ? orNull(previous?.host.expandAfter) : sql.latest
+  const expand = sqlExpandMigration(
+    plan,
+    hash,
+    dialect,
+    { ...sql, latest: expandAfter },
+    kept,
+    triggers,
+  )
+  const files: OutputFile[] = [{ path: expand.ref.file, content: expand.content }]
+  let contractRef = sameRef(previous?.migrations.contract)
+  let contractAfter = previous?.host.contractAfter
+  if (options.contract) {
+    // When the head did not move after the expand migration, the contract comes after it.
+    const head = sql.latest === expandAfter ? expand.ref.version : sql.latest
+    const after = contractRef ? orNull(contractAfter) : head
+    const contract = sqlContractMigration(
+      plan,
+      hash,
+      dialect,
+      { ...sql, latest: after },
+      contractRef,
+      triggers,
+    )
+    contractRef = contract.ref
+    contractAfter = after ?? ''
+    files.push({ path: contract.ref.file, content: contract.content })
+  }
+  const host: Record<string, string> = {
+    dir: sql.dir,
+    ...(migrator === 'alembic' ? { expandAfter: expandAfter ?? '' } : {}),
+    ...(migrator === 'alembic' && contractAfter !== undefined ? { contractAfter } : {}),
+  }
+  return { files, host, migrations: { expand: expand.ref, contract: contractRef } }
+}
+
 export interface InitOptions {
-  migrator: 'rails' | 'django'
+  migrator: 'rails' | 'django' | SqlMigrator
+  /** The SQL migrators: the store of the app. The default is `postgres`. */
+  store?: 'postgres' | 'mysql' | 'sqlite'
+  /** The SQL migrators: the directory of the migrations. */
+  dir?: string
+  /** Alembic: the revision that is the head, or null. */
+  latest?: string | null
   now?: Date
   railsVersion?: string
   taken?: readonly string[]
@@ -241,6 +328,16 @@ export interface InitOptions {
  */
 export function initFiles(options: InitOptions): OutputFile[] {
   if (options.migrator === 'django') return djangoLedgerFiles()
+  if (options.migrator !== 'rails') {
+    const made = sqlLedgerMigration(options.store ?? 'postgres', {
+      migrator: options.migrator,
+      dir: options.dir ?? SQL_DIRS[options.migrator],
+      now: options.now ?? new Date(),
+      taken: options.taken ?? [],
+      latest: options.latest ?? null,
+    })
+    return [{ path: made.ref.file, content: made.content }]
+  }
   const ledger = railsLedgerMigration({
     railsVersion: options.railsVersion ?? '7.1',
     now: options.now ?? new Date(),

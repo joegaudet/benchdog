@@ -69,6 +69,22 @@ describe('spec/vectors/migrate/compile', () => {
     expect(files[0]!.content).toBe(want)
   })
 
+  it.each([
+    ['sql', 'postgres'],
+    ['sql_mysql', 'mysql'],
+    ['sql_sqlite', 'sqlite'],
+    ['prisma', 'postgres'],
+    ['drizzle', 'postgres'],
+    ['kysely', 'postgres'],
+    ['alembic', 'postgres'],
+  ] as const)('init writes the ledger migration of %s', (name, store) => {
+    const migrator = name.startsWith('sql') ? 'sql' : name
+    const files = initFiles({ migrator, store, now: NOW })
+    expect(files).toHaveLength(1)
+    const want = readFileSync(join(compileDir, 'init', name, files[0]!.path), 'utf8')
+    expect(files[0]!.content).toBe(want)
+  })
+
   it('init writes the ledger app of Django', () => {
     const files = initFiles({ migrator: 'django' })
     expect(files.map(file => file.path).sort()).toEqual(
@@ -218,7 +234,7 @@ describe('compilePlan', () => {
 
   it('refuses a migrator and a shape that it does not write yet', () => {
     const plan = parsePlanText(planText('normalize_email')) as Loose
-    plan.adapter.migrator = 'alembic'
+    plan.adapter.migrator = 'salesforce'
     const result = compilePlan(plan, { now: NOW })
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.problems[0]!.code).toBe('unsupported')

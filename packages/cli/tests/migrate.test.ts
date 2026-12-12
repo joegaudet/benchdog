@@ -166,6 +166,70 @@ describe('benchdog migrate for Django', () => {
   })
 })
 
+describe('benchdog migrate for the SQL migrators', () => {
+  const vector = (name: string): string =>
+    fileURLToPath(
+      new URL(`../../../spec/vectors/migrate/compile/${name}/plan.yaml`, import.meta.url),
+    )
+  const nodeApp = (dependency: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'benchdog-migrate-'))
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ dependencies: { [dependency]: '1' } }),
+    )
+    return dir
+  }
+
+  it('init finds Prisma in package.json and writes the ledger as SQL', async () => {
+    const dir = nodeApp('@prisma/client')
+    const result = await migrateInit({ dir, now: NOW })
+    const path = 'prisma/migrations/20261212070000_create_benchdog_migrate_ledger/migration.sql'
+    expect(result).toEqual({ code: 0, output: `wrote ${path}\n` })
+    expect(readFileSync(join(dir, path), 'utf8')).toContain('CREATE TABLE "benchdog_migrations"')
+    expect((await migrateInit({ dir, now: NOW })).output).toContain('The ledger migration is there')
+  })
+
+  it('init writes the ledger for the store and the directory of the options', async () => {
+    const dir = nodeApp('kysely')
+    const result = await migrateInit({ dir, now: NOW, store: 'mysql', migrationsDir: 'db/steps' })
+    const path = 'db/steps/20261212070000_create_benchdog_migrate_ledger.ts'
+    expect(result.output).toBe(`wrote ${path}\n`)
+    expect(readFileSync(join(dir, path), 'utf8')).toContain('AUTO_INCREMENT')
+    expect((await migrateInit({ dir, store: 'redis' })).code).toBe(1)
+  })
+
+  it('compile writes SQL files, and keeps the directory on a later compile', async () => {
+    const dir = nodeApp('drizzle-orm')
+    const options = { dir, plan: vector('drizzle_normalize_email'), now: NOW }
+    const first = await migrateCompile({ ...options, migrationsDir: 'db/drizzle' })
+    const expand = 'db/drizzle/20261212070000_benchdog_drizzle_normalize_email_expand/migration.sql'
+    expect(first.output).toContain(`wrote ${expand}`)
+    const second = await migrateCompile({
+      ...options,
+      contract: true,
+      now: new Date(NOW.getTime() + 60_000),
+    })
+    expect(second.output).toContain(`wrote ${expand}`)
+    expect(second.output).toContain(
+      'wrote db/drizzle/20261212070101_benchdog_drizzle_normalize_email_contract/migration.sql',
+    )
+  })
+
+  it('compile puts an Alembic migration after the head', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'benchdog-migrate-'))
+    writeFileSync(join(dir, 'alembic.ini'), '[alembic]\n')
+    const result = await migrateCompile({
+      dir,
+      plan: vector('alembic_normalize_email'),
+      now: NOW,
+      head: 'abc123',
+    })
+    expect(result.code).toBe(0)
+    const path = 'alembic/versions/20261212070000_benchdog_alembic_normalize_email_expand.py'
+    expect(readFileSync(join(dir, path), 'utf8')).toContain('down_revision = "abc123"')
+  })
+})
+
 describe('benchdog migrate lint', () => {
   const rails = (body: string): string =>
     `class X < ActiveRecord::Migration[8.0]\n  def change\n    ${body}\n  end\nend\n`
