@@ -17,8 +17,23 @@ export interface CollectorOptions {
     /** A trace with a span this slow (or slower) is kept. Default 2000. */
     slowMs?: number
   }
+  /**
+   * An extra sink for the log records (not the events, rejects or replays). ClickHouse stays the
+   * store that the dashboard reads. With a `username`, the exporter signs in with basic auth.
+   */
+  opensearch?: OpenSearchSink
   /** The OTLP receiver addresses. Default `0.0.0.0:4317` (gRPC) and `0.0.0.0:4318` (HTTP). */
   otlp?: { grpc?: string; http?: string; corsOrigins?: string[] }
+}
+
+/** The OpenSearch log sink of {@link CollectorOptions}. */
+export interface OpenSearchSink {
+  /** The OpenSearch HTTP endpoint, for example `http://opensearch:9200`. */
+  endpoint: string
+  /** The prefix of the daily log index (`<index>-yyyy.MM.dd`). Default `benchdog-logs`. */
+  index?: string
+  username?: string
+  password?: string
 }
 
 /** A pipeline of the Collector service. */
@@ -34,7 +49,8 @@ export interface CollectorConfig {
   connectors: Record<string, unknown>
   processors: Record<string, unknown>
   exporters: Record<string, unknown>
-  service: { pipelines: Record<string, CollectorPipeline> }
+  extensions?: Record<string, unknown>
+  service: { extensions?: string[]; pipelines: Record<string, CollectorPipeline> }
 }
 
 /** The config of `collector/otelcol.yaml`, which docker compose uses. */
@@ -45,6 +61,43 @@ export const COMPOSE_COLLECTOR: CollectorOptions = {
     username: '${env:CLICKHOUSE_USER}',
     password: '${env:CLICKHOUSE_PASSWORD}',
   },
+}
+
+/** The config of `collector/otelcol.opensearch.yaml`: docker compose with the OpenSearch sink. */
+export const COMPOSE_COLLECTOR_OPENSEARCH: CollectorOptions = {
+  ...COMPOSE_COLLECTOR,
+  opensearch: { endpoint: 'http://opensearch:9200' },
+}
+
+/** The extension that signs the OpenSearch exporter in with basic auth. */
+const OPENSEARCH_AUTH = 'basicauth/opensearch'
+
+/** The exporter and the extensions of the OpenSearch log sink, or nothing with no sink. */
+function openSearchSink(sink: OpenSearchSink | undefined): {
+  exporters: Record<string, unknown>
+  extensions: Record<string, unknown>
+} {
+  if (!sink) return { exporters: {}, extensions: {} }
+  const auth = sink.username !== undefined
+  return {
+    exporters: {
+      opensearch: {
+        http: {
+          endpoint: sink.endpoint,
+          ...(auth ? { auth: { authenticator: OPENSEARCH_AUTH } } : {}),
+        },
+        logs_index: sink.index ?? 'benchdog-logs',
+        logs_index_time_format: 'yyyy.MM.dd',
+      },
+    },
+    extensions: auth
+      ? {
+          [OPENSEARCH_AUTH]: {
+            client_auth: { username: sink.username, password: sink.password ?? '' },
+          },
+        }
+      : {},
+  }
 }
 
 /** The smallest key of the `hmac-sha256` hash of the Collector `redaction` processor. */
@@ -276,7 +329,8 @@ function eventChecks(events: EventsFile): string[] {
 /**
  * The OTel Collector (contrib) config for Benchdog: OTLP in, the redaction rules, tail sampling,
  * and the ClickHouse exporter with `create_schema: false` on the Benchdog schema. Log records
- * with an event name go to `bd_events`, and the replay chunks go to `bd_replays`.
+ * with an event name go to `bd_events`, and the replay chunks go to `bd_replays`. With the
+ * `opensearch` option, the other log records also go to OpenSearch.
  */
 export function collectorConfig(options: CollectorOptions): CollectorConfig {
   const redaction = compileRedaction(options.rules)
@@ -291,6 +345,8 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
     // ClickHouse wants fewer, larger inserts.
     sending_queue: { batch: { flush_timeout: '5s', min_size: 10000 } },
   })
+  const sink = openSearchSink(options.opensearch)
+  const extensionNames = Object.keys(sink.extensions)
   const http: Record<string, unknown> = { endpoint: options.otlp?.http ?? '0.0.0.0:4318' }
   if (options.otlp?.corsOrigins?.length) {
     http.cors = {
@@ -368,8 +424,11 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
       'clickhouse/events': exporter({ logs_table_name: 'bd_events' }),
       'clickhouse/rejects': exporter({ logs_table_name: 'bd_event_rejects' }),
       'clickhouse/replays': exporter({ logs_table_name: 'bd_replays' }),
+      ...sink.exporters,
     },
+    ...(extensionNames.length ? { extensions: sink.extensions } : {}),
     service: {
+      ...(extensionNames.length ? { extensions: extensionNames } : {}),
       pipelines: {
         traces: {
           receivers: ['otlp'],
@@ -386,7 +445,11 @@ export function collectorConfig(options: CollectorOptions): CollectorConfig {
           processors: ['memory_limiter', ...checkNames, ...redaction.names],
           exporters: ['routing/events'],
         },
-        'logs/otel': { receivers: ['routing/events'], processors: [], exporters: ['clickhouse'] },
+        'logs/otel': {
+          receivers: ['routing/events'],
+          processors: [],
+          exporters: ['clickhouse', ...Object.keys(sink.exporters)],
+        },
         'logs/rejects': {
           receivers: ['routing/events'],
           processors: [],
