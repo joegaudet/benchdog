@@ -8,6 +8,7 @@ import {
   MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
   MAX_FACET_DURATIONS,
+  MAX_ISSUE_HOUR_ISSUES,
   MAX_TRACE_HOURS,
   REPLAY_ID_ATTRIBUTE,
   applyObserveChange,
@@ -50,6 +51,7 @@ import type {
   TraceSummary,
   IssueEventQuery,
   IssueGroup,
+  IssueHour,
   RejectCount,
   SourceMap,
   SourceMapRelease,
@@ -198,6 +200,13 @@ export async function migrate(client: ClickHouseClient, retention: Retention = {
 }
 
 const RANGE = `Timestamp >= fromUnixTimestamp64Nano({from:Int64}) AND Timestamp < fromUnixTimestamp64Nano({to:Int64})`
+
+/**
+ * The identity of a log record: `user.id`, else `benchdog.anonymous_id` (the console API data
+ * PRD, glossary).
+ */
+const IDENTITY = `if(LogAttributes['user.id'] != '', LogAttributes['user.id'], LogAttributes['benchdog.anonymous_id'])`
+const HAS_IDENTITY = `(LogAttributes['user.id'] != '' OR LogAttributes['benchdog.anonymous_id'] != '')`
 
 const rangeParams = (query: { from: string; to: string }) => ({
   from: isoToNanos(query.from),
@@ -942,11 +951,13 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
         count: string
         first: string
         last: string
+        users: string
       }>(
         `SELECT LogAttributes['${FINGERPRINT_ATTRIBUTE}'] AS fingerprint,
                 argMax(LogAttributes['exception.type'], Timestamp) AS type,
                 argMax(LogAttributes['exception.message'], Timestamp) AS message,
                 count() AS count,
+                uniqExactIf(${IDENTITY}, ${HAS_IDENTITY}) AS users,
                 toString(toUnixTimestamp64Nano(min(Timestamp))) AS first,
                 toString(toUnixTimestamp64Nano(max(Timestamp))) AS last
          FROM ${this.db}.otel_logs
@@ -974,6 +985,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       count: Number(g.count),
       firstSeen: nanosToIso(g.first),
       lastSeen: nanosToIso(g.last),
+      users: Number(g.users) || null,
       releases: releases
         .filter(r => r.fingerprint === g.fingerprint)
         .map(r => ({
@@ -981,6 +993,29 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
           firstSeen: nanosToIso(r.first),
           lastSeen: nanosToIso(r.last),
         })),
+    }))
+  }
+
+  async issueHours(environment: string, range: TimeRange): Promise<IssueHour[]> {
+    const where = `Environment = {env:String} AND ${RANGE} AND EventName = ''
+         AND LogAttributes['${FINGERPRINT_ATTRIBUTE}'] != ''`
+    const rows = await this.client.query<{ fingerprint: string; bucket: number; count: string }>(
+      `SELECT LogAttributes['${FINGERPRINT_ATTRIBUTE}'] AS fingerprint,
+              toUnixTimestamp(toStartOfHour(Timestamp, 'UTC')) AS bucket, count() AS count
+       FROM ${this.db}.otel_logs
+       WHERE ${where}
+         AND fingerprint IN (SELECT LogAttributes['${FINGERPRINT_ATTRIBUTE}'] AS f
+                             FROM ${this.db}.otel_logs WHERE ${where}
+                             GROUP BY f ORDER BY max(Timestamp) DESC, f
+                             LIMIT ${MAX_ISSUE_HOUR_ISSUES})
+       GROUP BY fingerprint, bucket
+       ORDER BY fingerprint, bucket`,
+      { env: environment, ...rangeParams(range) },
+    )
+    return rows.map(r => ({
+      fingerprint: r.fingerprint,
+      bucket: Number(r.bucket),
+      count: Number(r.count),
     }))
   }
 

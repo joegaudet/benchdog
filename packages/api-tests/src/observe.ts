@@ -150,13 +150,14 @@ const replayChunk = (time: string, seq: number, events: unknown[]) => ({
 })
 
 /** A browser error on 2026-12-02, as the RUM sends it. */
-const browserError = (time: string, message: string) => ({
+const browserError = (time: string, message: string, userId: string) => ({
   timeUnixNano: ns(time),
   severityText: 'ERROR',
   severityNumber: 17,
   traceId: '2af7651916cd43dd8448eb211c80319c',
   spanId: 'c7ad6b7169203331',
   attributes: [
+    { key: 'user.id', value: { stringValue: userId } },
     { key: 'exception.type', value: { stringValue: 'TypeError' } },
     { key: 'exception.message', value: { stringValue: message } },
     {
@@ -475,8 +476,8 @@ export const OBSERVE_FIXTURE = {
         scopeLogs: [
           {
             logRecords: [
-              browserError('2026-12-02T10:00:00Z', 'No user'),
-              browserError('2026-12-02T11:00:00Z', 'No user 2'),
+              browserError('2026-12-02T10:00:00Z', 'No user', 'user:eve'),
+              browserError('2026-12-02T11:00:00Z', 'No user 2', 'user:bo'),
             ],
           },
         ],
@@ -1011,6 +1012,25 @@ export class ObserveApiHarness extends ComponentHarness {
     )
   }
 
+  /**
+   * The users and the hours of each issue (WI-4 of the console API data PRD), as
+   * `<fingerprint 1 char> <users or -> <count of each hour, or none>`.
+   */
+  async issueUsers(query: string): Promise<string[]> {
+    const { status, body } = await this.get(`/observe/issues?${query}`)
+    if (status !== 200) return [`${status} ${String(body.code)}`]
+    return (
+      body.issues as {
+        fingerprint: string
+        users: number | null
+        hours?: { bucket: number; count: number }[] | null
+      }[]
+    ).map(
+      i =>
+        `${i.fingerprint[0]} ${i.users ?? '-'} ${i.hours === undefined ? 'none' : i.hours === null ? 'unknown' : `${new Date((i.hours[0]?.bucket ?? 0) * 1000).toISOString()} ${i.hours.map(h => h.count).join('')}`}`,
+    )
+  }
+
   /** An issue page: the state, and each event with its stack, breadcrumbs and trace. */
   async issue(query: string) {
     const { status, body } = await this.get(`/observe/issues/${ISSUE}?${query}`)
@@ -1026,6 +1046,7 @@ export class ObserveApiHarness extends ComponentHarness {
         breadcrumbs: string[]
         traceId: string
         replayId: string
+        userId: string
       }[]
     }
     return {
@@ -1040,6 +1061,7 @@ export class ObserveApiHarness extends ComponentHarness {
         breadcrumbs: e.breadcrumbs,
         traceId: e.traceId,
         replayId: e.replayId,
+        userId: e.userId,
       })),
     }
   }
@@ -2092,6 +2114,20 @@ export function observeApiContract(
         await as(host, 'val')
           .issues(`environment=production&${ISSUE_RANGE}&state=bad`)
           .should.eql(['422 INVALID'])
+        // The console API data PRD, FR-5: the users of each issue, and the hours with hours=24.
+        await as(host, 'val')
+          .issueUsers(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['c 2 none'])
+        await as(host, 'val')
+          .issueUsers(`environment=production&${ISSUE_RANGE}&hours=24`)
+          .should.eql(['c 2 2026-12-02T00:00:00.000Z 000000000011000000000000'])
+        // A backend error record has no identity: the count of users is not known.
+        await as(host, 'val')
+          .issueUsers('environment=development&from=2026-12-05T00:00:00Z&to=2026-12-06T00:00:00Z')
+          .should.eql(['f - none'])
+        await as(host, 'val')
+          .issueUsers(`environment=production&${ISSUE_RANGE}&hours=7`)
+          .should.eql(['422 INVALID'])
       }),
     )
 
@@ -2116,6 +2152,7 @@ export function observeApiContract(
                 breadcrumbs: ['click [data-test-pay]'],
                 traceId: '2af7651916cd43dd8448eb211c80319c',
                 replayId: 'replay-1',
+                userId: 'user:bo',
               },
             ],
           })
@@ -2515,6 +2552,10 @@ export function observeApiContract(
         await as(host, 'eve')
           .post('/observe/identify', { environment: 'production', anonymousId: 'anon-1' })
           .should.equal('204')
+        // The console API data PRD, NFR-3: the count of users reads the records at query time.
+        await as(host, 'val')
+          .issueUsers(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['c 2 none'])
         await as(host, 'alice')
           .delete('/observe/subjects/user%3Aeve?environment=production')
           .should.equal('422 INVALID')
@@ -2532,6 +2573,9 @@ export function observeApiContract(
             consent: [],
             aliases: [],
           })
+        await as(host, 'val')
+          .issueUsers(`environment=production&${ISSUE_RANGE}`)
+          .should.eql(['c 1 none'])
         await as(host, 'val')
           .configAudit('production')
           .should.eql(['1 observe.subject.delete alice GDPR request 42'])

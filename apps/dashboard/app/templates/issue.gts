@@ -46,6 +46,10 @@ const serviceOf = (e: IssueEventDetail) => e.serviceName
 // Not `path`: in a template, a value in scope with the name of an element (`<path>`) replaces that element.
 const pathOf = (e: IssueEventDetail) => e.path
 const traceOf = (e: IssueEventDetail) => e.traceId
+// The user of an event (FR-5 of the console API data PRD): `user.id`, else —.
+const userOf = (e: IssueEventDetail) => e.userId || '—'
+// A count of users: `null` (no identity) and `undefined` (an older host) give no text (NFR-1).
+const isCount = (value: unknown) => typeof value === 'number'
 const ids = (events: IssueEventDetail[]) => events.map(eventId)
 const find = (events: IssueEventDetail[], id: string) => events.find(e => eventId(e) === id)
 /** `selected` for the row of the event in the inspector. */
@@ -131,7 +135,7 @@ export default class IssuePage extends Component<{
         </PageToolbar>
         <div class="bd-issue-head">
           <p class="bd-issue-meta" data-test-issue-summary>
-            <span class="bd-mono">{{@model.issue.type}}</span> · {{@model.issue.state}} · {{@model.issue.count}} events · first <RelativeTime @iso={{@model.issue.firstSeen}} /> · last <RelativeTime @iso={{@model.issue.lastSeen}} /> · releases <span class="bd-mono">{{this.releases}}</span>
+            <span class="bd-mono">{{@model.issue.type}}</span> · {{@model.issue.state}} · {{@model.issue.count}} events{{#if (isCount @model.issue.users)}} · {{@model.issue.users}} users{{/if}} · first <RelativeTime @iso={{@model.issue.firstSeen}} /> · last <RelativeTime @iso={{@model.issue.lastSeen}} /> · releases <span class="bd-mono">{{this.releases}}</span>
           </p>
           {{#if @model.issue.status.release}}
             <p data-test-fixed-in>Fixed in release <span class="bd-mono">{{@model.issue.status.release}}</span>.</p>
@@ -162,6 +166,9 @@ export default class IssuePage extends Component<{
               <:cell as |c|><LinkTo @route="issue" @model={{@model.issue.fingerprint}} @query={{hash sel=(eventId c.data)}}>{{c.text}}</LinkTo></:cell>
             </g.Column>
             <g.Column @id="release" @label="Release" @value={{release}} @sortable={{true}} @minSize={{104}} @cellKind="cheap">
+              <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+            </g.Column>
+            <g.Column @id="user" @label="User" @value={{userOf}} @sortable={{true}} @minSize={{120}} @cellKind="cheap">
               <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
             </g.Column>
             <g.Column @id="service" @label="Service" @value={{serviceOf}} @sortable={{true}} @minSize={{120}} />

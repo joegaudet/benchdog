@@ -153,7 +153,24 @@ export interface IssueGroup {
   lastSeen: string
   /** The releases of the records, oldest first. A record with no release is in no release. */
   releases: IssueRelease[]
+  /**
+   * The distinct identities (`user.id`, else `benchdog.anonymous_id`) of the records in the
+   * range, or `null` when no record has one: a backend error record has no identity (DEC-5 of
+   * the console API data PRD).
+   */
+  users: number | null
 }
+
+/** The error records of one issue in one UTC hour (DEC-5 of the console API data PRD). */
+export interface IssueHour extends HourCount {
+  fingerprint: string
+}
+
+/**
+ * The most issues that {@link ObserveStore.issueHours} gives: the issues with the newest record in
+ * the range.
+ */
+export const MAX_ISSUE_HOUR_ISSUES = 500
 
 /** The query of {@link ObserveStore.issueEvents}. */
 export interface IssueEventQuery extends TimeRange {
@@ -435,6 +452,11 @@ export interface ObserveStore {
   experimentUnits(environment: string, query: ExperimentQuery): Promise<ExperimentUnit[]>
   /** The issues with an error record in the range, the newest `lastSeen` first. */
   issues(environment: string, range: TimeRange): Promise<IssueGroup[]>
+  /**
+   * The error records of each issue in each hour of the range, sorted by fingerprint and then by
+   * hour, with no entry for an hour with no record. At most {@link MAX_ISSUE_HOUR_ISSUES} issues.
+   */
+  issueHours(environment: string, range: TimeRange): Promise<IssueHour[]>
   /** The error records of one issue, newest first. */
   issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]>
   /** The traces with a span that matches, the newest start first. */

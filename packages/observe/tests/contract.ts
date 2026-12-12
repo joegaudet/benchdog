@@ -53,6 +53,20 @@ export class ObserveStoreHarness extends ComponentHarness {
     )
   }
 
+  /** The users of each issue as `<fingerprint 1 char> <users>`, with `-` for `null`. */
+  async issueUsers(range: TimeRange): Promise<string[]> {
+    return (await this.store.issues(this.prefix + 'errors', range)).map(
+      i => `${i.fingerprint[0]} ${i.users ?? '-'}`,
+    )
+  }
+
+  /** The error records of each issue by hour, as `<fingerprint 1 char> <bucket ISO> <count>`. */
+  async issueHours(range: TimeRange): Promise<string[]> {
+    return (await this.store.issueHours(this.prefix + 'errors', range)).map(
+      h => `${h.fingerprint[0]} ${new Date(h.bucket * 1000).toISOString()} ${h.count}`,
+    )
+  }
+
   /** Each trace as `<trace id 4 chars> <root> <root service> <spans> <errors> <duration ms>`. */
   async searchTraces(environment: string, query: TraceQuery): Promise<string[]> {
     const traces = await this.store.searchTraces(this.prefix + environment, query)
@@ -680,6 +694,19 @@ export function observeStoreContract(
           'b RangeError Bad page 1 10:01:30-10:01:30 ',
           'a TypeError No user 1 1 10:01:00-10:01:00 1.0@10:01:00-10:01:00',
         ])
+    })
+
+    it('counts the users of each issue, and null for an issue with no identity', async () => {
+      await store.issueUsers(range).should.eql(['a 2', 'b -'])
+      await store.issueUsers({ from: at(10, 2), to: at(11) }).should.eql(['a 1'])
+    })
+
+    it('counts the error records of each issue by hour', async () => {
+      await store.issueHours(range).should.eql([`a ${at(10)} 3`, `b ${at(10)} 2`])
+      await store
+        .issueHours({ from: at(10, 1), to: at(10, 2) })
+        .should.eql([`a ${at(10)} 1`, `b ${at(10)} 1`])
+      await store.issueHours({ from: at(11), to: at(12) }).should.eql([])
     })
 
     it('gives the error records of an issue, newest first', async () => {

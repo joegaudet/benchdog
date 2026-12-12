@@ -8,6 +8,7 @@ import type { Issue } from '../services/api.ts'
 import { AUDIT_UNKNOWN } from './flag-list.gts'
 import DataGrid from './data-grid.gts'
 import RelativeTime from './relative-time.gts'
+import Sparkline from './sparkline.gts'
 const eq = (a: unknown, b: unknown) => a === b
 
 const state = (i: Issue) => i.state
@@ -15,10 +16,21 @@ const issueText = (i: Issue) => `${i.type} ${i.message}`
 const events = (i: Issue) => i.count
 const lastSeen = (i: Issue) => i.lastSeen
 const releases = (i: Issue) => i.releases.map(r => r.release).join(', ')
+// The console API data PRD, FR-5 (WI-4). A row with no count of users sorts before 0.
+const users = (i: Issue) => i.users ?? -1
+const isNull = (value: unknown) => value === null
+const dayOf = (i: Issue) => (i.hours ?? []).map(h => h.count)
+const dayTotal = (i: Issue) => dayOf(i).reduce((sum, n) => sum + n, 0)
+// NFR-1: a host that does not give the users or the hours has no column for them.
+const hasUsers = (issues: Issue[]) => issues.some(i => i.users !== undefined)
+const hasDay = (issues: Issue[]) => issues.some(i => i.hours !== undefined)
+
+/** The title of — in the Users column (FR-5 of the console API data PRD). */
+export const NO_ISSUE_USERS = 'The error records of this issue have no user id'
 
 /**
  * The issues: the state, the error type and message (a link that selects it), the number of
- * events, the last event and the releases.
+ * events and of users, the events of the last 24 hours, the last event and the releases.
  */
 const IssueList: TOC<{
   Element: HTMLElement
@@ -50,6 +62,28 @@ const IssueList: TOC<{
         <:cell as |c|><LinkTo @route="issues" @query={{hash sel=c.data.fingerprint}}><span class="bd-mono">{{c.data.type}}</span> {{c.data.message}}</LinkTo></:cell>
       </g.Column>
       <g.Column @id="events" @label="Events" @value={{events}} @sortable={{true}} @align="end" />
+      {{#if (hasUsers @issues)}}
+        <g.Column @id="users" @label="Users" @value={{users}} @sortable={{true}} @align="end" @minSize={{72}}>
+          <:cell as |c|>
+            {{#if (isNull c.data.users)}}
+              <span title={{NO_ISSUE_USERS}} data-test-issue-users-unknown>—</span>
+            {{else}}
+              {{c.data.users}}
+            {{/if}}
+          </:cell>
+        </g.Column>
+      {{/if}}
+      {{#if (hasDay @issues)}}
+        <g.Column @id="day" @label="Events · 24 h" @value={{dayTotal}} @sortable={{true}} @minSize={{96}}>
+          <:cell as |c|>
+            {{#if c.data.hours}}
+              <Sparkline @label="Events · 24 h" @values={{dayOf c.data}} data-test-issue-day />
+            {{else}}
+              <span title="The host did not count the events of this issue by hour">—</span>
+            {{/if}}
+          </:cell>
+        </g.Column>
+      {{/if}}
       {{! The flag change in the 60 minutes before the first event (FR-7 of the console PRD). }}
       <g.Column @id="suspect" @label="Suspect change" @value={{suspectOf @suspects}} @sortable={{true}} @minSize={{168}}>
         <:cell as |c|>
@@ -74,7 +108,6 @@ const IssueList: TOC<{
 </template>
 
 /** The flag of the newest suspect change of an issue, or `''`. */
-const isNull = (value: unknown) => value === null
 const suspectOf = (suspects?: Record<string, AuditEntry[]> | null) => (i: Issue) =>
   suspects?.[i.fingerprint]?.[0]?.flag ?? ''
 

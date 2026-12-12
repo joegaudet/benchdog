@@ -1,5 +1,6 @@
 import {
   FINGERPRINT_ATTRIBUTE,
+  MAX_ISSUE_HOUR_ISSUES,
   captureErrors,
   checkPattern,
   MemoryApprovalStore,
@@ -512,6 +513,8 @@ export interface IssueEvent {
   breadcrumbs: string[]
   /** The session replay of the error (`benchdog.replay.id`), or `''`. */
   replayId: string
+  /** `user.id` of the record, or `''` (FR-5 of the console API data PRD). */
+  userId: string
   /** The 5 lines of original code at the first mapped frame of the stack, or `null`. */
   code: CodeContext | null
   /**
@@ -557,6 +560,32 @@ const readBreadcrumbs = (text: string | undefined): string[] => {
 const ISSUE_DAYS = 14
 
 /** The `from` and `to` of an issue route. Default: the last {@link ISSUE_DAYS} days. */
+/**
+ * The error records of each issue in the 24 hours before `to` (FR-5 of the console API data PRD).
+ * The function gives the 24 hour buckets of an issue, oldest first, with 0 for an hour with no
+ * record. It gives `null` for an issue that the store did not count: the store counts at most
+ * {@link MAX_ISSUE_HOUR_ISSUES} issues.
+ */
+async function issueDay(observe: ObserveStore, env: string, to: string) {
+  const last = Math.floor((Date.parse(to) - 1) / 3_600_000) * 3600
+  const first = last - 23 * 3600
+  const rows = await observe.issueHours(env, { from: new Date(first * 1000).toISOString(), to })
+  const byIssue = new Map<string, Map<number, number>>()
+  for (const r of rows) {
+    const hours = byIssue.get(r.fingerprint) ?? new Map<number, number>()
+    byIssue.set(r.fingerprint, hours.set(r.bucket, r.count))
+  }
+  const full = byIssue.size >= MAX_ISSUE_HOUR_ISSUES
+  return (fingerprint: string): HourCount[] | null => {
+    const hours = byIssue.get(fingerprint)
+    if (!hours && full) return null
+    return Array.from({ length: 24 }, (_, i) => {
+      const bucket = first + i * 3600
+      return { bucket, count: hours?.get(bucket) ?? 0 }
+    })
+  }
+}
+
 function issueRange(url: URL): { from: string; to: string } {
   if (url.searchParams.has('from') || url.searchParams.has('to')) return readRange(url)
   const to = Date.now()
@@ -892,6 +921,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       stack: mapped,
       breadcrumbs: readBreadcrumbs(a['benchdog.breadcrumbs']),
       replayId: a['benchdog.replay.id'] ?? '',
+      userId: a['user.id'] ?? '',
       code,
       frames,
       releaseCode: codeOfRelease(stored, record.serviceName, record.resource),
@@ -1823,14 +1853,23 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         if (state !== null && ![...ISSUE_STATES, 'regressed'].includes(state)) {
           throw invalid('"state" must be open, resolved, ignored or regressed')
         }
-        const [groups, statuses] = await Promise.all([
-          observe.issues(env, issueRange(url)),
+        const hours = url.searchParams.get('hours')
+        if (hours !== null && hours !== '24') throw invalid('"hours" must be 24')
+        const range = issueRange(url)
+        const [groups, statuses, counts] = await Promise.all([
+          observe.issues(env, range),
           issueStatuses(env),
+          hours === null ? null : issueDay(observe, env, range.to),
         ])
         const issues = groups
           .map(g => {
             const status = statuses.get(g.fingerprint)
-            return { ...g, state: issueState(g, status), status: status ?? null }
+            return {
+              ...g,
+              state: issueState(g, status),
+              status: status ?? null,
+              ...(counts ? { hours: counts(g.fingerprint) } : {}),
+            }
           })
           .filter(i => state === null || i.state === state)
         return json({ issues })

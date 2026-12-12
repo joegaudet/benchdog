@@ -248,3 +248,95 @@ module('Acceptance | console API data: traces per hour', function (hooks) {
     await chart().label('traces').should.equal('Traces by hour: 1 trace, 1 with an error')
   })
 })
+
+const ISSUE_A = 'a'.repeat(64)
+const ISSUE_B = 'b'.repeat(64)
+
+/** An error record of an issue, `ago` ms ago, with the identity attributes of a RUM record. */
+const errorRecord = (ago: number, fingerprint: string, ids: Record<string, string>) => ({
+  timeUnixNano: ns(Date.now() - ago),
+  severityText: 'ERROR',
+  severityNumber: 17,
+  attributes: [
+    attribute('exception.type', 'TypeError'),
+    attribute('exception.message', 'No user'),
+    attribute('benchdog.fingerprint', fingerprint),
+    ...Object.entries(ids).map(([key, value]) => attribute(key, value)),
+  ],
+})
+
+/**
+ * Issue A: 3 RUM error records of user:1, user:1 and anon-2. Issue B: 1 backend error record
+ * with no identity.
+ */
+function seedIssues(backend: Backend) {
+  backend.observe.ingestLogs({
+    resourceLogs: [
+      {
+        resource: {
+          attributes: [
+            attribute('deployment.environment.name', 'development'),
+            attribute('service.name', 'shop-web'),
+          ],
+        },
+        scopeLogs: [
+          {
+            logRecords: [
+              errorRecord(2 * HOUR, ISSUE_A, { 'user.id': 'user:1' }),
+              errorRecord(1.5 * HOUR, ISSUE_A, { 'user.id': 'user:1' }),
+              errorRecord(HOUR, ISSUE_A, { 'benchdog.anonymous_id': 'anon-2' }),
+              errorRecord(3 * HOUR, ISSUE_B, {}),
+            ],
+          },
+        ],
+      },
+    ],
+  })
+}
+
+/** The 24 hour counts of the sparkline for records `agos` ms ago, as the label of the chart. */
+function dayLabel(agos: number[]) {
+  const now = Date.now()
+  const counts = Array.from({ length: 24 }, () => 0)
+  for (const ago of agos) {
+    counts[Math.floor((now - ago) / HOUR) - Math.floor(now / HOUR) + 23]! += 1
+  }
+  return `Events · 24 h: ${counts.join(', ')}`
+}
+
+// The console API data PRD (2026-12-09), WI-4: FR-5, with NFR-1.
+module('Acceptance | console API data: users of an issue', function (hooks) {
+  setupApplicationTest(hooks)
+  const backend = setupBackend(hooks)
+
+  test('FR-5: Issues has a Users column and an Events · 24 h sparkline', async function (assert) {
+    seedIssues(backend())
+    await visit('/issues')
+    // The newest issue first: A, then B.
+    await observePage().columnOf('Issues', 'users').should.eql(['2', '—'])
+    await observePage()
+      .titlesOf('issue-users-unknown')
+      .should.eql(['The error records of this issue have no user id'])
+    await observePage()
+      .labelsOf('issue-day')
+      .should.eql([dayLabel([2 * HOUR, 1.5 * HOUR, HOUR]), dayLabel([3 * HOUR])])
+    await auditA11y(assert)
+  })
+
+  test('FR-5: the issue page says "N events · M users", and the user of each event', async function (assert) {
+    seedIssues(backend())
+    await visit(`/issues/${ISSUE_A}`)
+    await observePage().textOf('issue-summary').should.contain('3 events · 2 users')
+    // Newest first. anon-2 has no user.id.
+    await observePage().columnOf('Events', 'user').should.eql(['—', 'user:1', 'user:1'])
+    await auditA11y(assert)
+  })
+
+  test('FR-5: an issue with no identity says the event count only', async function () {
+    seedIssues(backend())
+    await visit(`/issues/${ISSUE_B}`)
+    await observePage().textOf('issue-summary').should.contain('1 events ·')
+    await observePage().textOf('issue-summary').should.not.contain('users')
+    await observePage().columnOf('Events', 'user').should.eql(['—'])
+  })
+})

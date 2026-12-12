@@ -8,6 +8,7 @@ import {
   MAX_CODE_LINES,
   MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
+  MAX_ISSUE_HOUR_ISSUES,
   REPLAY_ID_ATTRIBUTE,
   codeOrigin,
   hasTraceHours,
@@ -47,6 +48,7 @@ import type {
   TraceSummary,
   IssueEventQuery,
   IssueGroup,
+  IssueHour,
   SourceMap,
   SourceMapRelease,
   SourceMapStore,
@@ -416,6 +418,7 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
 
   async issues(environment: string, range: TimeRange): Promise<IssueGroup[]> {
     const groups = new Map<string, IssueGroup>()
+    const ids = new Map<string, Set<string>>()
     for (const { record } of this.errors(environment, range)) {
       const print = record.attributes[FINGERPRINT_ATTRIBUTE]!
       const group = groups.get(print) ?? {
@@ -426,7 +429,13 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
         firstSeen: record.timestamp,
         lastSeen: record.timestamp,
         releases: [],
+        users: null,
       }
+      const users = ids.get(print) ?? new Set<string>()
+      ids.set(print, users)
+      const id = record.attributes['user.id'] || record.attributes['benchdog.anonymous_id']
+      if (id) users.add(id)
+      group.users = users.size || null
       group.type = record.attributes['exception.type'] ?? ''
       group.message = record.attributes['exception.message'] ?? ''
       group.count += 1
@@ -444,6 +453,36 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
       groups.set(print, group)
     }
     return [...groups.values()].sort((a, b) => (a.lastSeen > b.lastSeen ? -1 : 1))
+  }
+
+  async issueHours(environment: string, range: TimeRange): Promise<IssueHour[]> {
+    const hours = new Map<string, IssueHour>()
+    const newest = new Map<string, bigint>()
+    for (const { nanos, record } of this.errors(environment, range)) {
+      const fingerprint = record.attributes[FINGERPRINT_ATTRIBUTE]!
+      const ms = Number(nanos / 1_000_000n)
+      const bucket = (ms - (ms % HOUR)) / 1000
+      const hour = hours.get(`${fingerprint}\n${bucket}`) ?? { fingerprint, bucket, count: 0 }
+      hour.count += 1
+      hours.set(`${fingerprint}\n${bucket}`, hour)
+      if (nanos > (newest.get(fingerprint) ?? -1n)) newest.set(fingerprint, nanos)
+    }
+    // The issues with the newest record, as the ClickHouse store.
+    const kept = new Set(
+      [...newest]
+        .sort(([a, x], [b, y]) => (x === y ? (a < b ? -1 : 1) : x > y ? -1 : 1))
+        .slice(0, MAX_ISSUE_HOUR_ISSUES)
+        .map(([fingerprint]) => fingerprint),
+    )
+    return [...hours.values()]
+      .filter(h => kept.has(h.fingerprint))
+      .sort((a, b) =>
+        a.fingerprint === b.fingerprint
+          ? a.bucket - b.bucket
+          : a.fingerprint < b.fingerprint
+            ? -1
+            : 1,
+      )
   }
 
   async issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]> {

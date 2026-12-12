@@ -437,6 +437,23 @@ export class DashboardPageHarness extends GridHostHarness {
     return this.childHarness(IssueEventHarness)
   }
 
+  /** The text of each cell of the column `id` of a grid. `[]` when the grid has no such column. */
+  async columnOf(name: string, id: string): Promise<string[]> {
+    if ((await this.elementBy(role('grid', { name })).count()) === 0) return []
+    const grid = this.grid(name)
+    return (await grid.columnIds()).includes(id) ? grid.column(id) : []
+  }
+
+  /** The `title` of each element with the test id, in document order. */
+  async titlesOf(id: string): Promise<string[]> {
+    return this.elementBy(testId(id)).map(async e => (await e.attribute('title')) ?? '')
+  }
+
+  /** The `aria-label` of each element with the test id, in document order. */
+  async labelsOf(id: string): Promise<string[]> {
+    return this.elementBy(testId(id)).map(async e => (await e.attribute('aria-label')) ?? '')
+  }
+
   /** Each row of a grid with an accessible name, with ISO times as `<time>`. */
   async tableRows(name: string): Promise<string[]> {
     const tree = (await this.elementBy(role('treegrid', { name })).count()) > 0
@@ -558,7 +575,10 @@ host(role('region', { name: 'Experiment summary' }))(ExperimentSummaryHarness)
 
 /** `<IssueList>`: a region named "Issues", with a table of issues. */
 export class IssueListHarness extends GridHostHarness {
-  /** Each issue row as its text, with the age of the last event (`2 min`) as `<time>`. */
+  /**
+   * Each issue row as its text, with the age of the last event (`2 min`) as `<time>`. The users
+   * cell is in it; the 24 h sparkline has no text.
+   */
   async rows(): Promise<string[]> {
     return (await this.grid('Issues').rowTexts()).map(row =>
       row.replace(/\b(now|\d+ (min|h|d|w))\b/, '<time>'),

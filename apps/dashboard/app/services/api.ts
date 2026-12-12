@@ -123,6 +123,11 @@ export interface Exposures {
 export interface Issue extends IssueGroup {
   state: IssueState | 'regressed'
   status: IssueStatus | null
+  /**
+   * With `hours=24` (WI-4 of the console API data PRD): the error records of the 24 hours, oldest
+   * first, or `null` when the host did not count them.
+   */
+  hours?: HourCount[] | null
 }
 
 /** An error event of an issue, with the spans and the logs of its trace. */
@@ -607,8 +612,13 @@ export default class ApiService extends Service {
     const q = new URLSearchParams({ environment: env, reason })
     await this.#call('DELETE', `/observe/subjects/${encodeURIComponent(subject)}?${q}`)
   }
-  async issues(env: string, state?: string) {
-    const q = new URLSearchParams({ environment: env, ...(state ? { state } : {}) })
+  /** The issues. With `day`, each issue has the error records of the last 24 hours (`hours`). */
+  async issues(env: string, state?: string, day = false) {
+    const q = new URLSearchParams({
+      environment: env,
+      ...(state ? { state } : {}),
+      ...(day ? { hours: '24' } : {}),
+    })
     return (await this.#call<{ issues: Issue[] }>('GET', `/observe/issues?${q}`)).data.issues
   }
   async issue(env: string, fingerprint: string, limit = 10) {
