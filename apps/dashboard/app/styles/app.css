@@ -6279,3 +6279,52 @@ h3.bd-sechead {
   min-width: 0;
   color: inherit;
 }
+
+/* WI-8: the tools of FR-9 (A-R3-Segments, A-T1-Privacy, A-O7-Logs) */
+.bd-segment-test,
+.bd-redact-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+
+.bd-segment-test .bd-eyebrow,
+.bd-redact-sample .bd-eyebrow,
+.bd-segment-test p,
+.bd-redact-sample p {
+  margin: 0;
+}
+
+.bd-segment-test-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-segment-test-results:empty {
+  display: none;
+}
+
+.bd-redact-sample textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--background);
+}
+
+.bd-redact-sample-result {
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius);
+  background: var(--background);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.bd-tail-state {
+  font-size: 0.78125rem;
+}
