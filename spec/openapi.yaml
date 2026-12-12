@@ -714,6 +714,47 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /observe/exposures:
+    get:
+      tags: [observe]
+      operationId: getExposures
+      summary: The exposures (feature_flag.evaluation events) of each flag by hour
+      description: >-
+        The range must be 7 days or less. The response has each flag with an exposure in the
+        range, at most 500 flags. `any` is false when the environment has no exposure at all in
+        the range.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: flag
+          in: query
+          description: Only this flag. `any` stays the value of the environment.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The exposures of each flag, with the hours oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [any, flags]
+                properties:
+                  any: { type: boolean }
+                  flags:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [total, hours]
+                      properties:
+                        total: { type: integer, minimum: 1 }
+                        hours:
+                          type: array
+                          items: { $ref: '#/components/schemas/HourCount' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /observe/events/rejects:
     get:
       tags: [observe]
@@ -1763,6 +1804,13 @@ components:
         name: { type: string }
         bucket: { type: string, format: date-time, description: The start of the bucket }
         count: { type: integer, minimum: 1 }
+    HourCount:
+      type: object
+      description: The count of the records of one UTC hour (the console API data PRD).
+      required: [bucket, count]
+      properties:
+        bucket: { type: integer, description: The start of the hour, in Unix seconds }
+        count: { type: integer, minimum: 0 }
     TraceSummary:
       type: object
       required:

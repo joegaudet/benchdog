@@ -6,6 +6,7 @@ import {
   FRAMES_ATTRIBUTE,
   MAX_CODE_FILES,
   MAX_CODE_LINES,
+  MAX_EXPOSURE_FLAGS,
   REPLAY_ID_ATTRIBUTE,
   codeOrigin,
   deviceName,
@@ -19,6 +20,7 @@ import type {
   TraceFacets,
   EventCount,
   EventCountQuery,
+  ExposureCount,
   LogQuery,
   LogRecord,
   ObserveStore,
@@ -209,6 +211,33 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
     return [...counts.values()].sort((a, b) =>
       a.bucket === b.bucket ? (a.name < b.name ? -1 : 1) : a.bucket < b.bucket ? -1 : 1,
     )
+  }
+
+  async exposureCounts(environment: string, range: TimeRange): Promise<ExposureCount[]> {
+    const counts = new Map<string, ExposureCount>()
+    const totals = new Map<string, number>()
+    for (const { environment: env, nanos, record } of this.logRecords) {
+      const flag = record.attributes['feature_flag.key']
+      if (env !== environment || record.eventName !== EXPOSURE_EVENT || !flag) continue
+      if (!inRange(nanos, range)) continue
+      const ms = Number(nanos / 1_000_000n)
+      const bucket = (ms - (ms % HOUR)) / 1000
+      const key = `${flag}\n${bucket}`
+      const count = counts.get(key) ?? { flag, bucket, count: 0 }
+      count.count += 1
+      counts.set(key, count)
+      totals.set(flag, (totals.get(flag) ?? 0) + 1)
+    }
+    // The flags with the most exposures, then by key (as the ClickHouse store).
+    const kept = new Set(
+      [...totals]
+        .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))
+        .slice(0, MAX_EXPOSURE_FLAGS)
+        .map(([flag]) => flag),
+    )
+    return [...counts.values()]
+      .filter(c => kept.has(c.flag))
+      .sort((a, b) => (a.flag === b.flag ? a.bucket - b.bucket : a.flag < b.flag ? -1 : 1))
   }
 
   async rejectCounts(environment: string, range: TimeRange): Promise<RejectCount[]> {

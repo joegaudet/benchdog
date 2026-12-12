@@ -6359,3 +6359,60 @@ h3.bd-sechead {
 .bd-trace-panel-id {
   flex: 1 1 0;
 }
+
+/* WI-1 (console API data): Exposures 24 h and the hour chart */
+
+/* One bar for each hour, the error part in red, and a dashed amber line for each change. */
+.bd-hour-bars {
+  margin-block: 0.5rem;
+}
+
+.bd-hour-bars-plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 72px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-hour-bar {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--bd-green);
+}
+
+.bd-hour-bar-error {
+  border-radius: 2px 2px 0 0;
+  background: var(--destructive);
+}
+
+.bd-hour-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--bd-amber);
+  padding-left: 3px;
+  color: var(--bd-amber-text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.bd-hour-marker[data-side='end'] {
+  border-right: 1px dashed var(--bd-amber);
+  border-left: 0;
+  padding-right: 3px;
+  padding-left: 0;
+  transform: translateX(-100%);
+}
+
+.bd-hour-bars-note {
+  font-size: 0.75rem;
+}

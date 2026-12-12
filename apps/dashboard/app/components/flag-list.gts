@@ -6,6 +6,8 @@ import { htmlSafe } from '@ember/template'
 import { Badge, Table } from '@ember-joinery/ember'
 import type { Flag, FlagUsage } from '@benchdog-ts/core'
 
+import type { Exposures } from '../services/api.ts'
+
 import RelativeTime from './relative-time.gts'
 import { selectRow } from '../row-select.ts'
 import { type Share, servingNow, summarize } from '../summary.ts'
@@ -19,6 +21,11 @@ interface Signature {
     changed?: Record<string, string> | null
     /** The count of the changes of each flag that wait in Approvals. */
     pending?: Record<string, number>
+    /**
+     * Exposures 24 h (WI-1 of the console API data PRD). With no value, the list has no column:
+     * the host has no Observe store (NFR-1).
+     */
+    exposures?: Exposures | null
     /** The key of the flag in the inspector, or `''`. */
     selected?: string
     onSelect?: (key: string) => void
@@ -32,6 +39,11 @@ const changedAt = (map: Record<string, string> | null | undefined, key: string) 
 
 /** The title of "Not known" when the dashboard could not read the audit log. */
 export const AUDIT_UNKNOWN = 'The audit log could not be read.'
+/** The title of — when the environment has no exposure event (FR-1). */
+export const NO_EXPOSURES = 'This environment has no exposure events in the last 24 hours'
+/** The count of a flag: 0 is a known zero, as the environment has other exposures. */
+export const exposureText = (exposures: Exposures, key: string) =>
+  exposures.any ? (exposures.flags[key]?.total ?? 0).toLocaleString('en-US') : '—'
 const pendingOf = (map: Record<string, number> | undefined, key: string) => map?.[key]
 
 /** "today", "1 day ago", "12 days ago", or "never". */
@@ -82,6 +94,9 @@ export default class FlagList extends Component<Signature> {
             <t.Head>State</t.Head>
             <t.Head>Rollout</t.Head>
             <t.Head>Owner</t.Head>
+            {{#if @exposures}}
+              <t.Head class="bd-num" title="The feature_flag.evaluation events: one for each actor, flag and session">Exposures 24 h</t.Head>
+            {{/if}}
             <t.Head>Last used</t.Head>
             <t.Head>Changed</t.Head>
             <t.Head>Tags</t.Head>
@@ -108,6 +123,9 @@ export default class FlagList extends Component<Signature> {
               </t.Cell>
               <t.Cell><RolloutBar @flag={{row.flag}} /></t.Cell>
               <t.Cell class="bd-muted" data-test-owner>{{row.flag.owner}}</t.Cell>
+              {{#if @exposures}}
+                <t.Cell class="bd-num" title={{unless @exposures.any NO_EXPOSURES}} data-test-exposures>{{exposureText @exposures row.flag.key}}</t.Cell>
+              {{/if}}
               <t.Cell>
                 <span class="bd-muted" data-test-last-used>{{ago row.usage.lastEvaluatedAt}}</span>
                 {{#if row.usage.stale}}

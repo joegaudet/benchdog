@@ -99,11 +99,13 @@ interface Signature {
     pending?: number
     /** The label of the code references tab, such as `Code references · 2`. */
     codeLabel?: string
-    /** The tab that shows: `targeting`, `variations`, `schedule`, `code` or `history`. */
+    /** `true` to show the Usage tab (the `usage` block). The host has an Observe store. */
+    usage?: boolean
+    /** The tab that shows: `targeting`, `variations`, `schedule`, `usage`, `code` or `history`. */
     tab: string
     onTabChange: (tab: string) => void
   }
-  Blocks: { code: []; history: [] }
+  Blocks: { code: []; history: []; usage: [] }
 }
 
 const eq = (a: unknown, b: unknown) => a === b
@@ -161,6 +163,7 @@ export default class FlagEditor extends Component<Signature> {
       { id: 'targeting', label: 'Targeting' },
       { id: 'variations', label: 'Variations' },
       { id: 'schedule', label: 'Schedule' },
+      ...(this.args.usage ? [{ id: 'usage', label: 'Usage' }] : []),
       { id: 'code', label: this.args.codeLabel ?? 'Code references' },
       { id: 'history', label: 'History' },
     ]
@@ -508,6 +511,11 @@ export default class FlagEditor extends Component<Signature> {
         <ScheduleCard @flag={{flag}} @readonly={{this.readonly}} @onSave={{this.saveTargeting}} />
       {{/each}}
     </div>
+    {{#if @usage}}
+      <div role="tabpanel" id="{{this.formId}}-panel-usage" aria-labelledby="{{this.formId}}-tab-usage" hidden={{unless (eq this.tab "usage") true}}>
+        {{yield to="usage"}}
+      </div>
+    {{/if}}
     <div role="tabpanel" id="{{this.formId}}-panel-code" aria-labelledby="{{this.formId}}-tab-code" hidden={{unless (eq this.tab "code") true}}>
       {{yield to="code"}}
     </div>

@@ -23,12 +23,18 @@ export function contractData(run: string, base: number) {
     ],
   })
 
-  const exposure = (ms: number, unit: string, variant: string, key = 'user.id') => ({
+  const exposure = (
+    ms: number,
+    unit: string,
+    variant: string,
+    key = 'user.id',
+    flag = 'checkout',
+  ) => ({
     timeUnixNano: ns(ms),
     eventName: 'feature_flag.evaluation',
     attributes: [
       { key, value: { stringValue: unit } },
-      { key: 'feature_flag.key', value: { stringValue: 'checkout' } },
+      { key: 'feature_flag.key', value: { stringValue: flag } },
       { key: 'feature_flag.result.variant', value: { stringValue: variant } },
     ],
   })
@@ -357,6 +363,8 @@ export function contractData(run: string, base: number) {
               exposure(120_000, 'anon-c', 'treatment', 'benchdog.anonymous_id'),
               exposure(180_000, 'user:d', 'control'),
               { ...exposure(0, 'user:e', 'on'), attributes: [] },
+              // An exposure of another flag, in the next hour (the exposure counts).
+              exposure(3_600_000, 'user:f', 'on', 'user.id', 'search'),
               purchase(300_000, 'user:a', 10),
               purchase(-3_600_000, 'user:a', 5),
               purchase(360_000, 'user:b', 20),

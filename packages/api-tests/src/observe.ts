@@ -1303,6 +1303,9 @@ export function observeApiContract(
         await as(host, 'val')
           .status(`/observe/ai?environment=production&${RANGE}`)
           .should.equal('404 NOT_FOUND')
+        await as(host, 'val')
+          .status(`/observe/exposures?environment=production&${RANGE}`)
+          .should.equal('404 NOT_FOUND')
       }),
     )
 
@@ -1330,6 +1333,41 @@ export function observeApiContract(
           .should.eql({
             counts: [{ name: 'checkout.completed', bucket: '2026-12-03T00:00:00.000Z', count: 2 }],
           })
+      }),
+    )
+
+    // The console API data PRD, FR-1 and FR-2: GET /observe/exposures.
+    it(
+      'counts the exposures of each flag by hour',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const day = 'from=2026-12-05T00:00:00Z&to=2026-12-06T00:00:00Z'
+        // The 6 exposures of EXPERIMENT_RECORDS, at 10:00 on 2026-12-05.
+        const checkout = { total: 6, hours: [{ bucket: 1796464800, count: 6 }] }
+        await api
+          .body(`/observe/exposures?environment=production&${day}`)
+          .should.eql({ any: true, flags: { checkout } })
+        await api
+          .body(`/observe/exposures?environment=production&${day}&flag=checkout`)
+          .should.eql({ any: true, flags: { checkout } })
+        // `any` is for the environment: a flag with no exposure is not in the response.
+        await api
+          .body(`/observe/exposures?environment=production&${day}&flag=search`)
+          .should.eql({ any: true, flags: {} })
+        await api
+          .body(`/observe/exposures?environment=development&${day}`)
+          .should.eql({ any: false, flags: {} })
+        await api
+          .status(
+            '/observe/exposures?environment=production&from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z',
+          )
+          .should.equal('200')
+        await api
+          .status(
+            '/observe/exposures?environment=production&from=2026-12-01T00:00:00Z&to=2026-12-09T00:00:00Z',
+          )
+          .should.equal('422 INVALID')
+        await api.status('/observe/exposures?environment=production').should.equal('422 INVALID')
       }),
     )
 

@@ -56,6 +56,23 @@ export interface EventCount {
   count: number
 }
 
+/**
+ * The count of the records of one UTC hour (the console API data PRD). `bucket` is the start of
+ * the hour in Unix seconds.
+ */
+export interface HourCount {
+  bucket: number
+  count: number
+}
+
+/** The exposures (`feature_flag.evaluation` events) of one flag in one hour (DEC-2). */
+export interface ExposureCount extends HourCount {
+  flag: string
+}
+
+/** The most flags that {@link ObserveStore.exposureCounts} gives: the flags with the most exposures. */
+export const MAX_EXPOSURE_FLAGS = 500
+
 /** The count of the rejected events of one name and reason (OBSERVE.md section 8.1). */
 export interface RejectCount {
   name: string
@@ -364,6 +381,11 @@ export type AlertMetric =
 export interface ObserveStore {
   /** Event counts for each name and bucket, sorted by bucket and then by name. */
   eventCounts(environment: string, query: EventCountQuery): Promise<EventCount[]>
+  /**
+   * The exposures of each flag in each hour of the range, sorted by flag and then by hour. At most
+   * {@link MAX_EXPOSURE_FLAGS} flags.
+   */
+  exposureCounts(environment: string, range: TimeRange): Promise<ExposureCount[]>
   /** The rejected events, counted by name and reason, sorted by name and then by reason. */
   rejectCounts(environment: string, range: TimeRange): Promise<RejectCount[]>
   /** The spans of one trace, sorted by start time. An unknown trace gives `[]`. */
