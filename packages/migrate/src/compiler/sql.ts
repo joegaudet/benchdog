@@ -5,6 +5,7 @@ import { LEDGER_TABLES } from './ledger.js'
 import type { LedgerColumn, LedgerTable } from './ledger.js'
 import type { MigrationRef } from './manifest.js'
 import { railsVersion } from './rails.js'
+import { outboxSql } from './statements-cross.js'
 import { linkOf } from './statements-two.js'
 import type { TriggerSql } from './triggers.js'
 
@@ -172,6 +173,18 @@ export function expandSql(
 ): { up: string[]; down: string[] } {
   const q = (name: string): string => quoteName(name, dialect)
   const table = q(plan.target.table)
+  if (plan.shape === 'cross_store') {
+    // The key of a Redis hash is text. The outbox holds the writes after the cut over.
+    const columns = [
+      `${q(plan.target.key ?? plan.source.key ?? 'id')} varchar(255) NOT NULL PRIMARY KEY`,
+      ...plan.target.columns.map(column => `${q(column.name)} ${sqlType(column, dialect)} NULL`),
+    ]
+    const outbox = outboxSql(plan.id, dialect)
+    return {
+      up: [`CREATE TABLE ${table} (\n  ${columns.join(',\n  ')}\n)`, ...outbox.create],
+      down: [...outbox.drop, `DROP TABLE ${table}`],
+    }
+  }
   if (plan.shape === 'table_rewrite') {
     // The new table has the key of the old table. Each column is nullable until the contract.
     const columns = [
@@ -214,7 +227,10 @@ export function guardSql(id: string, hash: string, dialect: Dialect): string[] {
   }
   // MySQL and SQLite have no block that can raise. The insert of NULL into this table fails.
   const guard = q(`bdm_guard_${id}`.slice(0, 60))
+  // A guard that failed on this connection can leave its table. Remove it first.
+  const temporary = dialect === 'mysql' ? 'TEMPORARY ' : ''
   return [
+    `DROP ${temporary}TABLE IF EXISTS ${guard}`,
     `CREATE TEMPORARY TABLE ${guard} (${q('in_cleanup_merged_phase')} integer NOT NULL CHECK (${q('in_cleanup_merged_phase')} = 1))`,
     `INSERT INTO ${guard} (${q('in_cleanup_merged_phase')}) SELECT (${found})`,
     `DROP TABLE ${guard}`,
@@ -253,6 +269,10 @@ export function contractSql(
       // SQLite cannot change a column to NOT NULL without a new table. The column stays nullable.
       return []
     })
+  // A cross-store plan removes the outbox. The runtime removes the keys of the old store.
+  if (plan.shape === 'cross_store') {
+    return [...guardSql(plan.id, hash, dialect), ...notNull, ...outboxSql(plan.id, dialect).drop]
+  }
   // A table rewrite removes the old table. The other shapes remove the old columns.
   const removes =
     plan.shape === 'table_rewrite'
@@ -353,6 +373,7 @@ ${downBody}
 
 function file(
   options: SqlOptions,
+  dialect: Dialect,
   header: string[],
   migration: MigrationRef,
   downRevision: string | null,
@@ -361,7 +382,10 @@ function file(
 ): string {
   if (options.migrator === 'kysely') return kyselyFile(header, up, down)
   if (options.migrator === 'alembic') {
-    return alembicFile(header, migration.version, downRevision, up, down)
+    // The drivers of PostgreSQL and MySQL read `%` as the start of a parameter. SQLite does not.
+    const escape = (sql: string): string => (dialect === 'sqlite' ? sql : sql.replaceAll('%', '%%'))
+    const downSql = typeof down === 'string' ? down : down.map(escape)
+    return alembicFile(header, migration.version, downRevision, up.map(escape), downSql)
   }
   return sqlFile(options.migrator, header, up)
 }
@@ -382,7 +406,10 @@ export function sqlExpandMigration(
     `Plan hash: ${hash}`,
     'Do not edit it. Change the plan, then run `benchdog migrate compile` again.',
   ]
-  return { ref: migration, content: file(options, header, migration, options.latest, up, down) }
+  return {
+    ref: migration,
+    content: file(options, dialect, header, migration, options.latest, up, down),
+  }
 }
 
 /** The post-deploy migration of a SQL migrator. It starts with the ledger guard. */
@@ -405,7 +432,10 @@ export function sqlContractMigration(
   ]
   const up = contractSql(plan, hash, dialect, triggers)
   const down = `Benchdog Migrate: ${plan.id} removed the old ${plan.shape === 'table_rewrite' ? 'table' : 'columns'}.`
-  return { ref: migration, content: file(options, header, migration, options.latest, up, down) }
+  return {
+    ref: migration,
+    content: file(options, dialect, header, migration, options.latest, up, down),
+  }
 }
 
 /** The migration that makes the ledger tables, for `benchdog migrate init`. */
@@ -422,5 +452,8 @@ export function sqlLedgerMigration(
   const down = [...LEDGER_TABLES]
     .reverse()
     .map(table => `DROP TABLE ${quoteName(table.name, dialect)}`)
-  return { ref: migration, content: file(options, header, migration, options.latest, up, down) }
+  return {
+    ref: migration,
+    content: file(options, dialect, header, migration, options.latest, up, down),
+  }
 }

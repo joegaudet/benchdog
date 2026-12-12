@@ -1,12 +1,29 @@
 import { backfillConfig, verifyPolicy } from '../plan.js'
-import type { BackfillConfig, CompareRules, Plan, Shape, VerifyPolicy } from '../types.js'
+import { targetStore } from '../plan.js'
+import type {
+  BackfillConfig,
+  CompareRules,
+  Plan,
+  Shape,
+  StoreName,
+  VerifyPolicy,
+} from '../types.js'
 import type { Dialect } from '../expr.js'
 import { planHash } from './load.js'
 import type { PlanExpressions } from './load.js'
 import { sameTableStatements } from './statements.js'
+import {
+  checkCrossStore,
+  crossStoreStatements,
+  outboxTable,
+  plainMapping,
+} from './statements-cross.js'
 import { linkOf, targetAlias, twoTableStatements } from './statements-two.js'
 import type { ParamStyle, Statement } from './statements.js'
 import { syncTriggers } from './triggers.js'
+import { UnsupportedError } from './unsupported.js'
+
+export { UnsupportedError } from './unsupported.js'
 import type { TriggerSql } from './triggers.js'
 
 /** A native migration file that the compiler wrote. */
@@ -52,6 +69,17 @@ export interface Manifest {
   deadline: string | null
   paramStyle: ParamStyle
   statements: Record<string, Statement>
+  /**
+   * A cross-store plan: the source store, the prefix of its keys, the outbox table, and the
+   * column mapping of each direction (null when the direction has a hook).
+   */
+  crossStore?: {
+    sourceStore: 'redis'
+    prefix: string
+    outbox: string
+    forward: Record<string, string> | null
+    reverse: Record<string, string> | null
+  }
   /** The sync triggers of the plan, or null. The expand migration makes them. */
   triggers: TriggerSql | null
   migrations: { expand: MigrationRef | null; contract: MigrationRef | null }
@@ -59,7 +87,7 @@ export interface Manifest {
   host: Record<string, string>
 }
 
-const DIALECTS: Partial<Record<Plan['adapter']['store'], Dialect>> = {
+const DIALECTS: Partial<Record<StoreName, Dialect>> = {
   postgres: 'postgres',
   mysql: 'mysql',
   sqlite: 'sqlite',
@@ -76,15 +104,21 @@ const PARAM_STYLES: Record<Plan['adapter']['migrator'], Partial<Record<Dialect, 
   salesforce: {},
 }
 
-/** An adapter pair or a shape that this version of the compiler does not write. */
-export class UnsupportedError extends Error {
-  readonly code = 'unsupported'
-}
+/** The migrators that take SQL statements. A cross-store plan needs one of them. */
+const SQL_FAMILY: readonly Plan['adapter']['migrator'][] = [
+  'sql',
+  'prisma',
+  'drizzle',
+  'kysely',
+  'alembic',
+]
 
 /** The SQL dialect of the store of a plan. */
 export function dialectOf(plan: Plan): Dialect {
-  const dialect = DIALECTS[plan.adapter.store]
-  if (!dialect) throw new UnsupportedError(`The store ${plan.adapter.store} has no SQL dialect.`)
+  // The SQL of a cross-store plan is for its target store.
+  const store = plan.shape === 'cross_store' ? targetStore(plan) : plan.adapter.store
+  const dialect = DIALECTS[store]
+  if (!dialect) throw new UnsupportedError(`The store ${store} has no SQL dialect.`)
   return dialect
 }
 
@@ -94,10 +128,16 @@ export function buildManifest(
   host: Record<string, string>,
   migrations: Manifest['migrations'],
 ): Manifest {
-  if (plan.shape === 'cross_store') {
-    throw new UnsupportedError(`The compiler does not write the shape ${plan.shape} yet.`)
+  const cross = plan.shape === 'cross_store'
+  if (cross) {
+    checkCrossStore(plan)
+    if (!SQL_FAMILY.includes(plan.adapter.migrator)) {
+      throw new UnsupportedError(
+        `The compiler does not write a cross-store plan for ${plan.adapter.migrator} yet.`,
+      )
+    }
   }
-  const twoTables = plan.shape !== 'same_table'
+  const twoTables = plan.shape === 'move_field' || plan.shape === 'table_rewrite'
   if (twoTables && plan.adapter.migrator === 'django') {
     throw new UnsupportedError(
       `The compiler does not write the shape ${plan.shape} for Django yet.`,
@@ -158,10 +198,23 @@ export function buildManifest(
     owner: plan.owner,
     deadline: plan.deadline ?? null,
     paramStyle,
-    statements: twoTables
-      ? twoTableStatements(plan, expressions, { dialect, paramStyle })
-      : sameTableStatements(plan, expressions, { dialect, paramStyle }),
-    triggers: syncTriggers(plan, expressions, dialect),
+    statements: cross
+      ? crossStoreStatements(plan, expressions, { dialect, paramStyle })
+      : twoTables
+        ? twoTableStatements(plan, expressions, { dialect, paramStyle })
+        : sameTableStatements(plan, expressions, { dialect, paramStyle }),
+    ...(cross
+      ? {
+          crossStore: {
+            sourceStore: 'redis' as const,
+            prefix: plan.source.table,
+            outbox: outboxTable(plan.id),
+            forward: plainMapping(expressions.forward, 'transform.forward'),
+            reverse: plainMapping(expressions.reverse, 'transform.reverse'),
+          },
+        }
+      : {}),
+    triggers: cross ? null : syncTriggers(plan, expressions, dialect),
     migrations,
     host,
   }

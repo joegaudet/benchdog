@@ -142,7 +142,8 @@ export function compilePlan(input: string | object, options: CompileOptions = {}
     )
   }
   try {
-    const triggers = syncTriggers(plan, expressions, dialectOf(plan))
+    const triggers =
+      plan.shape === 'cross_store' ? null : syncTriggers(plan, expressions, dialectOf(plan))
     const native = sqlMigrator
       ? sqlFiles(plan, hash, sqlMigrator, options, previous, triggers)
       : migrator === 'rails'
@@ -296,8 +297,10 @@ function sqlFiles(
   let contractRef = sameRef(previous?.migrations.contract)
   let contractAfter = previous?.host.contractAfter
   if (options.contract) {
-    // When the head did not move after the expand migration, the contract comes after it.
-    const head = sql.latest === expandAfter ? expand.ref.version : sql.latest
+    // When the head did not move after the expand migration, or no head is given, the
+    // contract comes after the expand migration.
+    const moved = sql.latest !== null && sql.latest !== expandAfter
+    const head = moved ? sql.latest : expand.ref.version
     const after = contractRef ? orNull(contractAfter) : head
     const contract = sqlContractMigration(
       plan,
