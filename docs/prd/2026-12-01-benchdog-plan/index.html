@@ -1215,7 +1215,10 @@ replay and alerts. The design and the phases are in
 <code>BENCHDOG_OBSERVE_PLAN.md</code>.</p>
 <ol>
 <li>Storage: Benchdog&#39;s own ClickHouse schema, based on the OTel Collector ClickHouse exporter.
-Compare it with the SigNoz and HyperDX schemas before the schema is final.</li>
+Compare it with the SigNoz and HyperDX schemas before the schema is final.
+Decision change (2026-12-12, Joe Gaudet): the Collector also sends logs to OpenSearch, with the
+contrib <code>opensearch</code> exporter. Lumberyard reads the logs there. ClickHouse stays the store
+of record. The dashboard and <code>ObserveStore</code> read only ClickHouse.</li>
 <li>Wire protocol: OTLP only, through an OTel Collector.</li>
 <li>Hosting: self-host first (<code>docker compose</code>). A hosted service comes later.</li>
 <li>Packages: in this repo, in the existing scopes (<code>@benchdog-ts/*</code>, <code>benchdog-*</code> gems and
@@ -1312,7 +1315,8 @@ See the risks in <code>BENCHDOG_OBSERVE_PLAN.md</code>.</li>
 <tr><td class="num">2026-12-05</td><td>Joe Gaudet (agent)</td><td>Phase 10: the release kit (#100) publishes the gems and the Python packages with trusted publishing. This closes the open item.</td></tr>
 <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>BENCHDOG_PLAN.md</code> came to this page. These are the 30 Observe decisions (in Alternatives considered), the Observe packages in the layout, Phases 19 to 33, and the Observe risk. The Observe design is in <code>BENCHDOG_OBSERVE_PLAN.md</code>, and the Authz plan is in <code>AUTHZ_PLAN.md</code>.</td></tr>
 <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Marketing site and guide: the landing page and the guide introduction show the four products. They are feature flags, experiments, Observe and Authz. Joe Gaudet asked for the change.</td></tr>
-<tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Kiln Tracker WI-17: guarded rollouts. A metric store (memory and Kysely), <code>POST /metrics</code>, guards that halt a rollout or roll it back, <code>POST /cron/rollouts</code> and the Health page of the dashboard. The cron route writes <code>rollout.completed</code> after 24 hours at 100% with no halt.</td></tr></tbody>
+<tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Kiln Tracker WI-17: guarded rollouts. A metric store (memory and Kysely), <code>POST /metrics</code>, guards that halt a rollout or roll it back, <code>POST /cron/rollouts</code> and the Health page of the dashboard. The cron route writes <code>rollout.completed</code> after 24 hours at 100% with no halt.</td></tr>
+<tr><td class="num">2026-12-12</td><td>Joe Gaudet (agent)</td><td>Decision change, Observe storage: the Collector also sends logs to OpenSearch for Lumberyard. ClickHouse stays the store of record, and no <code>ObserveStore</code> reads OpenSearch. Joe Gaudet chose this option.</td></tr></tbody>
   </table></div>
 </section>
 
