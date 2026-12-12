@@ -555,7 +555,7 @@ a.chip:hover{background:var(--line-strong)}
             </div>
             <div>
               <dt>Last change</dt>
-              <dd data-meta="date">2026-12-11</dd>
+              <dd data-meta="date">2026-12-12</dd>
             </div>
           </dl>
         </header>
@@ -592,10 +592,10 @@ a.chip:hover{background:var(--line-strong)}
 <section class="kb-pane" id="p-prd-2026-12-11-otel-module-hooks" aria-labelledby="p-prd-2026-12-11-otel-module-hooks-h">
 <p class="kb-path">Observe</p>
 <h2 id="p-prd-2026-12-11-otel-module-hooks-h">OpenTelemetry hooks in the Workbench modules</h2>
-<p class="kb-tags"><span data-status="draft"><span class="tag">Draft</span></span><span>Joe Gaudet</span><span>Changed 2026-12-11</span></p>
+<p class="kb-tags"><span data-status="draft"><span class="tag">Draft</span></span><span>Joe Gaudet</span><span>Changed 2026-12-12</span></p>
 <p class="kb-lead">Benchdog assesses 22 Workbench modules for OpenTelemetry hooks, fixes the six most important ones, and gates each hook on consent.</p>
 <div class="kb-row" data-kind="one-pager"><h3>Release one-pagers</h3><p class="kb-none">None yet</p></div>
-<div class="kb-row" data-kind="prd"><h3>Product requirements</h3><ul><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html">OpenTelemetry hooks in the Workbench modules</a> <span data-status="draft"><span class="tag">Draft</span></span><p>10 FRs · 4 NFRs · 16 work items · 2 future-work items · changed 2026-12-11.</p></li></ul></div>
+<div class="kb-row" data-kind="prd"><h3>Product requirements</h3><ul><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html">OpenTelemetry hooks in the Workbench modules</a> <span data-status="draft"><span class="tag">Draft</span></span><p>10 FRs · 4 NFRs · 16 work items · 2 future-work items · changed 2026-12-12.</p></li></ul></div>
 <div class="kb-row" data-kind="adr"><h3>Architecture decision records</h3><ul><li><a href="https://claude.ai/artifact/9yZY6S1wQhhgcA77tb7PNc">Modules call the OpenTelemetry API, and Benchdog RUM is the provider</a> <span data-status="accepted"><span class="tag">Accepted</span></span><p>Each Workbench module makes spans through the OpenTelemetry API only, and Benchdog RUM registers as the tracer provider of the page. 3 options · changed 2026-12-11.</p></li></ul></div>
 <div class="kb-row" data-kind="walkthrough"><h3>Walkthroughs</h3><p class="kb-none">None yet</p></div>
 </section>
@@ -613,7 +613,8 @@ a.chip:hover{background:var(--line-strong)}
                 </tr>
               </thead>
               <tbody>
-                <tr><td>2026-12-11</td><td><a href="https://claude.ai/artifact/9yZY6S1wQhhgcA77tb7PNc">Modules call the OpenTelemetry API, and Benchdog RUM is the provider</a></td><td>Joe Gaudet</td><td>Proposed.</td></tr>
+                <tr><td>2026-12-12</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html">OpenTelemetry hooks in the Workbench modules</a></td><td>Joe Gaudet</td><td>Recorded three decisions of Joe: the parent of the Foreman turn, no trace context on the Dovetail feed, and the new size test. Added the issue drafts of the tier 2 modules (WI-16).</td></tr>
+<tr><td>2026-12-11</td><td><a href="https://claude.ai/artifact/9yZY6S1wQhhgcA77tb7PNc">Modules call the OpenTelemetry API, and Benchdog RUM is the provider</a></td><td>Joe Gaudet</td><td>Proposed.</td></tr>
 <tr><td>2026-12-11</td><td><a href="https://claude.ai/artifact/9yZY6S1wQhhgcA77tb7PNc">Modules call the OpenTelemetry API, and Benchdog RUM is the provider</a></td><td>Joe Gaudet</td><td>Added the results of the size spike (WI-1). The core does not import the API: the host passes trace.</td></tr>
 <tr><td>2026-12-11</td><td><a href="https://claude.ai/artifact/9yZY6S1wQhhgcA77tb7PNc">Modules call the OpenTelemetry API, and Benchdog RUM is the provider</a></td><td>Joe Gaudet</td><td>Accepted, with the four rules of the contract.</td></tr>
 <tr><td>2026-12-11</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-11-otel-module-hooks/index.html">OpenTelemetry hooks in the Workbench modules</a></td><td>Joe Gaudet</td><td>First draft.</td></tr>
@@ -662,7 +663,6 @@ a.chip:hover{background:var(--line-strong)}
 <tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-13 in review: PR #93. DataGrid takes a fill option, so the grids of the inspector fill their panel.</td></tr>
 <tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-12 in review: PR #92. The dashboard harness holds Joinery&#39;s AppShellHarness, because the published 1.1.0 harness has no should.</td></tr>
 <tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>Added FR-17 (split view), FR-18 (the trace beside the replay), FR-19 (the Joinery AppShell), the FR-16 fixes (link colors in both themes, the trace page selects the span, kept traces in each demo replay) and the mouse of FR-4, with the work items WI-12 to WI-16. Joe found these problems in the demo.</td></tr>
-<tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-10 in review: PR #90.</td></tr>
               </tbody>
             </table>
           </div>
