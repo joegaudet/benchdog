@@ -1,5 +1,12 @@
 import { verifyAuditChain } from '@benchdog-ts/core'
-import type { AuditInput, Flag, FlagStore } from '@benchdog-ts/core'
+import type {
+  AuditInput,
+  Flag,
+  FlagStore,
+  Guard,
+  MetricSample,
+  MetricStore,
+} from '@benchdog-ts/core'
 import { describe, expect, it } from 'vitest'
 
 const who: AuditInput = { actor: { id: 'user:42', name: 'Zoë' }, source: 'api', reason: 'test' }
@@ -143,6 +150,77 @@ export function storeContract(name: string, makeStore: () => Promise<FlagStore> 
         'f6',
         'f7',
       ])
+    })
+  })
+}
+
+/**
+ * Runs the metric store contract (Kiln Tracker WI-17). `makeStore` MUST give a store with no
+ * data, or the suite uses a new environment for each test.
+ */
+export function metricStoreContract(
+  name: string,
+  makeStore: () => Promise<MetricStore> | MetricStore,
+): void {
+  let counter = 0
+  const env = () => `env-${Date.now().toString(36)}-${counter++}`
+  const sample = (variation: string, count: number, sum: number, at: string): MetricSample => ({
+    flag: 'f',
+    metric: 'client.errors',
+    variation,
+    count,
+    sum,
+    at,
+  })
+
+  describe(`${name}: MetricStore contract`, () => {
+    it('adds the counts and sums of each variation inside the time range', async () => {
+      const store = await makeStore()
+      const e = env()
+      await store.record(e, [
+        sample('on', 10, 2, '2026-12-07T10:00:30Z'),
+        sample('on', 5, 1, '2026-12-07T10:05:00Z'),
+        sample('off', 20, 1, '2026-12-07T10:05:00Z'),
+        sample('on', 99, 99, '2026-12-07T08:00:00Z'),
+        { ...sample('on', 7, 7, '2026-12-07T10:05:00Z'), metric: 'render.ms' },
+        { ...sample('on', 7, 7, '2026-12-07T10:05:00Z'), flag: 'g' },
+      ])
+      const totals = await store.totals(e, {
+        flag: 'f',
+        metric: 'client.errors',
+        from: '2026-12-07T10:00:00Z',
+        to: '2026-12-07T11:00:00Z',
+      })
+      expect(totals).toEqual({ on: { count: 15, sum: 3 }, off: { count: 20, sum: 1 } })
+      const all = { from: '2026-01-01T00:00:00Z', to: '2027-01-01T00:00:00Z' }
+      expect(await store.totals(env(), { flag: 'f', metric: 'client.errors', ...all })).toEqual({})
+    })
+
+    it('keeps the guards of an environment by id', async () => {
+      const store = await makeStore()
+      const e = env()
+      const guard: Guard = {
+        id: 'errors',
+        flag: 'f',
+        metric: 'client.errors',
+        control: 'off',
+        maxIncrease: 0.2,
+        minCount: 100,
+        windowMinutes: 60,
+        action: 'halt',
+      }
+      await store.putGuard(e, guard)
+      await store.putGuard(e, { ...guard, id: 'slow', metric: 'render.ms', action: 'rollback' })
+      await store.putGuard(e, { ...guard, maxIncrease: 0.5 })
+      const guards = await store.guards(e)
+      expect(guards.map(g => [g.id, g.maxIncrease]).sort()).toEqual([
+        ['errors', 0.5],
+        ['slow', 0.2],
+      ])
+      expect(await store.deleteGuard(e, 'slow')).toBe(true)
+      expect(await store.deleteGuard(e, 'slow')).toBe(false)
+      expect((await store.guards(e)).map(g => g.id)).toEqual(['errors'])
+      expect(await store.guards(env())).toEqual([])
     })
   })
 }

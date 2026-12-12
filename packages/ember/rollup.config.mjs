@@ -17,6 +17,8 @@ export default {
       'services/authz.js',
       'authz-harnesses.js',
       'authz-test-support.js',
+      'toolbar.js',
+      'authz-member-list.js',
     ]),
     // Apps get the service without a file of their own.
     addon.appReexports(['services/benchdog.js', 'services/benchdog-consent.js']),

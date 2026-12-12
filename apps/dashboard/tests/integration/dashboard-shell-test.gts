@@ -102,7 +102,7 @@ module('Integration | dashboard shell', function (hooks) {
     await shell()
       .groups()
       .should.eql([
-        'RELEASE: Flags, Segments, Audience, Approvals',
+        'RELEASE: Flags, Segments, Audience, Approvals, Health',
         'PRODUCT: Events, Experiments',
         'OBSERVE: Issues, Replays, Traces, Code, Logs, Alerts',
         'TRUST: Privacy, Consent, Data requests, Audit log',
