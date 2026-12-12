@@ -460,7 +460,7 @@ export function observeStoreContract(
       await store.logs('production', { ...range, q: 'payment order', limit: 50 }).should.eql([])
     })
 
-    it('finds a long text of 3,000 words', async () => {
+    it('searches a text of 3,000 words', async () => {
       const words = Array.from({ length: 3000 }, (_, i) => `w${String(i).padStart(4, '0')}`)
       await store.logs('production', { ...range, q: words.join(' '), limit: 50 }).should.eql([])
     })

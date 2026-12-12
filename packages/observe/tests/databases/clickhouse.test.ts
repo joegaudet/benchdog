@@ -455,5 +455,10 @@ describe('the log search at scale', () => {
     await scale.rowsRead().should.be.below(25_000)
     await scale.search('expired token').should.equal(3)
     await scale.rowsRead().should.be.below(25_000)
+    // 9 words of 4 or more characters: the search keeps the 8 longest as index filters.
+    await scale
+      .search('Payment failed for order 199997 (Stripe: card_declined, expired TOKEN)')
+      .should.equal(1)
+    await scale.rowsRead().should.be.below(25_000)
   }, 120_000)
 })
