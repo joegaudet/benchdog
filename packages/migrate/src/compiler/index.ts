@@ -61,6 +61,19 @@ export type {
   MigrationReport,
   WrappedLinter,
 } from '../lint.js'
+export { explainMigration, explainStatement, splitSql } from '../explain.js'
+export type {
+  ExplainFact,
+  ExplainFinding,
+  ExplainFormat,
+  ExplainLocks,
+  ExplainMigrationOptions,
+  ExplainOptions,
+  ExplainSource,
+  Explanation,
+  MigrationExplanation,
+  StatementKind,
+} from '../explain.js'
 export {
   CAST_TYPES,
   ExprError,
