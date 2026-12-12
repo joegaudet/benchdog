@@ -189,12 +189,38 @@ export class EventsSummaryHarness extends GridHostHarness {
     return this.gridRows('Events')
   }
 
+  /** The accessible name of each 7-day sparkline, in row order. */
+  async sparklines(): Promise<string[]> {
+    return this.elementBy(testId('sparkline')).map(
+      async s => (await s.attribute('aria-label')) ?? '',
+    )
+  }
+
   /** Each rejected event as `<name> <reason> <count>`. */
   async rejects(): Promise<string[]> {
     return this.gridRows('Rejected events')
   }
+
+  /** Clicks the event `name`: it shows in the inspector (the console workspace PRD, FR-1). */
+  async select(name: string): Promise<void> {
+    await this.elementBy(role('link', { name })).click()
+  }
 }
 host(role('region', { name: 'Event summary' }))(EventsSummaryHarness)
+
+/** `<ExperimentList>`: a region named "Experiments", with a table of experiments. */
+export class ExperimentListHarness extends GridHostHarness {
+  /** Each experiment as `<key> <flag> <primary metric> <lift so far> <status>`. */
+  async rows(): Promise<string[]> {
+    return this.grid('Experiments').rowTexts()
+  }
+
+  /** Clicks the experiment `key`: it shows in the inspector (the console workspace PRD, FR-1). */
+  async select(key: string): Promise<void> {
+    await this.elementBy(role('link', { name: key })).click()
+  }
+}
+host(role('region', { name: 'Experiments' }))(ExperimentListHarness)
 
 /** `<GuardHealth>`: the guards of the rollouts and their state (Kiln Tracker WI-17). */
 export class GuardHealthHarness extends GridHostHarness {
@@ -327,6 +353,10 @@ export class DashboardPageHarness extends GridHostHarness {
     return this.childHarness(ExperimentResultsHarness)
   }
 
+  experiments(): ExperimentListHarness {
+    return this.childHarness(ExperimentListHarness)
+  }
+
   waterfall(): TraceWaterfallHarness {
     return this.childHarness(TraceWaterfallHarness)
   }
@@ -398,8 +428,17 @@ export class DashboardPageHarness extends GridHostHarness {
     )
   }
 
+  /**
+   * Clicks a link. A link in a list selects its row (the console workspace PRD, FR-1): then this
+   * opens the full page from the inspector, as the link did before.
+   */
   async follow(linkText: string | RegExp): Promise<void> {
     await this.elementBy(role('link', { name: linkText })).click()
+    if (!/[?&]sel=/.test(currentURL())) return
+    const open = [...document.querySelectorAll<HTMLElement>('[data-jn-inspector-pane] a')].find(a =>
+      /^(Open the .+ page|Open as page ↵)$/.test(squash(a.textContent ?? '')),
+    )
+    if (open) await click(open)
   }
 
   async check(fieldLabel: string, on: boolean): Promise<void> {
@@ -479,6 +518,25 @@ export class ExperimentResultsHarness extends GridHostHarness {
   }
 }
 host(role('region', { name: 'Experiment results' }))(ExperimentResultsHarness)
+
+/** `<ExperimentSummary>`: a region named "Experiment summary", with the cards and the effect rows. */
+export class ExperimentSummaryHarness extends ComponentHarness {
+  /** The text of the card `id` (`exposures` or `sample-ratio`), such as `Exposures 2380`. */
+  async card(id: 'exposures' | 'sample-ratio'): Promise<string> {
+    return squash(await this.elementBy(testId(id)).text())
+  }
+
+  /** The heading of the effect rows, with the interval level. */
+  async heading(): Promise<string> {
+    return squash(await this.elementBy(role('heading', { level: 3 })).text())
+  }
+
+  /** Each effect row: `<metric> <role> <effect> [OK|Harmful]`. */
+  async lifts(): Promise<string[]> {
+    return this.elementBy(role('listitem')).map(async i => squash(await i.text()))
+  }
+}
+host(role('region', { name: 'Experiment summary' }))(ExperimentSummaryHarness)
 
 /** `<IssueList>`: a region named "Issues", with a table of issues. */
 export class IssueListHarness extends GridHostHarness {
