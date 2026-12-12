@@ -23,7 +23,7 @@ describe('the Alembic migrations', () => {
   it('put the contract after the expand migration when no head is given', () => {
     const first = compiled(text, { latest: 'a1b2c3d4e5f6' })
     const second = compiled(text, { contract: true, previous: first.manifest })
-    const expand = second.manifest.migrations.expand.version
+    const expand = second.manifest.migrations.expand!.version
     expect(second.manifest.host.contractAfter).toBe(expand)
     expect(second.files.find(file => /contract.*\.py$/.test(file.path))!.content).toContain(
       `down_revision = "${expand}"`,
