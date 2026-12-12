@@ -55,7 +55,7 @@ function error(backend: Backend, type: string) {
 }
 
 const ALL_GROUPS = [
-  'RELEASE: Flags, Segments, Audience, Approvals',
+  'RELEASE: Flags, Segments, Audience, Approvals, Health',
   'PRODUCT: Events, Experiments',
   'OBSERVE: Issues, Replays, Traces, Code, Logs, Alerts',
   'TRUST: Privacy, Consent, Data requests, Audit log, Access',
@@ -80,7 +80,10 @@ module('Acceptance | sidebar', function (hooks) {
     await visit('/')
     await shell()
       .groups()
-      .should.eql(['RELEASE: Flags, Segments, Audience, Approvals', 'TRUST: Audit log, Access'])
+      .should.eql([
+        'RELEASE: Flags, Segments, Audience, Approvals, Health',
+        'TRUST: Audit log, Access',
+      ])
   })
 
   test('the trigger collapses the sidebar to a rail of icons with tooltips', async function (assert) {
@@ -185,6 +188,7 @@ module('Acceptance | sidebar', function (hooks) {
       'Segments',
       'Audience',
       'Approvals',
+      'Health',
       'PRODUCT',
       'Events',
       'Experiments',

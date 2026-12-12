@@ -97,6 +97,33 @@ module('Acceptance | Lattice grids', function (hooks) {
     await auditA11y(assert)
   })
 
+  test('a column of a grid resizes with a drag or a key on its header', async function (assert) {
+    backend().observe.ingestLogs({
+      resourceLogs: [
+        {
+          resource,
+          scopeLogs: [
+            {
+              logRecords: [
+                { timeUnixNano: at(0), severityText: 'INFO', body: { stringValue: 'Hello' } },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    await visit('/logs')
+    const header = page().grid('Logs').header('Message')
+    const start = await header.width()
+    // The test container scales the app, so a drag of 60 screen px is more than 60 px of the grid.
+    await header.resizeBy(60)
+    await header.width().should.be.above(start)
+    const dragged = await header.width()
+    await header.resizeWithKey('ArrowLeft')
+    await header.width().should.equal(dragged - 10)
+    await auditA11y(assert)
+  })
+
   test('the experiments grid links to each experiment', async function (assert) {
     await backend().observeConfig.write(
       'development',
@@ -124,7 +151,7 @@ module('Acceptance | Lattice grids', function (hooks) {
     await visit('/experiments')
     await page()
       .tableRows('Experiments')
-      .should.eql(['checkout-button checkout_button conversion running'])
+      .should.eql(['checkout-button checkout_button conversion — Running'])
     await auditA11y(assert)
     await page().follow('checkout-button')
     await page().heading().should.equal('checkout-button')

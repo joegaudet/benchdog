@@ -2,6 +2,8 @@ import type { TOC } from '@ember/component/template-only'
 import { LinkTo } from '@ember/routing'
 
 import IssueList from '../components/issue-list.gts'
+import IssueResolve from '../components/issue-resolve.gts'
+import IssueTopFrame from '../components/issue-top-frame.gts'
 import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
@@ -67,6 +69,7 @@ const IssuesPage: TOC<{
           >
             <:title><span class="bd-mono">{{issue.type}}</span> {{issue.message}}</:title>
             <:actions>
+              <IssueResolve @issue={{issue}} />
               <LinkTo @route="issue" @model={{issue.fingerprint}} class="bd-button-link">Open the issue page</LinkTo>
             </:actions>
             <:tab as |tab|>
@@ -85,6 +88,7 @@ const IssuesPage: TOC<{
                   <dt>Last seen</dt><dd><RelativeTime @iso={{issue.lastSeen}} /></dd>
                   <dt>Releases</dt><dd class="bd-mono">{{releases issue}}</dd>
                 </dl>
+                <IssueTopFrame @fingerprint={{issue.fingerprint}} />
               {{/if}}
             </:tab>
           </Header>
