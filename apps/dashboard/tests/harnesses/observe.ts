@@ -79,6 +79,46 @@ export class RedactRulesHarness extends ComponentHarness {
 host(role('group', { name: 'Redaction rules' }))(RedactRulesHarness)
 
 /**
+ * The redaction rules of the Privacy page: a list of read-only rows, and the fields of the
+ * selected rule in the inspector (the console workspace PRD, WI-6). It has the API of
+ * `RedactRulesHarness`. `set` and `remove` select the rule first.
+ */
+export class PrivacyRulesHarness extends ComponentHarness {
+  /** Each rule as `<id> <matcher> <value> <action>`. */
+  async rules(): Promise<string[]> {
+    return (await this.elementBy(testId('redact-rule')).texts()).map(t =>
+      squash(t).replace(/^\d+ /, ''),
+    )
+  }
+
+  async add(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Add a rule' })).click()
+  }
+
+  private async select(n: number): Promise<void> {
+    await click(`[data-test-redact-rule="${n}"] a`)
+  }
+
+  /** Selects rule `n` (from 1) and sets its fields in the inspector. */
+  async set(n: number, values: RuleRowValues): Promise<void> {
+    await this.select(n)
+    if (values.id !== undefined) await this.elementBy(label(`Id of rule ${n}`)).fill(values.id)
+    if (values.kind !== undefined)
+      await this.elementBy(label(`Matcher of rule ${n}`)).selectOption(values.kind)
+    if (values.value !== undefined)
+      await this.elementBy(label(`Value of rule ${n}`)).fill(values.value)
+    if (values.action !== undefined)
+      await this.elementBy(label(`Action of rule ${n}`)).selectOption(values.action)
+  }
+
+  async remove(n: number): Promise<void> {
+    await this.select(n)
+    await this.elementBy(role('button', { name: `Remove rule ${n}` })).click()
+  }
+}
+host(testId('privacy'))(PrivacyRulesHarness)
+
+/**
  * A Lattice grid of the dashboard (`<DataGrid>`). It reads through `GridHarness` of
  * `@ember-lattice/test-support`, so a test reads the grid as a user does: by the ARIA roles.
  */
@@ -182,6 +222,15 @@ export class ExperimentListHarness extends GridHostHarness {
 }
 host(role('region', { name: 'Experiments' }))(ExperimentListHarness)
 
+/** `<GuardHealth>`: the guards of the rollouts and their state (Kiln Tracker WI-17). */
+export class GuardHealthHarness extends GridHostHarness {
+  /** Each guard as `<id> <flag> <metric> <state> <variations> <control> <action>`. */
+  async guards(): Promise<string[]> {
+    return this.gridRows('Guards')
+  }
+}
+host(role('region', { name: 'Guard health' }))(GuardHealthHarness)
+
 /** A form in a region of its own: the Releases page has two forms with the same labels. */
 abstract class RegionFormHarness extends ComponentHarness {
   protected abstract readonly button: string
@@ -204,6 +253,14 @@ host(role('region', { name: 'Set the code links' }))(ReleaseCodeFormHarness)
 /** The form that uploads a source map (the Releases page). */
 export class SourceMapFormHarness extends RegionFormHarness {
   protected readonly button = 'Upload the source map'
+
+  /** The form is in the inspector (console WI-4): "Upload a source map" opens it first. */
+  async fill(fieldLabel: string, value: string): Promise<void> {
+    if (!document.querySelector('[data-test-source-map-form]')) {
+      await click('[data-test-upload-source-map]')
+    }
+    await super.fill(fieldLabel, value)
+  }
 }
 host(role('region', { name: 'Upload a source map' }))(SourceMapFormHarness)
 
@@ -250,6 +307,11 @@ export class DashboardPageHarness extends GridHostHarness {
     await this.elementBy(label(fieldLabel)).selectOption(value)
   }
 
+  /** The value of the field with this label. */
+  async valueOf(fieldLabel: string): Promise<string> {
+    return this.elementBy(label(fieldLabel)).inputValue()
+  }
+
   /** The text of an element with a `data-test-<id>` attribute, or `''`. */
   async textOf(id: string): Promise<string> {
     const element = this.elementBy(testId(id))
@@ -264,8 +326,9 @@ export class DashboardPageHarness extends GridHostHarness {
     return (await this.elementBy(testId(value)).count()) > 0
   }
 
-  rules(): RedactRulesHarness {
-    return this.childHarness(RedactRulesHarness)
+  /** The redaction rules of the Privacy page. */
+  rules(): PrivacyRulesHarness {
+    return this.childHarness(PrivacyRulesHarness)
   }
 
   /** The form "Upload a source map" of the Releases page. */
@@ -501,6 +564,7 @@ host(role('region', { name: 'Issues' }))(IssueListHarness)
 export class IssueEventHarness extends GridHostHarness {
   /** The lines of the stack text: the "Raw" mode of the stack view (FR-16). */
   async stack(): Promise<string[]> {
+    await this.section('Stack')
     if (!document.querySelector('[data-test-stack-raw]')) {
       const raw = [
         ...document.querySelectorAll<HTMLElement>('[data-test-stack-modes] button'),
@@ -512,22 +576,39 @@ export class IssueEventHarness extends GridHostHarness {
     return (document.querySelector('[data-test-stack-raw]')?.textContent ?? '').split('\n')
   }
 
+  /**
+   * Opens the tab of a section of the event, on the issue page (console WI-11). In a Jig story
+   * the event has no tabs, and all the sections show.
+   */
+  private async section(name: string): Promise<void> {
+    const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      t => t.textContent?.trim() === name,
+    )
+    if (!tab || tab.getAttribute('aria-selected') === 'true') return
+    // The harness click: the tabs select on the pointer events, which `tab.click()` does not send.
+    await new ListInspectorHarness(this._env).selectTab(name)
+  }
+
   async breadcrumbs(): Promise<string[]> {
+    await this.section('Breadcrumbs')
     const items = this.elementBy(role('listitem'))
     return (await items.count()) ? items.texts() : []
   }
 
   /** Each span of the trace as its row text. */
   async spans(): Promise<string[]> {
+    await this.section('Trace')
     return this.gridRows('Trace')
   }
 
   /** Each log of the trace as its row text, with no time. */
   async logs(): Promise<string[]> {
+    await this.section('Trace')
     return (await this.gridRows('Logs')).map(r => r.replace(/^\d{2}:\d{2}:\d{2}\.\d{3} /, ''))
   }
 
   async hasNoTrace(): Promise<boolean> {
+    await this.section('Trace')
     return (await this.elementBy(testId('no-trace')).count()) > 0
   }
 }

@@ -1,5 +1,90 @@
 # @benchdog-ts/cli
 
+## 0.7.0
+
+### Patch Changes
+
+- @benchdog-ts/core@0.7.0
+  - @benchdog-ts/observe@0.7.0
+
+## 0.6.0
+
+### Minor Changes
+
+- 2570c22: The Code page lists the files and the lines with telemetry: spans and p95, errors and logs. A
+  selected line shows its issue, its newest trace and replay, its code link and the context lines
+  of its newest error. `benchdog code <file>[:<line>]` prints the same data in a terminal.
+- 6f6f262: Add consent and identity (Observe spec 0.3). The core has `initialConsent` and `consentMode`
+  (Google Consent Mode v2), and `createTracker` drops events with no analytics consent. The client
+  has `createConsent`: the headless consent service with the cookieless mode, GPC, Consent Mode and
+  `identify()`. `@benchdog-ts/ember/consent` has `<BenchdogConsentBanner>` and
+  `<BenchdogConsentPreferences>` (Joinery), and the `benchdog-consent` service. React and Vue have
+  `useConsent`, and Svelte has `consentState`. The admin API takes `privacy` and serves
+  `POST /observe/consent`, `POST /observe/identify`, and the export and delete routes
+  `/observe/subjects/{subject}`. The Observe stores keep the consent log and the aliases. The
+  dashboard has the Consent page and the Data requests page.
+- 1ade7f3: Add errors. The Observe stores group the error records into issues by `benchdog.fingerprint`
+  (`issues`, `issueEvents`) and keep the source maps of each release (`SourceMapStore`). The
+  Observe config keeps the state of each issue (open, resolved in a release, ignored), and
+  `issueState` says when a resolved issue regresses. The admin API serves `GET /observe/issues`,
+  `GET /observe/issues/:fingerprint` (the events, with the source maps applied to the stack),
+  `PUT /observe/issues/:fingerprint`, `GET /observe/releases` and
+  `PUT /observe/releases/:release/sourcemaps`. The CLI has `benchdog sourcemaps upload`. The
+  dashboard has the issue list, the issue page (stack, breadcrumbs, trace and logs of each event)
+  and the releases page with the source map form.
+- 9a55981: Add typed events (Observe spec 0.2). The core has `eventRecord` (OBSERVE.md section 8),
+  `createTracker` with `track()`, `otlpHttpSender`, `checkPattern`, and the Observe config store
+  (`MemoryObserveConfigStore`). `createAdminApi` takes `observeConfig` and serves
+  `GET /observe/config`, `GET /observe/config/audit`, `PUT /observe/rules`,
+  `PUT /observe/events-schema` and `GET /observe/events/rejects`. `GET /client` serves the stored
+  rules. The Collector config checks events against the events file and sends the rejects to
+  `bd_event_rejects`. `ClickHouseObserveConfigStore` keeps the config in ClickHouse. The CLI has
+  `benchdog events codegen` (TypeScript, Ruby and Python) and `collector-config --config`. The
+  dashboard has an Events page, the events file form and the Privacy form for the redaction rules.
+  The admin API validators now load their run-time helpers in the same way in Node and in bundlers.
+- c114dcb: Add the Observe ingest base. `@benchdog-ts/observe` is new: the ClickHouse schema (`otel_*` and
+  `bd_events`), `ClickHouseObserveStore`, `MemoryObserveStore`, `migrate()` with retention, and the
+  OTel Collector config compiler (`collectorConfig`, `collectorYaml`). The core has the
+  `ObserveStore` types and exports `DETECTORS`. `createAdminApi` takes `observe` and serves
+  `GET /observe/events`, `GET /observe/traces/{traceId}` and `GET /observe/logs`, and
+  `GET /capabilities` has `observe`. The CLI has `benchdog collector-config`.
+- 4bd67f8: Keep the code metadata of each release: the repository, the commit and the path maps of each
+  service. The Observe config has `releases`, and each change is audited as `observe.release`. The
+  admin API serves `GET` and `PUT /observe/releases/:release` and `GET /observe/code/releases`,
+  and takes `codeHosts` (more code hosts, with their link kind). `benchdog releases set` sets the
+  code metadata from CI, and reads the remote and the commit from git. The Releases page lists the
+  code links and has a form to set them.
+
+### Patch Changes
+
+- ee78ba6: The homepage and the docs links are now on https://ember-workbench.dev/.
+- Updated dependencies [ee78ba6]
+- Updated dependencies [08a3493]
+- Updated dependencies [a701e36]
+- Updated dependencies [722e9a1]
+- Updated dependencies [6f6f262]
+- Updated dependencies [1ade7f3]
+- Updated dependencies [9a55981]
+- Updated dependencies [a4200c8]
+- Updated dependencies [c114dcb]
+- Updated dependencies [4bd67f8]
+- Updated dependencies [e0d4f1a]
+- Updated dependencies [cb5396b]
+- Updated dependencies [4c938cb]
+- Updated dependencies [288a2f7]
+- Updated dependencies [6a8b743]
+- Updated dependencies [3d00e32]
+- Updated dependencies [565b1ac]
+- Updated dependencies [16144b6]
+- Updated dependencies [b33abdd]
+- Updated dependencies [93c15c8]
+- Updated dependencies [ffea34f]
+- Updated dependencies [40f0a51]
+- Updated dependencies [4039f6a]
+- Updated dependencies [819359d]
+  - @benchdog-ts/core@0.6.0
+  - @benchdog-ts/observe@0.6.0
+
 ## 0.5.0
 
 No changes in this release.

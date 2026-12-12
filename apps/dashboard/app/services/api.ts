@@ -8,6 +8,8 @@ import type {
   Flag,
   FlagSet,
   FlagUsage,
+  Guard,
+  GuardHealth,
   EventCount,
   EventsFile,
   ObserveAuditEntry,
@@ -79,6 +81,9 @@ export interface ActorMatch {
   name?: string
   note?: string
 }
+
+/** A guard of a rollout with its state now (`GET /environments/:env/guards`). */
+export type GuardWithHealth = Guard & { health: GuardHealth }
 
 /** One comparison of a treatment with the control (`GET /observe/experiments/:key/results`). */
 export interface ResultComparison {
@@ -474,6 +479,16 @@ export default class ApiService extends Service {
       await this.#call<{ flags: Record<string, FlagUsage> }>('GET', `/environments/${env}/usage`)
     ).data.flags
   }
+  /** The guards of the rollouts with their state, or `null` when the host keeps no metrics (`404`). */
+  async guards(env: string): Promise<GuardWithHealth[] | null> {
+    try {
+      return (await this.#call<{ guards: GuardWithHealth[] }>('GET', `/environments/${env}/guards`))
+        .data.guards
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
   /** The code references, or `null` when the host has none (`404`). */
   async references(): Promise<References | null> {
     try {
@@ -768,12 +783,24 @@ export default class ApiService extends Service {
     return (await this.#call<{ replays: ReplaySummary[] }>('GET', `/observe/replays?${q}`)).data
       .replays
   }
-  /** The replays of the last `days` days that match the filters, and the counts (FR-14). */
+  /**
+   * The replays of the last `days` days that match the filters, and the counts (FR-14). Less than
+   * a day (the 1 h range of console WI-11) goes as `from` and `to`: `days` takes 1, 7 or 30.
+   */
   async replayList(
     env: string,
     filters: { q: string; signal: string; days: number; minDurationMs?: number | undefined },
   ): Promise<ReplayListData> {
-    const q = new URLSearchParams({ environment: env, days: String(filters.days) })
+    const to = Date.now()
+    const q = new URLSearchParams(
+      filters.days < 1
+        ? {
+            environment: env,
+            from: new Date(to - filters.days * 86_400_000).toISOString(),
+            to: new Date(to + 1).toISOString(),
+          }
+        : { environment: env, days: String(filters.days) },
+    )
     if (filters.q.trim()) q.set('q', filters.q.trim())
     if (filters.signal) q.append('signal', filters.signal)
     if (filters.minDurationMs) q.set('minDurationMs', String(filters.minDurationMs))

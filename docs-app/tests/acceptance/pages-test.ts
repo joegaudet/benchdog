@@ -1,7 +1,10 @@
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'docs-app/tests/helpers'
-import { fillIn, find, visit, waitFor } from '@ember/test-helpers'
+import { visit } from '@ember/test-helpers'
 import { a11yAudit } from 'ember-a11y-testing/test-support'
+import { ember } from '@harnessed-ts/ember'
+
+import { GuidePage, GuideSidebar, LiveEvaluator } from '../harnesses/guide.ts'
 
 /**
  * Every guide page, as `<section>/<page>.md`, straight from docs-app/app/templates: a new page
@@ -17,56 +20,51 @@ module('Acceptance | guide pages', function (hooks) {
   setupApplicationTest(hooks)
 
   for (const page of PAGES) {
-    test(`${page} renders`, async function (assert) {
+    test(`${page} renders`, async function () {
       await visit(`/${page}`)
-      await waitFor('.guide-prose h1, .guide-error', { timeout: 15000 })
-      const error = find('.guide-error')?.textContent?.trim()
-      assert.notOk(error, `page error: ${error}`)
-      assert.dom('.guide-prose h1').exists()
+      const guide = new GuidePage(ember())
+      await guide.ready()
+      await guide.error().should.equal(null)
+      await guide.title().should.not.equal('')
       // Every section heading links to itself, so it can be shared.
-      for (const heading of document.querySelectorAll('.guide-prose h2[id]')) {
-        assert.dom(heading.querySelector('a.heading-anchor')).hasAttribute('href', `#${heading.id}`)
-      }
+      await guide.unlinkedSections().should.eql([])
       await a11yAudit()
     })
   }
 
-  test('the sidebar lists the sections in order', async function (assert) {
+  test('the sidebar lists the sections in order', async function () {
     await visit('/getting-started/introduction.md')
-    await waitFor('.guide-prose h1', { timeout: 15000 })
-    // A section's own label: its text, without the list of its pages.
-    const sections = [...document.querySelectorAll('.guide-sidebar nav > ul > li')].map(li =>
-      [...li.childNodes]
-        .filter(node => !(node instanceof HTMLUListElement))
-        .map(node => node.textContent)
-        .join('')
-        .trim(),
-    )
-    assert.deepEqual(sections, [
-      'Getting Started',
-      'Concepts',
-      'Servers',
-      'Front Ends',
-      'Authz',
-      'Operations',
-      'Observe',
-      'More',
-    ])
-    assert.dom('.guide-sidebar a.active').hasText('Introduction')
+    await new GuidePage(ember()).ready()
+    const sidebar = new GuideSidebar(ember())
+    await sidebar
+      .sections()
+      .should.eql([
+        'Getting Started',
+        'Concepts',
+        'Servers',
+        'Front Ends',
+        'Authz',
+        'Operations',
+        'Observe',
+        'More',
+      ])
+    await sidebar.activePages().should.eql(['Introduction'])
   })
 
-  test('the guide starts at the introduction', async function (assert) {
+  test('the guide starts at the introduction', async function () {
     await visit('/')
-    await waitFor('.guide-prose h1', { timeout: 15000 })
-    assert.dom('.guide-prose h1').hasText('Introduction')
+    const guide = new GuidePage(ember())
+    await guide.ready()
+    await guide.title().should.equal('Introduction')
   })
 
-  test('the live evaluator runs the real core', async function (assert) {
+  test('the live evaluator runs the real core', async function () {
     await visit('/concepts/evaluation.md')
-    await waitFor('[data-test-result]', { timeout: 15000 })
-    await fillIn('[data-test-actor]', 'user:1')
-    assert.dom('[data-test-result]').includesText('"gate": "actor"')
-    await fillIn('[data-test-actor]', '')
-    assert.dom('[data-test-result]').includesText('"gate": "fallthrough"')
+    const evaluator = new LiveEvaluator(ember())
+    await evaluator.ready()
+    await evaluator.setActor('user:1')
+    await evaluator.result().should.include('"gate": "actor"')
+    await evaluator.setActor('')
+    await evaluator.result().should.include('"gate": "fallthrough"')
   })
 })

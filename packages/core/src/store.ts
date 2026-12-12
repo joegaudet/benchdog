@@ -50,7 +50,7 @@ export interface AuditInput {
   actor: { id: string; name?: string }
   source: AuditSource
   reason?: string
-  /** The action, when it is not the plain one (`flag.kill`, `flag.promote`, `schedule.apply`). */
+  /** The action, when it is not the plain one (`flag.kill`, `flag.promote`, `schedule.apply`, `rollout.*`). */
   action?: AuditAction
 }
 

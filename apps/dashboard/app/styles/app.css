@@ -4189,6 +4189,45 @@ h3.bd-eyebrow {
   border-inline-start: 1px solid var(--border);
 }
 
+/* Console WI-4: the issue page, Releases and Replays in the inspector. */
+/* The pane is the card: the event in it has no second border or padding. */
+.bd-list-inspector-pane .bd-issue-event {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.bd-inspector-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* Console WI-6: the trust pages (Audit log, Access, Privacy) as a list and an inspector. */
+tr[data-selected] > *,
+.bd-redact-summary[data-selected] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--background));
+}
+
+tr[data-selected] > :first-child,
+.bd-redact-summary[data-selected] {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.bd-redact-summary {
+  display: grid;
+  grid-template-columns: 2rem minmax(6rem, 1fr) 6rem minmax(6rem, 2fr) 4rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0;
+}
+
+.bd-redact-fields {
+  display: grid;
+  gap: 0.5rem;
+}
+
 /* ---- The shell and the inspector of the canvas (WI-9 of the console workspace PRD) ---- */
 
 /* The saved views under the link of the current page (FR-10). */
@@ -4723,4 +4762,688 @@ h1.bd-page-toolbar-title {
   color: var(--foreground);
   font-weight: 600;
   text-decoration: none;
+}
+
+/* WI-11: Issues, Releases and Replays to the boards */
+
+/* The link to the parent page before the title of the toolbar, such as "Issues /". */
+.bd-page-toolbar-crumb {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-page-toolbar-crumb a {
+  color: inherit;
+}
+
+/* In the inspector, the code links box goes under the stack: the stack keeps the width. */
+.bd-list-inspector-pane .bd-issue-code {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The issue page: the meta line, the state form in one row, and the events from edge to edge. */
+.bd-issue-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 0;
+}
+
+.bd-issue-meta {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bd-issue-state {
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+}
+
+.bd-issue-state form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+@media (width < 64rem) {
+  .bd-issue-state form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bd-issue-head h2.bd-eyebrow {
+  margin: 0.5rem 0 0;
+}
+
+.bd-list-inspector-content > .bd-issue-events {
+  margin: 0.5rem 0 0;
+  border-width: 1px 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bd-inspector-actions .bd-icon-button:disabled {
+  opacity: 0.4;
+}
+
+/* The top frame of an issue in the inspector, as on the board: the file, then the code lines. */
+.bd-top-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.bd-top-frame h3.bd-eyebrow {
+  margin: 0;
+}
+
+.bd-top-frame-code {
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  font-size: 0.75rem;
+  overflow-x: auto;
+}
+
+.bd-top-frame-code p {
+  margin: 0;
+}
+
+.bd-top-frame-lines {
+  margin: 0.375rem 0 0;
+  padding-left: 2.5rem;
+}
+
+.bd-top-frame-lines li {
+  white-space: pre;
+}
+
+.bd-top-frame-lines li[data-hit] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+/* The reason field of Resolve takes the full row of the actions. */
+.bd-issue-resolve {
+  flex-basis: 100%;
+}
+
+/* Replays: the filters under the toolbar, the list from edge to edge, the inspector parts. */
+.bd-replay-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.625rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-list-inspector-content > .bd-replay-list {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bd-signals {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.bd-signal[data-tone] {
+  border-color: transparent;
+}
+
+.bd-signal[data-tone='error'] {
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-signal[data-tone='warn'] {
+  background: color-mix(in srgb, var(--bd-amber) 6%, var(--background));
+}
+
+.bd-inspector-sub {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.bd-page-loads,
+.bd-replay-linked ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-page-loads li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.bd-page-loads li > :last-child {
+  margin-left: auto;
+}
+
+.bd-replay-linked h3.bd-eyebrow {
+  margin: 1rem 0 0.5rem;
+}
+
+.bd-inspector-links .bd-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* The replay page: the toolbar from edge to edge, the rest with a gutter. The split view fills
+   the height of Main, so Main keeps a small padding at the bottom only. */
+.bd-main:has(> .bd-replay-page) {
+  padding: 0 0 1rem;
+}
+
+.bd-replay-page > :not(.bd-page-toolbar) {
+  max-width: calc(100% - 2.5rem);
+  margin-inline: 1.25rem;
+}
+
+.bd-replay-page .bd-replay-facts {
+  margin-block: 0;
+}
+
+/* The tabs of the replay inspector wrap, so each tab stays in view. */
+.bd-inspector > .bd-inspector-tabs {
+  flex-wrap: wrap;
+}
+
+/* An error in the activity: red, as the error row of the board. */
+.bd-activity-error {
+  color: var(--destructive);
+  font-weight: 600;
+}
+
+/* Releases: the list from edge to edge, the files of a release, and the file picker. */
+.bd-list-inspector-content > .bd-release-list {
+  margin: 0;
+  border-width: 1px 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bd-release-files {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.bd-release-files li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-file-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.bd-page-toolbar-actions .bd-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* The text and the sections after the bars of a list with an inspector keep a gutter. */
+.bd-list-inspector-content > p,
+.bd-list-inspector-content > [role='alert'],
+.bd-list-inspector-content > .bd-release-code {
+  margin-inline: 1.25rem;
+}
+
+.bd-list-inspector-content > .bd-release-code {
+  margin-block: 1.5rem;
+}
+
+/* The signals of a session stay on one line in the cell. */
+.bd-signals {
+  flex-wrap: nowrap;
+}
+
+.bd-signal {
+  white-space: nowrap;
+}
+
+.bd-page-loads li {
+  flex-wrap: wrap;
+}
+
+.bd-page-loads li > a {
+  white-space: nowrap;
+}
+
+/* Play: a primary button, as on the board. */
+.bd-inspector-links .bd-button-primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* WI-14: TRUST to the boards (A-T1 Privacy … A-T5 Access of the console workspace canvas). */
+
+/* A list table of the boards: small caps heads, a line under each row, the selected row tinted. */
+.bd-trust-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.bd-trust-table th[scope='col'] {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.bd-trust-table th[scope='row'],
+.bd-trust-table td {
+  padding: 0.5625rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.bd-trust-table th[scope='row'] a,
+.bd-trust-table td a {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bd-trust-table tr[data-selected] > * {
+  background: color-mix(in srgb, var(--bd-green) 6%, var(--background));
+}
+
+.bd-trust-table tr[data-selected] > :first-child {
+  box-shadow: inset 3px 0 0 var(--bd-green);
+}
+
+/* A soft badge with a dot, as `.pill` of the boards. */
+.bd-trust-tag {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bd-trust-tag::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: currentColor;
+  content: '';
+}
+
+.bd-trust-tag[data-tone='on'] {
+  background: color-mix(in srgb, var(--bd-green) 12%, var(--background));
+  color: var(--bd-green-text);
+}
+
+.bd-trust-tag[data-tone='roll'] {
+  background: color-mix(in srgb, var(--bd-blue) 12%, var(--background));
+  color: var(--bd-blue-text);
+}
+
+.bd-trust-tag[data-tone='error'] {
+  background: color-mix(in srgb, var(--destructive) 10%, var(--background));
+  color: var(--destructive);
+}
+
+.bd-trust-small {
+  font-size: 0.75rem;
+}
+
+.bd-trust-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.bd-trust-sec p {
+  margin: 0;
+}
+
+.bd-trust-sechead {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bd-trust-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+
+.bd-trust-box p {
+  margin: 0;
+}
+
+.bd-trust-soft {
+  border-color: transparent;
+  background: var(--muted);
+}
+
+.bd-trust-alert {
+  border-color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-trust-callout {
+  border-color: var(--bd-amber);
+  background: color-mix(in srgb, var(--bd-amber) 6%, var(--background));
+}
+
+.bd-trust-rule {
+  padding: 0.625rem 0.75rem;
+  border-radius: 8px;
+  background: var(--muted);
+  font-family: var(--bd-mono);
+  font-size: 0.78125rem;
+  white-space: pre-wrap;
+}
+
+/* Access: the query and the tenant field in one bar. */
+.bd-access-filters {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding-inline-end: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-access-filters .bd-query-bar {
+  flex: 1;
+  border-bottom: 0;
+}
+
+.bd-access-tenant {
+  font-size: 0.8125rem;
+}
+
+.bd-access-filters .bd-access-tenant-input {
+  flex: 0 0 10rem;
+  font-family: inherit;
+}
+
+.bd-access-effective {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.bd-access-grant {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.bd-access-grant > .bd-muted {
+  flex: 1;
+}
+
+.bd-access-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.bd-trust-box.bd-access-form {
+  margin-top: 0;
+}
+
+.bd-access-form select {
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: inherit;
+}
+
+/* Audit log: the chain check under the list, and the diff of an entry. */
+.bd-trust-chain {
+  margin: 0.75rem 1.25rem;
+}
+
+.bd-trust-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.bd-trust-inspector > p {
+  margin: 0;
+}
+
+.bd-trust-diff {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: var(--bd-mono);
+  font-size: 0.78125rem;
+}
+
+.bd-trust-diff > div {
+  padding: 0.1875rem 0.75rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bd-trust-diff-head {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.bd-trust-diff-line[data-sign='-'] {
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-trust-diff-line[data-sign='+'] {
+  background: color-mix(in srgb, var(--bd-green) 6%, var(--background));
+}
+
+/* Consent: the form at the left, the preview of the banner at the right, as on the board. */
+.bd-main > .bd-consent {
+  display: grid;
+  grid-template-columns: minmax(0, 45rem) minmax(18rem, 24rem);
+  gap: 1.5rem;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.bd-consent-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.bd-consent-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: calc(100dvh - 6rem);
+  padding: 1rem;
+  border-inline-start: 1px solid var(--border);
+}
+
+.bd-consent-preview h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.bd-consent-preview > p {
+  margin: 0;
+}
+
+.bd-consent-stage {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  align-items: end;
+  padding: 0.875rem;
+  border-radius: 10px;
+  background: #0f1419;
+}
+
+/* The banner shows as on a light site, in both themes of the console. */
+.bd-consent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  border-radius: 10px;
+  background: #fff;
+  color: #1a1f36;
+  font-size: 0.78125rem;
+}
+
+.bd-consent-card p {
+  margin: 0;
+}
+
+.bd-consent-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.bd-consent-buttons span {
+  padding: 0.375rem 0.625rem;
+  border: 1px solid #d5dbe1;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.bd-consent-buttons .bd-consent-accept {
+  border-color: #15803d;
+  background: #15803d;
+  color: #fff;
+}
+
+/* Data requests: the forms in the inspector, and the red delete button of the board. */
+.bd-trust-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.bd-trust-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.bd-trust-danger,
+.bd-trust-danger:hover {
+  /* One red for both themes: white text on it has a contrast of 6.5. */
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #fff;
+}
+
+/* Privacy: the rule list, the summary cards and the form, as on the board. */
+.bd-privacy-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+}
+
+.bd-redact-head {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bd-trust-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bd-trust-box-head h2 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* The TRUST forms: the submit button at the start, as on the boards; the rules fill the width. */
+.bd-privacy-form .fw-button[type='submit'],
+.bd-consent-form .fw-button[type='submit'],
+.bd-trust-box.bd-access-form button[type='submit'] {
+  align-self: flex-start;
+  justify-self: start;
+  width: auto;
+}
+
+.bd-privacy-form .bd-redact-rules,
+.bd-privacy-form .bd-rules {
+  width: 100%;
+}
+
+.bd-trust-box .bd-kv {
+  grid-template-columns: 9rem minmax(0, 1fr);
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+
+.bd-trust-box-head .bd-link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bd-green-text);
+  font-size: 0.75rem;
+  text-decoration: underline;
+}
+
+.bd-access-effective [data-test-effective] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }

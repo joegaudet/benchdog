@@ -254,6 +254,8 @@ export const validateConsentSettings = (m: ConsentSettings): Record<string, stri
 export class SubjectRequest {
   @tracked subject = ''
   @tracked reason = ''
+  /** The person id, typed again before a deletion (WI-14 of the console workspace PRD). */
+  @tracked confirm = ''
 }
 
 export const validateSubjectExport = (m: SubjectRequest): Record<string, string[]> =>
@@ -264,6 +266,9 @@ export const validateSubjectDelete = (m: SubjectRequest): Record<string, string[
   ...(m.reason.trim()
     ? {}
     : { reason: ['Say why you delete this data, for example the request number.'] }),
+  ...(m.subject.trim() && m.confirm.trim() !== m.subject.trim()
+    ? { confirm: [`Type ${m.subject.trim()} to confirm.`] }
+    : {}),
 })
 
 /** One metric of the metric builder. The first row is the primary metric. */
