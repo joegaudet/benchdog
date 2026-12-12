@@ -7,7 +7,7 @@ import { DashboardShellHarness } from '../harnesses/shell.ts'
 const environments = ['staging', 'production']
 const noop = () => {}
 const hrefFor = (route: string) => `#/${route}`
-const groups = navGroups({ observe: true, current: 'replay', counts: { approvals: 3, issues: 12 } })
+const groups = navGroups({ observe: true, current: 'replay', counts: { approvals: 3, issues: 12, migrations: 0 } })
 
 // FR-19 and FR-20: the frame of each dashboard page, a fullscreen Joinery AppShell, with the
 // sidebar in groups by job. The play goes through the badges, a closed group and the rail, and
