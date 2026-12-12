@@ -203,6 +203,28 @@ const FILE_MATCH = '(CodeFile = {file:String} OR endsWith(CodeFile, {suffix:Stri
 const fileParams = (file: string) => ({ file, suffix: `/${file}` })
 
 /**
+ * A log search finds the records with the text in any letter case: `lowerUTF8(Body)` has
+ * `lowerUTF8(q)`, as `toLowerCase` in the memory store. Do not use positionCaseInsensitiveUTF8:
+ * it does not match a letter with a lower case of another length, for example the Kelvin sign.
+ */
+const BODY_MATCH = 'position(lowerUTF8(Body), lowerUTF8({q:String})) > 0'
+
+/**
+ * The filters of a log search that the text index of the body can use (schema 008). Each run of
+ * 4 or more ASCII letters and digits of the text, in lower case, is part of `lowerUTF8(q)`. Thus
+ * `lowerUTF8(Body)` has the run in each record that {@link BODY_MATCH} finds. The filters keep
+ * these records, and the index skips the granules with no token that has the run. A shorter run
+ * cannot use the index (the setting `text_index_like_min_pattern_length`).
+ */
+const bodyWords = (q: string): { sql: string; params: Record<string, string> } => {
+  const words = [...new Set((q.match(/[A-Za-z0-9]{4,}/g) ?? []).map(w => w.toLowerCase()))]
+  return {
+    sql: words.map((_, i) => `AND lowerUTF8(Body) LIKE {word${i}:String}`).join(' '),
+    params: Object.fromEntries(words.map((word, i) => [`word${i}`, `%${word}%`])),
+  }
+}
+
+/**
  * The level of `quantileExact` that gives the nearest rank: the value at place `ceil(q * n)`
  * (from 1). `quantileExact(q)` gives the value at index `floor(q * n)` (from 0).
  */
@@ -444,12 +466,14 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
   }
 
   async logs(environment: string, query: LogQuery): Promise<LogRecord[]> {
+    const words = bodyWords(query.q ?? '')
     const rows = await this.client.query<LogRow>(
       `SELECT toString(toUnixTimestamp64Nano(Timestamp)) AS nanos, TraceId, SpanId, SeverityText,
               SeverityNumber, ServiceName, Body, EventName, LogAttributes, ResourceAttributes
        FROM ${this.db}.otel_logs
        WHERE Environment = {env:String} AND ${RANGE}
-         ${query.q === undefined ? '' : 'AND positionCaseInsensitiveUTF8(Body, {q:String}) > 0'}
+         ${query.q === undefined ? '' : `AND ${BODY_MATCH}`}
+         ${words.sql}
          ${query.traceId === undefined ? '' : 'AND TraceId = {trace:String}'}
          ${query.spanId === undefined ? '' : 'AND SpanId = {span:String}'}
          ${query.codeFile === undefined ? '' : `AND ${FILE_MATCH}`}
@@ -461,6 +485,7 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
         ...rangeParams(query),
         limit: query.limit,
         ...(query.q === undefined ? {} : { q: query.q }),
+        ...words.params,
         ...(query.traceId === undefined ? {} : { trace: query.traceId }),
         ...(query.spanId === undefined ? {} : { span: query.spanId }),
         ...(query.codeFile === undefined ? {} : fileParams(query.codeFile)),

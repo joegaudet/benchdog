@@ -447,6 +447,19 @@ export function observeStoreContract(
         })
     })
 
+    it('finds the text as one piece: parts of words, short words and phrases', async () => {
+      await store
+        .logs('production', { ...range, q: 'ccepted FO', limit: 50 })
+        .should.eql(['INFO Payment accepted for order 42'])
+      await store
+        .logs('production', { ...range, q: 'r 42', limit: 50 })
+        .should.eql(['INFO Payment accepted for order 42'])
+      await store
+        .logs('production', { ...range, q: 'payment', limit: 50 })
+        .should.eql(['WARN Slow payment provider', 'INFO Payment accepted for order 42'])
+      await store.logs('production', { ...range, q: 'payment order', limit: 50 }).should.eql([])
+    })
+
     it('gives at most limit log records', async () => {
       await store
         .logs('production', { ...range, limit: 1 })
