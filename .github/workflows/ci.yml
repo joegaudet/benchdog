@@ -88,7 +88,7 @@ jobs:
       - run: pnpm build
       - name: bundle install (the other gems and the Rails test app)
         run: |
-          for dir in ruby/benchdog-rails ruby/benchdog-flipper ruby/benchdog-otel ruby/benchdog-authz ruby/benchdog-sidekiq test-apps/rails; do
+          for dir in ruby/benchdog-rails ruby/benchdog-flipper ruby/benchdog-otel ruby/benchdog-authz ruby/benchdog-sidekiq ruby/benchdog-migrate test-apps/rails; do
             (cd "$dir" && bundle install)
           done
       - run: sh scripts/ruby-check.sh

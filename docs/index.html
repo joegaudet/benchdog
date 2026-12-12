@@ -555,17 +555,17 @@ a.chip:hover{background:var(--line-strong)}
             </div>
             <div>
               <dt>Last change</dt>
-              <dd data-meta="date">2026-12-11</dd>
+              <dd data-meta="date">2026-12-12</dd>
             </div>
           </dl>
         </header>
         <section class="kb-pane" id="p-prd-2026-12-01-benchdog-plan" aria-labelledby="p-prd-2026-12-01-benchdog-plan-h">
 <p class="kb-path">Plan</p>
 <h2 id="p-prd-2026-12-01-benchdog-plan-h">Benchdog: plan</h2>
-<p class="kb-tags"><span data-status="building"><span class="tag">Building</span></span><span>Joe Gaudet</span><span>Changed 2026-12-11</span></p>
+<p class="kb-tags"><span data-status="building"><span class="tag">Building</span></span><span>Joe Gaudet</span><span>Changed 2026-12-12</span></p>
 <p class="kb-lead">Benchdog is a feature flag library for the front end and the back end.</p>
 <div class="kb-row" data-kind="one-pager"><h3>Release one-pagers</h3><p class="kb-none">None yet</p></div>
-<div class="kb-row" data-kind="prd"><h3>Product requirements</h3><ul><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html">Benchdog: plan</a> <span data-status="building"><span class="tag">Building</span></span><p>Changed 2026-12-11.</p></li><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html">Benchdog specification</a> <span data-status="shipped"><span class="tag">Shipped</span></span><p>This file is the source of truth for flag data and flag evaluation. Changed 2026-12-07.</p></li></ul></div>
+<div class="kb-row" data-kind="prd"><h3>Product requirements</h3><ul><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html">Benchdog: plan</a> <span data-status="building"><span class="tag">Building</span></span><p>Changed 2026-12-12.</p></li><li><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html">Benchdog specification</a> <span data-status="shipped"><span class="tag">Shipped</span></span><p>This file is the source of truth for flag data and flag evaluation. Changed 2026-12-07.</p></li></ul></div>
 <div class="kb-row" data-kind="adr"><h3>Architecture decision records</h3><p class="kb-none">None yet</p></div>
 <div class="kb-row" data-kind="walkthrough"><h3>Walkthroughs</h3><p class="kb-none">None yet</p></div>
 </section>
@@ -603,7 +603,8 @@ a.chip:hover{background:var(--line-strong)}
                 </tr>
               </thead>
               <tbody>
-                <tr><td>2026-12-11</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html">Benchdog: plan</a></td><td>Joe Gaudet (agent)</td><td>Benchdog Migrate: a new part for schema, data and stateful field migrations, with Salesforce as a target. Added the design (Proposed design), the packages in the layout and Phases M0 to M9. Added the 30 decisions of the 2026-12-11 intake (in Alternatives considered) and the Migrate risks. Joe Gaudet asked for the change.</td></tr>
+                <tr><td>2026-12-12</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html">Benchdog: plan</a></td><td>Joe Gaudet (agent)</td><td>Phase M0: spec/MIGRATE_VERSION, the schemas in spec/schema/migrate, the vectors in spec/vectors/migrate and the three cores. Change from the plan: paused and failed are a status beside the phase, not phases. The plan file uses camelCase field names, as the flag schema does.</td></tr>
+<tr><td>2026-12-11</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html">Benchdog: plan</a></td><td>Joe Gaudet (agent)</td><td>Benchdog Migrate: a new part for schema, data and stateful field migrations, with Salesforce as a target. Added the design (Proposed design), the packages in the layout and Phases M0 to M9. Added the 30 decisions of the 2026-12-11 intake (in Alternatives considered) and the Migrate risks. Joe Gaudet asked for the change.</td></tr>
 <tr><td>2026-12-07</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-plan/index.html">Benchdog: plan</a></td><td>Joe Gaudet (agent)</td><td>Kiln Tracker WI-17: guarded rollouts. A metric store (memory and Kysely), POST /metrics, guards that halt a rollout or roll it back, POST /cron/rollouts and the Health page of the dashboard. The cron route writes rollout.completed after 24 hours at 100% with no halt.</td></tr>
 <tr><td>2026-12-07</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-01-benchdog-spec/index.html">Benchdog specification</a></td><td>Joe Gaudet (agent)</td><td>Kiln Tracker WI-29: section 8 has the actions rollout.step, rollout.halted and rollout.completed. No result changes, so spec/VERSION stays 1. vectors/audit.json has a rollout.step entry.</td></tr>
 <tr><td>2026-12-07</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>Shipped: all PRs of Phase 31b and 31c (#78 to #98) are merged into main. The site and the demo show the Replay Inspector.</td></tr>
@@ -652,7 +653,6 @@ a.chip:hover{background:var(--line-strong)}
 <tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-6 in review: PR #85. Info shows no web vitals: the chunks do not carry them. The Network grid scrolls across on a phone, because Lattice has no column visibility by width.</td></tr>
 <tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-5 in review: PR #84. The page also takes at (an ISO time) and opens 5 s before it, because an issue event does not know the start of its replay.</td></tr>
 <tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-3 in review: PR #83. The Benchdog events go into the event list of the replay, not through addCustomEvent, so the order stays right with the async redaction. A signal event has the time of its first click. The stop chunk after a consent withdrawal has no person ids.</td></tr>
-<tr><td>2026-12-04</td><td><a href="https://ember-workbench.dev/benchdog/docs/prd/2026-12-04-replay-inspector/index.html">Replay Inspector</a></td><td>Joe Gaudet (agent)</td><td>WI-4 in review: PR #82. Bad query values give 422 INVALID, as for the other query routes.</td></tr>
               </tbody>
             </table>
           </div>

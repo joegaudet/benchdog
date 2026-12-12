@@ -981,15 +981,15 @@ target:
     - { name: first_name, type: text, null: true }
     - { name: last_name,  type: text, null: true }
 transform:
-  forward: { hook: Customers::SplitName }      # or { expr: &quot;lower(name)&quot; }
-  reverse: { expr: &quot;first_name || ' ' || last_name&quot; }
-sync: { mode: app, bulk_guard: patch, trigger_net: false }   # mode: app | trigger
+  forward: { hook: Customers::SplitName }      # or { columns: { first_name: &quot;lower(name)&quot; } }
+  reverse: { columns: { name: &quot;first_name || ' ' || last_name&quot; } }
+sync: { mode: app, bulkGuard: patch, triggerNet: false }   # mode: app | trigger
 backfill: { batch: 1000, runner: sidekiq, throttle: [replication_lag, lock_waits, observe_guard, fixed] }
 verify:
   invariants: [&quot;first_name IS NOT NULL OR name IS NULL&quot;]
-  full_diff: true
-  shadow_reads: { ramp: [1, 10, 50, 100] }
-  mismatch_budget: { offline: 0 }
+  fullDiff: true
+  shadowReads: { ramp: [1, 10, 50, 100] }
+  mismatchBudget: { offline: 0 }
 flag: migrate.split_customer_name
 owner: team-billing
 deadline: 2027-02-01
@@ -1032,7 +1032,12 @@ gives an industry number.</li>
 <tr><td><code>contracted</code></td><td>new</td><td>new</td><td>Post-deploy drop applied, with the ledger guard</td><td>Backup only</td></tr>
 <tr><td><code>closed</code></td><td>new</td><td>new</td><td>Flag archived, scaffolding removed</td><td>None</td></tr>
 </tbody></table></div>
-<p>The side states are <code>paused</code>, <code>failed</code> and <code>rolled_back</code>.</p>
+<p>The second end state is <code>rolled_back</code>. Each migration also has a status: <code>active</code>,
+<code>paused</code> or <code>failed</code>. The status does not change what the app writes or reads. A migration
+that is not active cannot move forward.</p>
+<p>Automation can take a forward edge only when the edge does not change what the app reads or
+writes. These edges enter <code>backfilled</code>, <code>soaking</code>, <code>contracted</code> and <code>closed</code>. Automation
+can also take each edge back.</p>
 <ul>
 <li><strong>Write mode has no ramp.</strong> Dual-write is on for all writers before the backfill starts. Only
 the read path has a ramp.</li>
@@ -1906,7 +1911,8 @@ an alert for a migration that stays in dual-write.</li>
 <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Merged the Observe and Authz branch (#77): its edits to <code>BENCHDOG_PLAN.md</code> came to this page. These are the 30 Observe decisions (in Alternatives considered), the Observe packages in the layout, Phases 19 to 33, and the Observe risk. The Observe design is in <code>BENCHDOG_OBSERVE_PLAN.md</code>, and the Authz plan is in <code>AUTHZ_PLAN.md</code>.</td></tr>
 <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Marketing site and guide: the landing page and the guide introduction show the four products. They are feature flags, experiments, Observe and Authz. Joe Gaudet asked for the change.</td></tr>
 <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Kiln Tracker WI-17: guarded rollouts. A metric store (memory and Kysely), <code>POST /metrics</code>, guards that halt a rollout or roll it back, <code>POST /cron/rollouts</code> and the Health page of the dashboard. The cron route writes <code>rollout.completed</code> after 24 hours at 100% with no halt.</td></tr>
-<tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>Benchdog Migrate: a new part for schema, data and stateful field migrations, with Salesforce as a target. Added the design (Proposed design), the packages in the layout and Phases M0 to M9. Added the 30 decisions of the 2026-12-11 intake (in Alternatives considered) and the Migrate risks. Joe Gaudet asked for the change.</td></tr></tbody>
+<tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>Benchdog Migrate: a new part for schema, data and stateful field migrations, with Salesforce as a target. Added the design (Proposed design), the packages in the layout and Phases M0 to M9. Added the 30 decisions of the 2026-12-11 intake (in Alternatives considered) and the Migrate risks. Joe Gaudet asked for the change.</td></tr>
+<tr><td class="num">2026-12-12</td><td>Joe Gaudet (agent)</td><td>Phase M0: <code>spec/MIGRATE_VERSION</code>, the schemas in <code>spec/schema/migrate</code>, the vectors in <code>spec/vectors/migrate</code> and the three cores. Change from the plan: <code>paused</code> and <code>failed</code> are a status beside the phase, not phases. The plan file uses camelCase field names, as the flag schema does.</td></tr></tbody>
   </table></div>
 </section>
 

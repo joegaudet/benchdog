@@ -1,0 +1,41 @@
+plugins:
+  - rubocop-rspec
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  SuggestExtensions: false
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+# The core is a port of packages/migrate. Each function keeps the order of the TypeScript
+# function, so that the two are easy to compare. These limits fit that port.
+Metrics/AbcSize:
+  Max: 35
+Metrics/MethodLength:
+  Max: 16
+Metrics/CyclomaticComplexity:
+  Max: 10
+Metrics/PerceivedComplexity:
+  Max: 10
+Metrics/ModuleLength:
+  Max: 150
+Metrics/ClassLength:
+  Max: 150
+Metrics/ParameterLists:
+  Max: 6
+
+RSpec/MultipleExpectations:
+  Max: 8
+RSpec/ExampleLength:
+  Max: 25
+
+# Steep reads inline type annotations (`#: Type`). They are not plain comments.
+Layout/LeadingCommentSpace:
+  AllowRBSInlineAnnotation: true
+
+# `compare_values` has the name of the TypeScript function `compareValues`.
+Naming/PredicateMethod:
+  AllowedMethods:
+    - compare_values
