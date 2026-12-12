@@ -38,7 +38,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="MigrationJob",
             fields=[
-                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("id", models.BigAutoField(primary_key=True, serialize=False)),
                 ("migration_id", models.CharField(max_length=255)),
                 ("kind", models.CharField(max_length=255)),
                 ("status", models.CharField(max_length=255, default="pending")),
@@ -61,7 +61,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="MigrationCheck",
             fields=[
-                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("id", models.BigAutoField(primary_key=True, serialize=False)),
                 ("migration_id", models.CharField(max_length=255)),
                 ("kind", models.CharField(max_length=255)),
                 ("direction", models.CharField(max_length=255)),
@@ -79,7 +79,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="MigrationCounter",
             fields=[
-                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("id", models.BigAutoField(primary_key=True, serialize=False)),
                 ("migration_id", models.CharField(max_length=255)),
                 ("kind", models.CharField(max_length=255)),
                 ("direction", models.CharField(max_length=255)),
@@ -95,7 +95,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="MigrationWriter",
             fields=[
-                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("id", models.BigAutoField(primary_key=True, serialize=False)),
                 ("migration_id", models.CharField(max_length=255)),
                 ("service", models.CharField(max_length=255)),
                 ("build", models.CharField(max_length=255)),
@@ -110,7 +110,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="MigrationEvent",
             fields=[
-                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("id", models.BigAutoField(primary_key=True, serialize=False)),
                 ("migration_id", models.CharField(max_length=255)),
                 ("action", models.CharField(max_length=255)),
                 ("from_phase", models.CharField(max_length=255, null=True)),
@@ -132,7 +132,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="MigrationTombstone",
             fields=[
-                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("id", models.BigAutoField(primary_key=True, serialize=False)),
                 ("migration_id", models.CharField(max_length=255)),
                 ("key", models.CharField(max_length=255)),
                 ("deleted_at", models.DateTimeField()),

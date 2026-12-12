@@ -242,9 +242,8 @@ const ledgerKey = (table: LedgerTable, migration: boolean): string => {
   if (table.primaryKey === 'string') {
     return `models.CharField(max_length=255, primary_key=True${migration ? ', serialize=False' : ''})`
   }
-  return migration
-    ? 'models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")'
-    : 'models.BigAutoField(primary_key=True)'
+  // The same field as the model has, so that makemigrations finds no change.
+  return `models.BigAutoField(primary_key=True${migration ? ', serialize=False' : ''})`
 }
 
 /** The indexes of a ledger table. A Django index name has 30 characters or fewer. */

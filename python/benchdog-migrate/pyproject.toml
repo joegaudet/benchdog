@@ -1,7 +1,7 @@
 [project]
 name = "benchdog-migrate"
 version = "0.1.0"
-description = "Benchdog Migrate for Python: the phase machine, plan rules, backfill pacing and compare."
+description = "Benchdog Migrate for Python: the phase machine, plan rules, backfill pacing, compare and the Django runtime."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -9,6 +9,10 @@ authors = [{ name = "Joe Gaudet", email = "joe@joegaudet.com" }]
 requires-python = ">=3.11"
 dependencies = []
 classifiers = ["Typing :: Typed"]
+
+[project.optional-dependencies]
+django = ["django>=4.2"]
+celery = ["celery>=5.3"]
 
 [project.urls]
 Homepage = "https://ember-workbench.dev/benchdog/"
@@ -24,7 +28,10 @@ packages = ["src/benchdog_migrate"]
 
 [dependency-groups]
 dev = [
+    "celery>=5.3",
+    "django>=4.2",
     "mypy>=1.15",
+    "psycopg[binary]>=3.2",
     "pytest>=8.3",
     "ruff>=0.11",
 ]
@@ -32,13 +39,45 @@ dev = [
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+# The compiler of Benchdog wrote these files. They are equal to the golden files.
+extend-exclude = [
+    "src/benchdog_migrate/django/models.py",
+    "src/benchdog_migrate/django/migrations/0001_initial.py",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Django reads the lists of a migration from the class.
+"**/migrations/*.py" = ["RUF012"]
 
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
 
+# Django and Celery have no types.
+[[tool.mypy.overrides]]
+module = ["django.*", "celery.*"]
+ignore_missing_imports = true
+
+# The modules that make a class from a Django class or use a Celery decorator.
+[[tool.mypy.overrides]]
+module = [
+    "benchdog_migrate.celery",
+    "benchdog_migrate.django.apps",
+    "benchdog_migrate.django.management.commands.*",
+    "benchdog_migrate.django.models",
+    "apps.accounts.*",
+    "shop.*",
+]
+disallow_subclassing_any = false
+disallow_untyped_decorators = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# The compiler of Benchdog wrote this file.
+[[tool.mypy.overrides]]
+module = ["benchdog_migrate.django.migrations.*"]
+ignore_errors = true
