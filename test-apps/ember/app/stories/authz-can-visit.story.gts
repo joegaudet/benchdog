@@ -2,6 +2,7 @@
 // principal in and out, so the links and the button show and hide.
 import type AuthzService from '@benchdog-ts/ember/services/authz'
 import { Can, canVisit } from '@benchdog-ts/ember/authz'
+import { Button } from '@ember-joinery/ember'
 import { fakeSessionBridge } from '@benchdog-ts/ember/authz/test-support'
 import { ember } from '@harnessed-ts/ember'
 import type { StoryContext, StoryDefinition } from '@jig-ts/core'
@@ -37,6 +38,6 @@ export const template = <template>
     {{#if (canVisit "invoices.show" "i2")}}<a data-testid="link-i2" href="#">Invoice i2</a>{{/if}}
   </nav>
   <Can @action="void" @kind="invoice">
-    <:default><button type="button">Void</button></:default>
+    <:default><Button @variant="destructive">Void</Button></:default>
   </Can>
 </template>

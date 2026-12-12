@@ -396,6 +396,140 @@ paths:
                     type: object
                     additionalProperties: { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Problem' }
+  /cron/rollouts:
+    post:
+      tags: [meta]
+      operationId: runRollouts
+      summary: Check the guards, and complete the rollouts that held at 100% for 24 hours
+      description: |
+        A cron job calls it with `Authorization: Bearer <cronSecret>`. A guard with a breach
+        halts the rollout or rolls it back one step: a `rollout.halted` entry. A flag at 100% for
+        24 hours with no halt gets one `rollout.completed` entry. The actor is `benchdog:guards`.
+      parameters:
+        - name: to
+          in: query
+          description: The time of the check (ISO). Default now.
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The halts and the completed rollouts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [halted, completed]
+                properties:
+                  halted:
+                    type: array
+                    items:
+                      type: object
+                      required: [environment, flag, guard, variation]
+                      properties:
+                        environment: { type: string }
+                        flag: { type: string }
+                        guard: { type: string }
+                        variation: { type: string }
+                  completed:
+                    type: array
+                    items:
+                      type: object
+                      required: [environment, flag]
+                      properties:
+                        environment: { type: string }
+                        flag: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+  /metrics:
+    post:
+      tags: [flags]
+      operationId: recordMetrics
+      summary: Record counters and timings for each variation of a flag
+      description: |
+        The user needs a role in the environment. The flag and the variation must exist. The
+        server sets the time of each sample. Without a metric store, the route gives 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, samples]
+              properties:
+                environment: { type: string }
+                samples:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [flag, variation, metric, count, sum]
+                    properties:
+                      flag: { type: string }
+                      variation: { type: string }
+                      metric: { type: string, pattern: '^[a-z0-9][a-z0-9._-]{0,63}$' }
+                      count: { type: integer, minimum: 0 }
+                      sum: { type: number, minimum: 0 }
+      responses:
+        '204': { description: The samples are recorded }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/guards:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [flags]
+      operationId: listGuards
+      summary: The guards of the rollouts, each with its health now
+      responses:
+        '200':
+          description: The guards
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guards]
+                properties:
+                  guards:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Guard'
+                        - type: object
+                          required: [health]
+                          properties:
+                            health: { $ref: '#/components/schemas/GuardHealth' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/guards/{id}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' }
+    put:
+      tags: [flags]
+      operationId: putGuard
+      summary: Add or change a guard (editor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Guard' }
+      responses:
+        '200':
+          description: The stored guard
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Guard' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [flags]
+      operationId: deleteGuard
+      summary: Delete a guard (editor)
+      responses:
+        '204': { description: The guard is deleted }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /environments/{env}/usage:
     parameters:
       - $ref: '#/components/parameters/env'
@@ -572,6 +706,11 @@ paths:
           in: query
           description: Only this event name.
           schema: { type: string }
+        - name: users
+          in: query
+          description: >-
+            `true` to add `users`. The range must then be 7 days or less, else 422.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: The counts, sorted by bucket and then by name
@@ -584,6 +723,54 @@ paths:
                   counts:
                     type: array
                     items: { $ref: '#/components/schemas/EventCount' }
+                  users:
+                    type: object
+                    description: >-
+                      Only with `users=true`: the distinct identities (`user.id`, else
+                      `benchdog.anonymous_id`) of each event name in the range, at most 500
+                      names. `null` for a name with no identity.
+                    additionalProperties: { type: [integer, 'null'], minimum: 1 }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/exposures:
+    get:
+      tags: [observe]
+      operationId: getExposures
+      summary: The exposures (feature_flag.evaluation events) of each flag by hour
+      description: >-
+        The range must be 7 days or less. The response has each flag with an exposure in the
+        range, at most 500 flags. `any` is false when the environment has no exposure at all in
+        the range.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: flag
+          in: query
+          description: Only this flag. `any` stays the value of the environment.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The exposures of each flag, with the hours oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [any, flags]
+                properties:
+                  any: { type: boolean }
+                  flags:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [total, hours]
+                      properties:
+                        total: { type: integer, minimum: 1 }
+                        hours:
+                          type: array
+                          items: { $ref: '#/components/schemas/HourCount' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -1034,6 +1221,139 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/TraceSummary' }
                   facets: { $ref: '#/components/schemas/TraceFacets' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/issues:
+    get:
+      tags: [observe]
+      operationId: listIssues
+      summary: The issues with an error record in the range, the newest last record first
+      description: >-
+        With no `from` and `to`, the range is the last 14 days. Each issue has `users`: the
+        distinct identities (`user.id`, else `benchdog.anonymous_id`) of its records in the
+        range, or `null` when no record has one (the console API data PRD, FR-5).
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: state
+          in: query
+          schema: { enum: [open, resolved, ignored, regressed] }
+        - name: hours
+          in: query
+          description: >-
+            `24` to add `hours` to each issue: the error records of the 24 UTC hours before `to`,
+            oldest first, with 0 for an hour with no record. The store counts at most 500 issues;
+            another issue gets `null`. Any other value is 422.
+          schema: { enum: [24] }
+      responses:
+        '200':
+          description: The issues
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issues]
+                properties:
+                  issues:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Issue'
+                        - type: object
+                          properties:
+                            hours:
+                              oneOf:
+                                - type: array
+                                  minItems: 24
+                                  maxItems: 24
+                                  items: { $ref: '#/components/schemas/HourCount' }
+                                - type: 'null'
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/issues/{fingerprint}:
+    get:
+      tags: [observe]
+      operationId: getIssue
+      summary: One issue and its newest error records
+      parameters:
+        - name: fingerprint
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/environmentQuery'
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: The issue and its events, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issue, events]
+                properties:
+                  issue:
+                    allOf:
+                      - $ref: '#/components/schemas/Issue'
+                      - type: object
+                        required: [browsers]
+                        properties:
+                          browsers:
+                            type: array
+                            maxItems: 10
+                            description: >-
+                              The error records of the range for each browser, the most records
+                              first. A record with no browser is not counted (the console API
+                              data PRD, FR-6).
+                            items:
+                              type: object
+                              required: [browser, count]
+                              properties:
+                                browser: { type: string, examples: ['Safari 18'] }
+                                count: { type: integer, minimum: 1 }
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      description: >-
+                        An error record of the issue. The list of properties is not complete:
+                        it has the stack, the frames, the code and the causes too.
+                      required: [timestamp, traceId, release, type, message, userId, browser]
+                      properties:
+                        timestamp: { type: string, format: date-time }
+                        traceId: { type: string }
+                        release: { type: string }
+                        type: { type: string }
+                        message: { type: string }
+                        replayId: { type: string }
+                        userId:
+                          type: string
+                          description: >-
+                            `user.id` of the record, or an empty string (the console API data
+                            PRD, FR-5).
+                        browser:
+                          type: string
+                          description: >-
+                            The browser name and major version of the record (OBSERVE.md section
+                            8.4), for example `Safari 18`, or an empty string (the console API
+                            data PRD, FR-6).
+                  codeHosts: { type: object }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -1525,6 +1845,38 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Approval' }
   schemas:
+    Guard:
+      type: object
+      required: [id, flag, metric, control, maxIncrease, minCount, windowMinutes, action]
+      properties:
+        id: { type: string }
+        flag: { type: string }
+        metric: { type: string }
+        control: { type: string, description: The variation to compare with }
+        maxIncrease: { type: number, minimum: 0, description: 0.2 is 20% above the control }
+        minCount: { type: integer, minimum: 1 }
+        windowMinutes: { type: integer, minimum: 1, maximum: 1440 }
+        action: { type: string, enum: [halt, rollback] }
+    GuardHealth:
+      type: object
+      required: [state, control, variations]
+      properties:
+        state: { type: string, enum: [ok, breach, waiting] }
+        control:
+          type: object
+          properties:
+            variation: { type: string }
+            count: { type: integer }
+            mean: { type: [number, 'null'] }
+        variations:
+          type: array
+          items:
+            type: object
+            properties:
+              variation: { type: string }
+              count: { type: integer }
+              mean: { type: [number, 'null'] }
+              breach: { type: boolean }
     AuthzRoles:
       type: object
       additionalProperties:
@@ -1624,6 +1976,42 @@ components:
         name: { type: string }
         bucket: { type: string, format: date-time, description: The start of the bucket }
         count: { type: integer, minimum: 1 }
+    HourCount:
+      type: object
+      description: The count of the records of one UTC hour (the console API data PRD).
+      required: [bucket, count]
+      properties:
+        bucket: { type: integer, description: The start of the hour, in Unix seconds }
+        count: { type: integer, minimum: 0 }
+    Issue:
+      type: object
+      description: The error records of one fingerprint, with the state of the issue.
+      required:
+        [fingerprint, type, message, count, firstSeen, lastSeen, releases, users, state, status]
+      properties:
+        fingerprint: { type: string }
+        type: { type: string, description: '`exception.type` of the newest record' }
+        message: { type: string, description: '`exception.message` of the newest record' }
+        count: { type: integer, minimum: 1 }
+        firstSeen: { type: string, format: date-time }
+        lastSeen: { type: string, format: date-time }
+        releases:
+          type: array
+          items:
+            type: object
+            required: [release, firstSeen, lastSeen]
+            properties:
+              release: { type: string }
+              firstSeen: { type: string, format: date-time }
+              lastSeen: { type: string, format: date-time }
+        users:
+          type: [integer, 'null']
+          minimum: 1
+          description: >-
+            The distinct identities of the records in the range, or `null` when no record has
+            one. A backend error record has no identity.
+        state: { enum: [open, resolved, ignored, regressed] }
+        status: { type: [object, 'null'] }
     TraceSummary:
       type: object
       required:
@@ -1657,7 +2045,7 @@ components:
           additionalProperties: { type: number }
     TraceFacets:
       type: object
-      required: [services, status, releases, durationsMs, p50Ms, p95Ms, p99Ms]
+      required: [services, status, releases, durationsMs, p50Ms, p95Ms, p99Ms, hours]
       properties:
         services:
           type: object
@@ -1681,6 +2069,19 @@ components:
         p50Ms: { type: number, description: The nearest-rank p50, or 0 with no trace }
         p95Ms: { type: number }
         p99Ms: { type: number }
+        hours:
+          type: array
+          description: >-
+            The traces of the search by the UTC hour of their first span, oldest first. An hour
+            with no trace has no entry. Empty when the range is more than 7 days.
+          items:
+            type: object
+            required: [bucket, traces, errors]
+            properties:
+              bucket: { type: integer, description: The start of the hour, in Unix seconds }
+              traces: { type: integer, minimum: 1 }
+              errors:
+                { type: integer, minimum: 0, description: The traces with one or more error spans }
     Span:
       type: object
       required:

@@ -1,5 +1,6 @@
 import {
   FINGERPRINT_ATTRIBUTE,
+  MAX_ISSUE_HOUR_ISSUES,
   captureErrors,
   checkPattern,
   MemoryApprovalStore,
@@ -14,6 +15,12 @@ import {
   staleFlags,
   verifyAuditChain,
   codeOrigin,
+  checkGuard,
+  exposure,
+  haltedFlag,
+  lastExposureChange,
+  rollbackFlag,
+  rolloutComplete,
 } from '@benchdog-ts/core'
 import { analyzeMetric, sampleRatio } from '@benchdog-ts/stats'
 import type {
@@ -46,12 +53,17 @@ import type {
   AlertRule,
   IssueState,
   IssueStatus,
+  HourCount,
   LogRecord,
   ObserveConfig,
   Metric,
   ReplayQuery,
   ReplaySignal,
   SourceMapStore,
+  AuditEntry,
+  Guard,
+  GuardHealth,
+  MetricStore,
 } from '@benchdog-ts/core'
 
 import { channelProblem, deliver, ruleProblem } from './alerts.js'
@@ -68,6 +80,7 @@ import {
 } from './code.js'
 import type { ReleaseCodeInfo } from './code.js'
 import { releaseCodeProblem, releaseCodeRecord } from './release-code.js'
+import { guardProblem, readSamples, storedGuard } from './guards.js'
 import {
   validateEventsFile,
   validateExpression,
@@ -210,6 +223,12 @@ export interface AdminApiOptions {
   sendEmail?: (email: AlertEmail) => Promise<void>
   /** The fetch that sends Slack and webhook alerts. Default `globalThis.fetch`. */
   alertFetch?: (url: string, init: RequestInit) => Promise<Response>
+  /**
+   * Where the metric samples and the guards of rollouts are kept, for `POST /metrics`, the guard
+   * routes and the guard check of `POST /cron/rollouts`. A `MemoryMetricStore`, or a
+   * `KyselyMetricStore` from `@benchdog-ts/kysely`. Without it, these routes give 404.
+   */
+  metrics?: MetricStore
   /** Where flag usage is kept, for `GET /usage` and the stale-flag report. */
   usage?: UsageStore
   /** A flag is stale after this many days. Default 30. */
@@ -429,6 +448,18 @@ function readRange(url: URL): { from: string; to: string } {
   return { from: new Date(start).toISOString(), to: new Date(end).toISOString() }
 }
 
+/** The longest range of a distinct count or an hour aggregate (NFR-2 of the console API data PRD). */
+const MAX_AGGREGATE_RANGE_MS = 7 * 86_400_000
+
+/** `from` and `to` of an aggregate route: 7 days or less, else 422. */
+function readAggregateRange(url: URL): { from: string; to: string } {
+  const range = readRange(url)
+  if (Date.parse(range.to) - Date.parse(range.from) > MAX_AGGREGATE_RANGE_MS) {
+    throw invalid('The time range must be 7 days or less')
+  }
+  return range
+}
+
 /** The most bytes of events that `GET /observe/replays/:id` gives (NFR-1 of the replay PRD). */
 const MAX_REPLAY_BYTES = 20 * 1024 * 1024
 
@@ -491,6 +522,13 @@ export interface IssueEvent {
   breadcrumbs: string[]
   /** The session replay of the error (`benchdog.replay.id`), or `''`. */
   replayId: string
+  /** `user.id` of the record, or `''` (FR-5 of the console API data PRD). */
+  userId: string
+  /**
+   * `user_agent.name` and `user_agent.version` of the record, for example `Safari 18`, or `''`
+   * (FR-6 of the console API data PRD, OBSERVE.md section 8.4).
+   */
+  browser: string
   /** The 5 lines of original code at the first mapped frame of the stack, or `null`. */
   code: CodeContext | null
   /**
@@ -536,6 +574,32 @@ const readBreadcrumbs = (text: string | undefined): string[] => {
 const ISSUE_DAYS = 14
 
 /** The `from` and `to` of an issue route. Default: the last {@link ISSUE_DAYS} days. */
+/**
+ * The error records of each issue in the 24 hours before `to` (FR-5 of the console API data PRD).
+ * The function gives the 24 hour buckets of an issue, oldest first, with 0 for an hour with no
+ * record. It gives `null` for an issue that the store did not count: the store counts at most
+ * {@link MAX_ISSUE_HOUR_ISSUES} issues.
+ */
+async function issueDay(observe: ObserveStore, env: string, to: string) {
+  const last = Math.floor((Date.parse(to) - 1) / 3_600_000) * 3600
+  const first = last - 23 * 3600
+  const rows = await observe.issueHours(env, { from: new Date(first * 1000).toISOString(), to })
+  const byIssue = new Map<string, Map<number, number>>()
+  for (const r of rows) {
+    const hours = byIssue.get(r.fingerprint) ?? new Map<number, number>()
+    byIssue.set(r.fingerprint, hours.set(r.bucket, r.count))
+  }
+  const full = byIssue.size >= MAX_ISSUE_HOUR_ISSUES
+  return (fingerprint: string): HourCount[] | null => {
+    const hours = byIssue.get(fingerprint)
+    if (!hours && full) return null
+    return Array.from({ length: 24 }, (_, i) => {
+      const bucket = first + i * 3600
+      return { bucket, count: hours?.get(bucket) ?? 0 }
+    })
+  }
+}
+
 function issueRange(url: URL): { from: string; to: string } {
   if (url.searchParams.has('from') || url.searchParams.has('to')) return readRange(url)
   const to = Date.now()
@@ -602,6 +666,9 @@ function readChoice(
 
 /** The actor of the writes that a guardrail makes (as `SCHEDULER_ACTOR` for schedules). */
 export const EXPERIMENTS_ACTOR = 'benchdog:experiments'
+
+/** The system actor of the halts and of `rollout.completed` (`POST /cron/rollouts`). */
+export const GUARDS_ACTOR = 'benchdog:guards'
 
 /** The system actor of the alert check (`POST /observe/alerts/check`). */
 export const ALERTS_ACTOR = 'benchdog:alerts'
@@ -868,6 +935,10 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       stack: mapped,
       breadcrumbs: readBreadcrumbs(a['benchdog.breadcrumbs']),
       replayId: a['benchdog.replay.id'] ?? '',
+      userId: a['user.id'] ?? '',
+      browser: a['user_agent.name']
+        ? `${a['user_agent.name']} ${a['user_agent.version'] ?? ''}`.trim()
+        : '',
       code,
       frames,
       releaseCode: codeOfRelease(stored, record.serviceName, record.resource),
@@ -1055,6 +1126,40 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       throw e
     }
     await feed.publish(env)
+  }
+
+  const metricStore = (): MetricStore => {
+    if (!options.metrics) throw new Problem(404, 'NOT_FOUND', 'The metric store is not configured')
+    return options.metrics
+  }
+
+  /** The health of a guard at `to`: the samples since the last step, inside its window. */
+  const guardHealth = async (
+    metrics: MetricStore,
+    env: string,
+    guard: Guard,
+    log: AuditEntry[],
+    to: number,
+  ): Promise<GuardHealth> => {
+    const from = Math.max(
+      to - guard.windowMinutes * 60_000,
+      lastExposureChange(log, guard.flag) ?? 0,
+    )
+    const totals = await metrics.totals(env, {
+      flag: guard.flag,
+      metric: guard.metric,
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+    })
+    return checkGuard(guard, totals)
+  }
+
+  /** The cron secret of a cron route. */
+  const cronOnly = (request: Request) => {
+    const secret = options.cronSecret
+    if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+      throw new Problem(401, 'UNAUTHENTICATED', 'The cron secret is wrong or not set')
+    }
   }
 
   /**
@@ -1791,14 +1896,23 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         if (state !== null && ![...ISSUE_STATES, 'regressed'].includes(state)) {
           throw invalid('"state" must be open, resolved, ignored or regressed')
         }
-        const [groups, statuses] = await Promise.all([
-          observe.issues(env, issueRange(url)),
+        const hours = url.searchParams.get('hours')
+        if (hours !== null && hours !== '24') throw invalid('"hours" must be 24')
+        const range = issueRange(url)
+        const [groups, statuses, counts] = await Promise.all([
+          observe.issues(env, range),
           issueStatuses(env),
+          hours === null ? null : issueDay(observe, env, range.to),
         ])
         const issues = groups
           .map(g => {
             const status = statuses.get(g.fingerprint)
-            return { ...g, state: issueState(g, status), status: status ?? null }
+            return {
+              ...g,
+              state: issueState(g, status),
+              status: status ?? null,
+              ...(counts ? { hours: counts(g.fingerprint) } : {}),
+            }
           })
           .filter(i => state === null || i.state === state)
         return json({ issues })
@@ -1816,16 +1930,21 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         }
         const group = (await observe.issues(env, range)).find(g => g.fingerprint === fingerprint)
         if (!group) throw new Problem(404, 'NOT_FOUND', `No issue "${fingerprint}" in ${env}`)
-        const status = (await issueStatuses(env)).get(fingerprint!)
-        const records = await observe.issueEvents(env, {
-          ...range,
-          fingerprint: fingerprint!,
-          limit,
-        })
+        const [statuses, records, browsers] = await Promise.all([
+          issueStatuses(env),
+          observe.issueEvents(env, { ...range, fingerprint: fingerprint!, limit }),
+          observe.issueBrowsers(env, { ...range, fingerprint: fingerprint! }),
+        ])
+        const status = statuses.get(fingerprint!)
         const stored = await releaseCodes(env)
         const maps = sourceMapsOf(env)
         return json({
-          issue: { ...group, state: issueState(group, status), status: status ?? null },
+          issue: {
+            ...group,
+            state: issueState(group, status),
+            status: status ?? null,
+            browsers,
+          },
           events: await Promise.all(records.map(r => issueEvent(observe, env, r, stored, maps))),
           codeHosts: options.codeHosts ?? {},
         })
@@ -2193,18 +2312,43 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       /^\/observe\/events$/,
       async (request, _params, url) => {
         const { observe, env } = await observeQuery(request, url)
-        const range = readRange(url)
+        // With users=true, the distinct count needs a range of 7 days or less (NFR-2, FR-3).
+        const users = url.searchParams.get('users') === 'true'
+        const range = users ? readAggregateRange(url) : readRange(url)
         const interval = url.searchParams.get('interval') ?? 'day'
         if (interval !== 'hour' && interval !== 'day')
           throw invalid('"interval" must be hour or day')
         const name = url.searchParams.get('name')
-        return json({
-          counts: await observe.eventCounts(env, {
-            ...range,
-            interval,
-            ...(name ? { name } : {}),
-          }),
+        const counts = await observe.eventCounts(env, {
+          ...range,
+          interval,
+          ...(name ? { name } : {}),
         })
+        if (!users) return json({ counts })
+        // The console API data PRD, FR-3 (WI-2): `null` for a name with no identity.
+        const byName: Record<string, number | null> = {}
+        for (const u of await observe.eventUsers(env, range)) byName[u.name] = u.users
+        return json({ counts, users: byName })
+      },
+    ],
+    // The console API data PRD, FR-1 and FR-2 (WI-1): the exposures of each flag by hour.
+    [
+      'GET',
+      /^\/observe\/exposures$/,
+      async (request, _params, url) => {
+        const { observe, env } = await observeQuery(request, url)
+        const range = readAggregateRange(url)
+        const rows = await observe.exposureCounts(env, range)
+        const flag = url.searchParams.get('flag')
+        const flags: Record<string, { total: number; hours: HourCount[] }> = {}
+        for (const { flag: key, bucket, count } of rows) {
+          if (flag !== null && key !== flag) continue
+          const entry = (flags[key] ??= { total: 0, hours: [] })
+          entry.total += count
+          entry.hours.push({ bucket, count })
+        }
+        // `any` is for the environment, not the flag: with no exposure at all, the page shows —.
+        return json({ any: rows.length > 0, flags })
       },
     ],
     [
@@ -2483,6 +2627,113 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
             ...(codeLine === undefined ? {} : { codeLine }),
           }),
         })
+      },
+    ],
+    [
+      'POST',
+      /^\/metrics$/,
+      async request => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const body = await readBody(request)
+        const env = environment(String(body.environment ?? ''))
+        await need(user, env, 'viewer', 'flag.read')
+        const read = readSamples(body.samples, await store.load(env), new Date().toISOString())
+        if ('problem' in read) throw invalid(read.problem)
+        await metrics.record(env, read.samples)
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'GET',
+      /^\/environments\/([^/]+)\/guards$/,
+      async (request, [name]) => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const env = environment(name!)
+        await need(user, env, 'viewer', 'flag.read')
+        const [guards, log] = await Promise.all([metrics.guards(env), store.auditLog(env)])
+        const now = Date.now()
+        const withHealth = await Promise.all(
+          guards.map(async g => ({ ...g, health: await guardHealth(metrics, env, g, log, now) })),
+        )
+        return json({ guards: withHealth.sort((a, b) => (a.id < b.id ? -1 : 1)) })
+      },
+    ],
+    [
+      'PUT',
+      /^\/environments\/([^/]+)\/guards\/([^/]+)$/,
+      async (request, [name, id]) => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const env = environment(name!)
+        await need(user, env, 'editor', 'flag.write')
+        const body = await readBody(request)
+        const problem = guardProblem(body, id!, await store.load(env))
+        if (problem) throw invalid(problem)
+        const guard = storedGuard(body as unknown as Guard)
+        await metrics.putGuard(env, guard)
+        return json(guard)
+      },
+    ],
+    [
+      'DELETE',
+      /^\/environments\/([^/]+)\/guards\/([^/]+)$/,
+      async (request, [name, id]) => {
+        const user = await signedIn(request)
+        const metrics = metricStore()
+        const env = environment(name!)
+        await need(user, env, 'editor', 'flag.write')
+        if (!(await metrics.deleteGuard(env, id!)))
+          throw new Problem(404, 'NOT_FOUND', `No guard "${id}"`)
+        return new Response(null, { status: 204 })
+      },
+    ],
+    [
+      'POST',
+      /^\/cron\/rollouts$/,
+      async (request, _params, url) => {
+        cronOnly(request)
+        const to = Date.parse(url.searchParams.get('to') ?? '') || Date.now()
+        const halted: { environment: string; flag: string; guard: string; variation: string }[] = []
+        const completed: { environment: string; flag: string }[] = []
+        const audit = (action: AuditAction, reason: string): AuditInput => ({
+          actor: { id: GUARDS_ACTOR },
+          source: 'worker',
+          action,
+          reason,
+        })
+        for (const { name: env } of environments) {
+          let log = await store.auditLog(env)
+          // A halt never waits for an approval, as the kill switch: it lowers the exposure.
+          for (const g of options.metrics ? await options.metrics.guards(env) : []) {
+            const flag = (await store.load(env)).flags[g.flag]
+            if (!flag || exposure(flag) === 0) continue
+            const health = await guardHealth(options.metrics!, env, g, log, to)
+            const bad = health.variations.find(v => v.breach)
+            if (!bad) continue
+            const next =
+              (g.action === 'rollback' ? rollbackFlag(log, g.flag) : null) ??
+              haltedFlag(flag, g.control)
+            const reason =
+              `The guard "${g.id}" saw ${g.metric} ${bad.mean} for "${bad.variation}", ` +
+              `against ${health.control.mean} for "${g.control}"`
+            await write(env, { kind: 'putFlag', flag: next }, audit('rollout.halted', reason))
+            halted.push({ environment: env, flag: g.flag, guard: g.id, variation: bad.variation })
+            log = await store.auditLog(env)
+          }
+          const set = await store.load(env)
+          for (const flag of Object.values(set.flags)) {
+            if (!rolloutComplete(log, flag.key, to)) continue
+            await write(
+              env,
+              { kind: 'putFlag', flag },
+              audit('rollout.completed', 'The flag held at 100% for 24 hours with no halt'),
+            )
+            completed.push({ environment: env, flag: flag.key })
+          }
+        }
+        return json({ halted, completed })
       },
     ],
     [

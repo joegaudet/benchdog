@@ -7,8 +7,9 @@ import type { References } from '@benchdog-ts/admin-api'
 import FlagEditor from '../components/flag-editor.gts'
 import AuditTable from '../components/audit-table.gts'
 import CodeReferences from '../components/code-references.gts'
+import FlagExposures from '../components/flag-exposures.gts'
 import type FlagController from '../controllers/flag.ts'
-import type { Audience } from '../services/api.ts'
+import type { Audience, Exposures } from '../services/api.ts'
 
 interface Signature {
   Args: {
@@ -20,6 +21,10 @@ interface Signature {
       references: References | null | 'failed'
       audience: Audience | null
       pending: number
+      /** The exposures of the flag, or `null` with no Observe store (FR-2, NFR-1). */
+      exposures: Exposures | null
+      /** The start of the first hour of `exposures`, in Unix seconds. */
+      exposureStart: number
     }
     controller: FlagController
   }
@@ -27,7 +32,8 @@ interface Signature {
 
 /**
  * The flag page, with the header and the tabs of the A-R1-Flag board (WI-10 of the console
- * workspace PRD): Targeting, Variations, Schedule, Code references and History.
+ * workspace PRD): Targeting, Variations, Schedule, Usage, Code references and History. The Usage
+ * tab needs an Observe store (FR-2 of the console API data PRD).
  */
 export default class FlagPage extends Component<Signature> {
   @service declare router: RouterService
@@ -50,9 +56,23 @@ export default class FlagPage extends Component<Signature> {
       @onSaved={{this.refresh}}
       @pending={{@model.pending}}
       @codeLabel={{this.codeLabel}}
+      @usage={{if @model.exposures true false}}
       @tab={{@controller.tab}}
       @onTabChange={{@controller.setTab}}
     >
+      <:usage>
+        {{#if @model.exposures}}
+          <section class="bd-section">
+            <div class="bd-section-header"><h2>Usage</h2></div>
+            <FlagExposures
+              @flagKey={{@model.flag.key}}
+              @exposures={{@model.exposures}}
+              @start={{@model.exposureStart}}
+              @history={{@model.entries}}
+            />
+          </section>
+        {{/if}}
+      </:usage>
       <:code><CodeReferences @flagKey={{@model.flag.key}} @references={{@model.references}} /></:code>
       <:history>
         <section class="bd-section">

@@ -61,7 +61,17 @@ module('Acceptance | release boards', function (hooks) {
 
     await page()
       .columns()
-      .should.eql(['Flag', 'State', 'Rollout', 'Owner', 'Last used', 'Changed', 'Tags'])
+      // The host has an Observe store, so the list has Exposures 24 h (the console API data PRD).
+      .should.eql([
+        'Flag',
+        'State',
+        'Rollout',
+        'Owner',
+        'Exposures 24 h',
+        'Last used',
+        'Changed',
+        'Tags',
+      ])
     await page()
       .cells('flag', 'new-checkout')
       .should.eql([
@@ -69,6 +79,7 @@ module('Acceptance | release boards', function (hooks) {
         '25% of actors 1 pending',
         '',
         'Payments Team',
+        '—',
         'never',
         'now',
         'client',
@@ -91,7 +102,7 @@ module('Acceptance | release boards', function (hooks) {
     await visit('/?sel=new-checkout')
 
     await inspector().badge().should.equal('1 rule · 25% of actors')
-    await inspector().tabs().should.eql(['[Overview]', 'Targeting', 'History · 1'])
+    await inspector().tabs().should.eql(['[Overview]', 'Targeting', 'Usage', 'History · 1'])
     await inspector().textOf('pending-change').should.contain('Save the flag new-checkout')
     await inspector().textOf('pending-change').should.contain('“Staging is clean”')
     await inspector().textOf('serving-now').should.equal('on 25% off 75%')
@@ -323,7 +334,7 @@ module('Acceptance | release boards', function (hooks) {
     assert.dom('[data-test-header-save]').hasText('Save as change request')
     await page()
       .pageTabs()
-      .should.eql(['[Targeting]', 'Variations', 'Schedule', 'Code references', 'History'])
+      .should.eql(['[Targeting]', 'Variations', 'Schedule', 'Usage', 'Code references', 'History'])
     await auditA11y(assert)
 
     await click('[data-test-header-enabled]')

@@ -7,7 +7,7 @@ import { authzFetch, authzRequestHandler } from '@benchdog-ts/ember/authz'
 import type AuthzService from '@benchdog-ts/ember/services/authz'
 import { authzBridge, setupAuthz, signInAs, signOut } from '@benchdog-ts/ember/authz/test-support'
 
-import { AppNav } from '../harnesses/authz.ts'
+import { AppNav, InvoiceView } from '../harnesses/authz.ts'
 
 const val = { id: 'val', kind: 'user' as const, roles: ['viewer'], tenant: 't1' }
 
@@ -37,7 +37,7 @@ module('Acceptance | authz router guard', function (hooks) {
       assert.strictEqual(authzBridge().signInCalls, 1)
       await signInAs(val, { 'read:invoice': true })
       assert.strictEqual(currentURL(), '/invoices/i1')
-      assert.dom('h2').hasText('Invoice i1')
+      await new InvoiceView(ember()).title().should.equal('Invoice i1')
     })
 
     test('a route with no requirement opens', async function (assert) {
