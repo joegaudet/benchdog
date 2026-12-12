@@ -8,6 +8,7 @@ import {
   MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
   MAX_FACET_DURATIONS,
+  MAX_ISSUE_BROWSERS,
   MAX_ISSUE_HOUR_ISSUES,
   MAX_TRACE_HOURS,
   REPLAY_ID_ATTRIBUTE,
@@ -49,6 +50,8 @@ import type {
   ReplaySummary,
   TraceQuery,
   TraceSummary,
+  BrowserCount,
+  IssueBrowserQuery,
   IssueEventQuery,
   IssueGroup,
   IssueHour,
@@ -1017,6 +1020,23 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       bucket: Number(r.bucket),
       count: Number(r.count),
     }))
+  }
+
+  async issueBrowsers(environment: string, query: IssueBrowserQuery): Promise<BrowserCount[]> {
+    const rows = await this.client.query<{ browser: string; count: string }>(
+      `SELECT trim(concat(LogAttributes['user_agent.name'], ' ',
+                          LogAttributes['user_agent.version'])) AS browser,
+              count() AS count
+       FROM ${this.db}.otel_logs
+       WHERE Environment = {env:String} AND ${RANGE} AND EventName = ''
+         AND LogAttributes['${FINGERPRINT_ATTRIBUTE}'] = {fingerprint:String}
+         AND LogAttributes['user_agent.name'] != ''
+       GROUP BY browser
+       ORDER BY count DESC, browser
+       LIMIT ${MAX_ISSUE_BROWSERS}`,
+      { env: environment, fingerprint: query.fingerprint, ...rangeParams(query) },
+    )
+    return rows.map(r => ({ browser: r.browser, count: Number(r.count) }))
   }
 
   async issueEvents(environment: string, query: IssueEventQuery): Promise<LogRecord[]> {

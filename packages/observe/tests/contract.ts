@@ -67,6 +67,13 @@ export class ObserveStoreHarness extends ComponentHarness {
     )
   }
 
+  /** The browsers of one issue as `<browser> <count>` (FR-6 of the console API data PRD). */
+  async issueBrowsers(fingerprint: string, range: TimeRange): Promise<string[]> {
+    return (await this.store.issueBrowsers(this.prefix + 'errors', { ...range, fingerprint })).map(
+      b => `${b.browser} ${b.count}`,
+    )
+  }
+
   /** Each trace as `<trace id 4 chars> <root> <root service> <spans> <errors> <duration ms>`. */
   async searchTraces(environment: string, query: TraceQuery): Promise<string[]> {
     const traces = await this.store.searchTraces(this.prefix + environment, query)
@@ -707,6 +714,14 @@ export function observeStoreContract(
         .issueHours({ from: at(10, 1), to: at(10, 2) })
         .should.eql([`a ${at(10)} 1`, `b ${at(10)} 1`])
       await store.issueHours({ from: at(11), to: at(12) }).should.eql([])
+    })
+
+    it('counts the error records of an issue by browser, with no record that has no browser', async () => {
+      await store.issueBrowsers('a'.repeat(64), range).should.eql(['Safari 18 2', 'Chrome 131 1'])
+      await store
+        .issueBrowsers('a'.repeat(64), { from: at(10, 2), to: at(11) })
+        .should.eql(['Chrome 131 1'])
+      await store.issueBrowsers('b'.repeat(64), range).should.eql([])
     })
 
     it('gives the error records of an issue, newest first', async () => {
