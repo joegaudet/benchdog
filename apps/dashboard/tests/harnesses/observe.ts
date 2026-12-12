@@ -300,7 +300,11 @@ export class DashboardPageHarness extends GridHostHarness {
   }
 
   async fill(fieldLabel: string, value: string): Promise<void> {
-    await this.elementBy(label(fieldLabel)).fill(value)
+    const field = this.elementBy(label(fieldLabel))
+    // A form in the inspector can have a field with the name of a grid of the list ("Channels").
+    const box =
+      (await field.count()) > 1 ? this.elementBy(role('textbox', { name: fieldLabel })) : field
+    await box.fill(value)
   }
 
   async select(fieldLabel: string, value: string): Promise<void> {
@@ -617,7 +621,7 @@ host(role('article', { name: 'Error event' }))(IssueEventHarness)
 /** `<TraceWaterfall>`: a region named "Trace waterfall", with one list item for each span. */
 export class TraceWaterfallHarness extends ComponentHarness {
   /**
-   * The trace page opens the flame graph first (DEC-1 of the code links PRD). When the page shows
+   * The trace page opens the waterfall first (DEC-1 of the code links PRD). When the page shows
    * another view, this switches it to the waterfall, as a user does.
    */
   async #show(): Promise<void> {
