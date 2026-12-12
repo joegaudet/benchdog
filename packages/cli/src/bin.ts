@@ -12,6 +12,8 @@ import {
   findReferences,
   flagKeys,
   codeTelemetry,
+  migrateCompile,
+  migrateInit,
   parsePathMap,
   setReleaseCode,
   uploadSourceMaps,
@@ -58,6 +60,18 @@ const HELP = `benchdog: the Benchdog command line
       --config is GET /benchdog/api/observe/config: the rules and the events file. The Collector
       then sends the events that fail the events file to the rejects table.
       ClickHouse user and password come from $CLICKHOUSE_USER and $CLICKHOUSE_PASSWORD.
+
+  benchdog migrate init [--dir <app>] [--migrator rails] [--rails-version <7.1>]
+      Writes the migration that makes the ledger tables of Benchdog Migrate.
+
+  benchdog migrate compile <plan.yaml> [--dir <app>] [--contract] [--model <Model>]
+      [--rails-version <7.1>]
+      Checks a plan, then writes its files into the app: the expand migration, the manifest
+      (benchdog/migrate/<id>.lock.json) and the cleanup checklist. --contract also writes the
+      post-deploy migration that removes the old columns. Use it only for the cleanup PR.
+
+  benchdog migrate check <plan.yaml>
+      Checks a plan against the schema, the plan rules and the expression grammar.
 `
 
 const fail = (message: string): never => {
@@ -312,6 +326,46 @@ async function code(argv: string[]) {
   if (result.code) process.exit(result.code)
 }
 
+async function migrate(argv: string[]) {
+  const [sub, ...args] = argv
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      dir: { type: 'string', default: '.' },
+      migrator: { type: 'string', default: 'rails' },
+      'rails-version': { type: 'string' },
+      model: { type: 'string' },
+      contract: { type: 'boolean' },
+    },
+  })
+  const dir = resolve(values.dir!)
+  const railsVersion = values['rails-version']
+  let result
+  if (sub === 'init') {
+    result = await migrateInit({
+      dir,
+      migrator: values.migrator!,
+      ...(railsVersion ? { railsVersion } : {}),
+    })
+  } else if (sub === 'compile' || sub === 'check') {
+    const plan = positionals[0]
+    if (!plan) fail(`migrate ${sub} needs a plan file`)
+    result = await migrateCompile({
+      dir,
+      plan: resolve(plan!),
+      check: sub === 'check',
+      ...(values.contract ? { contract: true } : {}),
+      ...(values.model ? { model: values.model } : {}),
+      ...(railsVersion ? { railsVersion } : {}),
+    })
+  } else {
+    return fail('migrate needs a command: init, compile or check')
+  }
+  process.stdout.write(result.output)
+  if (result.code) process.exit(result.code)
+}
+
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'refs') await refs(rest)
 else if (command === 'audit-verify') await auditVerify(rest)
@@ -320,4 +374,5 @@ else if (command === 'events') events(rest)
 else if (command === 'sourcemaps') await sourcemaps(rest)
 else if (command === 'releases') await releases(rest)
 else if (command === 'code') await code(rest)
+else if (command === 'migrate') await migrate(rest)
 else process.stdout.write(HELP)

@@ -978,8 +978,8 @@ source: { table: customers, columns: [name], key: id }
 target:
   table: customers
   columns:
-    - { name: first_name, type: text, null: true }
-    - { name: last_name,  type: text, null: true }
+    - { name: first_name, type: text, nullable: true }
+    - { name: last_name,  type: text, nullable: true }
 transform:
   forward: { hook: Customers::SplitName }      # or { columns: { first_name: &quot;lower(name)&quot; } }
   reverse: { columns: { name: &quot;first_name || ' ' || last_name&quot; } }

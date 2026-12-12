@@ -25,12 +25,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -105,12 +105,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -188,12 +188,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -271,12 +271,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -552,12 +552,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -854,12 +854,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ],
           "store": "mysql"
@@ -1167,12 +1167,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1251,12 +1251,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1333,12 +1333,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1415,12 +1415,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1497,12 +1497,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1578,12 +1578,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1658,12 +1658,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1741,12 +1741,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1824,12 +1824,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1906,12 +1906,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -1985,12 +1985,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2068,12 +2068,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2154,12 +2154,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2253,12 +2253,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2343,12 +2343,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2433,12 +2433,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2529,12 +2529,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2599,12 +2599,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },
@@ -2686,12 +2686,12 @@
             {
               "name": "first_name",
               "type": "text",
-              "null": true
+              "nullable": true
             },
             {
               "name": "last_name",
               "type": "text",
-              "null": true
+              "nullable": true
             }
           ]
         },

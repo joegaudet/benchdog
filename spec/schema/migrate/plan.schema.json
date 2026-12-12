@@ -69,7 +69,7 @@
                   "binary"
                 ]
               },
-              "null": { "type": "boolean" },
+              "nullable": { "type": "boolean" },
               "limit": { "type": "integer", "minimum": 1 },
               "precision": { "type": "integer", "minimum": 1 },
               "scale": { "type": "integer", "minimum": 0 }

@@ -1,0 +1,132 @@
+import { backfillConfig, verifyPolicy } from '../plan.js'
+import type { BackfillConfig, CompareRules, Plan, Shape, VerifyPolicy } from '../types.js'
+import type { Dialect } from '../expr.js'
+import { planHash } from './load.js'
+import type { PlanExpressions } from './load.js'
+import { sameTableStatements } from './statements.js'
+import type { ParamStyle, Statement } from './statements.js'
+
+/** A native migration file that the compiler wrote. */
+export interface MigrationRef {
+  version: string
+  file: string
+  name: string
+}
+
+/**
+ * The compiled form of a plan: `benchdog/migrate/<id>.lock.json` in the app repo. The runtime
+ * of each language reads it. It does not read the plan file.
+ */
+export interface Manifest {
+  spec: 1
+  id: string
+  planHash: string
+  shape: Shape
+  migrator: Plan['adapter']['migrator']
+  store: Plan['adapter']['store']
+  source: { table: string; key: string; columns: string[] }
+  target: { table: string; key: string; columns: string[]; joinKey?: string }
+  /** The hook of each direction, or null when the direction uses SQL expressions. */
+  forwardHook: string | null
+  reverseHook: string | null
+  sync: { mode: 'app' | 'trigger'; bulkGuard: 'patch' | 'lint' | 'off'; triggerNet: boolean }
+  backfill: BackfillConfig & { runner: 'sidekiq' | 'celery' | 'bullmq' | 'cli' }
+  policy: VerifyPolicy
+  ramp: number[]
+  compare: CompareRules
+  invariants: { name: string; expr: string }[]
+  flag: string
+  owner: string
+  deadline: string | null
+  paramStyle: ParamStyle
+  statements: Record<string, Statement>
+  migrations: { expand: MigrationRef | null; contract: MigrationRef | null }
+  /** Settings of the migrator adapter, for example the model of a Rails app. */
+  host: Record<string, string>
+}
+
+const DIALECTS: Partial<Record<Plan['adapter']['store'], Dialect>> = {
+  postgres: 'postgres',
+  mysql: 'mysql',
+  sqlite: 'sqlite',
+}
+
+const PARAM_STYLES: Record<Plan['adapter']['migrator'], Partial<Record<Dialect, ParamStyle>>> = {
+  rails: { postgres: 'numbered', mysql: 'question', sqlite: 'question' },
+  django: { postgres: 'format', mysql: 'format', sqlite: 'format' },
+  alembic: { postgres: 'format', mysql: 'format', sqlite: 'question' },
+  prisma: { postgres: 'numbered', mysql: 'question', sqlite: 'question' },
+  drizzle: { postgres: 'numbered', mysql: 'question', sqlite: 'question' },
+  kysely: { postgres: 'numbered', mysql: 'question', sqlite: 'question' },
+  sql: { postgres: 'numbered', mysql: 'question', sqlite: 'question' },
+  salesforce: {},
+}
+
+/** An adapter pair or a shape that this version of the compiler does not write. */
+export class UnsupportedError extends Error {
+  readonly code = 'unsupported'
+}
+
+/** The SQL dialect of the store of a plan. */
+export function dialectOf(plan: Plan): Dialect {
+  const dialect = DIALECTS[plan.adapter.store]
+  if (!dialect) throw new UnsupportedError(`The store ${plan.adapter.store} has no SQL dialect.`)
+  return dialect
+}
+
+export function buildManifest(
+  plan: Plan,
+  expressions: PlanExpressions,
+  host: Record<string, string>,
+  migrations: Manifest['migrations'],
+): Manifest {
+  if (plan.shape !== 'same_table') {
+    throw new UnsupportedError(`The compiler does not write the shape ${plan.shape} yet.`)
+  }
+  const dialect = dialectOf(plan)
+  const paramStyle = PARAM_STYLES[plan.adapter.migrator][dialect]
+  if (!paramStyle) {
+    throw new UnsupportedError(
+      `The compiler does not write ${plan.adapter.migrator} on ${plan.adapter.store} yet.`,
+    )
+  }
+  const key = plan.source.key ?? 'id'
+  const { forward, reverse } = plan.transform
+  return {
+    spec: 1,
+    id: plan.id,
+    planHash: planHash(plan),
+    shape: plan.shape,
+    migrator: plan.adapter.migrator,
+    store: plan.adapter.store,
+    source: { table: plan.source.table, key, columns: plan.source.columns },
+    target: {
+      table: plan.target.table,
+      key: plan.target.key ?? key,
+      columns: plan.target.columns.map(column => column.name),
+      ...(plan.target.joinKey === undefined ? {} : { joinKey: plan.target.joinKey }),
+    },
+    forwardHook: 'hook' in forward ? forward.hook : null,
+    reverseHook: 'hook' in reverse ? reverse.hook : null,
+    sync: {
+      mode: plan.sync?.mode ?? 'app',
+      bulkGuard: plan.sync?.bulkGuard ?? 'patch',
+      triggerNet: plan.sync?.triggerNet ?? false,
+    },
+    backfill: { ...backfillConfig(plan), runner: plan.backfill?.runner ?? 'cli' },
+    policy: verifyPolicy(plan),
+    ramp: plan.verify?.shadowReads?.ramp ?? [100],
+    compare: plan.verify?.compare ?? {},
+    invariants: (plan.verify?.invariants ?? []).map((expr, index) => ({
+      name: `invariant${index + 1}`,
+      expr,
+    })),
+    flag: plan.flag,
+    owner: plan.owner,
+    deadline: plan.deadline ?? null,
+    paramStyle,
+    statements: sameTableStatements(plan, expressions, { dialect, paramStyle }),
+    migrations,
+    host,
+  }
+}

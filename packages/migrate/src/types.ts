@@ -33,7 +33,7 @@ export type Transform = { hook: string } | { columns: Record<string, string> }
 export interface TargetColumn {
   name: string
   type: string
-  null?: boolean
+  nullable?: boolean
   limit?: number
   precision?: number
   scale?: number

@@ -448,8 +448,8 @@ BASE_PLAN: dict[str, Any] = {
     "target": {
         "table": "customers",
         "columns": [
-            {"name": "first_name", "type": "text", "null": True},
-            {"name": "last_name", "type": "text", "null": True},
+            {"name": "first_name", "type": "text", "nullable": True},
+            {"name": "last_name", "type": "text", "nullable": True},
         ],
     },
     "transform": {
