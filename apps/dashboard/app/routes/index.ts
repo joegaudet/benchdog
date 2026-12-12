@@ -10,7 +10,7 @@ export default class IndexRoute extends Route {
 
   async model() {
     const env = this.session.environment
-    const [{ set }, usage, audit, approvals] = await Promise.all([
+    const [{ set }, usage, audit, approvals, issues] = await Promise.all([
       this.api.flagSet(env),
       this.api.usage(env),
       // The Changed column and the History tab. A role with no audit access sees no times.
@@ -19,6 +19,9 @@ export default class IndexRoute extends Route {
       this.api.audit(env, { limit: 500 }).catch(() => null),
       // The pending changes for the inspector. They are optional: a failure must not hide the flags.
       this.api.approvals(env).catch(() => []),
+      // "Related in Observe" in the inspector (FR-7): the issues first seen after the last change.
+      // `null` when the request fails: the inspector then says "Not known".
+      this.session.observe ? this.api.issues(env).catch(() => null) : [],
     ])
     return {
       flags: Object.values(set.flags).sort((a, b) => a.key.localeCompare(b.key)),
@@ -28,6 +31,7 @@ export default class IndexRoute extends Route {
       entries: audit?.entries ?? [],
       auditRead: audit !== null,
       approvals,
+      issues,
     }
   }
 }

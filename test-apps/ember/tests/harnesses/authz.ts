@@ -1,5 +1,5 @@
 // The harness of the test-app navigation. It reads the same in QUnit, Playwright and Jig.
-import { ComponentHarness, Harness, testId } from '@harnessed-ts/core'
+import { ComponentHarness, Harness, role, testId } from '@harnessed-ts/core'
 import type { Query } from '@harnessed-ts/core'
 
 /** The links that `canVisit` shows. */
@@ -17,3 +17,11 @@ Harness({ host: testId('app-nav') })(AppNav, {
   addInitializer: () => {},
   metadata: {},
 })
+
+/** The heading of the invoice route. */
+export class InvoiceView extends ComponentHarness {
+  title(): Promise<string> {
+    return this.self.text()
+  }
+}
+Harness({ host: role('heading', { level: 2 }) })(InvoiceView, undefined as never)
