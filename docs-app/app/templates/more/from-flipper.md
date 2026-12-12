@@ -62,9 +62,6 @@ Benchdog::Flipper.import(Flipper.instance, store: Benchdog::Rails::ActiveRecordS
                                            environment: "production")
 ```
 
-The bucket function is the same, so each percentage rollout keeps the same actors after the
-import.
-
 ## The Flipper HTTP API
 
 `Benchdog::Flipper::Api` serves the Flipper HTTP API on a Benchdog store. Thus an app that uses

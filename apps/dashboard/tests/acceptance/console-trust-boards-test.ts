@@ -6,10 +6,12 @@ import { auditA11y, setupBackend } from '../helpers.ts'
 import { ListInspectorHarness } from '../harnesses/inspector.ts'
 import { TrustHarness } from '../harnesses/trust.ts'
 import { WorkspaceHarness } from '../harnesses/workspace.ts'
+import { DashboardShellHarness } from '../harnesses/shell.ts'
 
 const inspector = () => new ListInspectorHarness()
 const trust = () => new TrustHarness()
 const workspace = () => new WorkspaceHarness()
+const shell = () => new DashboardShellHarness()
 
 const seedRules = (backend: ReturnType<ReturnType<typeof setupBackend>>) =>
   backend.observeConfig.write(
@@ -38,6 +40,12 @@ module('Acceptance | console workspace, trust pages to their boards', function (
     assert.strictEqual(currentURL(), '/access/users')
     await workspace().toolbarTitle().should.equal('Access')
     await workspace().toolbarActions().should.eql(['Users', 'Roles', 'Grants', 'Explain'])
+  })
+
+  test('Access: the nav link opens Users', async function (assert) {
+    await visit('/')
+    await shell().navigate('Access')
+    assert.strictEqual(currentURL(), '/access/users')
   })
 
   test('Access, users: a table with roles and tenants, a query and a tenant field', async function (assert) {
