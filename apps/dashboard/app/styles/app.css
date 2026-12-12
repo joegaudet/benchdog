@@ -6235,6 +6235,51 @@ h3.bd-sechead {
   gap: 1rem;
 }
 
+/* WI-7: suspect change and approval health to the boards */
+.bd-callout[data-tone='danger'] {
+  border-color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-suspect-title {
+  margin: 0;
+  color: var(--bd-amber-text);
+}
+
+.bd-suspect-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.bd-suspect-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.bd-suspect-row > :last-child {
+  white-space: nowrap;
+}
+
+.bd-related-issue {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.bd-related-issue p {
+  margin: 0;
+}
+
+.bd-related-link {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+
 /* WI-8: the tools of FR-9 (A-R3-Segments, A-T1-Privacy, A-O7-Logs) */
 .bd-segment-test,
 .bd-redact-sample {

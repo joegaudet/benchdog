@@ -15,13 +15,14 @@ Playwright and Jig.
 
 ```ts
 import { ember } from '@harnessed-ts/ember'
+import { MemberList } from '@benchdog-ts/ember/authz/member-list'
 import { MemberListHarness } from '@benchdog-ts/ember/authz/harnesses'
 
-test('changes a role', async function (assert) {
+test('changes a role', async function () {
   await render(<template><MemberList @client={{client}} @tenant="acme" @reason="Test" /></template>)
   const list = new MemberListHarness(ember())
   await list.setRole('u1', 'accountant')
-  assert.strictEqual(await list.roleOf('u1'), 'accountant')
+  await list.roleOf('u1').should.equal('accountant')
 })
 ```
 

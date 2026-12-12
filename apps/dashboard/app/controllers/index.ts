@@ -5,6 +5,7 @@ import type { Approval, AuditEntry, Flag, FlagUsage } from '@benchdog-ts/core'
 
 import { subjectOf } from '../approval-diff.ts'
 import SelectionController from '../selection.ts'
+import type { Issue } from '../services/api.ts'
 import { FLAG_CHIPS, type FlagChip, inFlagChip } from '../summary.ts'
 
 /**
@@ -19,6 +20,8 @@ export default class IndexController extends SelectionController {
     usage: Record<string, FlagUsage>
     entries: AuditEntry[]
     approvals: Approval[]
+    issues: Issue[] | null
+    auditRead: boolean
   }
 
   queryParams = ['q', 'chip', 'sel', 'tab']
