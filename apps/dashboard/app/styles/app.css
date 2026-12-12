@@ -6416,3 +6416,17 @@ h3.bd-sechead {
 .bd-hour-bars-note {
   font-size: 0.75rem;
 }
+
+/* WI-3 (console API data): Traces per hour, above the duration histogram */
+
+.bd-traces-hours {
+  padding: 0.75rem 1.25rem 0;
+}
+
+.bd-traces-hours .bd-hour-bars {
+  margin-block: 0;
+}
+
+.bd-traces-hours .bd-hour-bars-plot {
+  height: 3rem;
+}

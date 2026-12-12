@@ -10,6 +10,7 @@ import {
   MAX_EXPOSURE_FLAGS,
   REPLAY_ID_ATTRIBUTE,
   codeOrigin,
+  hasTraceHours,
   deviceName,
   recordCode,
 } from '@benchdog-ts/core'
@@ -19,6 +20,7 @@ import type {
   CodeOrigin,
   CodeQuery,
   TraceFacets,
+  TraceHour,
   EventCount,
   EventCountQuery,
   EventUsers,
@@ -544,9 +546,20 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
       p50Ms: 0,
       p95Ms: 0,
       p99Ms: 0,
+      hours: [],
     }
     const durations: number[] = []
+    const hours = new Map<number, TraceHour>()
     for (const rows of this.matchedTraces(environment, query).values()) {
+      // The hour of the first span of the trace (DEC-4 of the console API data PRD).
+      const ms = Number(
+        rows.reduce((min, row) => (row.nanos < min ? row.nanos : min), rows[0]!.nanos) / 1_000_000n,
+      )
+      const bucket = (ms - (ms % HOUR)) / 1000
+      const hour = hours.get(bucket) ?? { bucket, traces: 0, errors: 0 }
+      hours.set(bucket, hour)
+      hour.traces += 1
+      if (rows.some(row => row.record.statusCode === 'Error')) hour.errors += 1
       const add = (map: Record<string, number>, keys: string[]) => {
         for (const key of new Set(keys)) map[key] = (map[key] ?? 0) + 1
       }
@@ -567,6 +580,7 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
     facets.p50Ms = nearestRank(durations, 0.5) ?? 0
     facets.p95Ms = nearestRank(durations, 0.95) ?? 0
     facets.p99Ms = nearestRank(durations, 0.99) ?? 0
+    if (hasTraceHours(query)) facets.hours = [...hours.values()].sort((a, b) => a.bucket - b.bucket)
     return facets
   }
 
