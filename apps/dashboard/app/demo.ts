@@ -253,7 +253,12 @@ const REFERENCES: References = {
 export async function demoFetch(
   base: string,
 ): Promise<(url: string, init: RequestInit) => Promise<Response>> {
-  const store = new MemoryStore()
+  // The seed writes take past times, so that the audit log and the Observe data line up: the
+  // flags were made a week ago, and `new-checkout` started its ramp 18 minutes ago. The card
+  // error of the checkout story comes about 11 minutes later, so it shows a suspect change (FR-7).
+  const now = Date.now()
+  let seededAt: number | undefined = now - 7 * 24 * 60 * 60_000
+  const store = new MemoryStore({ clock: () => seededAt ?? Date.now() })
   for (const [name, expression] of SEGMENTS) {
     await store.write(
       'staging',
@@ -261,13 +266,18 @@ export async function demoFetch(
       { actor: { id: 'demo', name: 'Demo' }, source: 'code', reason: 'Seed the segments' },
     )
   }
-  for (const [env, flag, reason] of SEED) {
+  // The ramp of `new-checkout` is the last write, so the order of the log is the order of the times.
+  const ramp = SEED.filter(([, flag]) => flag.key === 'new-checkout')
+  for (const [env, flag, reason] of [...SEED.filter(s => !ramp.includes(s)), ...ramp]) {
+    if (flag.key === 'new-checkout') seededAt = now - 18 * 60_000
     await store.write(
       env,
       { kind: 'putFlag', flag },
       { actor: { id: 'demo', name: 'Demo' }, source: 'code', reason },
     )
   }
+  // The changes of the user take the time of the click.
+  seededAt = undefined
   // Production is protected, as on the boards. One change waits there for a second person, so
   // the Approvals page, the pending pill and Approve show the flow. Ana asks; you can decide.
   const approvals = new MemoryApprovalStore()
@@ -295,7 +305,7 @@ export async function demoFetch(
   await grants.grant({ subject: 'auth0|ana', role: 'accountant', tenant: 'org_acme' }, seed)
   await grants.grant({ subject: 'auth0|bo', role: 'viewer' }, seed)
   // The Observe data of the shop: traces, logs, RUM, events, an experiment, issues, replays.
-  const { store: observe, config: observeConfig } = await seedObserve()
+  const { store: observe, config: observeConfig } = await seedObserve(now)
   const handle = createAdminApi({
     authz: authzAdmin({ store: grants, policy: DEMO_POLICY }),
     store,
