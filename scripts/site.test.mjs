@@ -116,6 +116,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
     'front-ends',
     'authz',
     'operations',
+    'migrate',
     'observe',
     'more',
   ])
