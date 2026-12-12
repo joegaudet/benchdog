@@ -1,6 +1,13 @@
 import type { Plan } from '../types.js'
 import { ExprError } from '../expr.js'
 import { cleanupChecklist } from './checklist.js'
+import {
+  djangoContractMigration,
+  djangoExpandMigration,
+  djangoLedgerFiles,
+  djangoModelOf,
+} from './django.js'
+import type { DjangoOptions } from './django.js'
 import { checkPlan, parsePlanText, planHash } from './load.js'
 import type { PlanProblem } from './load.js'
 import { UnsupportedError, buildManifest } from './manifest.js'
@@ -22,6 +29,7 @@ export { sameTableStatements } from './statements.js'
 export type { ParamStyle, Statement } from './statements.js'
 export { cleanupChecklist } from './checklist.js'
 export { railsModelName, railsVersion } from './rails.js'
+export { djangoField, djangoModelOf } from './django.js'
 export {
   CAST_TYPES,
   ExprError,
@@ -46,6 +54,12 @@ export interface CompileOptions {
   railsVersion?: string
   /** The model of the source table. The default comes from the table name. */
   model?: string
+  /** Django: the label of the app that has the model. The default comes from the table name. */
+  app?: string
+  /** Django: the directory of the app, from the root of the project. The default is the label. */
+  appDir?: string
+  /** Django: the name of the last migration of the app, or null when the app has none. */
+  latest?: string | null
   /** The manifest of the last compile, so that a migration keeps its version. */
   previous?: Manifest | null
   /** The migration versions that the app has. A new migration does not take one of them. */
@@ -71,20 +85,16 @@ export function compilePlan(input: string | object, options: CompileOptions = {}
   const checked = checkPlan(typeof input === 'string' ? parsePlanText(input) : input)
   if (!checked.ok) return checked
   const { plan, expressions } = checked
-  if (plan.adapter.migrator !== 'rails') {
+  const migrator = plan.adapter.migrator
+  if (migrator !== 'rails' && migrator !== 'django') {
     return {
       ok: false,
       problems: [
-        {
-          code: 'unsupported',
-          message: `The compiler does not write ${plan.adapter.migrator} migrations yet.`,
-        },
+        { code: 'unsupported', message: `The compiler does not write ${migrator} migrations yet.` },
       ],
     }
   }
   const hash = planHash(plan)
-  const now = options.now ?? new Date()
-  const rails = { railsVersion: options.railsVersion ?? '7.1', now, taken: options.taken ?? [] }
   const previous = options.previous?.id === plan.id ? options.previous : null
   const warnings: string[] = []
   if (previous && previous.planHash !== hash) {
@@ -93,26 +103,16 @@ export function compilePlan(input: string | object, options: CompileOptions = {}
     )
   }
   try {
-    const expand = railsExpandMigration(plan, hash, rails, sameRef(previous?.migrations.expand))
-    const files: OutputFile[] = [{ path: expand.ref.file, content: expand.content }]
-    let contractRef = sameRef(previous?.migrations.contract)
-    if (options.contract) {
-      const contract = railsContractMigration(plan, hash, rails, contractRef)
-      contractRef = contract.ref
-      files.push({ path: contract.ref.file, content: contract.content })
-    }
-    const host = {
-      model: options.model ?? previous?.host.model ?? railsModelName(plan.source.table),
-    }
-    const manifest = buildManifest(plan, expressions, host, {
-      expand: expand.ref,
-      contract: contractRef,
-    })
-    files.push({ path: manifestPath(plan.id), content: `${JSON.stringify(manifest, null, 2)}\n` })
-    files.push({
-      path: `benchdog/migrate/${plan.id}.cleanup.md`,
-      content: cleanupChecklist(manifest),
-    })
+    const native =
+      migrator === 'rails'
+        ? railsFiles(plan, hash, options, previous)
+        : djangoFiles(plan, hash, options, previous)
+    const manifest = buildManifest(plan, expressions, native.host, native.migrations)
+    const files: OutputFile[] = [
+      ...native.files,
+      { path: manifestPath(plan.id), content: `${JSON.stringify(manifest, null, 2)}\n` },
+      { path: `benchdog/migrate/${plan.id}.cleanup.md`, content: cleanupChecklist(manifest) },
+    ]
     return { ok: true, plan, manifest, files, warnings }
   } catch (error) {
     if (error instanceof ExprError || error instanceof UnsupportedError) {
@@ -122,15 +122,103 @@ export function compilePlan(input: string | object, options: CompileOptions = {}
   }
 }
 
+/** The host settings of a manifest are strings. An empty string is no migration. */
+const orNull = (name: string | undefined): string | null => (name ? name : null)
+
+interface NativeFiles {
+  files: OutputFile[]
+  host: Record<string, string>
+  migrations: Manifest['migrations']
+}
+
+function railsFiles(
+  plan: Plan,
+  hash: string,
+  options: CompileOptions,
+  previous: Manifest | null,
+): NativeFiles {
+  const rails = {
+    railsVersion: options.railsVersion ?? '7.1',
+    now: options.now ?? new Date(),
+    taken: options.taken ?? [],
+  }
+  const expand = railsExpandMigration(plan, hash, rails, sameRef(previous?.migrations.expand))
+  const files: OutputFile[] = [{ path: expand.ref.file, content: expand.content }]
+  let contractRef = sameRef(previous?.migrations.contract)
+  if (options.contract) {
+    const contract = railsContractMigration(plan, hash, rails, contractRef)
+    contractRef = contract.ref
+    files.push({ path: contract.ref.file, content: contract.content })
+  }
+  const host = { model: options.model ?? previous?.host.model ?? railsModelName(plan.source.table) }
+  return { files, host, migrations: { expand: expand.ref, contract: contractRef } }
+}
+
+function djangoFiles(
+  plan: Plan,
+  hash: string,
+  options: CompileOptions,
+  previous: Manifest | null,
+): NativeFiles {
+  const derived = djangoModelOf(plan.source.table)
+  const app = options.app ?? previous?.host.app ?? derived.app
+  // The manifest has the model as `app.Model`.
+  const model = (options.model ?? previous?.host.model ?? derived.model).split('.').pop() ?? ''
+  const django: DjangoOptions = {
+    app,
+    appDir: options.appDir ?? previous?.host.appDir ?? app,
+    model,
+    latest: options.latest === undefined ? '0001_initial' : options.latest,
+    taken: options.taken ?? [],
+  }
+  // The dependency of a migration that is there stays as it is.
+  const kept = sameRef(previous?.migrations.expand)
+  const expand = djangoExpandMigration(
+    plan,
+    hash,
+    kept ? { ...django, latest: orNull(previous?.host.expandAfter) } : django,
+    kept,
+  )
+  const files: OutputFile[] = [{ path: expand.ref.file, content: expand.content }]
+  let contractRef = sameRef(previous?.migrations.contract)
+  let contractAfter = previous?.host.contractAfter
+  if (options.contract) {
+    const after = contractRef ? orNull(contractAfter) : django.latest
+    const contract = djangoContractMigration(
+      plan,
+      hash,
+      { ...django, latest: after },
+      contractRef,
+      expand.ref,
+    )
+    contractRef = contract.ref
+    contractAfter = after ?? ''
+    files.push({ path: contract.ref.file, content: contract.content })
+  }
+  const host: Record<string, string> = {
+    app,
+    appDir: django.appDir,
+    model: `${app}.${model}`,
+    expandAfter: kept ? (previous?.host.expandAfter ?? '') : (django.latest ?? ''),
+    ...(contractAfter === undefined ? {} : { contractAfter }),
+  }
+  return { files, host, migrations: { expand: expand.ref, contract: contractRef } }
+}
+
 export interface InitOptions {
-  migrator: 'rails'
+  migrator: 'rails' | 'django'
   now?: Date
   railsVersion?: string
   taken?: readonly string[]
 }
 
-/** The files of `benchdog migrate init`: the migration that makes the ledger tables. */
+/**
+ * The files of `benchdog migrate init`. For Rails it is the migration that makes the ledger
+ * tables. For Django it is the ledger app of the `benchdog-migrate` Python package: an app
+ * does not copy these files, it adds `benchdog_migrate.django` to `INSTALLED_APPS`.
+ */
 export function initFiles(options: InitOptions): OutputFile[] {
+  if (options.migrator === 'django') return djangoLedgerFiles()
   const ledger = railsLedgerMigration({
     railsVersion: options.railsVersion ?? '7.1',
     now: options.now ?? new Date(),

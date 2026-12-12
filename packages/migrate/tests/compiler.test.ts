@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -47,7 +47,11 @@ describe('spec/vectors/migrate/compile', () => {
 
   for (const name of cases) {
     it(`${name}: the compiler writes the expected files`, () => {
-      const result = compilePlan(planText(name), { now: NOW, contract: true })
+      const options = join(compileDir, name, 'options.json')
+      const extra = existsSync(options)
+        ? (JSON.parse(readFileSync(options, 'utf8')) as Record<string, string>)
+        : {}
+      const result = compilePlan(planText(name), { now: NOW, contract: true, ...extra })
       if (!result.ok) throw new Error(JSON.stringify(result.problems))
       const expected = filesUnder(join(compileDir, name, 'expected')).sort()
       expect(result.files.map(file => file.path).sort()).toEqual(expected)
@@ -63,6 +67,78 @@ describe('spec/vectors/migrate/compile', () => {
     expect(files).toHaveLength(1)
     const want = readFileSync(join(compileDir, 'init/rails', files[0]!.path), 'utf8')
     expect(files[0]!.content).toBe(want)
+  })
+
+  it('init writes the ledger app of Django', () => {
+    const files = initFiles({ migrator: 'django' })
+    expect(files.map(file => file.path).sort()).toEqual(
+      filesUnder(join(compileDir, 'init/django')).sort(),
+    )
+    for (const file of files) {
+      expect(file.content).toBe(readFileSync(join(compileDir, 'init/django', file.path), 'utf8'))
+    }
+  })
+})
+
+describe('compilePlan for Django', () => {
+  const text = planText('django_normalize_email')
+
+  it('takes the app and the model from the table name', () => {
+    const result = compilePlan(text, { latest: '0003_user_locale' })
+    if (!result.ok) throw new Error('compile failed')
+    expect(result.manifest.host).toEqual({
+      app: 'accounts',
+      appDir: 'accounts',
+      model: 'accounts.User',
+      expandAfter: '0003_user_locale',
+    })
+    expect(result.manifest.paramStyle).toBe('format')
+    expect(result.files[0]!.path).toBe(
+      'accounts/migrations/0004_benchdog_django_normalize_email_expand.py',
+    )
+  })
+
+  it('takes the next number after each migration of the app', () => {
+    const result = compilePlan(text, { latest: '0003_user_locale', taken: ['0009_other'] })
+    if (!result.ok) throw new Error('compile failed')
+    expect(result.manifest.migrations.expand?.version).toBe('0010')
+  })
+
+  it('has no dependency in an app with no migrations', () => {
+    const result = compilePlan(text, { latest: null })
+    if (!result.ok) throw new Error('compile failed')
+    expect(result.files[0]!.content).toContain('dependencies = []')
+    expect(result.manifest.migrations.expand?.version).toBe('0001')
+  })
+
+  it('keeps the expand migration, and puts the contract after the last migration', () => {
+    const first = compilePlan(text, { latest: '0003_user_locale' })
+    if (!first.ok) throw new Error('compile failed')
+    const later = compilePlan(text, {
+      latest: '0007_more',
+      taken: ['0004_benchdog_django_normalize_email_expand', '0007_more'],
+      previous: first.manifest,
+      contract: true,
+    })
+    if (!later.ok) throw new Error('compile failed')
+    expect(later.manifest.migrations.expand).toEqual(first.manifest.migrations.expand)
+    expect(later.files[0]!.content).toContain('[("accounts", "0003_user_locale")]')
+    expect(later.manifest.migrations.contract?.name).toBe(
+      '0008_benchdog_django_normalize_email_contract',
+    )
+    expect(later.files[1]!.content).toContain('[("accounts", "0007_more")]')
+    // The next compile keeps both files.
+    const again = compilePlan(text, { latest: '0008_x', previous: later.manifest, contract: true })
+    if (!again.ok) throw new Error('compile failed')
+    expect(again.files.map(file => file.content)).toEqual(later.files.map(file => file.content))
+  })
+
+  it('writes a percent sign two times, for the format style of the driver', () => {
+    const plan = parsePlanText(text) as Loose
+    plan.verify.invariants = ["email_normalized <> '100%'"]
+    const result = compilePlan(plan, { latest: null })
+    if (!result.ok) throw new Error(JSON.stringify(result.problems))
+    expect(result.manifest.statements.invariant1!.sql).toContain("'100%%'")
   })
 })
 
@@ -142,7 +218,7 @@ describe('compilePlan', () => {
 
   it('refuses a migrator and a shape that it does not write yet', () => {
     const plan = parsePlanText(planText('normalize_email')) as Loose
-    plan.adapter.migrator = 'django'
+    plan.adapter.migrator = 'alembic'
     const result = compilePlan(plan, { now: NOW })
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.problems[0]!.code).toBe('unsupported')
