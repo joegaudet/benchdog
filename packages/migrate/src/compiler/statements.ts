@@ -18,7 +18,7 @@ export interface StatementOptions {
 }
 
 /** Builds one statement. `p(name)` adds a parameter and gives its placeholder. */
-function statement(
+export function statement(
   options: StatementOptions,
   build: (p: (name: string) => string) => string,
 ): Statement {
@@ -126,6 +126,12 @@ export function sameTableStatements(
       make(
         `diff${name}${suffix}`,
         p => `SELECT count(*) AS n FROM ${table} WHERE ${range(p, first)} AND (${differs})`,
+      )
+      // The rows that differ, for a check that also reads the other direction.
+      make(
+        `diff${name}Rows${suffix}`,
+        p =>
+          `SELECT ${all} FROM ${table} WHERE ${range(p, first)} AND (${differs}) ORDER BY ${key}`,
       )
       make(
         `diff${name}Keys${suffix}`,

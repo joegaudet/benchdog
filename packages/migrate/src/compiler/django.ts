@@ -3,6 +3,7 @@ import type { Plan, TargetColumn } from '../types.js'
 import { LEDGER_TABLES } from './ledger.js'
 import type { LedgerColumn, LedgerTable } from './ledger.js'
 import type { MigrationRef } from './manifest.js'
+import type { TriggerSql } from './triggers.js'
 
 export interface DjangoOptions {
   /** The label of the Django app that has the model, for example `shop`. */
@@ -76,6 +77,10 @@ export function djangoField(column: TargetColumn, nullable: boolean): string {
   return `models.${FIELDS[column.type]}(${options.join(', ')})`
 }
 
+/** A Python list of string literals. A JSON string is also a Python string. */
+const pythonList = (items: readonly string[], indent: string): string =>
+  `[\n${items.map(item => `${indent}    ${JSON.stringify(item)},`).join('\n')}\n${indent}]`
+
 const dependencies = (app: string, latest: string | null): string =>
   latest === null ? '[]' : `[("${app}", "${latest}")]`
 
@@ -85,6 +90,7 @@ export function djangoExpandMigration(
   hash: string,
   options: DjangoOptions,
   previous: MigrationRef | null,
+  triggers: TriggerSql | null = null,
 ): { ref: MigrationRef; content: string } {
   const migration = previous ?? ref(options, nextNumber(options), `benchdog_${plan.id}_expand`)
   const fields = plan.target.columns.map(
@@ -107,7 +113,16 @@ class Migration(migrations.Migration):
     dependencies = ${dependencies(options.app, options.latest)}
 
     operations = [
-${fields.join('\n')}
+${fields.join('\n')}${
+    triggers
+      ? `
+        # The sync triggers: they keep the two sides equal for each write.
+        migrations.RunSQL(
+            sql=${pythonList(triggers.create, '            ')},
+            reverse_sql=${pythonList(triggers.drop, '            ')},
+        ),`
+      : ''
+  }
     ]
 `
   return { ref: migration, content }
@@ -123,6 +138,7 @@ export function djangoContractMigration(
   options: DjangoOptions,
   previous: MigrationRef | null,
   expand: MigrationRef,
+  triggers: TriggerSql | null = null,
 ): { ref: MigrationRef; content: string } {
   // The contract comes after the expand, and after each migration that the app has now.
   const latest =
@@ -168,6 +184,12 @@ export function djangoContractMigration(
             ],
         ),`
   })
+  const drops = triggers
+    ? [
+        `        # The sync triggers go before the old columns go.
+        migrations.RunSQL(sql=${pythonList(triggers.drop, '        ')}),`,
+      ]
+    : []
   const removes = plan.source.columns.map(
     column => `        migrations.RemoveField(model_name="${model}", name="${column}"),`,
   )
@@ -197,7 +219,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunPython(check_ledger),
-${[...notNull, ...removes].join('\n')}
+${[...drops, ...notNull, ...removes].join('\n')}
         migrations.RunPython(mark_contracted),
     ]
 `

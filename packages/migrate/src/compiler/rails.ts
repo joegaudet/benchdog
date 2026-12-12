@@ -2,6 +2,7 @@ import type { Plan, TargetColumn } from '../types.js'
 import { LEDGER_TABLES } from './ledger.js'
 import type { LedgerColumn } from './ledger.js'
 import type { MigrationRef } from './manifest.js'
+import type { TriggerSql } from './triggers.js'
 
 export interface RailsOptions {
   /** The version of `ActiveRecord::Migration[...]`, for example `7.1`. */
@@ -124,15 +125,35 @@ function addColumn(table: string, column: TargetColumn, store: string): string {
   return `    add_column :${table}, :${column.name}, :${type}, ${options.join(', ')}`
 }
 
-/** The pre-deploy migration: it adds the target columns of a same-table plan. */
+/** Ruby code that runs SQL statements. The heredoc has no interpolation. */
+const executes = (statements: readonly string[], indent: string): string =>
+  statements.map(sql => `${indent}execute <<~'SQL'\n${indent}  ${sql}\n${indent}SQL`).join('\n')
+
+/**
+ * The pre-deploy migration: it adds the target columns of a same-table plan, and the sync
+ * triggers when the plan has them.
+ */
 export function railsExpandMigration(
   plan: Plan,
   hash: string,
   options: RailsOptions,
   previous: MigrationRef | null,
+  triggers: TriggerSql | null = null,
 ): { ref: MigrationRef; content: string } {
   const name = `benchdog_${plan.id}_expand`
   const migration = previous ?? ref(freeVersion(options), name)
+  const sync = triggers
+    ? `
+    # The sync triggers: they keep the two sides equal for each write.
+    reversible do |dir|
+      dir.up do
+${executes(triggers.create, '        ')}
+      end
+      dir.down do
+${executes(triggers.drop, '        ')}
+      end
+    end`
+    : ''
   const content = `${header([
     `Benchdog Migrate: ${plan.id}, expand (pre-deploy). Benchdog wrote this file from the plan.`,
     `Plan hash: ${hash}`,
@@ -140,7 +161,7 @@ export function railsExpandMigration(
   ])}
 class ${camel(name)} < ActiveRecord::Migration[${options.railsVersion}]
   def change
-${plan.target.columns.map(column => addColumn(plan.target.table, column, plan.adapter.store)).join('\n')}
+${plan.target.columns.map(column => addColumn(plan.target.table, column, plan.adapter.store)).join('\n')}${sync}
   end
 end
 `
@@ -156,6 +177,7 @@ export function railsContractMigration(
   hash: string,
   options: RailsOptions,
   previous: MigrationRef | null,
+  triggers: TriggerSql | null = null,
 ): { ref: MigrationRef; content: string } {
   const name = `benchdog_${plan.id}_contract`
   // One second after the expand version, so that the two files of one compile keep their order.
@@ -163,6 +185,10 @@ export function railsContractMigration(
   const table = plan.target.table
   const required = plan.target.columns.filter(column => column.nullable === false)
   const notNull = required.flatMap(column => {
+    // Only PostgreSQL can validate a CHECK first, and then set NOT NULL with no long lock.
+    if (plan.adapter.store !== 'postgres') {
+      return [`    change_column_null :${table}, :${column.name}, false`]
+    }
     const constraint = `bdm_${plan.id}_${column.name}_not_null`.slice(0, 63)
     return [
       `    add_check_constraint :${table}, "${column.name} IS NOT NULL", name: "${constraint}", validate: false`,
@@ -171,6 +197,9 @@ export function railsContractMigration(
       `    remove_check_constraint :${table}, name: "${constraint}"`,
     ]
   })
+  const drops = triggers
+    ? `    # The sync triggers go before the old columns go.\n${executes(triggers.drop, '    ')}\n`
+    : ''
   const removes = plan.source.columns.map(
     column => `      remove_column :${plan.source.table}, :${column}`,
   )
@@ -185,7 +214,7 @@ class ${camel(name)} < ActiveRecord::Migration[${options.railsVersion}]
   def up
     # The ledger guard: this migration fails when the phase is not cleanup_merged.
     Benchdog::Migrate.guard!("${plan.id}", phase: "cleanup_merged", plan_hash: "${hash}")
-${notNull.length > 0 ? `${notNull.join('\n')}\n` : ''}    benchdog_safety_assured do
+${drops}${notNull.length > 0 ? `${notNull.join('\n')}\n` : ''}    benchdog_safety_assured do
 ${removes.join('\n')}
     end
     Benchdog::Migrate.contracted!("${plan.id}")

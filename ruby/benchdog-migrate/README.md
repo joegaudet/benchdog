@@ -154,3 +154,14 @@ Benchdog::Migrate.configure do |config|
   }
 end
 ```
+
+### Sync triggers, MySQL and SQLite
+
+A plan with `sync: { mode: trigger }` keeps the two sides equal with database triggers. The
+expand migration makes them, and the contract migration removes them. The app needs no dual
+write code. A write that does not go through the models also stays in sync.
+
+`sync: { triggerNet: true }` keeps the app dual write and adds the triggers as a safety net.
+
+The runtime works on PostgreSQL, MySQL and SQLite. The throttle signals are for PostgreSQL only.
+The MySQL specs run when `BENCHDOG_TEST_MYSQL_URL` is set.

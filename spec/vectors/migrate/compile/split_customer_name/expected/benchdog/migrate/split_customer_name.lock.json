@@ -171,6 +171,12 @@
         "hi"
       ]
     },
+    "diffReverseRowsFirst": {
+      "sql": "SELECT \"id\", \"name\", \"first_name\", \"last_name\" FROM \"customers\" WHERE \"id\" <= $1 AND ((\"name\" IS DISTINCT FROM trim(((coalesce(\"first_name\", '') || ' ') || coalesce(\"last_name\", ''))))) ORDER BY \"id\"",
+      "binds": [
+        "hi"
+      ]
+    },
     "diffReverseKeysFirst": {
       "sql": "SELECT \"id\" AS k FROM \"customers\" WHERE \"id\" <= $1 AND ((\"name\" IS DISTINCT FROM trim(((coalesce(\"first_name\", '') || ' ') || coalesce(\"last_name\", ''))))) ORDER BY \"id\" LIMIT 20",
       "binds": [
@@ -186,6 +192,13 @@
     },
     "diffReverse": {
       "sql": "SELECT count(*) AS n FROM \"customers\" WHERE \"id\" > $1 AND \"id\" <= $2 AND ((\"name\" IS DISTINCT FROM trim(((coalesce(\"first_name\", '') || ' ') || coalesce(\"last_name\", '')))))",
+      "binds": [
+        "lo",
+        "hi"
+      ]
+    },
+    "diffReverseRows": {
+      "sql": "SELECT \"id\", \"name\", \"first_name\", \"last_name\" FROM \"customers\" WHERE \"id\" > $1 AND \"id\" <= $2 AND ((\"name\" IS DISTINCT FROM trim(((coalesce(\"first_name\", '') || ' ') || coalesce(\"last_name\", ''))))) ORDER BY \"id\"",
       "binds": [
         "lo",
         "hi"
@@ -207,6 +220,7 @@
       "binds": []
     }
   },
+  "triggers": null,
   "migrations": {
     "expand": {
       "version": "20261212070000",

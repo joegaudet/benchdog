@@ -8,9 +8,11 @@ import {
   djangoModelOf,
 } from './django.js'
 import type { DjangoOptions } from './django.js'
+import { syncTriggers } from './triggers.js'
+import type { TriggerSql } from './triggers.js'
 import { checkPlan, parsePlanText, planHash } from './load.js'
 import type { PlanProblem } from './load.js'
-import { UnsupportedError, buildManifest } from './manifest.js'
+import { UnsupportedError, buildManifest, dialectOf } from './manifest.js'
 import type { Manifest, MigrationRef } from './manifest.js'
 import {
   railsContractMigration,
@@ -26,6 +28,7 @@ export type { PlanExpressions, PlanProblem } from './load.js'
 export { UnsupportedError, buildManifest, dialectOf } from './manifest.js'
 export type { Manifest, MigrationRef } from './manifest.js'
 export { sameTableStatements } from './statements.js'
+export { syncTriggers } from './triggers.js'
 export type { ParamStyle, Statement } from './statements.js'
 export { cleanupChecklist } from './checklist.js'
 export { railsModelName, railsVersion } from './rails.js'
@@ -111,10 +114,11 @@ export function compilePlan(input: string | object, options: CompileOptions = {}
     )
   }
   try {
+    const triggers = syncTriggers(plan, expressions, dialectOf(plan))
     const native =
       migrator === 'rails'
-        ? railsFiles(plan, hash, options, previous)
-        : djangoFiles(plan, hash, options, previous)
+        ? railsFiles(plan, hash, options, previous, triggers)
+        : djangoFiles(plan, hash, options, previous, triggers)
     const manifest = buildManifest(plan, expressions, native.host, native.migrations)
     const files: OutputFile[] = [
       ...native.files,
@@ -144,17 +148,24 @@ function railsFiles(
   hash: string,
   options: CompileOptions,
   previous: Manifest | null,
+  triggers: TriggerSql | null,
 ): NativeFiles {
   const rails = {
     railsVersion: options.railsVersion ?? '7.1',
     now: options.now ?? new Date(),
     taken: options.taken ?? [],
   }
-  const expand = railsExpandMigration(plan, hash, rails, sameRef(previous?.migrations.expand))
+  const expand = railsExpandMigration(
+    plan,
+    hash,
+    rails,
+    sameRef(previous?.migrations.expand),
+    triggers,
+  )
   const files: OutputFile[] = [{ path: expand.ref.file, content: expand.content }]
   let contractRef = sameRef(previous?.migrations.contract)
   if (options.contract) {
-    const contract = railsContractMigration(plan, hash, rails, contractRef)
+    const contract = railsContractMigration(plan, hash, rails, contractRef, triggers)
     contractRef = contract.ref
     files.push({ path: contract.ref.file, content: contract.content })
   }
@@ -167,6 +178,7 @@ function djangoFiles(
   hash: string,
   options: CompileOptions,
   previous: Manifest | null,
+  triggers: TriggerSql | null,
 ): NativeFiles {
   const derived = djangoModelOf(plan.source.table)
   const app = options.app ?? previous?.host.app ?? derived.app
@@ -186,6 +198,7 @@ function djangoFiles(
     hash,
     kept ? { ...django, latest: orNull(previous?.host.expandAfter) } : django,
     kept,
+    triggers,
   )
   const files: OutputFile[] = [{ path: expand.ref.file, content: expand.content }]
   let contractRef = sameRef(previous?.migrations.contract)
@@ -198,6 +211,7 @@ function djangoFiles(
       { ...django, latest: after },
       contractRef,
       expand.ref,
+      triggers,
     )
     contractRef = contract.ref
     contractAfter = after ?? ''

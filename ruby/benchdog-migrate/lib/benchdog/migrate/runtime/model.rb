@@ -15,6 +15,8 @@ module Benchdog
       # "forward" when the old side has the authority, "reverse" when the new side has it, and
       # nil when the app writes one side only.
       def direction
+        return nil if manifest.trigger_sync?
+
         mode = runtime.mode(manifest.id)
         return nil unless mode["write"] == "both"
 

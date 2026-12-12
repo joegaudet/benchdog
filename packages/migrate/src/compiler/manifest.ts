@@ -5,6 +5,8 @@ import { planHash } from './load.js'
 import type { PlanExpressions } from './load.js'
 import { sameTableStatements } from './statements.js'
 import type { ParamStyle, Statement } from './statements.js'
+import { syncTriggers } from './triggers.js'
+import type { TriggerSql } from './triggers.js'
 
 /** A native migration file that the compiler wrote. */
 export interface MigrationRef {
@@ -40,6 +42,8 @@ export interface Manifest {
   deadline: string | null
   paramStyle: ParamStyle
   statements: Record<string, Statement>
+  /** The sync triggers of the plan, or null. The expand migration makes them. */
+  triggers: TriggerSql | null
   migrations: { expand: MigrationRef | null; contract: MigrationRef | null }
   /** Settings of the migrator adapter, for example the model of a Rails app. */
   host: Record<string, string>
@@ -126,6 +130,7 @@ export function buildManifest(
     deadline: plan.deadline ?? null,
     paramStyle,
     statements: sameTableStatements(plan, expressions, { dialect, paramStyle }),
+    triggers: syncTriggers(plan, expressions, dialect),
     migrations,
     host,
   }

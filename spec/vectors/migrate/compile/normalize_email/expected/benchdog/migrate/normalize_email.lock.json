@@ -164,6 +164,12 @@
         "hi"
       ]
     },
+    "diffForwardRowsFirst": {
+      "sql": "SELECT \"id\", \"email\", \"email_normalized\" FROM \"users\" WHERE \"id\" <= $1 AND ((\"email_normalized\" IS DISTINCT FROM lower(trim(\"email\")))) ORDER BY \"id\"",
+      "binds": [
+        "hi"
+      ]
+    },
     "diffForwardKeysFirst": {
       "sql": "SELECT \"id\" AS k FROM \"users\" WHERE \"id\" <= $1 AND ((\"email_normalized\" IS DISTINCT FROM lower(trim(\"email\")))) ORDER BY \"id\" LIMIT 20",
       "binds": [
@@ -179,6 +185,13 @@
     },
     "diffForward": {
       "sql": "SELECT count(*) AS n FROM \"users\" WHERE \"id\" > $1 AND \"id\" <= $2 AND ((\"email_normalized\" IS DISTINCT FROM lower(trim(\"email\"))))",
+      "binds": [
+        "lo",
+        "hi"
+      ]
+    },
+    "diffForwardRows": {
+      "sql": "SELECT \"id\", \"email\", \"email_normalized\" FROM \"users\" WHERE \"id\" > $1 AND \"id\" <= $2 AND ((\"email_normalized\" IS DISTINCT FROM lower(trim(\"email\")))) ORDER BY \"id\"",
       "binds": [
         "lo",
         "hi"
@@ -209,6 +222,12 @@
         "hi"
       ]
     },
+    "diffReverseRowsFirst": {
+      "sql": "SELECT \"id\", \"email\", \"email_normalized\" FROM \"users\" WHERE \"id\" <= $1 AND ((\"email\" IS DISTINCT FROM \"email_normalized\")) ORDER BY \"id\"",
+      "binds": [
+        "hi"
+      ]
+    },
     "diffReverseKeysFirst": {
       "sql": "SELECT \"id\" AS k FROM \"users\" WHERE \"id\" <= $1 AND ((\"email\" IS DISTINCT FROM \"email_normalized\")) ORDER BY \"id\" LIMIT 20",
       "binds": [
@@ -224,6 +243,13 @@
     },
     "diffReverse": {
       "sql": "SELECT count(*) AS n FROM \"users\" WHERE \"id\" > $1 AND \"id\" <= $2 AND ((\"email\" IS DISTINCT FROM \"email_normalized\"))",
+      "binds": [
+        "lo",
+        "hi"
+      ]
+    },
+    "diffReverseRows": {
+      "sql": "SELECT \"id\", \"email\", \"email_normalized\" FROM \"users\" WHERE \"id\" > $1 AND \"id\" <= $2 AND ((\"email\" IS DISTINCT FROM \"email_normalized\")) ORDER BY \"id\"",
       "binds": [
         "lo",
         "hi"
@@ -253,6 +279,7 @@
       "binds": []
     }
   },
+  "triggers": null,
   "migrations": {
     "expand": {
       "version": "20261212070000",

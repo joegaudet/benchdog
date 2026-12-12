@@ -27,23 +27,24 @@ module Benchdog
         end
       end
 
+      # The forward diff is exact: the new side is the transform of the old side. The reverse
+      # diff runs after the cut over. A row passes it when the old side is the reverse
+      # transform of the new side, or when the row is as the forward transform left it: no
+      # write changed the row after the cut over, and the old side is still correct.
       def full_diff(direction)
-        hook = @manifest.hook(direction)
-        unless hook || @manifest.statement?("diff#{direction.capitalize}")
-          raise Error, "The plan of #{@manifest.id} has no #{direction} transform."
-        end
+        raise Error, "The plan of #{@manifest.id} has no #{direction} transform." unless transform?(direction)
 
         compared = 0
-        mismatches = 0
         keys = []
+        @forward_bad = {}
         each_range do |low, high|
-          count, bad, sample = hook ? diff_hook(low, high, hook, direction) : diff_sql(low, high, direction)
+          count, bad = bad_rows(low, high, direction)
+          bad = bad.select { |row| forward_bad?(row, low, high) } if direction == "reverse" && !bad.empty?
           compared += count
-          mismatches += bad
-          keys.concat(sample)
+          keys.concat(bad.map { |row| row[@manifest.key] })
         end
         # The database counts the mismatches of an expression transform, not the rows.
-        record("full_diff", direction, hook ? compared : total, mismatches, keys)
+        record("full_diff", direction, @manifest.hook(direction) ? compared : total, keys.size, keys)
       end
 
       private
@@ -71,25 +72,33 @@ module Benchdog
         end
       end
 
-      def diff_sql(low, high, direction)
-        suffix = low.nil? ? "First" : ""
-        binds = { "lo" => low, "hi" => high }
-        bad = db.run(@manifest.statement("diff#{direction.capitalize}#{suffix}"), binds).first["n"].to_i
-        sample = if bad.zero?
-                   []
-                 else
-                   db.run(@manifest.statement("diff#{direction.capitalize}Keys#{suffix}"),
-                          binds).map do |row|
-                     row["k"]
-                   end
-                 end
-        [0, bad, sample]
+      def transform?(direction)
+        @manifest.hook(direction) || @manifest.statement?("diff#{direction.capitalize}")
       end
 
-      def diff_hook(low, high, hook, direction)
-        rows = db.run(@manifest.statement("selectRange#{'First' if low.nil?}"), { "lo" => low, "hi" => high }).to_a
-        bad = rows.reject { |row| same?(row, hook, direction) }
-        [rows.size, bad.size, bad.map { |row| row[@manifest.key] }]
+      # The count of the rows of a range, and the rows that are not the transform of a direction.
+      def bad_rows(low, high, direction)
+        suffix = low.nil? ? "First" : ""
+        binds = { "lo" => low, "hi" => high }
+        hook = @manifest.hook(direction)
+        if hook
+          rows = db.run(@manifest.statement("selectRange#{suffix}"), binds).to_a
+          return [rows.size, rows.reject { |row| same?(row, hook, direction) }]
+        end
+        name = "diff#{direction.capitalize}"
+        count = db.run(@manifest.statement("#{name}#{suffix}"), binds).first["n"].to_i
+        [0, count.zero? ? [] : db.run(@manifest.statement("#{name}Rows#{suffix}"), binds).to_a]
+      end
+
+      # True when the row is not as the forward transform left it.
+      def forward_bad?(row, low, high)
+        return true unless transform?("forward")
+
+        hook = @manifest.hook("forward")
+        return !same?(row, hook, "forward") if hook
+
+        @forward_bad[[low, high]] ||= bad_rows(low, high, "forward").last.map { |bad| bad[@manifest.key] }
+        @forward_bad[[low, high]].include?(row[@manifest.key])
       end
 
       def same?(row, hook, direction)
