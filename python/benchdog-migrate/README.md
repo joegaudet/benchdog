@@ -9,6 +9,8 @@ The core is pure logic. It does not read a database and it does not write one. T
 reads the facts and writes the result. It uses only the standard library.
 
 `benchdog_migrate.django` is the runtime for Django. See [The Django runtime](#the-django-runtime).
+`benchdog_migrate.sqlalchemy` is the runtime for SQLAlchemy and Alembic. See
+[The SQLAlchemy and Alembic runtime](#the-sqlalchemy-and-alembic-runtime).
 
 The package has:
 
@@ -327,6 +329,200 @@ The name of the task is `benchdog_migrate.backfill`. Use `task_routes` to give i
 - The full diff of an expression transform is exact: the compare rules of the plan apply to
   hook transforms and to shadow reads.
 
+## The SQLAlchemy and Alembic runtime
+
+`benchdog_migrate.sqlalchemy` adds the runtime for an app that uses SQLAlchemy 2 and Alembic.
+Install it with the `sqlalchemy` extra:
+
+```bash
+pip install "benchdog-migrate[sqlalchemy]"
+```
+
+Write the plan with `adapter: { migrator: alembic, store: postgres }`. The store is `postgres`,
+`mysql` or `sqlite`. The CLI writes the files:
+
+```bash
+benchdog migrate init --migrator alembic --store postgres --head <revision>
+benchdog migrate compile plan.yaml --head <revision>
+benchdog migrate compile plan.yaml --head <revision> --contract
+```
+
+`--head` is the head revision of the Alembic history at that time. Give it each time, also
+with `--contract`. `init` writes the ledger migration. `compile` writes the expand migration,
+the contract migration and `benchdog/migrate/<id>.lock.json`. Apply the ledger migration and
+the expand migration with `alembic upgrade`.
+
+Configure the runtime when the app starts:
+
+```python
+from benchdog_migrate.sqlalchemy import configure, install
+
+configure(
+    engine=engine,  # an Engine, or a database URL
+    manifests_dir="benchdog/migrate",
+    service="shop-web",
+    build=os.environ.get("GIT_SHA", "dev"),
+    on_shadow=on_shadow,
+)
+install(Customer, "split_customer_name")
+```
+
+`configure` takes the same settings as the Django runtime, without `database`. It also takes
+`metadata` and `cleanup_deployed`. See [The cleanup gate](#the-cleanup-gate).
+
+| Part | What it does |
+| --- | --- |
+| `install(Model, id)` | Adds the dual write to the flush events of a mapped class. |
+| `dual_write(connection, id, *keys)` | Does the dual write for the rows of the keys, in the transaction of the caller. |
+| `ready(id)` | Tells the runtime that the app calls `dual_write` for each write of the plan. |
+| `read(id, key=, old=, new=)` | Reads the side that the phase selects. In the shadow mode it compares the two sides. |
+| `mode_of(id)` | The write mode, the authority and the read mode now. |
+| `backfill_runner(id).run()` | Copies the old side in key ranges, with the throttles of the plan. |
+| `verifier(id).run()` | Runs the invariants and the full diff, and records each result. |
+| `control(id)` | Moves the phase: `advance`, `retreat`, `rollback`, `change`, `ramp`, `request`, `withdraw`, `approve`. |
+| `tick()` | One round of the automation. See [The tick](#the-tick). |
+| `admin_api(request)` and `wsgi_app()` | The admin API for a host with no Django. |
+
+Import each function from `benchdog_migrate.sqlalchemy`. A hook is the dotted path of a
+callable, as in the Django runtime.
+
+The runtime runs each statement with `exec_driver_sql`. The driver must read `%s` or `?`
+parameters: psycopg, psycopg2, PyMySQL, mysqlclient and sqlite3 do. A manifest has the
+parameter form of its store. The runtime refuses a manifest of a different form.
+
+### The dual write
+
+A plan with `sync: { mode: trigger }` needs no code in the app: the triggers of the expand
+migration do the dual write. Call `install` for such a plan only for the cleanup gate.
+
+A plan with `sync: { mode: app }` needs `install(Model, id)`. In a dual-write phase, the
+`before_flush` event runs a hook transform, and the `after_flush` event runs an expression
+transform in the database. The statements use the connection of the session. The flush and
+its dual write are one transaction.
+
+A write that does not flush a record does not run the events: SQLAlchemy Core, raw SQL, and
+a bulk `insert()`, `update()` or `delete()` statement of the ORM. Call `dual_write` after such a
+write, with the session or the connection that did the write:
+
+```python
+with Session(engine) as session:
+    session.execute(update(Customer).where(Customer.id == key).values(name="Ada King"))
+    dual_write(session, "split_customer_name", key)
+    session.commit()
+```
+
+`dual_write` does nothing when the phase is not a dual-write phase. It also does nothing when
+the plan has the trigger mode. An app that has no mapped class for the table calls
+`ready(id)` one time after `configure`. Then its writer row is ready.
+
+After a flush in the trigger mode, the record in memory does not have the value of the
+trigger. Call `session.refresh(record)` to read it.
+
+### The tick
+
+`tick()` does one round of the automation:
+
+1. It writes the writer row of this process for each migration.
+2. It writes the shadow counters and runs [the read guard](#the-read-guard).
+3. Automation takes each edge that the phase machine permits it to take.
+
+The gate of `dual_writing` needs a writer row. So each process of the app must call `tick()`
+on a timer, or start the thread: `runtime().start_heartbeat()`. The thread calls `tick()` each
+`heartbeat_every` seconds (the default is 30). A job of the scheduler can also run
+`benchdog-migrate tick`. Without the module of the app, that process is not a writer: it runs
+the read guard and the automatic edges only.
+
+The Alembic contract migration is plain SQL. It starts with a ledger guard in SQL: it fails
+unless the phase is `cleanup_merged`. It cannot write an event to the ledger, so it does not
+change the phase. The next tick sees that the old columns are gone. Automation then moves the
+phase to `contracted`.
+
+### The cleanup gate
+
+The gate of `cleanup_merged` needs the cleanup deploy: the code of the app does not have the
+old columns. The runtime reads this from the first of these that is there:
+
+1. The `cleanup_deployed` setting: a callable that gets the manifest and gives `True` or `False`.
+2. The mapped class of `install(Model, id)`.
+3. The table of the plan in the `metadata` setting, for example `configure(metadata=Base.metadata)`.
+
+With none of them, the gate stays closed.
+
+### The command
+
+The package installs the `benchdog-migrate` command. It has the commands of
+`python manage.py benchdog_migrate`, and two more:
+
+```bash
+export DATABASE_URL=postgresql://...
+benchdog-migrate plan
+benchdog-migrate status split_customer_name
+benchdog-migrate advance split_customer_name --actor ana
+benchdog-migrate backfill split_customer_name
+benchdog-migrate verify split_customer_name
+benchdog-migrate tick
+benchdog-migrate deploy --phase pre   # before the new code is live
+benchdog-migrate deploy --phase post  # after the new code is live
+```
+
+The database is `DATABASE_URL`, or `--database-url`. The manifests are in `benchdog/migrate`,
+or in `BENCHDOG_MIGRATE_DIR`, or in `--manifests`. The exit code is 0 for success, 1 for a
+refusal and 2 for an error.
+
+With no more settings, the command does not import the app. It then does not know the mapped
+classes, and its `tick` writes no writer row. Give the module of the app that calls `configure`
+and `install`, with `BENCHDOG_MIGRATE_APP` or `--app`:
+
+```bash
+export BENCHDOG_MIGRATE_APP=shop.benchdog
+benchdog-migrate advance split_customer_name --references 0 --approved-by ben
+```
+
+The command imports the module first. The cleanup gate needs it: see
+[The cleanup gate](#the-cleanup-gate). With the module, `DATABASE_URL` is optional.
+
+`deploy` runs `alembic upgrade` with `alembic.ini`, or the file of `--config`. The pre phase
+stops before the first post-deploy migration. A migration is post-deploy when its docstring
+contains `(post-deploy)` or the line `benchdog:phase post`. The compiler writes the two in each
+contract migration. The history must have one head.
+
+### The admin API without Django
+
+`admin_api` gets a request as a mapping and gives the answer as a mapping. The answers are
+the same as the answers of [the Django admin API](#the-admin-api):
+
+```python
+from benchdog_migrate.sqlalchemy import admin_api
+
+answer = admin_api(
+    {
+        "method": "GET",
+        "path": "/migrations",  # from the root of the API
+        "headers": {"Authorization": "Bearer ..."},
+        "body": None,  # text or bytes, for a POST
+    }
+)
+answer["status"], answer["headers"]["Content-Type"], answer["body"]  # the body is JSON text
+```
+
+`wsgi_app()` gives a WSGI app that does the same. Mount it at `benchdog/api/migrate`. When the
+host does not remove the mount path from `PATH_INFO`, give it: `wsgi_app("/benchdog/api/migrate")`.
+
+The `authenticate` setting gets the request mapping. With the WSGI app, it gets the WSGI
+environ. The other settings and the CSRF rule are the same as in the Django runtime.
+
+### Limits of the SQLAlchemy runtime
+
+- There is no bulk guard. A bulk statement of the ORM needs `dual_write`, or a plan with sync
+  triggers.
+- The runtime uses the sync engine. An app with an async engine gives a sync engine for the
+  same database to `configure`.
+- A SQLite database must be a file. Each statement of the runtime outside a flush uses a
+  connection of its own.
+- `benchdog_migrate.celery` is for the Django runtime. Give a callable of your job system to
+  the `enqueue` setting.
+- The limits of the Django runtime for raw SQL and for the full diff also apply.
+
 ## Development
 
 ```bash
@@ -346,3 +542,9 @@ The engine tests run the sync triggers on PostgreSQL, SQLite and MySQL. SQLite n
 The MySQL tests need `BENCHDOG_TEST_MYSQL_URL=mysql://...` and the `mysqlclient` package.
 `tests/fixtures/compile` has the files that `benchdog migrate compile` wrote for the SQLite and
 MySQL plans. Do not edit them. Run the compiler again with the `plan.yaml` of each directory.
+
+The SQLAlchemy tests run real Alembic. They always run on SQLite. They also run on PostgreSQL
+and MySQL when the two variables are there. `tests/fixtures/compile/alembic_*` has their files.
+An `alembic_init_<store>` directory has the ledger migration of `benchdog migrate init`. Its
+`options.json` has the options of the command. The `options.json` of a plan has the `--head`
+of the two `compile` commands.

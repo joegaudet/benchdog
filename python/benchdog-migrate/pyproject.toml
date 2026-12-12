@@ -1,7 +1,7 @@
 [project]
 name = "benchdog-migrate"
 version = "0.1.0"
-description = "Benchdog Migrate for Python: the phase machine, plan rules, backfill pacing, compare and the Django runtime."
+description = "Benchdog Migrate for Python: the phase machine, plan rules, backfill pacing, compare, and the runtimes for Django and for SQLAlchemy with Alembic."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,6 +13,10 @@ classifiers = ["Typing :: Typed"]
 [project.optional-dependencies]
 django = ["django>=4.2"]
 celery = ["celery>=5.3"]
+sqlalchemy = ["sqlalchemy>=2"]
+
+[project.scripts]
+benchdog-migrate = "benchdog_migrate.sqlalchemy.cli:main"
 
 [project.urls]
 Homepage = "https://ember-workbench.dev/benchdog/"
@@ -28,6 +32,7 @@ packages = ["src/benchdog_migrate"]
 
 [dependency-groups]
 dev = [
+    "alembic>=1.13",
     "celery>=5.3",
     "django>=4.2",
     "jsonschema>=4.26.0",
@@ -35,6 +40,7 @@ dev = [
     "psycopg[binary]>=3.2",
     "pytest>=8.3",
     "ruff>=0.11",
+    "sqlalchemy>=2",
     "types-jsonschema>=4.26.0.20261006",
 ]
 

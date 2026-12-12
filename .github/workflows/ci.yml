@@ -167,9 +167,9 @@ jobs:
           working-directory: ruby/benchdog-migrate
       - run: bundle exec rspec spec/runtime
         working-directory: ruby/benchdog-migrate
-      # The Django runtime of Benchdog Migrate, against PostgreSQL. It uses a schema of its own.
+      # The Django and SQLAlchemy runtimes of Benchdog Migrate, against PostgreSQL. It uses a schema of its own.
       - uses: astral-sh/setup-uv@v10.4.1
-      - run: uv run pytest tests/test_django_runtime.py
+      - run: uv run pytest tests/test_django_runtime.py tests/test_sqlalchemy_runtime.py tests/test_sqlalchemy_admin_api.py
         working-directory: python/benchdog-migrate
 
   # ClickHouse and the OTel Collector of collector/docker-compose.yml (Benchdog Observe).

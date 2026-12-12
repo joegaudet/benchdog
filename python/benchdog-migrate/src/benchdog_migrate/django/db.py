@@ -3,12 +3,13 @@
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime
-from typing import Any, cast
+from typing import Any, Final, cast
 
 from django.conf import settings
-from django.db import connections, transaction
+from django.db import IntegrityError, connections, transaction
 
-from .manifest import Row, Statement
+from ..runtime.db import naive_bind, statement_binds
+from ..runtime.manifest import Row, Statement
 
 
 class Db:
@@ -17,6 +18,8 @@ class Db:
     The ledger SQL of this package and the statements of a Django manifest use `%s` for each
     parameter. The engine is PostgreSQL, MySQL or SQLite.
     """
+
+    integrity_errors: Final[tuple[type[BaseException], ...]] = (IntegrityError,)
 
     def __init__(self, alias: Callable[[], str] | None = None) -> None:
         self._alias = alias or (lambda: "default")
@@ -93,7 +96,7 @@ class Db:
 
     @staticmethod
     def _binds(statement: Statement, values: Mapping[str, Any] | None) -> list[Any]:
-        return [(values or {})[name] for name in statement["binds"]]
+        return statement_binds(statement, values)
 
     def _cast(self, binds: Sequence[Any]) -> list[Any]:
         vendor = self.vendor
@@ -102,13 +105,9 @@ class Db:
 
 def _bind(value: date, vendor: str) -> Any:
     """The ledger holds UTC. An engine without time zones gets a UTC time with no zone."""
-    if not isinstance(value, datetime):
-        return value.isoformat() if vendor == "sqlite" else value
-    if vendor == "postgresql":
+    if isinstance(value, datetime) and vendor == "postgresql":
         return _time(value)
-    naive = value if value.tzinfo is None else value.astimezone(UTC).replace(tzinfo=None)
-    # SQLite holds a time as text. The text has the same form each time, so it sorts.
-    return naive.strftime("%Y-%m-%d %H:%M:%S.%f") if vendor == "sqlite" else naive
+    return naive_bind(value, vendor)
 
 
 def _time(value: datetime) -> datetime:

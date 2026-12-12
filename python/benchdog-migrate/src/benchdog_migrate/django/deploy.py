@@ -7,26 +7,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-MARKER = "# benchdog:phase post"
-HEADER_MARKER = "(post-deploy)"
+from ..runtime.deploy import HEADER_MARKER, MARKER, post_deploy_source
 
-
-def post_deploy_source(source: str) -> bool:
-    """True when the source of a migration says that it is a post-deploy migration.
-
-    The header comment contains `(post-deploy)`, or a line is `# benchdog:phase post`.
-    """
-    header = True
-    for line in source.splitlines():
-        text = line.strip()
-        if text == MARKER:
-            return True
-        if header and text.startswith("#"):
-            if HEADER_MARKER in text:
-                return True
-        elif text:
-            header = False
-    return False
+__all__ = ["HEADER_MARKER", "MARKER", "pending", "post_deploy", "post_deploy_source", "pre_deploy"]
 
 
 def post_deploy(migration: Any) -> bool:
