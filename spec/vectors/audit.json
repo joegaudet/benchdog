@@ -89,6 +89,36 @@
       },
       "canonical": "{\"action\":\"schedule.apply\",\"actor\":{\"id\":\"benchdog:worker\"},\"after\":{\"enabled\":true,\"gates\":{\"actors\":[\"user:1\",\"user:2\"],\"percentageOfActors\":100}},\"at\":\"2026-12-03T00:00:00Z\",\"before\":{\"gates\":{\"percentageOfActors\":33.333}},\"environment\":\"production\",\"flag\":\"new-checkout\",\"prevHash\":\"5c7c01523af3a8b3ed294e12b459ce80b25e4bed213229f2a420184e6e1cb919\",\"seq\":3,\"source\":\"worker\"}",
       "hash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd"
+    },
+    {
+      "name": "entry 4",
+      "entry": {
+        "seq": 4,
+        "at": "2026-12-04T08:00:00Z",
+        "environment": "production",
+        "flag": "new-checkout",
+        "action": "rollout.step",
+        "actor": {
+          "id": "benchdog:rollout"
+        },
+        "source": "worker",
+        "reason": "Exposure 0.25 to 0.5",
+        "before": {
+          "key": "new-checkout",
+          "gates": {
+            "percentageOfActors": 25
+          }
+        },
+        "after": {
+          "key": "new-checkout",
+          "gates": {
+            "percentageOfActors": 50
+          }
+        },
+        "prevHash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd"
+      },
+      "canonical": "{\"action\":\"rollout.step\",\"actor\":{\"id\":\"benchdog:rollout\"},\"after\":{\"gates\":{\"percentageOfActors\":50},\"key\":\"new-checkout\"},\"at\":\"2026-12-04T08:00:00Z\",\"before\":{\"gates\":{\"percentageOfActors\":25},\"key\":\"new-checkout\"},\"environment\":\"production\",\"flag\":\"new-checkout\",\"prevHash\":\"9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd\",\"reason\":\"Exposure 0.25 to 0.5\",\"seq\":4,\"source\":\"worker\"}",
+      "hash": "c0f8b25400e038432a7b0728f7aec73b180b13e1c1d242741a973f09f6a0cfd6"
     }
   ],
   "chains": [
@@ -170,6 +200,32 @@
           },
           "prevHash": "5c7c01523af3a8b3ed294e12b459ce80b25e4bed213229f2a420184e6e1cb919",
           "hash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd"
+        },
+        {
+          "seq": 4,
+          "at": "2026-12-04T08:00:00Z",
+          "environment": "production",
+          "flag": "new-checkout",
+          "action": "rollout.step",
+          "actor": {
+            "id": "benchdog:rollout"
+          },
+          "source": "worker",
+          "reason": "Exposure 0.25 to 0.5",
+          "before": {
+            "key": "new-checkout",
+            "gates": {
+              "percentageOfActors": 25
+            }
+          },
+          "after": {
+            "key": "new-checkout",
+            "gates": {
+              "percentageOfActors": 50
+            }
+          },
+          "prevHash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd",
+          "hash": "c0f8b25400e038432a7b0728f7aec73b180b13e1c1d242741a973f09f6a0cfd6"
         }
       ],
       "expect": {
@@ -261,6 +317,32 @@
           },
           "prevHash": "5c7c01523af3a8b3ed294e12b459ce80b25e4bed213229f2a420184e6e1cb919",
           "hash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd"
+        },
+        {
+          "seq": 4,
+          "at": "2026-12-04T08:00:00Z",
+          "environment": "production",
+          "flag": "new-checkout",
+          "action": "rollout.step",
+          "actor": {
+            "id": "benchdog:rollout"
+          },
+          "source": "worker",
+          "reason": "Exposure 0.25 to 0.5",
+          "before": {
+            "key": "new-checkout",
+            "gates": {
+              "percentageOfActors": 25
+            }
+          },
+          "after": {
+            "key": "new-checkout",
+            "gates": {
+              "percentageOfActors": 50
+            }
+          },
+          "prevHash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd",
+          "hash": "c0f8b25400e038432a7b0728f7aec73b180b13e1c1d242741a973f09f6a0cfd6"
         }
       ],
       "expect": {
@@ -347,6 +429,32 @@
           },
           "prevHash": "5c7c01523af3a8b3ed294e12b459ce80b25e4bed213229f2a420184e6e1cb919",
           "hash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd"
+        },
+        {
+          "seq": 4,
+          "at": "2026-12-04T08:00:00Z",
+          "environment": "production",
+          "flag": "new-checkout",
+          "action": "rollout.step",
+          "actor": {
+            "id": "benchdog:rollout"
+          },
+          "source": "worker",
+          "reason": "Exposure 0.25 to 0.5",
+          "before": {
+            "key": "new-checkout",
+            "gates": {
+              "percentageOfActors": 25
+            }
+          },
+          "after": {
+            "key": "new-checkout",
+            "gates": {
+              "percentageOfActors": 50
+            }
+          },
+          "prevHash": "9e14e0ab64e82aed846597539067b33241ba3039b7ade2e271c60b4804f3c5cd",
+          "hash": "c0f8b25400e038432a7b0728f7aec73b180b13e1c1d242741a973f09f6a0cfd6"
         }
       ],
       "expect": {

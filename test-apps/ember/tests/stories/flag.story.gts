@@ -1,4 +1,5 @@
-import { Flag, BenchdogToolbar } from '@benchdog-ts/ember'
+import { Flag } from '@benchdog-ts/ember'
+import { BenchdogToolbar } from '@benchdog-ts/ember/toolbar'
 import { ToolbarHarness } from '@benchdog-ts/ember/test-support'
 import type { PlayContext } from '@jig-ts/harnessed'
 import { withFlags } from 'test-app/tests/stories/support/benchdog'

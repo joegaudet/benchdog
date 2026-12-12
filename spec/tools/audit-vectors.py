@@ -64,6 +64,18 @@ entries = [
         "before": {"gates": {"percentageOfActors": 33.333}},
         "after": {"gates": {"percentageOfActors": 100, "actors": ["user:1", "user:2"]}, "enabled": True},
     },
+    {
+        "seq": 4,
+        "at": "2026-12-04T08:00:00Z",
+        "environment": "production",
+        "flag": "new-checkout",
+        "action": "rollout.step",
+        "actor": {"id": "benchdog:rollout"},
+        "source": "worker",
+        "reason": "Exposure 0.25 to 0.5",
+        "before": {"key": "new-checkout", "gates": {"percentageOfActors": 25}},
+        "after": {"key": "new-checkout", "gates": {"percentageOfActors": 50}},
+    },
 ]
 
 chain = []

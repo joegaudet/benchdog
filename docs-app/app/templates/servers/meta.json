@@ -9,6 +9,7 @@
     "rails",
     "django",
     "prisma",
+    "kysely",
     "redis"
   ]
 }
