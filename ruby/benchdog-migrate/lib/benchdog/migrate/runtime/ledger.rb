@@ -15,6 +15,7 @@ module Benchdog
       COUNTERS = "benchdog_migration_counters"
       WRITERS = "benchdog_migration_writers"
       EVENTS = "benchdog_migration_events"
+      TOMBSTONES = "benchdog_migration_tombstones"
 
       attr_reader :db
 
@@ -201,6 +202,9 @@ module Benchdog
 
       # Updates the row, or inserts it when there is none. Each try is in a savepoint: a
       # unique violation from a concurrent insert does not abort the transaction of the caller.
+      # `key` is a reserved word of MySQL.
+      def key_column = db.connection.quote_column_name("key")
+
       def upsert(update, insert)
         tries = 0
         begin
@@ -212,6 +216,22 @@ module Benchdog
 
           retry
         end
+      end
+
+      # --- Tombstones ---
+
+      # Records that a row went away while the migration ran.
+      def tombstone(id, key)
+        at = now
+        upsert(
+          ["UPDATE #{TOMBSTONES} SET deleted_at = ? WHERE migration_id = ? AND #{key_column} = ?", [at, id.to_s, key.to_s]],
+          ["INSERT INTO #{TOMBSTONES} (migration_id, #{key_column}, deleted_at) VALUES (?, ?, ?)", [id.to_s, key.to_s, at]]
+        )
+      end
+
+      def tombstones(id)
+        db.select("SELECT #{key_column} AS k FROM #{TOMBSTONES} WHERE migration_id = ? ORDER BY id", [id.to_s])
+          .map { |row| row["k"] }
       end
 
       def reset_counters(id, kind)

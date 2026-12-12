@@ -5,6 +5,7 @@ import { LEDGER_TABLES } from './ledger.js'
 import type { LedgerColumn, LedgerTable } from './ledger.js'
 import type { MigrationRef } from './manifest.js'
 import { railsVersion } from './rails.js'
+import { linkOf } from './statements-two.js'
 import type { TriggerSql } from './triggers.js'
 
 /** The migrators that take SQL statements: plain SQL files, the Node migrators and Alembic. */
@@ -171,6 +172,17 @@ export function expandSql(
 ): { up: string[]; down: string[] } {
   const q = (name: string): string => quoteName(name, dialect)
   const table = q(plan.target.table)
+  if (plan.shape === 'table_rewrite') {
+    // The new table has the key of the old table. Each column is nullable until the contract.
+    const columns = [
+      `${q(linkOf(plan))} bigint NOT NULL PRIMARY KEY`,
+      ...plan.target.columns.map(column => `${q(column.name)} ${sqlType(column, dialect)} NULL`),
+    ]
+    return {
+      up: [`CREATE TABLE ${table} (\n  ${columns.join(',\n  ')}\n)`],
+      down: [`DROP TABLE ${table}`],
+    }
+  }
   // The expand step adds each column as nullable. The contract step sets NOT NULL.
   const adds = plan.target.columns.map(
     column => `ALTER TABLE ${table} ADD COLUMN ${q(column.name)} ${sqlType(column, dialect)} NULL`,
@@ -241,9 +253,13 @@ export function contractSql(
       // SQLite cannot change a column to NOT NULL without a new table. The column stays nullable.
       return []
     })
-  const removes = plan.source.columns.map(
-    column => `ALTER TABLE ${q(plan.source.table)} DROP COLUMN ${q(column)}`,
-  )
+  // A table rewrite removes the old table. The other shapes remove the old columns.
+  const removes =
+    plan.shape === 'table_rewrite'
+      ? [`DROP TABLE ${q(plan.source.table)}`]
+      : plan.source.columns.map(
+          column => `ALTER TABLE ${q(plan.source.table)} DROP COLUMN ${q(column)}`,
+        )
   return [...guardSql(plan.id, hash, dialect), ...(triggers?.drop ?? []), ...notNull, ...removes]
 }
 
@@ -385,10 +401,10 @@ export function sqlContractMigration(
     'benchdog:phase post',
     `Plan hash: ${hash}`,
     'It starts with the ledger guard: it fails when the phase is not cleanup_merged.',
-    'It removes the old columns. There is no way back from it without a restore.',
+    `It removes the old ${plan.shape === 'table_rewrite' ? 'table' : 'columns'}. There is no way back from it without a restore.`,
   ]
   const up = contractSql(plan, hash, dialect, triggers)
-  const down = `Benchdog Migrate: ${plan.id} removed the old columns.`
+  const down = `Benchdog Migrate: ${plan.id} removed the old ${plan.shape === 'table_rewrite' ? 'table' : 'columns'}.`
   return { ref: migration, content: file(options, header, migration, options.latest, up, down) }
 }
 

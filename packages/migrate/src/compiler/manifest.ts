@@ -4,6 +4,7 @@ import type { Dialect } from '../expr.js'
 import { planHash } from './load.js'
 import type { PlanExpressions } from './load.js'
 import { sameTableStatements } from './statements.js'
+import { linkOf, targetAlias, twoTableStatements } from './statements-two.js'
 import type { ParamStyle, Statement } from './statements.js'
 import { syncTriggers } from './triggers.js'
 import type { TriggerSql } from './triggers.js'
@@ -27,7 +28,16 @@ export interface Manifest {
   migrator: Plan['adapter']['migrator']
   store: Plan['adapter']['store']
   source: { table: string; key: string; columns: string[] }
-  target: { table: string; key: string; columns: string[]; joinKey?: string }
+  target: {
+    table: string
+    key: string
+    columns: string[]
+    joinKey?: string
+    /** Two tables: the column of the target table that has the key of the source row. */
+    link?: string
+    /** Two tables: the name of each target column in a row that has the two sides. */
+    aliases?: Record<string, string>
+  }
   /** The hook of each direction, or null when the direction uses SQL expressions. */
   forwardHook: string | null
   reverseHook: string | null
@@ -84,8 +94,19 @@ export function buildManifest(
   host: Record<string, string>,
   migrations: Manifest['migrations'],
 ): Manifest {
-  if (plan.shape !== 'same_table') {
+  if (plan.shape === 'cross_store') {
     throw new UnsupportedError(`The compiler does not write the shape ${plan.shape} yet.`)
+  }
+  const twoTables = plan.shape !== 'same_table'
+  if (twoTables && plan.adapter.migrator === 'django') {
+    throw new UnsupportedError(
+      `The compiler does not write the shape ${plan.shape} for Django yet.`,
+    )
+  }
+  if (twoTables && (plan.sync?.mode === 'trigger' || plan.sync?.triggerNet === true)) {
+    throw new UnsupportedError(
+      `The compiler does not write sync triggers for the shape ${plan.shape} yet. Use sync.mode: app.`,
+    )
   }
   const dialect = dialectOf(plan)
   const paramStyle = PARAM_STYLES[plan.adapter.migrator][dialect]
@@ -109,6 +130,14 @@ export function buildManifest(
       key: plan.target.key ?? key,
       columns: plan.target.columns.map(column => column.name),
       ...(plan.target.joinKey === undefined ? {} : { joinKey: plan.target.joinKey }),
+      ...(twoTables
+        ? {
+            link: linkOf(plan),
+            aliases: Object.fromEntries(
+              plan.target.columns.map(column => [column.name, targetAlias(column.name)]),
+            ),
+          }
+        : {}),
     },
     forwardHook: 'hook' in forward ? forward.hook : null,
     reverseHook: 'hook' in reverse ? reverse.hook : null,
@@ -129,7 +158,9 @@ export function buildManifest(
     owner: plan.owner,
     deadline: plan.deadline ?? null,
     paramStyle,
-    statements: sameTableStatements(plan, expressions, { dialect, paramStyle }),
+    statements: twoTables
+      ? twoTableStatements(plan, expressions, { dialect, paramStyle })
+      : sameTableStatements(plan, expressions, { dialect, paramStyle }),
     triggers: syncTriggers(plan, expressions, dialect),
     migrations,
     host,

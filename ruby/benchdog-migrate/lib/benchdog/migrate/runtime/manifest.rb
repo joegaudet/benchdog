@@ -40,6 +40,14 @@ module Benchdog
       def deadline = data["deadline"]
       def model_name = data.fetch("host", {})["model"]
 
+      # A plan with two tables (move_field, table_rewrite) also has a target table, the model
+      # of that table, and the link: the column of the target table with the key of the
+      # source row.
+      def two_tables? = shape != "same_table"
+      def target_table = data.fetch("target").fetch("table")
+      def target_model_name = data.fetch("host", {})["targetModel"]
+      def link = data.fetch("target")["link"]
+
       # The statements that make and remove the sync triggers, or nil.
       def triggers = data["triggers"]
 
@@ -62,6 +70,24 @@ module Benchdog
         raise Error, "The hook #{name} of #{id} has no call method." unless hook.respond_to?(:call)
 
         hook
+      end
+
+      # The value of a column in a row that has the two sides. In a plan with two tables, a
+      # target column has an alias there, because the two tables can have equal column names.
+      def row_value(row, column, side)
+        name = side == "target" ? data.fetch("target").fetch("aliases", {}).fetch(column, column) : column
+        row[name]
+      end
+
+      # The input of a hook: the key and the columns that the direction reads.
+      def hook_input(row, direction)
+        side = direction == "forward" ? "source" : "target"
+        reads(direction).to_h { |column| [column, row_value(row, column, side)] }.merge(key => row[key])
+      end
+
+      # The value in the row of a column that the direction writes.
+      def written(row, column, direction)
+        row_value(row, column, direction == "forward" ? "target" : "source")
       end
 
       # The columns that a direction reads and the columns that it writes.

@@ -23,6 +23,14 @@ module Benchdog
         mode["authority"] == "old" ? "forward" : "reverse"
       end
 
+      # The column of the model that has the key of the migration.
+      def key_column = manifest.key
+
+      def after_destroy(_record) = nil
+
+      # The rows of the keys went away with a write that did not run the callbacks.
+      def removed(_keys) = nil
+
       def touches?(names)
         dir = direction
         !dir.nil? && names.map(&:to_s).intersect?(manifest.reads(dir) + manifest.writes(dir))
@@ -73,7 +81,7 @@ module Benchdog
 
       # Writes the result of a hook to one row. `row` has the key and the columns of both sides.
       def write_hook(row, hook, dir)
-        values = hook.call(row.slice(manifest.key, *manifest.reads(dir)))
+        values = hook.call(manifest.hook_input(row, dir))
         binds = manifest.writes(dir).to_h { |column| [column, pick(values, column)] }
         statement = manifest.statement(dir == "forward" ? "writeTarget" : "writeSource")
         runtime.db.run_update(statement, binds.merge("key" => row[manifest.key]))
@@ -93,6 +101,57 @@ module Benchdog
       end
     end
 
+    # The dual write of a plan with two tables. One of these is on the model of each table.
+    # The side :source is active while the old table has the authority. The side :target is
+    # active after the cut over. The database runs the transform, after the write.
+    class TableSync < Sync
+      attr_reader :side
+
+      def initialize(runtime, manifest, side)
+        super(runtime, manifest)
+        @side = side
+      end
+
+      def key_column = side == :source ? manifest.key : manifest.link
+
+      # The direction of the dual write of the plan, for the two models.
+      alias plan_direction direction
+
+      def direction
+        dir = plan_direction
+        (dir == "forward") == (side == :source) ? dir : nil
+      end
+
+      def before_save(_record) = nil
+
+      def after_save(record)
+        if (dir = direction)
+          resync([record[key_column]], dir) if record.previously_new_record? || touches?(record.saved_changes.keys)
+        elsif side == :target && record.previously_new_record? && plan_direction == "forward"
+          # A new target row of a move_field plan gets the value of its source row.
+          resync([record[key_column]], "forward")
+        end
+      end
+
+      def touches?(names)
+        dir = direction
+        !dir.nil? && names.map(&:to_s).intersect?(manifest.reads(dir) + [key_column])
+      end
+
+      def after_destroy(record) = removed([record[key_column]])
+
+      # A delete goes to the other table of a table rewrite, and the ledger keeps a tombstone.
+      def removed(keys)
+        name = side == :source ? "deleteTarget" : "deleteSource"
+        return unless direction && manifest.statement?(name)
+
+        keys.each do |key|
+          runtime.db.run_update(manifest.statement(name), "key" => key)
+          runtime.ledger.tombstone(manifest.id, key)
+        end
+      end
+    end
+
     # The ActiveRecord side of the dual write: the callbacks and the bulk-write guards.
     module Model
       module_function
@@ -102,16 +161,17 @@ module Benchdog
       end
 
       def installed?(manifest)
-        name = manifest.model_name
-        return true if name.nil?
-
-        Object.const_defined?(name) && syncs(Object.const_get(name)).any? { |sync| sync.manifest.id == manifest.id }
+        names = [manifest.model_name, (manifest.target_model_name if manifest.two_tables?)].compact
+        names.all? do |name|
+          Object.const_defined?(name) && syncs(Object.const_get(name)).any? { |sync| sync.manifest.id == manifest.id }
+        end
       end
 
-      def install(runtime, manifest, model)
+      def install(runtime, manifest, model, side: :source)
         prepare(model)
         model.benchdog_migrate_syncs.reject! { |sync| sync.manifest.id == manifest.id }
-        model.benchdog_migrate_syncs << Sync.new(runtime, manifest)
+        sync = manifest.two_tables? ? TableSync.new(runtime, manifest, side) : Sync.new(runtime, manifest)
+        model.benchdog_migrate_syncs << sync
         patch(model) if manifest.sync["bulkGuard"] == "patch"
       end
 
@@ -122,6 +182,7 @@ module Benchdog
         model.benchdog_migrate_syncs = []
         model.before_save { |record| Model.syncs(record.class.base_class).each { |sync| sync.before_save(record) } }
         model.after_save { |record| Model.syncs(record.class.base_class).each { |sync| sync.after_save(record) } }
+        model.after_destroy { |record| Model.syncs(record.class.base_class).each { |sync| sync.after_destroy(record) } }
       end
 
       # The writes that do not run the callbacks: update_all, update_columns, insert_all and
@@ -139,23 +200,39 @@ module Benchdog
         end
       end
 
-      def resync(model, keys, names = nil)
-        syncs(model.base_class).sum { |sync| names.nil? || sync.touches?(names) ? sync.resync(keys) : 0 }
-      end
-
       def active?(model)
         syncs(model.base_class).any?(&:direction)
       end
 
-      # Relation#update_all.
+      # The keys of the rows of a relation, for each sync of the model.
+      def keys_of(relation)
+        syncs(relation.klass.base_class).to_h { |sync| [sync, relation.unscope(:order).pluck(sync.key_column)] }
+      end
+
+      def resync(keys_by_sync, names = nil)
+        keys_by_sync.each { |sync, keys| sync.resync(keys) if names.nil? || sync.touches?(names) }
+      end
+
+      # Relation#update_all and Relation#delete_all.
       module BulkRelation
         def update_all(updates)
           return super unless Model.active?(klass)
 
           klass.transaction do
-            keys = unscope(:order).pluck(klass.primary_key)
+            keys = Model.keys_of(self)
             count = super
-            Model.resync(klass, keys, updates.is_a?(Hash) ? updates.keys : nil)
+            Model.resync(keys, updates.is_a?(Hash) ? updates.keys : nil)
+            count
+          end
+        end
+
+        def delete_all
+          return super unless Model.active?(klass)
+
+          klass.transaction do
+            keys = Model.keys_of(self)
+            count = super
+            keys.each { |sync, gone| sync.removed(gone) }
             count
           end
         end
@@ -168,7 +245,8 @@ module Benchdog
 
           self.class.transaction do
             result = super
-            Model.resync(self.class, [id], attributes.keys)
+            keys = Model.syncs(self.class.base_class).to_h { |sync| [sync, [self[sync.key_column]]] }
+            Model.resync(keys, attributes.keys)
             reload
             result
           end
@@ -183,13 +261,13 @@ module Benchdog
 
             transaction do
               result = super(attributes, **options)
-              key = primary_key
-              if result.columns.include?(key)
-                Model.resync(self, result.rows.map { |row| row[result.columns.index(key)] })
-              else
-                raise Error,
-                      "Benchdog Migrate: #{name} on #{self.name} must return the #{key} column in a dual-write phase."
+              keys = Model.syncs(base_class).to_h do |sync|
+                index = result.columns.index(sync.key_column) or
+                  raise Error, "Benchdog Migrate: #{name} on #{self.name} must return the " \
+                               "#{sync.key_column} column in a dual-write phase."
+                [sync, result.rows.map { |row| row[index] }]
               end
+              Model.resync(keys)
               result
             end
           end

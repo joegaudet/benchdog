@@ -165,3 +165,17 @@ write code. A write that does not go through the models also stays in sync.
 
 The runtime works on PostgreSQL, MySQL and SQLite. The throttle signals are for PostgreSQL only.
 The MySQL specs run when `BENCHDOG_TEST_MYSQL_URL` is set.
+
+### Plans with two tables
+
+The shape `move_field` moves columns to a table that is there. `target.joinKey` is the column of
+that table with the key of the source row. The shape `table_rewrite` makes a new table with the
+key of the old table, and its contract migration drops the old table.
+
+The manifest has the two models: `host.model` and `host.targetModel`. The runtime adds the dual
+write to each of them. Before the cut over, a write to the old model goes to the new table.
+After the cut over, a write to the new model goes to the old table. In a table rewrite, a delete
+goes to the other table too, and the ledger keeps a tombstone for it.
+
+The full diff of a table rewrite also finds each row of the new table that has no row in the
+old table. Sync triggers are not available for these shapes: use `sync: { mode: app }`.

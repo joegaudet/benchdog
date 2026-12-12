@@ -2,6 +2,7 @@ import type { Plan, TargetColumn } from '../types.js'
 import { LEDGER_TABLES } from './ledger.js'
 import type { LedgerColumn } from './ledger.js'
 import type { MigrationRef } from './manifest.js'
+import { linkOf } from './statements-two.js'
 import type { TriggerSql } from './triggers.js'
 
 export interface RailsOptions {
@@ -115,14 +116,29 @@ const RAILS_TYPES: Record<string, string> = {
   binary: 'binary',
 }
 
-function addColumn(table: string, column: TargetColumn, store: string): string {
+/** The type and the options of a target column, as Ruby. */
+function columnArgs(column: TargetColumn, store: string): string {
   const type = column.type === 'json' && store !== 'postgres' ? 'json' : RAILS_TYPES[column.type]
   // The expand step adds each column as nullable. The contract step sets NOT NULL.
   const options = ['null: true']
   if (column.limit !== undefined) options.push(`limit: ${column.limit}`)
   if (column.precision !== undefined) options.push(`precision: ${column.precision}`)
   if (column.scale !== undefined) options.push(`scale: ${column.scale}`)
-  return `    add_column :${table}, :${column.name}, :${type}, ${options.join(', ')}`
+  return `:${column.name}, :${type}, ${options.join(', ')}`
+}
+
+const addColumn = (table: string, column: TargetColumn, store: string): string =>
+  `    add_column :${table}, ${columnArgs(column, store)}`
+
+/** The new table of a table rewrite. It has the key of the old table. */
+function createTable(plan: Plan): string {
+  const columns = plan.target.columns.map(
+    column => `      t.column ${columnArgs(column, plan.adapter.store)}`,
+  )
+  return `    create_table :${plan.target.table}, id: false do |t|
+      t.bigint :${linkOf(plan)}, null: false, primary_key: true
+${columns.join('\n')}
+    end`
 }
 
 /** Ruby code that runs SQL statements. The heredoc has no interpolation. */
@@ -161,7 +177,7 @@ ${executes(triggers.drop, '        ')}
   ])}
 class ${camel(name)} < ActiveRecord::Migration[${options.railsVersion}]
   def change
-${plan.target.columns.map(column => addColumn(plan.target.table, column, plan.adapter.store)).join('\n')}${sync}
+${plan.shape === 'table_rewrite' ? createTable(plan) : plan.target.columns.map(column => addColumn(plan.target.table, column, plan.adapter.store)).join('\n')}${sync}
   end
 end
 `
@@ -200,13 +216,15 @@ export function railsContractMigration(
   const drops = triggers
     ? `    # The sync triggers go before the old columns go.\n${executes(triggers.drop, '    ')}\n`
     : ''
-  const removes = plan.source.columns.map(
-    column => `      remove_column :${plan.source.table}, :${column}`,
-  )
+  // A table rewrite removes the old table. The other shapes remove the old columns.
+  const rewrite = plan.shape === 'table_rewrite'
+  const removes = rewrite
+    ? [`      drop_table :${plan.source.table}`]
+    : plan.source.columns.map(column => `      remove_column :${plan.source.table}, :${column}`)
   const content = `${header([
     `Benchdog Migrate: ${plan.id}, contract (post-deploy). Benchdog wrote this file from the plan.`,
     `Plan hash: ${hash}`,
-    'It removes the old columns. There is no way back from it without a restore.',
+    `It removes the old ${rewrite ? 'table' : 'columns'}. There is no way back from it without a restore.`,
   ])}
 class ${camel(name)} < ActiveRecord::Migration[${options.railsVersion}]
   disable_ddl_transaction!
@@ -221,12 +239,12 @@ ${removes.join('\n')}
   end
 
   def down
-    raise ActiveRecord::IrreversibleMigration, "Benchdog Migrate: ${plan.id} removed the old columns."
+    raise ActiveRecord::IrreversibleMigration, "Benchdog Migrate: ${plan.id} removed the old ${rewrite ? 'table' : 'columns'}."
   end
 
   private
 
-  # strong_migrations stops remove_column. The ledger guard is the check here.
+  # strong_migrations stops ${rewrite ? 'drop_table' : 'remove_column'}. The ledger guard is the check here.
   def benchdog_safety_assured(&block)
     respond_to?(:safety_assured) ? safety_assured(&block) : yield
   end

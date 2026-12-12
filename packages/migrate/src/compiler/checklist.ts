@@ -2,9 +2,11 @@ import type { Manifest } from './manifest.js'
 
 /** The cleanup checklist of a migration, as Markdown. A person follows it after the soak. */
 export function cleanupChecklist(manifest: Manifest): string {
-  const old = manifest.source.columns
-    .map(column => `\`${manifest.source.table}.${column}\``)
-    .join(', ')
+  // A table rewrite removes the old table. The other shapes remove the old columns.
+  const old =
+    manifest.shape === 'table_rewrite'
+      ? `the table \`${manifest.source.table}\``
+      : manifest.source.columns.map(column => `\`${manifest.source.table}.${column}\``).join(', ')
   const model = manifest.host.model ?? manifest.source.table
   const rails = manifest.migrator === 'rails'
   const django = manifest.migrator === 'django'
@@ -23,11 +25,14 @@ export function cleanupChecklist(manifest: Manifest): string {
       : alembic
         ? '`benchdog_migrate.sqlalchemy.read`'
         : '`runtime.read`'
-  const ignore = rails
-    ? `Add \`self.ignored_columns += %w[${manifest.source.columns.join(' ')}]\` to \`${model}\`.`
-    : django
-      ? `Remove the fields of ${old} from the model \`${model}\`. Step 6 writes the migration that removes them.`
-      : `Remove ${old} from the schema or the models of the app. Step 6 writes the migration that removes them.`
+  const ignore =
+    rails && manifest.shape === 'table_rewrite'
+      ? `Remove the model \`${model}\` from the app.`
+      : rails
+        ? `Add \`self.ignored_columns += %w[${manifest.source.columns.join(' ')}]\` to \`${model}\`.`
+        : django
+          ? `Remove the fields of ${old} from the model \`${model}\`. Step 6 writes the migration that removes them.`
+          : `Remove ${old} from the schema or the models of the app. Step 6 writes the migration that removes them.`
   const last = rails ? 'remove the ignore line and the hook class' : 'remove the hook function'
   // A native migration of Rails or Django sets the phase. A SQL migration cannot write an event.
   const contracted =

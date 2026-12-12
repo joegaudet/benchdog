@@ -175,10 +175,15 @@ module Benchdog
       # Adds the dual-write hooks to the model of each manifest.
       def install_models
         @manifests.each_value do |manifest|
-          name = manifest.model_name or next
-          model = Object.const_get(name) if Object.const_defined?(name)
-          Model.install(self, manifest, model) if model
+          install_model(manifest, manifest.model_name, :source)
+          install_model(manifest, manifest.target_model_name, :target) if manifest.two_tables?
         end
+      end
+
+      def install_model(manifest, name, side)
+        return unless name && Object.const_defined?(name)
+
+        Model.install(self, manifest, Object.const_get(name), side:)
       end
 
       def signals(manifest)

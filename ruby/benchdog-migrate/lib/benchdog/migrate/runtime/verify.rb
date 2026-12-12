@@ -43,6 +43,8 @@ module Benchdog
           compared += count
           keys.concat(bad.map { |row| row[@manifest.key] })
         end
+        # A target row with no source row is a mismatch of a table rewrite.
+        keys.concat(orphans) if direction == "forward"
         # The database counts the mismatches of an expression transform, not the rows.
         record("full_diff", direction, @manifest.hook(direction) ? compared : total, keys.size, keys)
       end
@@ -102,10 +104,18 @@ module Benchdog
       end
 
       def same?(row, hook, direction)
-        values = hook.call(row.slice(@manifest.key, *@manifest.reads(direction)))
+        values = hook.call(@manifest.hook_input(row, direction))
         @manifest.writes(direction).all? do |column|
-          Migrate.compare_values(@sync.pick(values, column), row[column], @manifest.compare)
+          Migrate.compare_values(@sync.pick(values, column), @manifest.written(row, column, direction),
+                                 @manifest.compare)
         end
+      end
+
+      def orphans
+        return [] unless @manifest.statement?("orphans")
+        return [] if db.run(@manifest.statement("orphans")).first["n"].to_i.zero?
+
+        db.run(@manifest.statement("orphanKeys")).map { |row| row["k"] }
       end
     end
   end

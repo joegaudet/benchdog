@@ -150,7 +150,7 @@ module Benchdog
         done = job && job["status"] == "succeeded" ? Ledger.time(job["finished_at"]) : nil
         reverse = ledger.latest_checks(id, kind: "full_diff", direction: "reverse", since: entered).first
         offline_facts(done).merge(writer_facts).merge(
-          "expandApplied" => manifest.target_columns.all? { |column| db.column?(manifest.table, column) },
+          "expandApplied" => expand_applied?,
           "jobs" => job_counts, "rowsRemaining" => rows_remaining(current, job),
           "shadow" => ledger.counter(id, kind: "shadow", direction: "forward", since: entered),
           "readPercent" => current["read_percent"].to_i,
@@ -159,7 +159,7 @@ module Benchdog
           "reverseMismatches" => reverse && reverse["mismatches"].to_i,
           "referenceCount" => attest["referenceCount"],
           "cleanupDeployed" => cleanup_deployed?,
-          "dropApplied" => manifest.source_columns.none? { |column| db.column?(manifest.table, column) },
+          "dropApplied" => drop_applied?,
           "flagArchived" => attest["flagArchived"] == true,
           "scaffoldingRemoved" => attest["scaffoldingRemoved"] == true
         )
@@ -272,10 +272,25 @@ module Benchdog
         end
       end
 
-      # The cleanup is live when the model does not read the old columns.
+      def expand_applied?
+        table = manifest.target_table
+        db.table?(table) && manifest.target_columns.all? { |column| db.column?(table, column) }
+      end
+
+      # The contract step removes the old table of a table rewrite, or the old columns.
+      def drop_applied?
+        return !db.table?(manifest.table) if manifest.shape == "table_rewrite"
+
+        manifest.source_columns.none? { |column| db.column?(manifest.table, column) }
+      end
+
+      # The cleanup is live when the model does not read the old columns. For a table rewrite,
+      # it is live when the app does not have the model of the old table.
       def cleanup_deployed?
         name = manifest.model_name
-        return false unless name && Object.const_defined?(name)
+        return false unless name
+        return !Object.const_defined?(name) if manifest.shape == "table_rewrite"
+        return false unless Object.const_defined?(name)
 
         (manifest.source_columns - Object.const_get(name).ignored_columns.map(&:to_s)).empty?
       end

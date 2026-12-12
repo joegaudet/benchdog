@@ -85,6 +85,8 @@ export interface CompileOptions {
   railsVersion?: string
   /** The model of the source table. The default comes from the table name. */
   model?: string
+  /** Rails, two tables: the model of the target table. The default comes from the table name. */
+  targetModel?: string
   /** Django: the label of the app that has the model. The default comes from the table name. */
   app?: string
   /** Django: the directory of the app, from the root of the project. The default is the label. */
@@ -196,7 +198,16 @@ function railsFiles(
     contractRef = contract.ref
     files.push({ path: contract.ref.file, content: contract.content })
   }
-  const host = { model: options.model ?? previous?.host.model ?? railsModelName(plan.source.table) }
+  const host: Record<string, string> = {
+    model: options.model ?? previous?.host.model ?? railsModelName(plan.source.table),
+    // A plan with two tables also has the model of the target table.
+    ...(plan.shape === 'same_table'
+      ? {}
+      : {
+          targetModel:
+            options.targetModel ?? previous?.host.targetModel ?? railsModelName(plan.target.table),
+        }),
+  }
   return { files, host, migrations: { expand: expand.ref, contract: contractRef } }
 }
 
