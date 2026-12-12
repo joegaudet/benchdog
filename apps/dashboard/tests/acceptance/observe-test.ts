@@ -23,10 +23,10 @@ class StoredHarness extends ComponentHarness {
 
   backend!: Backend
 
-  /** Each audit entry of the Observe config as `<action> <reason>`. */
+  /** Each audit entry of the Observe config as `<action> <reason>`, with `—` for no reason. */
   async audit(): Promise<string[]> {
     return (await this.backend.observeConfig.auditLog('development')).map(
-      e => `${e.action} ${e.reason}`,
+      e => `${e.action} ${e.reason ?? '—'}`,
     )
   }
 
@@ -291,7 +291,10 @@ module('Acceptance | Observe', function (hooks) {
     await page().fill('Reason', 'Request 12')
     await page().submit('Delete the data')
     await page().textOf('deleted').should.equal('The data of user:7 is deleted.')
-    await StoredHarness.of(backend()).audit().should.eql(['observe.subject.delete Request 12'])
+    // The export writes an entry too, with no reason (WI-7 of the console API data PRD).
+    await StoredHarness.of(backend())
+      .audit()
+      .should.eql(['observe.subject.export —', 'observe.subject.delete Request 12'])
   })
 
   test('creates an experiment with the metric builder, and shows its results', async function () {

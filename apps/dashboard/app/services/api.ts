@@ -611,8 +611,18 @@ export default class ApiService extends Service {
       )
     ).data
   }
-  async exportSubject(env: string, subject: string) {
-    const q = new URLSearchParams({ environment: env })
+  /**
+   * The data requests (the `observe.subject.*` entries of the Observe audit log), newest first
+   * (FR-8 of the console API data PRD). The API gives them to the admin role only.
+   */
+  async dataRequests(env: string) {
+    return (await this.observeAudit(env))
+      .filter(e => e.action.startsWith('observe.subject.'))
+      .sort((a, b) => b.seq - a.seq)
+  }
+  /** Exports the data of one person. The reason is optional (DEC-8 of the console API data PRD). */
+  async exportSubject(env: string, subject: string, reason = '') {
+    const q = new URLSearchParams({ environment: env, ...(reason ? { reason } : {}) })
     return (
       await this.#call<SubjectExport>(
         'GET',

@@ -752,8 +752,16 @@ export class ObserveApiHarness extends ComponentHarness {
   async configAudit(environment: string): Promise<string[]> {
     const { body } = await this.get(`/observe/config/audit?environment=${environment}`)
     return (
-      body.entries as { seq: number; action: string; actor: { id: string }; reason: string }[]
-    ).map(e => `${e.seq} ${e.action} ${e.actor.id} ${e.reason}`)
+      body.entries as { seq: number; action: string; actor: { id: string }; reason?: string }[]
+    ).map(e =>
+      [e.seq, e.action, e.actor.id, ...(e.reason === undefined ? [] : [e.reason])].join(' '),
+    )
+  }
+
+  /** The `after` of each entry of the Observe audit log, as JSON. */
+  async configAuditAfter(environment: string): Promise<string[]> {
+    const { body } = await this.get(`/observe/config/audit?environment=${environment}`)
+    return (body.entries as { after: unknown }[]).map(e => JSON.stringify(e.after))
   }
 
   /** The `rules` field of `GET /client`. */
@@ -2614,9 +2622,45 @@ export function observeApiContract(
         await as(host, 'val')
           .issueUsers(`environment=production&${ISSUE_RANGE}`)
           .should.eql(['c 1 none'])
-        await as(host, 'val')
+        // The console API data PRD, WI-7: this changes an assertion that passed before. Each
+        // export above writes an observe.subject.export entry (DEC-8), and the observe.subject.*
+        // entries are for the admin role only (FR-8, NFR-3). val, a viewer, gets none of them.
+        await as(host, 'alice')
           .configAudit('production')
-          .should.eql(['1 observe.subject.delete alice GDPR request 42'])
+          .should.eql([
+            '1 observe.subject.delete alice GDPR request 42',
+            '2 observe.subject.export alice',
+            '3 observe.subject.export alice',
+          ])
+        await as(host, 'val').configAudit('production').should.eql([])
+      }),
+    )
+
+    // The console API data PRD, FR-8 and DEC-8: an export writes an audit entry, and the reason
+    // is optional.
+    it(
+      'writes an audit entry for each export, with the reason when the caller sends one',
+      withHost(true, async host => {
+        await as(host, 'val')
+          .status('/observe/subjects/user%3Aeve?environment=production&reason=Ticket%201')
+          .should.equal('403 FORBIDDEN')
+        await as(host, 'alice')
+          .status('/observe/subjects/user%3Aeve?environment=production&reason=')
+          .should.equal('422 INVALID')
+        await as(host, 'alice').configAudit('production').should.eql([])
+        await as(host, 'alice')
+          .status('/observe/subjects/user%3Aeve?environment=production&reason=Ticket%201')
+          .should.equal('200')
+        await as(host, 'alice')
+          .status('/observe/subjects/anon-1?environment=production')
+          .should.equal('200')
+        await as(host, 'alice')
+          .configAudit('production')
+          .should.eql(['1 observe.subject.export alice Ticket 1', '2 observe.subject.export alice'])
+        await as(host, 'alice')
+          .configAuditAfter('production')
+          .should.eql(['{"subject":"user:eve"}', '{"subject":"anon-1"}'])
+        await as(host, 'val').configAudit('production').should.eql([])
       }),
     )
 

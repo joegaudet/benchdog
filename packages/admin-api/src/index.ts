@@ -1104,14 +1104,15 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
   const auditInput = (
     request: Request,
     user: User,
-    reason: string,
+    reason: string | undefined,
     action?: AuditAction,
   ): AuditInput => {
     const source = request.headers.get('x-benchdog-source') as AuditSource | null
     return {
       actor: { id: user.id, ...(user.name ? { name: user.name } : {}) },
       source: source && SOURCES.has(source) ? source : 'api',
-      reason,
+      // Only an export can have no reason (DEC-8 of the console API data PRD).
+      ...(reason === undefined ? {} : { reason }),
       ...(action ? { action } : {}),
     }
   }
@@ -1743,7 +1744,18 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
         const privacy = privacyStore()
         const env = queryEnvironment(url)
         await need(user, env, 'admin', 'observe.admin')
-        return json(await privacy.exportSubject(env, subject!), 200, {
+        // The console API data PRD, DEC-8 (WI-7): an export writes an audit entry. The reason is
+        // optional, so the callers of today work. A retry writes a second entry.
+        const reason = url.searchParams.has('reason')
+          ? readReason(url.searchParams.get('reason'))
+          : undefined
+        const found = await privacy.exportSubject(env, subject!)
+        await options.observeConfig?.write(
+          env,
+          { kind: 'subjectExported', subject: subject! },
+          auditInput(request, user, reason),
+        )
+        return json(found, 200, {
           'content-disposition': `attachment; filename="benchdog-subject.json"`,
         })
       },
@@ -2244,8 +2256,20 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       /^\/observe\/config\/audit$/,
       async (request, _params, url) => {
         const env = queryEnvironment(url)
-        const { config } = await observeConfig(request, env, 'viewer')
-        return json({ entries: await config.auditLog(env) })
+        const { config, user } = await observeConfig(request, env, 'viewer')
+        const entries = await config.auditLog(env)
+        // The console API data PRD, FR-8 (WI-7): the entries of the data requests hold the id of
+        // a person, so they are for the admin role only (NFR-3).
+        const admin = await need(user, env, 'admin', 'observe.admin').then(
+          () => true,
+          (error: unknown) => {
+            if (error instanceof Problem && error.status === 403) return false
+            throw error
+          },
+        )
+        return json({
+          entries: admin ? entries : entries.filter(e => !e.action.startsWith('observe.subject.')),
+        })
       },
     ],
     [

@@ -1391,7 +1391,11 @@ export class ClickHouseObserveConfigStore implements ObserveConfigStore {
     await this.client.insert('bd_config_audit', [
       { Environment: environment, Seq: entry.seq, Entry: JSON.stringify(entry) },
     ])
-    if (change.kind !== 'subjectDeleted' && change.kind !== 'sourceMap') {
+    if (
+      change.kind !== 'subjectDeleted' &&
+      change.kind !== 'subjectExported' &&
+      change.kind !== 'sourceMap'
+    ) {
       const [kind, value] =
         change.kind === 'rules'
           ? ['rules', next.rules]
