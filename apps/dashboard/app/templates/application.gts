@@ -88,7 +88,7 @@ export default class Application extends Component {
   }
 
   get liveLine() {
-    return liveLine(this.session.current?.protected === true)
+    return liveLine(this.session.current?.protected === true, this.router.currentRouteName ?? 'index')
   }
 
   <template>

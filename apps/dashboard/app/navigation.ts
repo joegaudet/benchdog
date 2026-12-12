@@ -85,6 +85,7 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
         icon: 'M10 2.5 3.5 5v4.5c0 4 2.8 6.8 6.5 8 3.7-1.2 6.5-4 6.5-8V5L10 2.5ZM7 10l2 2 4-4',
         count: { of: 'approvals', noun: 'pending' },
       },
+      { route: 'health', label: 'Health', icon: 'M2.5 10h3l2-5 4 10 2-5h4' },
     ],
   },
   {
@@ -215,11 +216,24 @@ export function navGroups({
 }
 
 /**
- * The line of the live banner (FR-10 of the console workspace PRD): a protected environment sends
- * each change to Approvals; another live environment changes at once.
+ * The line of the live banner of a protected environment on each page, from its board. A page
+ * whose saves do not go to Approvals in the build (NFR-5) gets the line of the read-only boards.
  */
-export function liveLine(isProtected: boolean): string {
+const PROTECTED_LINES: Record<string, string> = {
+  index: 'Protected. Changes go to Approvals first.',
+  flag: 'Protected. A save makes a change request in Approvals.',
+  'new-flag': 'Protected. A save makes a change request in Approvals.',
+  segments: 'Protected. A save makes a change request in Approvals.',
+  approvals: 'Protected. Changes here wait for a second person.',
+}
+
+/**
+ * The line of the live banner (FR-10 of the console workspace PRD) on the page of `route`: a
+ * protected environment sends the changes of flags and segments to Approvals; another live
+ * environment changes at once.
+ */
+export function liveLine(isProtected: boolean, route = 'index'): string {
   return isProtected
-    ? 'Protected. Changes go to Approvals first.'
+    ? (PROTECTED_LINES[route] ?? 'Protected environment.')
     : 'Live. Changes reach users at once.'
 }

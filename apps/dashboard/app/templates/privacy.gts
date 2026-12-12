@@ -4,6 +4,7 @@ import { service } from '@ember/service'
 import { Form } from '@ember-formwright/ember'
 import { Alert } from '@ember-joinery/ember'
 import { concat } from '@ember/helper'
+import { waitForPromise } from '@ember/test-waiters'
 import { on } from '@ember/modifier'
 import type { ObserveConfig } from '@benchdog-ts/core'
 
@@ -15,7 +16,7 @@ import PageToolbar from '../components/page-toolbar.gts'
 import RedactRuleFields from '../components/redact-rule-fields.gts'
 import RedactRulesControl from '../components/redact-rules-control.gts'
 import type PrivacyController from '../controllers/privacy.ts'
-import { PrivacySettings, validatePrivacy } from '../observe.ts'
+import { PrivacySettings, redactSample, validatePrivacy } from '../observe.ts'
 import type { RuleRow } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
@@ -24,6 +25,7 @@ import { SELECT_KEYS } from '../trust.ts'
 const positions = (rows: RuleRow[]) => rows.map((_, i) => String(i + 1))
 const at = (rows: RuleRow[], sel: string) => rows[Number(sel) - 1]
 const toNumber = (sel: string) => Number(sel)
+const isKeys = (row: RuleRow) => row.kind === 'keys'
 const join = (items: string[]) => items.join(', ')
 const orNone = (text: string) => text || 'none'
 const selectors = (text: string) =>
@@ -62,6 +64,34 @@ export default class PrivacyPage extends Component<{
 
   toggleUnmask = () => (this.editUnmask = !this.editUnmask)
   toggleCapture = () => (this.editCapture = !this.editCapture)
+
+  /** The text of "Test on a sample" (A-T1-Privacy). It stays when another rule is selected. */
+  @tracked sample = ''
+  @tracked tested: { key: string; text: string | null; error: string } | null = null
+  #key = ''
+
+  setSample = (event: Event) => (this.sample = (event.target as HTMLTextAreaElement).value)
+
+  /**
+   * The selected rule on the sample. A change to the rule, the sample or the salt starts a new
+   * test; until it ends, nothing shows, and the result of an older test does not show.
+   */
+  get preview() {
+    const row = at(this.model.rules, this.args.controller.sel)
+    if (!row || !this.sample) return null
+    const salt = this.model.salt.trim()
+    const key = JSON.stringify([row.kind, row.value, row.action, this.sample, salt])
+    if (key !== this.#key) {
+      this.#key = key
+      void waitForPromise(
+        redactSample(row, this.sample, salt).then(
+          text => (this.tested = { key, text, error: '' }),
+          (e: unknown) => (this.tested = { key, text: null, error: e instanceof Error ? e.message : String(e) }),
+        ),
+      )
+    }
+    return this.tested?.key === key ? this.tested : null
+  }
 
   removeRule = (row: RuleRow) => {
     this.model.rules = this.model.rules.filter(r => r !== row)
@@ -143,6 +173,28 @@ export default class PrivacyPage extends Component<{
             <div class="bd-redact-fields" role="group" aria-label="Rule {{@controller.sel}}">
               <RedactRuleFields @row={{row}} @n={{toNumber @controller.sel}} @onRemove={{this.removeRule}} />
             </div>
+            <section class="bd-redact-sample" aria-labelledby="bd-redact-sample-head" data-test-redact-sample>
+              <h3 class="bd-eyebrow" id="bd-redact-sample-head">Test on a sample</h3>
+              <label class="bd-sr-only" for="bd-redact-sample-input">Sample</label>
+              <textarea
+                id="bd-redact-sample-input"
+                class="bd-input bd-mono"
+                rows="2"
+                spellcheck="false"
+                placeholder={{if (isKeys row) '{"password": "hunter2"}' "payment failed for card 4242 4242 4242 4242"}}
+                aria-describedby="bd-redact-sample-hint"
+                value={{this.sample}}
+                {{on "input" this.setSample}}
+              ></textarea>
+              <p class="fw-hint" id="bd-redact-sample-hint">{{if (isKeys row) "A key rule matches a key. Type a JSON object." "The browser applies the rule with the code of the SDKs. Nothing is sent."}}</p>
+              {{#let this.preview as |result|}}
+                {{#if result.error}}
+                  <p class="bd-problems" role="status" data-test-redact-sample-error>{{result.error}}</p>
+                {{else if result}}
+                  <p class="bd-redact-sample-result bd-mono" role="status" data-test-redact-sample-result>{{if result.text result.text "The rule drops this value."}}</p>
+                {{/if}}
+              {{/let}}
+            </section>
             <p class="bd-muted">Save the rules with a reason on the page.</p>
           </pane.Body>
         {{else}}

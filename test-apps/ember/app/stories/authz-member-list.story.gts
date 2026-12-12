@@ -7,7 +7,7 @@ import { authzAdmin } from '@benchdog-ts/admin-api/authz'
 import { MemoryGrantStore } from '@benchdog-ts/authz'
 import { ElementsClient } from '@benchdog-ts/authz-elements'
 import { MemoryStore } from '@benchdog-ts/core'
-import { MemberList } from '@benchdog-ts/ember/authz'
+import { MemberList } from '@benchdog-ts/ember/authz/member-list'
 import { MemberListHarness } from '@benchdog-ts/ember/authz/harnesses'
 
 let client: ElementsClient | undefined

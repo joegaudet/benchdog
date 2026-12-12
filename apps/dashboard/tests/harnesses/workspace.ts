@@ -101,6 +101,58 @@ export class WorkspaceHarness extends ComponentHarness {
       .filter(Boolean)
   }
 
+  /**
+   * How the column heads of the first list in `main` look: `uppercase` when each head is in
+   * capitals with letter-spacing, as on the boards; else `mixed`. It reads the element that holds
+   * the text (the label of a Lattice head), not the cell.
+   */
+  async headStyle(): Promise<'uppercase' | 'mixed'> {
+    const main = this.one('[data-test-jn="app-shell"] main') ?? document.body
+    const heads = [...main.querySelectorAll<HTMLElement>('thead th, [role="columnheader"]')]
+      .filter(head => squash(head.textContent))
+      .map(head => head.querySelector<HTMLElement>('.lt-header-label') ?? head)
+    if (heads.length === 0) throw new Error('No column heads in main')
+    const capitals = (head: HTMLElement) => {
+      const style = getComputedStyle(head)
+      return style.textTransform === 'uppercase' && style.letterSpacing !== 'normal'
+    }
+    return heads.every(capitals) ? 'uppercase' : 'mixed'
+  }
+
+  /**
+   * How the link that starts with `text` in `main` looks: `plain` when it has the colour of the
+   * text and no underline (the row name of the boards), else `link`.
+   */
+  async linkLook(text: string): Promise<'plain' | 'link'> {
+    const main = this.one('[data-test-jn="app-shell"] main') ?? document.body
+    const link = [...main.querySelectorAll<HTMLElement>('a')].find(a =>
+      squash(a.textContent).startsWith(text),
+    )
+    if (!link) throw new Error(`No link "${text}…" in main`)
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--foreground)'
+    link.parentElement!.append(probe)
+    const foreground = getComputedStyle(probe).color
+    probe.remove()
+    const style = getComputedStyle(link)
+    const plain = style.color === foreground && !style.textDecorationLine.includes('underline')
+    return plain ? 'plain' : 'link'
+  }
+
+  /** The text of each element with a `data-test-<id>` attribute. */
+  async texts(id: string): Promise<string[]> {
+    return [...document.querySelectorAll<HTMLElement>(`[data-test-${id}]`)].map(element =>
+      squash(element.textContent),
+    )
+  }
+
+  /** The `title` of each element with a `data-test-<id>` attribute. */
+  async titles(id: string): Promise<string[]> {
+    return [...document.querySelectorAll<HTMLElement>(`[data-test-${id}]`)].map(
+      element => element.title,
+    )
+  }
+
   /** The text of each cell of the row with `data-test-<attr>="<id>"`. */
   async cells(attr: string, id: string): Promise<string[]> {
     const row = this.one(`[data-test-${attr}="${id}"]`)

@@ -1,8 +1,8 @@
 import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
-import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
 import { waitForPromise } from '@ember/test-waiters'
+import { NativeSelect } from '@ember-joinery/ember'
 import type Owner from '@ember/owner'
 import type { ElementsClient, Member } from '@benchdog-ts/authz-elements'
 
@@ -15,7 +15,6 @@ interface Signature {
   }
 }
 
-const eq = (a: unknown, b: unknown) => a === b
 const first = (list: string[]) => list[0] ?? ''
 
 /** The members of a tenant, each with a role picker (`@benchdog-ts/authz-elements`). */
@@ -42,8 +41,7 @@ export default class MemberList extends Component<Signature> {
     }
   }
 
-  change = (id: string, event: Event) => {
-    const role = (event.target as HTMLSelectElement).value
+  change = (id: string, role: string) => {
     this.error = ''
     void waitForPromise(
       (async () => {
@@ -63,13 +61,19 @@ export default class MemberList extends Component<Signature> {
       <ul>
         {{#each this.members as |m|}}
           <li data-testid="member">
-            <span>{{#if m.name}}{{m.name}} ({{m.id}}){{else}}{{m.id}}{{/if}}</span>
-            <select aria-label="Role of {{m.id}}" data-testid="role-picker-{{m.id}}" {{on "change" (fn this.change m.id)}}>
-              <option value="">No role</option>
+            <span data-testid="member-name">{{#if m.name}}{{m.name}} ({{m.id}}){{else}}{{m.id}}{{/if}}</span>
+            <NativeSelect
+              @value={{first m.roles}}
+              @onValueChange={{fn this.change m.id}}
+              aria-label="Role of {{m.id}}"
+              data-testid="role-picker-{{m.id}}"
+              as |s|
+            >
+              <s.Option @value="">No role</s.Option>
               {{#each this.roles as |r|}}
-                <option value={{r}} selected={{eq r (first m.roles)}}>{{r}}</option>
+                <s.Option @value={{r}}>{{r}}</s.Option>
               {{/each}}
-            </select>
+            </NativeSelect>
           </li>
         {{/each}}
       </ul>

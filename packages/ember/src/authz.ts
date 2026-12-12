@@ -13,7 +13,6 @@ export * from './authz/bridges.ts'
 export { authzFetch, authzRequestHandler, decisionsEndpoint } from './authz/fetch.ts'
 export type { AuthzSessionLike } from './authz/fetch.ts'
 export { default as Can } from './components/can.gts'
-export { default as MemberList } from './components/member-list.gts'
 
 /**
  * A basic route guard: sends the user to another route when the decision of the server does
