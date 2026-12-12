@@ -2,7 +2,7 @@ import { module, test } from 'qunit'
 import { setupRenderingTest } from 'ember-qunit'
 import { render } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { BenchdogToolbar } from '@benchdog-ts/ember'
+import { BenchdogToolbar } from '@benchdog-ts/ember/toolbar'
 import { ToolbarHarness, setupBenchdog } from '@benchdog-ts/ember/test-support'
 
 module('Harnesses | ToolbarHarness', function (hooks) {

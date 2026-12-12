@@ -2,6 +2,7 @@ import Component from '@glimmer/component'
 import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
 import { service } from '@ember/service'
+import { Button, Checkbox } from '@ember-joinery/ember'
 
 import type BenchdogService from '../services/benchdog.ts'
 
@@ -34,8 +35,8 @@ export default class BenchdogToolbar extends Component {
     return Object.keys(this.benchdog.overrides()).length > 0
   }
 
-  toggle = (key: string, event: Event) => {
-    this.benchdog.override(key as never, (event.target as HTMLInputElement).checked as never)
+  toggle = (key: string, checked: boolean | 'indeterminate') => {
+    this.benchdog.override(key as never, (checked === true) as never)
   }
 
   reset = () => this.benchdog.clearOverrides()
@@ -48,7 +49,7 @@ export default class BenchdogToolbar extends Component {
           <li data-flag={{row.key}} aria-label={{row.key}}>
             {{#if row.isBoolean}}
               <label>
-                <input type="checkbox" checked={{row.on}} {{on "change" (fn this.toggle row.key)}} />
+                <Checkbox @checked={{row.on}} @onCheckedChange={{fn this.toggle row.key}} />
                 {{row.key}}
               </label>
             {{else}}
@@ -60,7 +61,7 @@ export default class BenchdogToolbar extends Component {
         {{/each}}
       </ul>
       {{#if this.hasOverrides}}
-        <button type="button" {{on "click" this.reset}}>Clear overrides</button>
+        <Button @variant="outline" @size="sm" {{on "click" this.reset}}>Clear overrides</Button>
       {{/if}}
     </section>
   </template>

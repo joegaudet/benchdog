@@ -8,6 +8,8 @@ import type {
   Flag,
   FlagSet,
   FlagUsage,
+  Guard,
+  GuardHealth,
   EventCount,
   HourCount,
   EventsFile,
@@ -80,6 +82,9 @@ export interface ActorMatch {
   name?: string
   note?: string
 }
+
+/** A guard of a rollout with its state now (`GET /environments/:env/guards`). */
+export type GuardWithHealth = Guard & { health: GuardHealth }
 
 /** One comparison of a treatment with the control (`GET /observe/experiments/:key/results`). */
 export interface ResultComparison {
@@ -484,6 +489,16 @@ export default class ApiService extends Service {
       await this.#call<{ flags: Record<string, FlagUsage> }>('GET', `/environments/${env}/usage`)
     ).data.flags
   }
+  /** The guards of the rollouts with their state, or `null` when the host keeps no metrics (`404`). */
+  async guards(env: string): Promise<GuardWithHealth[] | null> {
+    try {
+      return (await this.#call<{ guards: GuardWithHealth[] }>('GET', `/environments/${env}/guards`))
+        .data.guards
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
   /** The code references, or `null` when the host has none (`404`). */
   async references(): Promise<References | null> {
     try {
@@ -733,13 +748,12 @@ export default class ApiService extends Service {
     })
     return (await this.#call<{ models: AiModelUsage[] }>('GET', `/observe/ai?${q}`)).data.models
   }
-  /** The log records of the last `days` days, newest first, with text in the body. */
-  /** The log records of a search (FR-17): the text and the `trace:`, `span:` and `code:` fields. */
-  async searchLogs(env: string, search: LogSearchFields, days = 7) {
+  /** The log records of a search (FR-17): the text and the `trace:`, `span:` and `code:` fields. `from` replaces the start of the last `days` days. */
+  async searchLogs(env: string, search: LogSearchFields, days = 7, from?: string) {
     const to = Date.now()
     const q = new URLSearchParams({
       environment: env,
-      from: new Date(to - days * 86_400_000).toISOString(),
+      from: from ?? new Date(to - days * 86_400_000).toISOString(),
       to: new Date(to + 1).toISOString(),
       limit: '100',
       ...(search.q ? { q: search.q } : {}),

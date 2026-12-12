@@ -1,6 +1,6 @@
 {
   "name": "@benchdog-ts/ember",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "description": "Benchdog feature flags in Ember: a tracked service, helpers, a <Flag> component, route guards, test helpers and a dev toolbar.",
   "keywords": [
     "ember-addon",
@@ -42,6 +42,10 @@
       "types": "./declarations/authz-test-support.d.ts",
       "default": "./dist/authz-test-support.js"
     },
+    "./authz/member-list": {
+      "types": "./declarations/authz-member-list.d.ts",
+      "default": "./dist/authz-member-list.js"
+    },
     "./services/authz": {
       "types": "./declarations/services/authz.d.ts",
       "default": "./dist/services/authz.js"
@@ -55,6 +59,10 @@
     "./services/benchdog-consent": {
       "types": "./declarations/services/benchdog-consent.d.ts",
       "default": "./dist/services/benchdog-consent.js"
+    },
+    "./toolbar": {
+      "types": "./declarations/toolbar.d.ts",
+      "default": "./dist/toolbar.js"
     }
   },
   "typesVersions": {

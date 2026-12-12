@@ -451,7 +451,7 @@ module('Acceptance | Observe', function (hooks) {
     })
 
     await visit('/issues')
-    await page().issues().rows().should.eql(['open TypeError No user 1 <time> 1.1'])
+    await page().issues().rows().should.eql(['open TypeError No user 1 None found <time> 1.1'])
     await page().issues().open('TypeError')
     await page().heading().should.equal('TypeError No user')
     const event = page().issueEvent()
@@ -475,7 +475,7 @@ module('Acceptance | Observe', function (hooks) {
     await visit('/issues?state=open')
     await page().textOf('no-issues').should.equal('No issues.')
     await visit('/issues?state=resolved')
-    await page().issues().rows().should.eql(['resolved TypeError No user 1 <time> 1.1'])
+    await page().issues().rows().should.eql(['resolved TypeError No user 1 None found <time> 1.1'])
   })
 
   test('uploads a source map for a release, and checks it first', async function () {

@@ -388,6 +388,140 @@ paths:
                     type: object
                     additionalProperties: { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Problem' }
+  /cron/rollouts:
+    post:
+      tags: [meta]
+      operationId: runRollouts
+      summary: Check the guards, and complete the rollouts that held at 100% for 24 hours
+      description: |
+        A cron job calls it with `Authorization: Bearer <cronSecret>`. A guard with a breach
+        halts the rollout or rolls it back one step: a `rollout.halted` entry. A flag at 100% for
+        24 hours with no halt gets one `rollout.completed` entry. The actor is `benchdog:guards`.
+      parameters:
+        - name: to
+          in: query
+          description: The time of the check (ISO). Default now.
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The halts and the completed rollouts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [halted, completed]
+                properties:
+                  halted:
+                    type: array
+                    items:
+                      type: object
+                      required: [environment, flag, guard, variation]
+                      properties:
+                        environment: { type: string }
+                        flag: { type: string }
+                        guard: { type: string }
+                        variation: { type: string }
+                  completed:
+                    type: array
+                    items:
+                      type: object
+                      required: [environment, flag]
+                      properties:
+                        environment: { type: string }
+                        flag: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+  /metrics:
+    post:
+      tags: [flags]
+      operationId: recordMetrics
+      summary: Record counters and timings for each variation of a flag
+      description: |
+        The user needs a role in the environment. The flag and the variation must exist. The
+        server sets the time of each sample. Without a metric store, the route gives 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, samples]
+              properties:
+                environment: { type: string }
+                samples:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [flag, variation, metric, count, sum]
+                    properties:
+                      flag: { type: string }
+                      variation: { type: string }
+                      metric: { type: string, pattern: '^[a-z0-9][a-z0-9._-]{0,63}$' }
+                      count: { type: integer, minimum: 0 }
+                      sum: { type: number, minimum: 0 }
+      responses:
+        '204': { description: The samples are recorded }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/guards:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [flags]
+      operationId: listGuards
+      summary: The guards of the rollouts, each with its health now
+      responses:
+        '200':
+          description: The guards
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guards]
+                properties:
+                  guards:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Guard'
+                        - type: object
+                          required: [health]
+                          properties:
+                            health: { $ref: '#/components/schemas/GuardHealth' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/guards/{id}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' }
+    put:
+      tags: [flags]
+      operationId: putGuard
+      summary: Add or change a guard (editor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Guard' }
+      responses:
+        '200':
+          description: The stored guard
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Guard' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [flags]
+      operationId: deleteGuard
+      summary: Delete a guard (editor)
+      responses:
+        '204': { description: The guard is deleted }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /environments/{env}/usage:
     parameters:
       - $ref: '#/components/parameters/env'
@@ -1551,6 +1685,38 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Approval' }
   schemas:
+    Guard:
+      type: object
+      required: [id, flag, metric, control, maxIncrease, minCount, windowMinutes, action]
+      properties:
+        id: { type: string }
+        flag: { type: string }
+        metric: { type: string }
+        control: { type: string, description: The variation to compare with }
+        maxIncrease: { type: number, minimum: 0, description: 0.2 is 20% above the control }
+        minCount: { type: integer, minimum: 1 }
+        windowMinutes: { type: integer, minimum: 1, maximum: 1440 }
+        action: { type: string, enum: [halt, rollback] }
+    GuardHealth:
+      type: object
+      required: [state, control, variations]
+      properties:
+        state: { type: string, enum: [ok, breach, waiting] }
+        control:
+          type: object
+          properties:
+            variation: { type: string }
+            count: { type: integer }
+            mean: { type: [number, 'null'] }
+        variations:
+          type: array
+          items:
+            type: object
+            properties:
+              variation: { type: string }
+              count: { type: integer }
+              mean: { type: [number, 'null'] }
+              breach: { type: boolean }
     AuthzRoles:
       type: object
       additionalProperties:

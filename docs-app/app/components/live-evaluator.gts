@@ -1,8 +1,8 @@
 import Component from '@glimmer/component'
 import { tracked } from '@glimmer/tracking'
-import { on } from '@ember/modifier'
 import { htmlSafe } from '@ember/template'
 import { waitForPromise } from '@ember/test-waiters'
+import { Input, Slider, Switch } from '@ember-joinery/ember'
 import { bucket, evaluate } from '@benchdog-ts/core'
 import type { FlagSet } from '@benchdog-ts/core'
 import { highlight } from '../highlight.ts'
@@ -67,11 +67,11 @@ export class LiveEvaluator extends Component {
     return htmlSafe(this.sourceHtml)
   }
 
-  setActorId = (event: Event) => (this.actorId = (event.target as HTMLInputElement).value)
-  setActors = (event: Event) => (this.actors = (event.target as HTMLInputElement).value)
-  setPercentage = (event: Event) =>
-    (this.percentage = Number((event.target as HTMLInputElement).value))
-  setEnabled = (event: Event) => (this.enabled = (event.target as HTMLInputElement).checked)
+  setActorId = (value: string) => (this.actorId = value)
+  setActors = (value: string) => (this.actors = value)
+  setPercentage = (value: number) => (this.percentage = value)
+  setEnabled = (checked: boolean) => (this.enabled = checked)
+  percentageLabel = () => 'Percentage of actors'
 
   <template>
     <figure class="example" data-test-live-evaluator>
@@ -83,41 +83,24 @@ export class LiveEvaluator extends Component {
         <div class="example-preview">
           <label>
             Actor id
-            <input
-              type="text"
-              value={{this.actorId}}
-              data-test-actor
-              {{on "input" this.setActorId}}
-            />
+            <Input @value={{this.actorId}} @onValueChange={{this.setActorId}} data-test-actor />
           </label>
           <label>
             Actors gate (ids, with commas)
-            <input
-              type="text"
-              value={{this.actors}}
-              data-test-actors
-              {{on "input" this.setActors}}
-            />
+            <Input @value={{this.actors}} @onValueChange={{this.setActors}} data-test-actors />
           </label>
           <label>
             Percentage of actors:
             <strong>{{this.percentage}}%</strong>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={{this.percentage}}
+            <Slider
+              @value={{this.percentage}}
+              @onValueChange={{this.setPercentage}}
+              @getThumbLabel={{this.percentageLabel}}
               data-test-percentage
-              {{on "input" this.setPercentage}}
             />
           </label>
           <label class="example-check">
-            <input
-              type="checkbox"
-              checked={{this.enabled}}
-              data-test-enabled
-              {{on "change" this.setEnabled}}
-            />
+            <Switch @checked={{this.enabled}} @onCheckedChange={{this.setEnabled}} data-test-enabled />
             Enabled (off is the kill switch)
           </label>
           <p class="example-bucket">The bucket of the actor: <code>{{this.bucket}}</code></p>
