@@ -958,6 +958,8 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/migrate: {}
+
   packages/nestjs:
     devDependencies:
       '@benchdog-ts/admin-api':
