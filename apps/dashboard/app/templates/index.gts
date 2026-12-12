@@ -19,8 +19,9 @@ import QueryBar from '../components/query-bar.gts'
 import TargetingEditor from '../components/targeting-editor.gts'
 import type IndexController from '../controllers/index.ts'
 import { shortRules, summarize, whoGetsIt } from '../summary.ts'
+import { RELATED_UNKNOWN, eventCount, lastChange, minutesAfter, suspectIssues } from '../suspect-changes.ts'
 import type ApiService from '../services/api.ts'
-import type { Exposures } from '../services/api.ts'
+import type { Exposures, Issue } from '../services/api.ts'
 import type SessionService from '../services/session.ts'
 
 export interface FlagsModel {
@@ -29,6 +30,8 @@ export interface FlagsModel {
   segments: string[]
   entries: AuditEntry[]
   approvals: Approval[]
+  /** The issues of Observe, for "Related in Observe". `[]` with no Observe, `null` after a failure. */
+  issues: Issue[] | null
   /** `false` when the audit log could not be read. */
   auditRead: boolean
   /** Exposures 24 h, or `null` with no Observe store (WI-1 of the console API data PRD). */
@@ -43,6 +46,7 @@ const usageOf = (usage: Record<string, FlagUsage>, key: string) => usage[key]
 // The pane only reads the rules. The flag page saves them.
 const noSave = () => Promise.resolve()
 const eq = (a: unknown, b: unknown) => a === b
+const isNull = (value: unknown) => value === null
 // With no audit log, the History tab gives no count: 0 would not be true (NFR-5).
 // The Usage tab needs the exposures: with no Observe store, the pane has no tab (NFR-1).
 const tabs = (changes: number, known: boolean, usage: boolean) => [
@@ -80,6 +84,21 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
         own: approval.requestedBy === me,
         canDecide: approver && approval.requestedBy !== me,
       }))
+  }
+
+  /**
+   * The issues first seen in the 60 minutes after the last change of a flag (FR-7), with the
+   * minutes from that change. `null` when the issues or the audit log could not be read.
+   */
+  relatedOf = (key: string) => {
+    const { entries, issues, auditRead } = this.args.model
+    if (!issues || !auditRead) return null
+    const last = lastChange(key, entries)
+    if (!last) return []
+    return suspectIssues(key, entries, issues).map(issue => ({
+      issue,
+      minutes: minutesAfter(last, issue),
+    }))
   }
 
   setReason = (value: string) => (this.reason = value)
@@ -249,6 +268,28 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
                             <LinkTo @route="flag" @model={{flag.key}} aria-label="Edit the rules of {{flag.key}}">Edit</LinkTo>
                           </h3>
                           <pre class="bd-short-rules" data-test-short-rules>{{#each rules as |line i|}}{{if i "\n"}}{{line}}{{/each}}</pre>
+                        </section>
+                      {{/if}}
+                    {{/let}}
+                    {{#let (this.relatedOf flag.key) as |related|}}
+                      {{#if (isNull related)}}
+                        <section aria-labelledby="bd-related-title" data-test-related-unknown>
+                          <h3 class="bd-eyebrow" id="bd-related-title">Related in Observe</h3>
+                          <p><span class="bd-muted" title={{RELATED_UNKNOWN}}>Not known</span></p>
+                        </section>
+                      {{/if}}
+                      {{#if related.length}}
+                        <section aria-labelledby="bd-related-title" data-test-related-issues>
+                          <h3 class="bd-eyebrow" id="bd-related-title">Related in Observe</h3>
+                          {{#each related as |r|}}
+                            <div class="bd-related-issue">
+                              <p class="bd-callout-title">
+                                <span class="bd-pill bd-dot-pill" data-tone="off">{{r.issue.state}}</span>
+                                <LinkTo @route="issues" @query={{hash sel=r.issue.fingerprint}} class="bd-related-link"><span class="bd-mono">{{r.issue.type}}</span> {{r.issue.message}}</LinkTo>
+                              </p>
+                              <p class="bd-muted">First seen {{r.minutes}} min after the last change · {{eventCount r.issue.count}}</p>
+                            </div>
+                          {{/each}}
                         </section>
                       {{/if}}
                     {{/let}}

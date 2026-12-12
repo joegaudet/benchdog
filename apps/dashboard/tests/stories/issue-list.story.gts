@@ -1,4 +1,5 @@
 import type { PlayContext } from '@jig-ts/harnessed'
+import type { AuditEntry } from '@benchdog-ts/core'
 
 import IssueList from 'benchdog-dashboard/components/issue-list'
 import type { Issue } from 'benchdog-dashboard/services/api'
@@ -23,6 +24,23 @@ const issues: Issue[] = [
   issue('c', 'ignored', 'AbortError', 'The user aborted a request', 118, [], 64),
 ]
 
+/** A flag change 12 minutes before the first event of issue `a`: its suspect change (FR-7). */
+const suspects: Record<string, AuditEntry[]> = {
+  ['a'.repeat(64)]: [
+    {
+      seq: 4,
+      at: '2026-12-01T08:48:00.000Z',
+      environment: 'staging',
+      flag: 'new-checkout',
+      action: 'flag.update',
+      actor: { id: 'ana' },
+      source: 'dashboard',
+      prevHash: '',
+      hash: '',
+    },
+  ],
+}
+
 export const story = {
   name: 'Observe/Issue list',
   parameters: { order: 5 },
@@ -32,9 +50,9 @@ export const story = {
     await view
       .rows()
       .should.eql([
-        "regressed TypeError Cannot read properties of undefined (reading 'id') 42 17 <time> 1.4.1, 1.4.2",
-        'open RangeError Invalid page number 3 — <time> 1.4.2',
-        'ignored AbortError The user aborted a request 118 64 <time>',
+        "regressed TypeError Cannot read properties of undefined (reading 'id') 42 17 new-checkout <time> 1.4.1, 1.4.2",
+        'open RangeError Invalid page number 3 — None found <time> 1.4.2',
+        'ignored AbortError The user aborted a request 118 64 None found <time>',
       ])
     await view.grid('Issues').sortBy('Events')
     await view.grid('Issues').column('events').should.eql(['3', '42', '118'])
@@ -44,4 +62,4 @@ export const story = {
   },
 }
 
-export const template = <template><IssueList @issues={{issues}} /></template>
+export const template = <template><IssueList @issues={{issues}} @suspects={{suspects}} /></template>

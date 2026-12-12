@@ -1,7 +1,6 @@
 # Express
 
-Mount the admin API and the dashboard. You give the sign-in (`authenticate`) and the role in each
-environment (`roleFor`).
+Mount the admin API and the dashboard.
 
 ```ts
 import express from 'express'
@@ -20,6 +19,16 @@ app.use(
 )
 app.use('/benchdog', express.static(dashboardDir))
 ```
+
+## Options
+
+| Option         | Value                                                            |
+| -------------- | ---------------------------------------------------------------- |
+| `store`        | The [store](/servers/prisma.md).                                 |
+| `environments` | The names, with `promotesTo` and `protected`.                    |
+| `authenticate` | The signed-in user of a request, or `null`.                      |
+| `roleFor`      | The role of the user in an environment, or `null` for no access. |
+| `actorFor`     | Optional. The actor for `GET /client`.                           |
 
 ## Roles
 

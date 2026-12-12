@@ -79,20 +79,21 @@ for WarpDrive and ember-data: put it before the `Fetch` handler. A 401 starts th
 ## Tests
 
 ```ts
+import { visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupAuthz, signInAs } from '@benchdog-ts/ember/authz/test-support'
+import { AppNav, InvoicePage, SignInPage } from '../harnesses' // the harnesses of your app
 
 module('Acceptance | invoices', function (hooks) {
   setupApplicationTest(hooks)
   setupAuthz(hooks)
 
-  test('signs in and goes on to the invoice', async function (assert) {
+  test('signs in and goes on to the invoice', async function () {
     await visit('/invoices/i1')
-    assert.strictEqual(currentURL(), '/sign-in')
+    await new SignInPage(ember()).should.not.be.absent()
     await signInAs({ id: 'val', kind: 'user', roles: ['viewer'] }, { 'read:invoice': true })
-    assert.strictEqual(currentURL(), '/invoices/i1')
-    const nav = new AppNav(ember()) // a harness of your app
-    assert.deepEqual(await nav.links.texts(), ['Invoice i1'])
+    await new InvoicePage(ember()).title().should.equal('Invoice i1')
+    await new AppNav(ember()).linkTexts().should.eql(['Invoice i1'])
   })
 })
 ```
