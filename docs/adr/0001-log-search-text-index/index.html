@@ -915,7 +915,7 @@ table.matrix td[data-score='bad']::before {
   <p>We considered three options. The matrix under them gives the score of each option on each driver.</p>
   <article class="option" id="OPT-1">
     <h3><span class="option-id">OPT-1</span>A ClickHouse text index on the words <span data-status="accepted"><span class="tag">Chosen</span></span></h3>
-    <p>A text index on <code>lowerUTF8(Body)</code> with the <code>splitByNonAlpha</code> tokenizer. For each run of 4 or more ASCII letters and digits of the text, the query adds <code>lowerUTF8(Body) LIKE '%run%'</code>, and the index serves these filters.</p>
+    <p>A text index on <code>lowerUTF8(Body)</code> with the <code>splitByNonAlpha</code> tokenizer. For the 8 longest runs of 4 or more ASCII letters and digits of the text, the query adds <code>lowerUTF8(Body) LIKE '%run%'</code>. The index serves these filters.</p>
     <ul class="pros"><li>A search for a rare word in 5,000,000 records reads 49,152 rows in 9 ms. Before, it read all the rows in 91 ms.</li><li>No new service.</li><li>The filters follow from the exact predicate, so the results do not change.</li></ul>
     <ul class="cons"><li>The index is 58 MiB for 117 MiB of log data in the test.</li><li>A text with no run of 4 letters or digits still reads all the rows.</li></ul>
   </article>
@@ -993,7 +993,8 @@ table.matrix td[data-score='bad']::before {
   <p>Accepted on 2026-12-12.</p>
   <details class="more"><summary>Show the changes</summary><div class="more-body"><div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-12</td><td>Joe Gaudet (agent)</td><td>Accepted. Joe Gaudet chose OPT-1. The prototype numbers come from 5,000,000 synthetic log records on ClickHouse 26.8.41.14.</td></tr></tbody>
+    <tbody><tr><td class="num">2026-12-12</td><td>Joe Gaudet (agent)</td><td>Accepted. Joe Gaudet chose OPT-1. The prototype numbers come from 5,000,000 synthetic log records on ClickHouse 26.8.41.14.</td></tr>
+<tr><td class="num">2026-12-12</td><td>Joe Gaudet (agent)</td><td>Polish round 1: the query keeps only the 8 longest runs. With a filter for each run, ClickHouse refused a text of 3,000 words.</td></tr></tbody>
   </table></div></div></details>
 </section>
 

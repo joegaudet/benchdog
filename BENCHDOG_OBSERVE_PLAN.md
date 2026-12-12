@@ -552,13 +552,14 @@ Log search index, done in `claude/zealous-edison-84zshw` (2026-12-12), after a q
 ([ADR-0001](docs/adr/0001-log-search-text-index/index.html)):
 
 - The log search read all the rows of its range: `positionCaseInsensitiveUTF8` cannot use the
-  token bloom filter on `lower(Body)`. Joe chose a ClickHouse text index, not OpenSearch, so
+  token bloom filter on `lower(Body)`. Joe chose a ClickHouse text index over OpenSearch, so
   ClickHouse stays the only Observe store.
 - Schema 008 replaces `idx_lower_body` with `idx_body_text`, a text index on `lowerUTF8(Body)`
   with the `splitByNonAlpha` tokenizer. It needs ClickHouse 26.2 or later.
 - `logs()` matches `position(lowerUTF8(Body), lowerUTF8(q)) > 0`, as `toLowerCase` in the memory
-  store. For each run of 4 or more ASCII letters and digits of `q`, it adds
-  `lowerUTF8(Body) LIKE '%<run>%'`. The index serves these filters.
+  store. For the 8 longest runs of 4 or more ASCII letters and digits of `q`, it adds
+  `lowerUTF8(Body) LIKE '%<run>%'`. The index serves these filters. With a filter for each run, a
+  text of 3,000 words failed: ClickHouse refused the request (too many HTTP parameters).
 - With 5,000,000 records, a search for a rare word reads 49,152 rows in 9 ms. Before, it read all
   the rows in 91 ms. A common word costs 3 to 5 ms more. A text with no run of 4 reads all the
   rows, and is 15% slower.
