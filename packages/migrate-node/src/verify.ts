@@ -1,11 +1,12 @@
 import { compareValues } from '@benchdog-ts/migrate'
 import type { Manifest } from '@benchdog-ts/migrate/compiler'
 
+import { CrossStore } from './cross-store.js'
 import { num } from './db.js'
 import { MigrateError } from './errors.js'
 import type { Row } from './executor.js'
 import type { CheckRow } from './ledger.js'
-import { capital, hasStatement, statementOf, writesOf } from './manifest.js'
+import { capital, hasStatement, statementOf, writesOf, writtenValue } from './manifest.js'
 import type { Direction } from './manifest.js'
 import type { Hook, Runtime } from './runtime.js'
 
@@ -67,8 +68,12 @@ export class Verifier {
    */
   async fullDiff(direction: Direction): Promise<CheckResult> {
     const manifest = this.#manifest
-    if (!this.#hasTransform(direction)) {
+    if (!manifest.crossStore && !this.#hasTransform(direction)) {
       throw new MigrateError(`The plan of ${manifest.id} has no ${direction} transform.`)
+    }
+    if (manifest.crossStore) {
+      const diff = await new CrossStore(this.#runtime, manifest).diff(direction)
+      return this.#record('full_diff', direction, diff.compared, diff.keys.length, diff.keys)
     }
     const hook = this.#runtime.hookOf(manifest, direction)
     this.#forwardBad.clear()
@@ -88,9 +93,18 @@ export class Verifier {
       for (const row of bad) keys.push(row[manifest.source.key])
       lo = hi
     }
+    // A target row with no source row is a mismatch of a table rewrite.
+    if (direction === 'forward') keys.push(...(await this.#orphans()))
     // The database counts the mismatches of an expression transform, not the rows.
     const rows = hook ? compared : await this.#total()
     return this.#record('full_diff', direction, rows, keys.length, keys)
+  }
+
+  async #orphans(): Promise<unknown[]> {
+    const { db } = this.#runtime
+    if (!hasStatement(this.#manifest, 'orphans')) return []
+    if (num((await db.run(statementOf(this.#manifest, 'orphans'))).rows[0]?.n) === 0) return []
+    return (await db.run(statementOf(this.#manifest, 'orphanKeys'))).rows.map(row => row.k)
   }
 
   async #total(): Promise<number> {
@@ -166,7 +180,11 @@ export class Verifier {
     const manifest = this.#manifest
     const values = await this.#runtime.hookValues(manifest, row, hook, direction)
     return writesOf(manifest, direction).every(column =>
-      compareValues(values[column], row[column], manifest.compare),
+      compareValues(
+        values[column],
+        writtenValue(manifest, row, column, direction),
+        manifest.compare,
+      ),
     )
   }
 }

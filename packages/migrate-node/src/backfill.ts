@@ -2,10 +2,11 @@ import { behaviour, nextBatch } from '@benchdog-ts/migrate'
 import type { Manifest } from '@benchdog-ts/migrate/compiler'
 
 import { AUTOMATION, Control } from './control.js'
+import { CrossStore } from './cross-store.js'
 import { num } from './db.js'
 import { MigrateError } from './errors.js'
 import type { JobRow } from './ledger.js'
-import { statementOf } from './manifest.js'
+import { crossStore, statementOf } from './manifest.js'
 import type { Runtime } from './runtime.js'
 
 /** How a run of the backfill ended. */
@@ -97,6 +98,8 @@ export class BackfillRunner {
     if (!job || job.status !== 'succeeded') {
       throw new MigrateError(`The backfill of ${id} did not end.`)
     }
+    // The scan of a cross-store plan has no second pass: the dual write has the new keys.
+    if (crossStore(this.#manifest)) return ledger.finalizedBy(id, who)
     while ((await this.batch((await ledger.job(id, 'backfill'))!, job.batch_size)) !== 'done') {
       // The next range.
     }
@@ -106,6 +109,9 @@ export class BackfillRunner {
   /** One range. It gives `done` when there are no more rows. */
   async batch(job: JobRow, size: number): Promise<'done' | 'ran'> {
     const { db, ledger } = this.#runtime
+    if (crossStore(this.#manifest)) {
+      return new CrossStore(this.#runtime, this.#manifest).backfillBatch(job, size)
+    }
     const lo: unknown = job.cursor === null ? null : JSON.parse(job.cursor)
     const hi = await this.#rangeEnd(lo, size)
     if (hi == null) {
@@ -148,7 +154,10 @@ export class BackfillRunner {
       job = await ledger.createJob(id, 'backfill', this.#manifest.backfill.batch)
     }
     if (job.started_at === null) {
-      const total = num((await db.run(statementOf(this.#manifest, 'total'))).rows[0]?.n)
+      // Redis has no count of the keys with a prefix.
+      const total = crossStore(this.#manifest)
+        ? null
+        : num((await db.run(statementOf(this.#manifest, 'total'))).rows[0]?.n)
       await ledger.updateJob(job.id, {
         started_at: ledger.stamp(),
         rows_total: total,

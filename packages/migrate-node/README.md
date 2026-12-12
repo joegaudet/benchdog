@@ -66,6 +66,94 @@ await executor.transaction(async tx => {
   `writers_ready` counts a process only after this. A write that has no `dualWrite` call makes
   the two sides different, and the verify phase finds it.
 
+## Plans with two tables
+
+A `move_field` plan and a `table_rewrite` plan have a source table and a target table. The
+target row has the key of its source row in the link column (`manifest.target.link`). These
+plans have no sync triggers: use `sync.mode: app`.
+
+```ts
+// A write to the table that has the authority. The key is the key of the source row.
+await executor.transaction(async tx => {
+  await tx.query('UPDATE customers SET name = $1 WHERE id = $2', [name, id])
+  await runtime.dualWrite(tx, 'rewrite_customers', id)
+})
+
+// A delete. The other table loses the row too, and the ledger keeps a tombstone.
+await executor.transaction(async tx => {
+  await tx.query('DELETE FROM customers WHERE id = $1', [id])
+  await runtime.dualDelete(tx, 'rewrite_customers', id)
+})
+```
+
+- Call `dualWrite` after a write to each of the two tables. Before the cut over, it copies the
+  source row to the target row. After the cut over, it copies the target row to the source row.
+- For a new target row of a `move_field` plan, call `dualWrite` too. The row gets the value of
+  its source row.
+- `dualDelete` removes the row of the other table of a `table_rewrite` plan. For the other
+  plans it does nothing and gives null.
+- The full diff of a `table_rewrite` plan counts each target row that has no source row.
+- The contract migration of a `table_rewrite` plan drops the source table. Call
+  `runtime.declareCleanup(id)` only in a build that does not use the source table.
+
+## Cross-store plans: Redis to SQL
+
+A `cross_store` plan moves Redis hashes with the key `<prefix>:<key>` to the rows of a SQL
+table. Give a Redis store to the runtime. The package does not import a Redis client.
+
+```ts
+import { Runtime, ioredisStore, nodeRedisStore, pgExecutor } from '@benchdog-ts/migrate-node'
+
+const runtime = new Runtime({
+  executor: pgExecutor(pool),
+  redis: ioredisStore(new Redis(url)), // or nodeRedisStore(client) for the package `redis`
+})
+runtime.declareDualWrite('redis_sessions')
+```
+
+Before the cut over, Redis has the authority:
+
+```ts
+await redis.hset(`session:${id}`, fields)
+await runtime.dualWrite(executor, 'redis_sessions', id) // reads the hash, writes the row
+await redis.del(`session:${id}`)
+await runtime.dualDelete(executor, 'redis_sessions', id) // removes the row, keeps a tombstone
+```
+
+After the cut over, the SQL table has the authority. Write the row and call `dualWrite` in one
+transaction. The call adds a row to the outbox table. Do not write to Redis in the app.
+
+```ts
+await executor.transaction(async tx => {
+  await tx.query('UPDATE sessions SET data = $1 WHERE id = $2', [data, id])
+  await runtime.dualWrite(tx, 'redis_sessions', id) // dualDelete after a DELETE
+})
+```
+
+- The relay sends the outbox to Redis: `runtime.relayOutbox(id)`. `runtime.tick()` runs it in
+  the phases `cut_over`, `soaking` and `cleanup_merged`. For each key, the relay reads the row
+  now and writes the hash, or removes the hash when the row is not there.
+- The relay changes only the hash fields of the plan. It does not remove other fields.
+- The backfill is a SCAN of the prefix. The job row has the cursor of the scan. Each key with
+  the prefix must be a hash.
+- The backfill does not write back a hash when a delete with a tombstone came after the read.
+- The full diff reads the rows in key ranges and compares each row with its hash. Then it
+  counts the Redis keys that have no row. It keeps the keys of the rows in memory.
+- The two sides are compared as text, because Redis has only strings. NULL is the same as a
+  hash field that is not there. An empty string is not the same as NULL.
+- The gate `reverse_mismatches` counts each outbox row that the relay did not send. The
+  cleanup cannot start while a write is only on the SQL side.
+- A retreat from `cut_over` or `soaking` sends the outbox to Redis first.
+- A transform is a column mapping, or a hook in each direction. The forward hook gets the key
+  and the hash fields. The reverse hook gets the row and gives the hash fields.
+- The contract migration drops the outbox table. It does not change Redis. After the contract,
+  remove the Redis keys with `benchdog-migrate purge-source <id>` or `runtime.purgeSource(id)`.
+  The command refuses in each phase but `contracted` and `closed`.
+- A cross-store plan has no SQL invariants and no sync triggers.
+
+The command line reads `REDIS_URL` when a manifest is a cross-store plan. It uses `ioredis` or
+`redis`: the one that the app has. You can also set `runtime.config.redis` in the config module.
+
 ## Reads
 
 ```ts
@@ -131,6 +219,8 @@ npx benchdog-migrate ramp split_customer_name 10
 npx benchdog-migrate advance split_customer_name --actor ana --approved-by ben
 npx benchdog-migrate events split_customer_name
 npx benchdog-migrate tick
+npx benchdog-migrate relay redis_sessions
+npx benchdog-migrate purge-source redis_sessions
 ```
 
 A person moves a migration forward. The cut over and the cleanup need a second person
@@ -207,7 +297,15 @@ are missing. The answers match `spec/schema/migrate/admin.schema.json`.
 - The full diff of an expression transform is exact: the compare rules of the plan apply to
   hook transforms and to shadow reads.
 - A time of the ledger has milliseconds from the clock of the process.
+- A cross-store plan has no lock on the two stores. Two writes of one key at the same time can
+  leave the row different from the hash. The full diff finds the row. Call `dualWrite` for
+  the key again to repair it.
+- The backfill of a cross-store plan compares the time of a tombstone with the clock of its
+  process. Keep the clocks of the processes in sync.
+- Rows in the outbox at the time of the contract migration do not go to Redis.
 - The tests run on SQLite and PostgreSQL. No test of this package ran on MySQL yet.
+- The cross-store tests start `redis-server` on a free port. They do not run when the binary is
+  not there.
 
 ## Tests
 

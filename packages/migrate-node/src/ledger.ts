@@ -98,6 +98,7 @@ const CHECKS = 'benchdog_migration_checks'
 const COUNTERS = 'benchdog_migration_counters'
 const WRITERS = 'benchdog_migration_writers'
 const EVENTS = 'benchdog_migration_events'
+const TOMBSTONES = 'benchdog_migration_tombstones'
 
 const JOB_TIMES: readonly string[] = ['started_at', 'finished_at', 'updated_at']
 
@@ -502,6 +503,50 @@ export class Ledger {
     )
   }
 
+  // --- Tombstones ---
+
+  /** Records that a row went away while the migration ran. */
+  tombstone(id: string, key: unknown): Promise<void> {
+    const at = this.stamp()
+    const column = this.#keyColumn
+    return this.#upsert(
+      [
+        `UPDATE ${TOMBSTONES} SET deleted_at = ${this.#time} WHERE migration_id = ? AND ${column} = ?`,
+        [at, id, String(key)],
+      ],
+      [
+        `INSERT INTO ${TOMBSTONES} (migration_id, ${column}, deleted_at) VALUES (?, ?, ${this.#time})`,
+        [id, String(key), at],
+      ],
+    )
+  }
+
+  /** The keys of the rows that went away, in the sequence of the first delete of each key. */
+  async tombstones(id: string): Promise<string[]> {
+    const rows = await this.db.select(
+      `SELECT ${this.#keyColumn} AS k FROM ${TOMBSTONES} WHERE migration_id = ? ORDER BY id`,
+      [id],
+    )
+    return rows.map(row => String(row.k))
+  }
+
+  /** The time of the delete of a key, as the ledger text, or null when the key has no tombstone. */
+  async tombstoneAt(id: string, key: unknown): Promise<string | null> {
+    const row = await this.db.first(
+      `SELECT ${this.#select(TOMBSTONES)} FROM ${TOMBSTONES} WHERE migration_id = ? AND ${this.#keyColumn} = ?`,
+      [id, String(key)],
+    )
+    return row ? String(row.deleted_at) : null
+  }
+
+  /** Removes the tombstone of a key: the row is there again. */
+  async clearTombstone(id: string, key: unknown): Promise<void> {
+    await this.db.exec(
+      `DELETE FROM ${TOMBSTONES} WHERE migration_id = ? AND ${this.#keyColumn} = ?`,
+      [id, String(key)],
+    )
+  }
+
   async resetCounters(id: string, kind: string): Promise<void> {
     await this.db.exec(`DELETE FROM ${COUNTERS} WHERE migration_id = ? AND kind = ?`, [id, kind])
   }
@@ -524,6 +569,11 @@ export class Ledger {
   /** The placeholder of a time. PostgreSQL gets the type, for a driver that sends text. */
   get #time(): string {
     return this.db.dialect === 'postgres' ? 'CAST(? AS timestamp)' : '?'
+  }
+
+  /** `key` is a reserved word of MySQL. */
+  get #keyColumn(): string {
+    return quoteName('key', this.db.dialect)
   }
 
   get #date(): string {

@@ -56,3 +56,46 @@ export const writesOf = (manifest: Manifest, direction: Direction): string[] =>
 /** `Forward` or `Reverse`: the part of a statement name. */
 export const capital = (direction: Direction): 'Forward' | 'Reverse' =>
   direction === 'forward' ? 'Forward' : 'Reverse'
+
+/** True for a plan with two tables: `move_field` and `table_rewrite`. */
+export const twoTables = (manifest: Manifest): boolean =>
+  manifest.shape === 'move_field' || manifest.shape === 'table_rewrite'
+
+/** True for a plan with the source in a different store: Redis to a SQL database. */
+export const crossStore = (manifest: Manifest): boolean => manifest.shape === 'cross_store'
+
+/**
+ * The value of a column in a row that has the two sides. In a plan with two tables, a target
+ * column has an alias there, because the two tables can have equal column names.
+ */
+export function rowValue(
+  manifest: Manifest,
+  row: Record<string, unknown>,
+  column: string,
+  side: 'source' | 'target',
+): unknown {
+  return row[side === 'target' ? (manifest.target.aliases?.[column] ?? column) : column]
+}
+
+/** The input of a hook: the key and the columns that the direction reads. */
+export function hookInput(
+  manifest: Manifest,
+  row: Record<string, unknown>,
+  direction: Direction,
+): Record<string, unknown> {
+  const side = direction === 'forward' ? 'source' : 'target'
+  const input: Record<string, unknown> = {}
+  for (const column of readsOf(manifest, direction)) {
+    input[column] = rowValue(manifest, row, column, side)
+  }
+  input[manifest.source.key] = row[manifest.source.key]
+  return input
+}
+
+/** The value in the row of a column that the direction writes. */
+export const writtenValue = (
+  manifest: Manifest,
+  row: Record<string, unknown>,
+  column: string,
+  direction: Direction,
+): unknown => rowValue(manifest, row, column, direction === 'forward' ? 'target' : 'source')

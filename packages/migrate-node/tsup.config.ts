@@ -8,4 +8,6 @@ export default defineConfig({
   target: 'es2022',
   sourcemap: true,
   treeshake: true,
+  // No shared chunks: a chunk has a hash in its name, and an old chunk stays in `dist`.
+  splitting: false,
 })

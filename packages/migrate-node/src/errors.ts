@@ -7,7 +7,12 @@ export class MigrateError extends Error {
 
 /** The codes of a refusal: the codes of the phase machine, and the codes of the control. */
 export type RefusalCode =
-  TransitionCode | 'conflict' | 'no_request' | 'no_approval_needed' | 'not_ramping'
+  | TransitionCode
+  | 'conflict'
+  | 'no_request'
+  | 'no_approval_needed'
+  | 'not_ramping'
+  | 'not_contracted'
 
 /** The phase machine, or the control, refused an action. */
 export class Refused extends MigrateError {

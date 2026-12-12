@@ -104,6 +104,10 @@ export async function openDb(engine: Engine, name: string): Promise<TestDb> {
     for (const table of [
       'users',
       'customers',
+      'profiles',
+      'clients',
+      'sessions',
+      'bdm_outbox_redis_mysql_sessions',
       'benchdog_sql_migrations',
       'benchdog_migrations',
       'benchdog_migration_jobs',
@@ -228,6 +232,37 @@ export async function phaseOf(runtime: Runtime, id: string): Promise<[string, st
 }
 
 export const noSleep = { sleep: (): void => undefined }
+
+/** The golden plan of a shape for an engine: `sql_move_email`, `sql_sqlite_move_email`. */
+export const planOf = (engine: Engine, prefix: string, name: string): string =>
+  engine === 'postgres' ? `${prefix}_${name}` : `${prefix}_${engine}_${name}`
+
+/** From planned to dual_writing: the expand migration, then a live writer. */
+export async function toDualWriting(db: TestDb, runtime: Runtime, id: string): Promise<void> {
+  const control = runtime.control(id)
+  await control.register(ana)
+  await refused('gate_failed', () => control.advance({ actor: ana }), ['expand_applied'])
+  await runSqlMigrations(db.executor, db.dir, { phase: 'pre' })
+  await control.advance({ actor: ana })
+  runtime.declareDualWrite(id)
+  await runtime.heartbeat()
+  await control.advance({ actor: ana })
+}
+
+/** From dual_writing to cut_over: the backfill, the checks, the ramp and the approval. */
+export async function toCutOver(runtime: Runtime, id: string): Promise<void> {
+  const control = runtime.control(id)
+  await control.advance({ actor: ana })
+  expect(await runtime.backfillRunner(id, noSleep).run()).toBe('done')
+  await control.advance({ actor: ana })
+  const checks = await runtime.verifier(id).run()
+  expect(checks.map(check => [check.name ?? check.kind, check.mismatches])).toEqual(
+    checks.map(check => [check.name ?? check.kind, 0]),
+  )
+  await control.advance({ actor: ana })
+  await control.ramp(100, { actor: ana })
+  await control.advance({ actor: ana, approval: 'ben' })
+}
 
 /** The forward hook of the split_customer_name plan. */
 export function splitName(row: Record<string, unknown>): Record<string, unknown> {

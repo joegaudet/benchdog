@@ -7,19 +7,22 @@ import type { Manifest } from '@benchdog-ts/migrate/compiler'
 import { BackfillRunner } from './backfill.js'
 import type { BackfillOptions } from './backfill.js'
 import { AUTOMATION, Control } from './control.js'
+import { CrossStore, RELAY_PHASES } from './cross-store.js'
 import { Db, num, numOrNull } from './db.js'
 import { MigrateError } from './errors.js'
 import type { Executor, Row } from './executor.js'
 import { Ledger } from './ledger.js'
 import {
   capital,
+  crossStore,
   hasStatement,
+  hookInput,
   loadManifestDir,
-  readsOf,
   statementOf,
   writesOf,
 } from './manifest.js'
 import type { Direction } from './manifest.js'
+import type { RedisStore } from './redis.js'
 import { Verifier } from './verify.js'
 
 /** The phase, the status and the read percent of a migration. */
@@ -63,6 +66,11 @@ export interface RuntimeConfig {
    * is the list of `declareCleanup`.
    */
   cleanupDeployed?: (manifest: Manifest) => boolean
+  /**
+   * The Redis of a cross-store plan: `ioredisStore(client)`, `nodeRedisStore(client)` or an
+   * object of your own.
+   */
+  redis?: RedisStore
   logger?: { warn(message: string): void }
 }
 
@@ -282,6 +290,7 @@ export class Runtime {
   dualWriteReady(manifest: Manifest): boolean {
     if (manifest.sync.mode === 'trigger') return true
     if (!this.#dualWrite.has(manifest.id)) return false
+    if (crossStore(manifest) && !this.config.redis) return false
     return [manifest.forwardHook, manifest.reverseHook].every(
       name => name === null || this.#hooks.has(name),
     )
@@ -321,6 +330,14 @@ export class Runtime {
    * with the executor of the transaction of that write. It makes the side without the
    * authority equal to the side with the authority, for one key or for a list of keys.
    *
+   * A plan with two tables has the same call for a write to each table. The key is the key
+   * of the source row: the target row has it in its link column. For a new target row of a
+   * `move_field` plan, call it too: the row gets the value of its source row.
+   *
+   * A cross-store plan has Redis as its source. While Redis has the authority, the call
+   * reads the hash of the key and writes the row. A hash that is not there removes the row.
+   * After the cut over, the call adds an outbox row: call it in the transaction of the write.
+   *
    * It gives the direction, or null when the phase needs no dual write.
    */
   dualWrite(executor: Executor, id: string, key: unknown): Promise<Direction | null> {
@@ -330,10 +347,16 @@ export class Runtime {
       const direction = await this.syncDirection(id)
       if (direction === null) return null
       const manifest = this.manifest(id)
+      const keys: unknown[] = Array.isArray(key) ? key : [key]
+      if (crossStore(manifest)) {
+        const store = new CrossStore(this, manifest)
+        if (direction === 'forward') await store.syncForward(keys)
+        else await store.outboxAdd(keys, 'upsert')
+        return direction
+      }
       const hook = this.hookOf(manifest, direction)
       const name = `sync${capital(direction)}`
       if (hook === null && !hasStatement(manifest, name)) return null
-      const keys: unknown[] = Array.isArray(key) ? key : [key]
       for (const one of keys) {
         if (hook === null) {
           await this.db.run(statementOf(manifest, name), { key: one })
@@ -346,6 +369,54 @@ export class Runtime {
     })
   }
 
+  /**
+   * The dual write of a delete. Call it after the delete of a row of the side with the
+   * authority, with the executor of the transaction of that delete. It removes the row of
+   * the other side, and the ledger keeps a tombstone for the key.
+   *
+   * A `table_rewrite` plan and a cross-store plan need it. A plan with one table and a
+   * `move_field` plan have no row to remove: the call does nothing and gives null.
+   *
+   * It gives the direction, or null when it removed nothing.
+   */
+  dualDelete(executor: Executor, id: string, key: unknown): Promise<Direction | null> {
+    return this.db.using(executor, async () => {
+      const direction = await this.syncDirection(id)
+      if (direction === null) return null
+      const manifest = this.manifest(id)
+      const keys: unknown[] = Array.isArray(key) ? key : [key]
+      if (crossStore(manifest)) {
+        const store = new CrossStore(this, manifest)
+        if (direction === 'forward') await store.remove(keys)
+        else await store.outboxAdd(keys, 'delete')
+        return direction
+      }
+      const name = direction === 'forward' ? 'deleteTarget' : 'deleteSource'
+      if (!hasStatement(manifest, name)) return null
+      for (const one of keys) {
+        await this.db.run(statementOf(manifest, name), { key: one })
+        await this.ledger.tombstone(id, one)
+      }
+      return direction
+    })
+  }
+
+  /**
+   * Sends the pending outbox rows of a cross-store plan to Redis. `tick` runs it after the
+   * cut over. It gives the count of the rows that it sent.
+   */
+  relayOutbox(id: string): Promise<number> {
+    return new CrossStore(this, this.manifest(id)).relay()
+  }
+
+  /**
+   * Removes the Redis keys of a cross-store plan. The phase must be contracted or closed.
+   * It gives the count of the keys.
+   */
+  purgeSource(id: string): Promise<number> {
+    return new CrossStore(this, this.manifest(id)).purge()
+  }
+
   /** Writes the result of a hook to one row. `row` has the key and the columns of both sides. */
   async writeHook(manifest: Manifest, row: Row, hook: Hook, direction: Direction): Promise<void> {
     const values = await this.hookValues(manifest, row, hook, direction)
@@ -355,9 +426,7 @@ export class Runtime {
 
   /** The values that a hook gives for the columns that the direction writes. */
   async hookValues(manifest: Manifest, row: Row, hook: Hook, direction: Direction): Promise<Row> {
-    const input: Row = { [manifest.source.key]: row[manifest.source.key] }
-    for (const column of readsOf(manifest, direction)) input[column] = row[column]
-    const values = await hook(input)
+    const values = await hook(hookInput(manifest, row, direction))
     const out: Row = {}
     for (const column of writesOf(manifest, direction)) {
       if (values == null || !(column in values)) {
@@ -417,6 +486,8 @@ export class Runtime {
    * `cleanup_merged` and the source columns are not in the table, this step moves the
    * migration to `contracted`.
    *
+   * After the cut over of a cross-store plan, this step sends the outbox rows to Redis.
+   *
    * A process that does not write the tables of the app, for example a cron command, gives
    * `writer: false`. Then the step adds no writer row: a row that is not ready closes the
    * gate `writers_ready`.
@@ -434,6 +505,9 @@ export class Runtime {
       try {
         const row = await this.ledger.find(manifest.id)
         if (!row || TERMINAL.includes(row.phase)) continue
+        if (crossStore(manifest) && RELAY_PHASES.includes(row.phase)) {
+          await this.relayOutbox(manifest.id)
+        }
         const moved = await new Control(this, manifest).autoAdvance()
         results.push({
           id: manifest.id,

@@ -10,11 +10,12 @@ import type {
 import type { Manifest } from '@benchdog-ts/migrate/compiler'
 
 import { BackfillRunner } from './backfill.js'
+import { CrossStore, RELAY_PHASES } from './cross-store.js'
 import { num } from './db.js'
 import { MigrateError, Refused } from './errors.js'
 import { ledgerTime } from './ledger.js'
 import type { CheckRow, EventRow, JobRow, MigrationRow } from './ledger.js'
-import { statementOf } from './manifest.js'
+import { crossStore, statementOf } from './manifest.js'
 import type { Runtime } from './runtime.js'
 
 /** The actor of each action that the runtime does with no person. */
@@ -122,7 +123,9 @@ export class Control {
 
   async retreat(options: ActionOptions & { to: Phase }): Promise<Moved> {
     const request: TransitionRequest = { action: 'retreat', to: options.to, actor: options.actor }
-    return this.#commit(await this.row(), request, options.reason)
+    const current = await this.row()
+    await this.#drain(current, request)
+    return this.#commit(current, request, options.reason)
   }
 
   async rollback(options: ActionOptions): Promise<Moved> {
@@ -207,12 +210,10 @@ export class Control {
     }
     const why = await this.#unsafeReads(current)
     if (why === null) return null
+    const request: TransitionRequest = { action: 'retreat', to: 'verifying', actor: AUTOMATION }
     try {
-      return await this.#commit(
-        current,
-        { action: 'retreat', to: 'verifying', actor: AUTOMATION },
-        `read guard: ${why}`,
-      )
+      await this.#drain(current, request)
+      return await this.#commit(current, request, `read guard: ${why}`)
     } catch (error) {
       if (error instanceof Refused) return null
       throw error
@@ -242,30 +243,34 @@ export class Control {
     const row = current ?? (await this.row())
     const { manifest } = this
     const ledger = this.#ledger
-    const db = this.#runtime.db
     const entered = ledgerTime(row.phase_entered_at)
     const job = await ledger.job(this.id, 'backfill')
     const done = job && job.status === 'succeeded' ? job.finished_at : null
     const reverse = (
       await ledger.latestChecks(this.id, 'full_diff', 'reverse', row.phase_entered_at)
     )[0]
-    const exists = (columns: string[]): Promise<boolean[]> =>
-      Promise.all(columns.map(column => db.columnExists(manifest.source.table, column)))
+    const cross = crossStore(manifest) ? new CrossStore(this.#runtime, manifest) : null
+    // The writes that the relay did not send to Redis are differences of the two sides.
+    const pending = cross ? await cross.outboxCount() : 0
     const hours = (ledger.now().getTime() - entered.getTime()) / 3_600_000
     return {
       ...(await this.#offlineFacts(done)),
       ...(await this.#writerFacts()),
-      expandApplied: (await exists(manifest.target.columns)).every(Boolean),
+      expandApplied: await this.#expandApplied(),
       jobs: await this.#jobCounts(),
-      rowsRemaining: await this.#rowsRemaining(row, job),
+      rowsRemaining: cross
+        ? job?.status === 'succeeded'
+          ? 0
+          : null
+        : await this.#rowsRemaining(row, job),
       shadow: await ledger.counter(this.id, 'shadow', 'forward', entered),
       readPercent: row.read_percent,
       reverseVerifyRunning: reverse !== undefined,
       soakHoursElapsed: row.phase === 'soaking' ? Math.floor(hours * 1000) / 1000 : 0,
-      reverseMismatches: reverse ? reverse.mismatches : null,
+      reverseMismatches: reverse ? reverse.mismatches + pending : null,
       referenceCount: attest.referenceCount ?? null,
       cleanupDeployed: this.#runtime.cleanupDeployed(manifest),
-      dropApplied: !(await exists(manifest.source.columns)).some(Boolean),
+      dropApplied: await this.#dropApplied(),
       flagArchived: attest.flagArchived === true,
       scaffoldingRemoved: attest.scaffoldingRemoved === true,
     }
@@ -273,6 +278,44 @@ export class Control {
 
   get #ledger(): Runtime['ledger'] {
     return this.#runtime.ledger
+  }
+
+  /** The expand step makes the target columns. For a new table, it makes the table. */
+  async #expandApplied(): Promise<boolean> {
+    const { manifest } = this
+    const db = this.#runtime.db
+    const table = manifest.target.table
+    if (!(await db.tableExists(table))) return false
+    for (const column of manifest.target.columns) {
+      if (!(await db.columnExists(table, column))) return false
+    }
+    return !manifest.crossStore || (await db.tableExists(manifest.crossStore.outbox))
+  }
+
+  /**
+   * The contract step removes the old columns. For a table rewrite, it removes the old
+   * table. For a cross-store plan, it removes the outbox: the old side is not in SQL.
+   */
+  async #dropApplied(): Promise<boolean> {
+    const { manifest } = this
+    const db = this.#runtime.db
+    if (manifest.crossStore) return !(await db.tableExists(manifest.crossStore.outbox))
+    if (manifest.shape === 'table_rewrite') return !(await db.tableExists(manifest.source.table))
+    for (const column of manifest.source.columns) {
+      if (await db.columnExists(manifest.source.table, column)) return false
+    }
+    return true
+  }
+
+  /**
+   * A retreat of a cross-store plan gives the authority back to Redis. The writes in the
+   * outbox go to Redis first: a write must not stay only on the SQL side.
+   */
+  async #drain(current: MigrationRow, request: TransitionRequest): Promise<void> {
+    if (!crossStore(this.manifest) || !RELAY_PHASES.includes(current.phase)) return
+    const from = { phase: current.phase, status: current.status }
+    if (!transition(from, request, this.manifest.policy).ok) return
+    await new CrossStore(this.#runtime, this.manifest).relay()
   }
 
   async #commit(

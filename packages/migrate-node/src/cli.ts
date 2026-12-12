@@ -7,11 +7,13 @@ import { GATES, gateOpen, nextPhase } from '@benchdog-ts/migrate'
 import type { Actor, ForwardPhase, MigrationAttest, Phase } from '@benchdog-ts/migrate'
 
 import { connect } from './connect.js'
+import { connectRedis } from './redis.js'
 import { AUTOMATION } from './control.js'
 import type { Control, Moved } from './control.js'
 import { MigrateError, Refused } from './errors.js'
 import { ledgerTime } from './ledger.js'
 import type { MigrationRow } from './ledger.js'
+import { crossStore } from './manifest.js'
 import type { Direction } from './manifest.js'
 import { Runtime } from './runtime.js'
 import { runSqlMigrations } from './sql-migrations.js'
@@ -29,6 +31,9 @@ export const USAGE = `Usage: benchdog-migrate <command> [id] [options]
   verify <id>          Run the invariants and the full diff.
   events <id>          Show the audit trail.
   tick                 One step of the automation: the read guard and the automatic edges.
+  relay <id>           Send the outbox rows of a cross-store plan to Redis.
+  purge-source <id>    Remove the Redis keys of a cross-store plan. The phase must be
+                       contracted or closed.
   migrate pre|post     Run the pending SQL migrations of a deploy phase.
 
 Options:
@@ -49,7 +54,8 @@ Options:
       --config FILE          A module whose default export gets the runtime: add the hooks there.
                              The default is benchdog/migrate/runtime.js or runtime.mjs.
 
-The database is $DATABASE_URL.
+The database is $DATABASE_URL. The Redis of a cross-store plan is $REDIS_URL, or
+runtime.config.redis in the config module.
 `
 
 export interface CliOptions {
@@ -136,6 +142,19 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       }
     }
     if (runtime.manifests.size === 0) runtime.loadManifests()
+    if (
+      !runtime.config.redis &&
+      env.REDIS_URL &&
+      [...runtime.manifests.values()].some(crossStore)
+    ) {
+      const connection = await connectRedis(env.REDIS_URL)
+      const closeDb = close
+      close = async () => {
+        await connection.close()
+        await closeDb?.()
+      }
+      runtime.config.redis = connection.redis
+    }
     const live = runtime
     if (command !== 'migrate' && !(await live.ledger.installed())) {
       throw new MigrateError(
@@ -271,6 +290,14 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
               (result.advanced ? ' advanced' : ''),
           )
         }
+        break
+      case 'relay':
+        control()
+        out(`${id}: ${await live.relayOutbox(id!)} outbox rows sent`)
+        break
+      case 'purge-source':
+        control()
+        out(`${id}: ${await live.purgeSource(id!)} keys removed`)
         break
       case 'migrate': {
         if (id !== 'pre' && id !== 'post') throw new MigrateError('The phase is pre or post.')
