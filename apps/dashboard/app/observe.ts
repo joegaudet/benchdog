@@ -5,6 +5,7 @@ import {
   captureRules,
   checkPattern,
   isUnmaskSelector,
+  redact,
 } from '@benchdog-ts/core'
 import type {
   AlertChannel,
@@ -56,11 +57,34 @@ export function rowsFromRules(rules: ObserveRules): RuleRow[] {
   )
 }
 
-function ruleFromRow(row: RuleRow): RedactRule {
+export function ruleFromRow(row: RuleRow): RedactRule {
   const base = { id: row.id.trim(), action: row.action }
   if (row.kind === 'pattern') return { ...base, pattern: row.value }
   if (row.kind === 'detect') return { ...base, detect: list(row.value) as Detector[] }
   return { ...base, keys: list(row.value) }
+}
+
+/**
+ * Applies one rule to a sample with the `redact` of core, so the result is the same as in the
+ * SDKs. A key rule matches a key, so a sample that is a JSON object goes in as it is; other text
+ * goes in as the value of one key. It is `null` when the rule drops the value.
+ */
+export async function redactSample(
+  row: RuleRow,
+  sample: string,
+  salt?: string,
+): Promise<string | null> {
+  let json: unknown = null
+  try {
+    json = JSON.parse(sample)
+  } catch {
+    // Not JSON: test the text.
+  }
+  const rules = { redact: [ruleFromRow(row)], ...(salt ? { salt } : {}) }
+  if (json !== null && typeof json === 'object' && !Array.isArray(json))
+    return JSON.stringify(await redact(json as Record<string, unknown>, rules))
+  const out = await redact({ sample }, rules)
+  return typeof out.sample === 'string' ? out.sample : null
 }
 
 /** The problems of the rows, in words that say what to do. */

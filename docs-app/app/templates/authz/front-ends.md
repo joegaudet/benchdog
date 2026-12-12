@@ -10,10 +10,11 @@ Add `app/services/authz.ts` with `export { default } from '@benchdog-ts/ember/se
 The service reads the decisions from `<script type="application/json" id="benchdog-authz">`.
 
 ```gts
+import { Button } from '@ember-joinery/ember'
 import { Can, can } from '@benchdog-ts/ember/authz'
 
 <template>
-  {{#if (can "void" "invoice" @invoice.id)}}<button type="button">Void</button>{{/if}}
+  {{#if (can "void" "invoice" @invoice.id)}}<Button>Void</Button>{{/if}}
   <Can @action="read" @kind="report">
     <:default><Report /></:default>
     <:else><p>Ask an admin for access.</p></:else>
@@ -24,8 +25,9 @@ import { Can, can } from '@benchdog-ts/ember/authz'
 For sign-in, the router guard, `canVisit` and the data layer, see
 [Ember router and session](ember-router.md).
 
-`<MemberList>` in `@benchdog-ts/ember/authz` lists the members of a tenant and changes their
-roles, on the Authz admin routes.
+`<MemberList>` in `@benchdog-ts/ember/authz/member-list` lists the members of a tenant and
+changes their roles, on the Authz admin routes. It uses [Joinery](https://joegaudet.com/joinery/)
+(`@ember-joinery/ember`), so install Joinery to use it.
 
 ## React, Vue and Svelte
 
