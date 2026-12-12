@@ -1,5 +1,6 @@
 import {
   MemoryApprovalStore,
+  MemoryMetricStore,
   MemoryObserveConfigStore,
   MemoryStore,
   MemoryUsageStore,
@@ -38,10 +39,19 @@ export interface Backend {
   observeConfig: MemoryObserveConfigStore
   /** Set it before `visit` for a backend with no Observe routes. */
   noObserve?: boolean
+  /**
+   * Set it before `visit` for a backend of before WI-2 of the console API data PRD: its
+   * `GET /observe/events` gives no `users`.
+   */
+  noEventUsers?: boolean
   /** The alerts that the API sent: `<url> <body>` for Slack and webhooks, `<to> <subject>` for email. */
   alertsSent: string[]
   /** The authz store of the `/authz` routes (A8). */
   authzStore: MemoryGrantStore
+  /** The metric samples and the guards of the Health page (Kiln Tracker WI-17). */
+  metrics: MemoryMetricStore
+  /** Set it before `visit` for a backend with no metric store. */
+  noMetrics?: boolean
   /** Set it before `visit` for a backend that does not have Authz. */
   noAuthz?: boolean
   seed(env: string, flag: Flag): Promise<void>
@@ -99,6 +109,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       observeConfig: new MemoryObserveConfigStore(),
       alertsSent: [],
       authzStore: new MemoryGrantStore(),
+      metrics: new MemoryMetricStore(),
       seed: async (env, flag) => {
         await store.write(
           env,
@@ -116,6 +127,7 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
     }
     const options = {
       store,
+      metrics: backend.metrics,
       environments: [
         { name: 'development', promotesTo: 'production' },
         { name: 'production' },
@@ -153,6 +165,8 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
       const path = new URL(url).pathname
       if (backend.noAudience && /\/(audience|actors|check)$/.test(path))
         return new Response(null, { status: 404 })
+      if (backend.noMetrics && /\/(guards|metrics)$/.test(path))
+        return new Response(null, { status: 404 })
       if (backend.noAuthz && path.includes('/api/authz/'))
         return new Response(null, { status: 404 })
       const response = await (
@@ -162,6 +176,10 @@ export function setupBackend(hooks: NestedHooks): () => Backend {
             ? handle
             : withObserve
       )(new Request(url, init))
+      if (backend.noEventUsers && path.endsWith('/observe/events')) {
+        const { users: _users, ...counts } = (await response.json()) as Record<string, unknown>
+        return Response.json(counts)
+      }
       if (!backend.noAudience || !path.endsWith('/capabilities')) return response
       const { audience: _audience, ...rest } = (await response.json()) as Record<string, unknown>
       return Response.json(rest)

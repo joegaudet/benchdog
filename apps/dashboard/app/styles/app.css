@@ -6235,6 +6235,100 @@ h3.bd-sechead {
   gap: 1rem;
 }
 
+/* WI-7: suspect change and approval health to the boards */
+.bd-callout[data-tone='danger'] {
+  border-color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-suspect-title {
+  margin: 0;
+  color: var(--bd-amber-text);
+}
+
+.bd-suspect-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.bd-suspect-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.bd-suspect-row > :last-child {
+  white-space: nowrap;
+}
+
+.bd-related-issue {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.bd-related-issue p {
+  margin: 0;
+}
+
+.bd-related-link {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+
+/* WI-8: the tools of FR-9 (A-R3-Segments, A-T1-Privacy, A-O7-Logs) */
+.bd-segment-test,
+.bd-redact-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+
+.bd-segment-test .bd-eyebrow,
+.bd-redact-sample .bd-eyebrow,
+.bd-segment-test p,
+.bd-redact-sample p {
+  margin: 0;
+}
+
+.bd-segment-test-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-segment-test-results:empty {
+  display: none;
+}
+
+.bd-redact-sample textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--background);
+}
+
+.bd-redact-sample-result {
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius);
+  background: var(--background);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.bd-tail-state {
+  font-size: 0.78125rem;
+}
+
 /* Console polish: board style */
 
 /* The heads of each Lattice grid, as the tables of the boards (and `.bd-card .jn-table-head`). */
@@ -6251,4 +6345,88 @@ h3.bd-sechead {
   color: var(--foreground);
   font-weight: 600;
   text-decoration: none;
+}
+
+/*
+ * The heading of the trace beside the replay keeps the width of its text. The inspector title rule
+ * gives it `flex: 1` (a basis of 0), so the long trace id took the line and "Trace" broke after
+ * each letter. The id takes the rest of the line and ends with an ellipsis.
+ */
+.bd-trace-panel-head .bd-inspector-title {
+  flex: none;
+}
+
+.bd-trace-panel-id {
+  flex: 1 1 0;
+}
+
+/* WI-1 (console API data): Exposures 24 h and the hour chart */
+
+/* One bar for each hour, the error part in red, and a dashed amber line for each change. */
+.bd-hour-bars {
+  margin-block: 0.5rem;
+}
+
+.bd-hour-bars-plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 72px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-hour-bar {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--bd-green);
+}
+
+.bd-hour-bar-error {
+  border-radius: 2px 2px 0 0;
+  background: var(--destructive);
+}
+
+.bd-hour-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--bd-amber);
+  padding-left: 3px;
+  color: var(--bd-amber-text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.bd-hour-marker[data-side='end'] {
+  border-right: 1px dashed var(--bd-amber);
+  border-left: 0;
+  padding-right: 3px;
+  padding-left: 0;
+  transform: translateX(-100%);
+}
+
+.bd-hour-bars-note {
+  font-size: 0.75rem;
+}
+
+/* WI-3 (console API data): Traces per hour, above the duration histogram */
+
+.bd-traces-hours {
+  padding: 0.75rem 1.25rem 0;
+}
+
+.bd-traces-hours .bd-hour-bars {
+  margin-block: 0;
+}
+
+.bd-traces-hours .bd-hour-bars-plot {
+  height: 3rem;
 }

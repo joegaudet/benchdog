@@ -184,7 +184,7 @@ abstract class GridHostHarness extends ComponentHarness {
 
 /** `<EventsSummary>`: a region named "Event summary", with a table of events and of rejects. */
 export class EventsSummaryHarness extends GridHostHarness {
-  /** Each event as `<name> <count> <schema>`. No grid (the empty state) gives `[]`. */
+  /** Each event as `<name> <count> <users> <schema>`, with no users with no Users column. No grid (the empty state) gives `[]`. */
   async events(): Promise<string[]> {
     return this.gridRows('Events')
   }
@@ -199,6 +199,20 @@ export class EventsSummaryHarness extends GridHostHarness {
   /** Each rejected event as `<name> <reason> <count>`. */
   async rejects(): Promise<string[]> {
     return this.gridRows('Rejected events')
+  }
+
+  /** The text of each Users cell, in row order. `[]` when the grid has no Users column. */
+  async users(): Promise<string[]> {
+    if ((await this.elementBy(role('grid', { name: 'Events' })).count()) === 0) return []
+    const grid = this.grid('Events')
+    return (await grid.columnIds()).includes('users') ? grid.column('users') : []
+  }
+
+  /** The title of each Users cell with no count (—), in row order. */
+  async unknownUsers(): Promise<string[]> {
+    return this.elementBy(testId('event-users-unknown')).map(
+      async s => (await s.attribute('title')) ?? '',
+    )
   }
 
   /** Clicks the event `name`: it shows in the inspector (the console workspace PRD, FR-1). */
@@ -221,6 +235,15 @@ export class ExperimentListHarness extends GridHostHarness {
   }
 }
 host(role('region', { name: 'Experiments' }))(ExperimentListHarness)
+
+/** `<GuardHealth>`: the guards of the rollouts and their state (Kiln Tracker WI-17). */
+export class GuardHealthHarness extends GridHostHarness {
+  /** Each guard as `<id> <flag> <metric> <state> <variations> <control> <action>`. */
+  async guards(): Promise<string[]> {
+    return this.gridRows('Guards')
+  }
+}
+host(role('region', { name: 'Guard health' }))(GuardHealthHarness)
 
 /** A form in a region of its own: the Releases page has two forms with the same labels. */
 abstract class RegionFormHarness extends ComponentHarness {
@@ -414,6 +437,23 @@ export class DashboardPageHarness extends GridHostHarness {
     return this.childHarness(IssueEventHarness)
   }
 
+  /** The text of each cell of the column `id` of a grid. `[]` when the grid has no such column. */
+  async columnOf(name: string, id: string): Promise<string[]> {
+    if ((await this.elementBy(role('grid', { name })).count()) === 0) return []
+    const grid = this.grid(name)
+    return (await grid.columnIds()).includes(id) ? grid.column(id) : []
+  }
+
+  /** The `title` of each element with the test id, in document order. */
+  async titlesOf(id: string): Promise<string[]> {
+    return this.elementBy(testId(id)).map(async e => (await e.attribute('title')) ?? '')
+  }
+
+  /** The `aria-label` of each element with the test id, in document order. */
+  async labelsOf(id: string): Promise<string[]> {
+    return this.elementBy(testId(id)).map(async e => (await e.attribute('aria-label')) ?? '')
+  }
+
   /** Each row of a grid with an accessible name, with ISO times as `<time>`. */
   async tableRows(name: string): Promise<string[]> {
     const tree = (await this.elementBy(role('treegrid', { name })).count()) > 0
@@ -535,7 +575,10 @@ host(role('region', { name: 'Experiment summary' }))(ExperimentSummaryHarness)
 
 /** `<IssueList>`: a region named "Issues", with a table of issues. */
 export class IssueListHarness extends GridHostHarness {
-  /** Each issue row as its text, with the age of the last event (`2 min`) as `<time>`. */
+  /**
+   * Each issue row as its text, with the age of the last event (`2 min`) as `<time>`. The users
+   * cell is in it; the 24 h sparkline has no text.
+   */
   async rows(): Promise<string[]> {
     return (await this.grid('Issues').rowTexts()).map(row =>
       row.replace(/\b(now|\d+ (min|h|d|w))\b/, '<time>'),
@@ -1269,6 +1312,20 @@ export class TracePanelHarness extends ComponentHarness {
   async traceId(): Promise<string> {
     const id = this.elementBy(testId('trace-panel-id'))
     return (await id.count()) ? (await id.text()).trim() : ''
+  }
+
+  /** The layout width of the panel in CSS pixels (the test root is scaled, the layout is not). */
+  async width(): Promise<number> {
+    return document.querySelector<HTMLElement>('[data-test-trace-panel]')?.offsetWidth ?? 0
+  }
+
+  /** The number of lines of the heading "Trace": 1 when it has the width of its text. */
+  async headingLines(): Promise<number> {
+    const heading = document.querySelector<HTMLElement>('[data-test-trace-panel] h2')
+    if (!heading) throw new Error('No heading in the trace panel')
+    const style = getComputedStyle(heading)
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+    return Math.round((heading.offsetHeight - padding) / parseFloat(style.lineHeight))
   }
 
   /** The note of the panel when it has no trace, or `''`. */

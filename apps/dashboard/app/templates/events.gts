@@ -19,6 +19,8 @@ interface Model {
   rejects: RejectCount[]
   config: ObserveConfig | null
   from: string
+  /** The users of each event name, or `null` when the host does not give them (NFR-1). */
+  users: Record<string, number | null> | null
 }
 
 const fileOf = (m: Model) => m.config?.events ?? null
@@ -85,6 +87,7 @@ const EventsPage: TOC<{ Args: { model: Model; controller: EventsController } }> 
           @rejects={{@model.rejects}}
           @events={{fileOf @model}}
           @from={{@model.from}}
+          @users={{@model.users}}
           @keep={{@controller.keep}}
           @selected={{@controller.sel}}
           @onSelect={{@controller.select}}

@@ -46,6 +46,19 @@ const serviceOf = (e: IssueEventDetail) => e.serviceName
 // Not `path`: in a template, a value in scope with the name of an element (`<path>`) replaces that element.
 const pathOf = (e: IssueEventDetail) => e.path
 const traceOf = (e: IssueEventDetail) => e.traceId
+// The user of an event (FR-5 of the console API data PRD): `user.id`, else —.
+const userOf = (e: IssueEventDetail) => e.userId || '—'
+// The browser of an event (FR-6 of the console API data PRD): `Safari 18`, else —. An older host
+// gives no `browser`.
+const browserOf = (e: IssueEventDetail) => e.browser || '—'
+/** The browser shares of an issue: `Safari 18 67% · Chrome 131 33%`, or `''` with no browser. */
+const sharesOf = (issue: Issue): string => {
+  const browsers = issue.browsers ?? []
+  const total = browsers.reduce((sum, b) => sum + b.count, 0)
+  return browsers.map(b => `${b.browser} ${Math.round((b.count / total) * 100)}%`).join(' · ')
+}
+// A count of users: `null` (no identity) and `undefined` (an older host) give no text (NFR-1).
+const isCount = (value: unknown) => typeof value === 'number'
 const ids = (events: IssueEventDetail[]) => events.map(eventId)
 const find = (events: IssueEventDetail[], id: string) => events.find(e => eventId(e) === id)
 /** `selected` for the row of the event in the inspector. */
@@ -131,8 +144,11 @@ export default class IssuePage extends Component<{
         </PageToolbar>
         <div class="bd-issue-head">
           <p class="bd-issue-meta" data-test-issue-summary>
-            <span class="bd-mono">{{@model.issue.type}}</span> · {{@model.issue.state}} · {{@model.issue.count}} events · first <RelativeTime @iso={{@model.issue.firstSeen}} /> · last <RelativeTime @iso={{@model.issue.lastSeen}} /> · releases <span class="bd-mono">{{this.releases}}</span>
+            <span class="bd-mono">{{@model.issue.type}}</span> · {{@model.issue.state}} · {{@model.issue.count}} events{{#if (isCount @model.issue.users)}} · {{@model.issue.users}} users{{/if}} · first <RelativeTime @iso={{@model.issue.firstSeen}} /> · last <RelativeTime @iso={{@model.issue.lastSeen}} /> · releases <span class="bd-mono">{{this.releases}}</span>
           </p>
+          {{#if (sharesOf @model.issue)}}
+            <p class="bd-issue-meta" data-test-issue-browsers>Browsers: {{sharesOf @model.issue}}</p>
+          {{/if}}
           {{#if @model.issue.status.release}}
             <p data-test-fixed-in>Fixed in release <span class="bd-mono">{{@model.issue.status.release}}</span>.</p>
           {{/if}}
@@ -164,6 +180,10 @@ export default class IssuePage extends Component<{
             <g.Column @id="release" @label="Release" @value={{release}} @sortable={{true}} @minSize={{104}} @cellKind="cheap">
               <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
             </g.Column>
+            <g.Column @id="user" @label="User" @value={{userOf}} @sortable={{true}} @minSize={{120}} @cellKind="cheap">
+              <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
+            </g.Column>
+            <g.Column @id="browser" @label="Browser" @value={{browserOf}} @sortable={{true}} @minSize={{120}} @cellKind="cheap" />
             <g.Column @id="service" @label="Service" @value={{serviceOf}} @sortable={{true}} @minSize={{120}} />
             <g.Column @id="path" @label="Path" @value={{pathOf}} @sortable={{true}} @flex={{2}} @minSize={{160}} @cellKind="cheap">
               <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>

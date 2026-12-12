@@ -13,6 +13,7 @@ import type { AiModelUsage, TraceFacets, TraceSummary } from '@benchdog-ts/core'
 
 import AiUsage from '../components/ai-usage.gts'
 import DataGrid from '../components/data-grid.gts'
+import HourBars from '../components/hour-bars.gts'
 import KeyHints, { LIST_KEYS } from '../components/key-hints.gts'
 import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
@@ -86,6 +87,20 @@ interface Model {
   facets: TraceFacets
   models: AiModelUsage[]
   q: string
+  /** The hours of the chart by hour, or `null` for the 1 h range (FR-4 of the console API data PRD). */
+  chart: { start: number; hours: number } | null
+}
+
+// The chart by hour (FR-4 of the console API data PRD). A host with no `facets.hours` has no
+// chart (NFR-1).
+const hasHours = (facets: TraceFacets) => Array.isArray(facets.hours)
+const hourBarsOf = (facets: TraceFacets) =>
+  facets.hours.map(h => ({ bucket: h.bucket, count: h.traces, errors: h.errors }))
+const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`
+const hoursLabel = (facets: TraceFacets) => {
+  const traces = facets.hours.reduce((sum, h) => sum + h.traces, 0)
+  const errors = facets.hours.reduce((sum, h) => sum + h.errors, 0)
+  return `Traces by hour: ${plural(traces, 'trace')}, ${errors.toLocaleString('en-US')} with an error`
 }
 
 const byCount = (a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].localeCompare(b[0])
@@ -216,6 +231,19 @@ export default class TracesPage extends Component<{ Args: { model: Model; contro
             </div>
           </details>
         </div>
+        {{#if @model.chart}}
+          {{#if (hasHours @model.facets)}}
+            <div class="bd-traces-hours">
+              <HourBars
+                @name="traces"
+                @label={{hoursLabel @model.facets}}
+                @hours={{hourBarsOf @model.facets}}
+                @from={{@model.chart.start}}
+                @count={{@model.chart.hours}}
+              />
+            </div>
+          {{/if}}
+        {{/if}}
         <div class="bd-traces-histogram">
           <TraceHistogram @durations={{@model.facets.durationsMs}} @count={{this.traceCount}} @p50={{@model.facets.p50Ms}} @p95={{@model.facets.p95Ms}} @p99={{@model.facets.p99Ms}} @onSelect={{this.pickDuration}} />
         </div>

@@ -1,5 +1,42 @@
 # @benchdog-ts/prisma
 
+## 0.7.0
+
+### Patch Changes
+
+- @benchdog-ts/core@0.7.0
+
+## 0.6.0
+
+### Patch Changes
+
+- ee78ba6: The homepage and the docs links are now on https://ember-workbench.dev/.
+- Updated dependencies [ee78ba6]
+- Updated dependencies [08a3493]
+- Updated dependencies [a701e36]
+- Updated dependencies [722e9a1]
+- Updated dependencies [6f6f262]
+- Updated dependencies [1ade7f3]
+- Updated dependencies [9a55981]
+- Updated dependencies [a4200c8]
+- Updated dependencies [c114dcb]
+- Updated dependencies [4bd67f8]
+- Updated dependencies [e0d4f1a]
+- Updated dependencies [cb5396b]
+- Updated dependencies [4c938cb]
+- Updated dependencies [288a2f7]
+- Updated dependencies [6a8b743]
+- Updated dependencies [3d00e32]
+- Updated dependencies [565b1ac]
+- Updated dependencies [16144b6]
+- Updated dependencies [b33abdd]
+- Updated dependencies [93c15c8]
+- Updated dependencies [ffea34f]
+- Updated dependencies [40f0a51]
+- Updated dependencies [4039f6a]
+- Updated dependencies [819359d]
+  - @benchdog-ts/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

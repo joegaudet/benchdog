@@ -103,7 +103,10 @@ module('Acceptance | console workspace WI-11', function (hooks) {
     await page().fill('Reason', 'Fixed the cart')
     await inspector().clickInPane('Resolve the issue')
     await inspector().badge().should.equal('resolved')
-    await page().issues().rows().should.eql([`resolved TypeError No user 2 <time> 1.1, 1.2`])
+    await page()
+      .issues()
+      .rows()
+      .should.eql([`resolved TypeError No user 2 — None found <time> 1.1, 1.2`])
   })
 
   test('Issue page: the stack takes the width of the inspector, and the State select agrees with the header', async function (assert) {

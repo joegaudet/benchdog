@@ -14,13 +14,23 @@ export interface EventRow {
   schema: string
   /** The count on each of the 7 days from `from`, oldest first. `[]` with no `from`. */
   days: number[]
+  /**
+   * The distinct users of the name (WI-2 of the console API data PRD). `null` when no event of
+   * the name has an identity, and 0 for a name of the events file with no event.
+   */
+  users: number | null
 }
 
 /**
  * The total of each event name, with the names of the events file that have no event, by name.
  * With `from` (the start of the 7 days, ISO 8601), each row also has its count on each day.
  */
-export function eventRows(counts: EventCount[], events: EventsFile | null, from?: string): EventRow[] {
+export function eventRows(
+  counts: EventCount[],
+  events: EventsFile | null,
+  from?: string,
+  users?: Record<string, number | null> | null,
+): EventRow[] {
   const totals = new Map<string, number>()
   const days = new Map<string, number[]>()
   const start = from ? Date.parse(from) : NaN
@@ -41,6 +51,7 @@ export function eventRows(counts: EventCount[], events: EventsFile | null, from?
       count,
       schema: known === null ? 'No events file' : Object.hasOwn(known, name) ? 'In the file' : 'Not in the file',
       days: Number.isNaN(start) ? [] : series(name),
+      users: count === 0 ? 0 : (users?.[name] ?? null),
     }))
 }
 
@@ -52,6 +63,13 @@ const name = (r: { name: string }) => r.name
 const count = (r: { count: number }) => r.count
 const schema = (r: EventRow) => r.schema
 const reason = (r: RejectCount) => r.reason
+// A row with no count of users sorts before 0.
+const usersOf = (r: EventRow) => r.users ?? -1
+const usersText = (r: EventRow) => (r.users === null ? '—' : r.users.toLocaleString('en-US'))
+const isNull = (value: unknown) => value === null
+
+/** The title of — in the Users column (FR-3 of the console API data PRD). */
+export const NO_EVENT_USERS = 'No event of this name has a user id or an anonymous id'
 
 interface Signature {
   Element: HTMLDivElement
@@ -63,6 +81,11 @@ interface Signature {
     events: EventsFile | null
     /** The start of the 7 days (ISO 8601), for the "Last 7 days" sparkline. */
     from?: string
+    /**
+     * The distinct users of each name (WI-2 of the console API data PRD). With no value, the grid
+     * has no Users column: the host does not give it (NFR-1).
+     */
+    users?: Record<string, number | null> | null
     /** Keeps only the rows that it gives `true` for: the query and the chip of the page. */
     keep?: (row: EventRow) => boolean
     /** The name of the event in the inspector, or `''`. */
@@ -88,7 +111,7 @@ export default class EventsSummary extends Component<Signature> {
   }
 
   get rows(): EventRow[] {
-    const rows = eventRows(this.args.counts, this.args.events, this.args.from)
+    const rows = eventRows(this.args.counts, this.args.events, this.args.from, this.args.users)
     return this.args.keep ? rows.filter(this.args.keep) : rows
   }
 
@@ -116,6 +139,17 @@ export default class EventsSummary extends Component<Signature> {
               </g.Column>
             {{/if}}
             <g.Column @id="count" @label="Count" @value={{count}} @sortable={{true}} @align="end" />
+            {{#if @users}}
+              <g.Column @id="users" @label="Users" @value={{usersOf}} @sortable={{true}} @align="end">
+                <:cell as |c|>
+                  {{#if (isNull c.data.users)}}
+                    <span title={{NO_EVENT_USERS}} data-test-event-users-unknown>—</span>
+                  {{else}}
+                    {{usersText c.data}}
+                  {{/if}}
+                </:cell>
+              </g.Column>
+            {{/if}}
             <g.Column @id="schema" @label="In the file" @value={{schema}} @sortable={{true}} @minSize={{144}}>
               <:cell as |c|><span class="bd-status-badge" data-tone={{schemaTone c.data.schema}}>{{c.text}}</span></:cell>
             </g.Column>

@@ -8,7 +8,10 @@ import type {
   Flag,
   FlagSet,
   FlagUsage,
+  Guard,
+  GuardHealth,
   EventCount,
+  HourCount,
   EventsFile,
   ObserveAuditEntry,
   ObserveConfig,
@@ -16,6 +19,7 @@ import type {
   RejectCount,
   SubjectExport,
   Experiment,
+  BrowserCount,
   IssueGroup,
   IssueState,
   IssueStatus,
@@ -80,6 +84,9 @@ export interface ActorMatch {
   note?: string
 }
 
+/** A guard of a rollout with its state now (`GET /environments/:env/guards`). */
+export type GuardWithHealth = Guard & { health: GuardHealth }
+
 /** One comparison of a treatment with the control (`GET /observe/experiments/:key/results`). */
 export interface ResultComparison {
   variant: string
@@ -104,10 +111,29 @@ export interface ExperimentResults {
   metrics: { id: string; role: 'primary' | 'guardrail'; comparisons: ResultComparison[] }[]
 }
 
+/**
+ * `GET /observe/exposures`: the exposures of each flag with one in the range. `any` is false when
+ * the environment has no exposure at all.
+ */
+export interface Exposures {
+  any: boolean
+  flags: Record<string, { total: number; hours: HourCount[] }>
+}
+
 /** An issue, as `GET /observe/issues` gives it: the group, its state and its status. */
 export interface Issue extends IssueGroup {
   state: IssueState | 'regressed'
   status: IssueStatus | null
+  /**
+   * With `hours=24` (WI-4 of the console API data PRD): the error records of the 24 hours, oldest
+   * first, or `null` when the host did not count them.
+   */
+  hours?: HourCount[] | null
+  /**
+   * On the issue page (WI-5 of the console API data PRD): the error records of each browser, the
+   * most first. An older host does not give it.
+   */
+  browsers?: BrowserCount[]
 }
 
 /** An error event of an issue, with the spans and the logs of its trace. */
@@ -480,6 +506,16 @@ export default class ApiService extends Service {
       await this.#call<{ flags: Record<string, FlagUsage> }>('GET', `/environments/${env}/usage`)
     ).data.flags
   }
+  /** The guards of the rollouts with their state, or `null` when the host keeps no metrics (`404`). */
+  async guards(env: string): Promise<GuardWithHealth[] | null> {
+    try {
+      return (await this.#call<{ guards: GuardWithHealth[] }>('GET', `/environments/${env}/guards`))
+        .data.guards
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  }
   /** The code references, or `null` when the host has none (`404`). */
   async references(): Promise<References | null> {
     try {
@@ -498,6 +534,25 @@ export default class ApiService extends Service {
   async eventCounts(env: string, from: string, to: string, interval: 'hour' | 'day' = 'day') {
     const q = new URLSearchParams({ environment: env, from, to, interval })
     return (await this.#call<{ counts: EventCount[] }>('GET', `/observe/events?${q}`)).data.counts
+  }
+  /**
+   * The counts of each event name by day, and the users of each name (`users=true`, WI-2 of the
+   * console API data PRD). The range must be 7 days or less. `users` is `undefined` when the host
+   * does not give it.
+   */
+  async eventCountsWithUsers(env: string, from: string, to: string) {
+    const q = new URLSearchParams({ environment: env, from, to, interval: 'day', users: 'true' })
+    return (
+      await this.#call<{ counts: EventCount[]; users?: Record<string, number | null> }>(
+        'GET',
+        `/observe/events?${q}`,
+      )
+    ).data
+  }
+  /** The exposures of each flag by hour (`GET /observe/exposures`, WI-1 of the console API data PRD). */
+  async exposures(env: string, from: string, to: string, flag?: string) {
+    const q = new URLSearchParams({ environment: env, from, to, ...(flag ? { flag } : {}) })
+    return (await this.#call<Exposures>('GET', `/observe/exposures?${q}`)).data
   }
   async rejectCounts(env: string, from: string, to: string) {
     const q = new URLSearchParams({ environment: env, from, to })
@@ -569,8 +624,13 @@ export default class ApiService extends Service {
     const q = new URLSearchParams({ environment: env, reason })
     await this.#call('DELETE', `/observe/subjects/${encodeURIComponent(subject)}?${q}`)
   }
-  async issues(env: string, state?: string) {
-    const q = new URLSearchParams({ environment: env, ...(state ? { state } : {}) })
+  /** The issues. With `day`, each issue has the error records of the last 24 hours (`hours`). */
+  async issues(env: string, state?: string, day = false) {
+    const q = new URLSearchParams({
+      environment: env,
+      ...(state ? { state } : {}),
+      ...(day ? { hours: '24' } : {}),
+    })
     return (await this.#call<{ issues: Issue[] }>('GET', `/observe/issues?${q}`)).data.issues
   }
   async issue(env: string, fingerprint: string, limit = 10) {
@@ -676,12 +736,21 @@ export default class ApiService extends Service {
    * The traces of the last `hours` hours that match, newest first, and the facets of the same
    * search (FR-10).
    */
-  async searchTraces(env: string, search: TraceListQuery, hours = 24 * 7) {
+  /**
+   * The traces of the search and its facets. `window` gives the range; with none, the range is the
+   * last `hours` hours to now.
+   */
+  async searchTraces(
+    env: string,
+    search: TraceListQuery,
+    hours = 24 * 7,
+    window?: { from: string; to: string },
+  ) {
     const to = Date.now()
     const q = new URLSearchParams({
       environment: env,
-      from: new Date(to - hours * 3_600_000).toISOString(),
-      to: new Date(to + 1).toISOString(),
+      from: window?.from ?? new Date(to - hours * 3_600_000).toISOString(),
+      to: window?.to ?? new Date(to + 1).toISOString(),
       ...(search.service ? { service: search.service } : {}),
       ...(search.name ? { name: search.name } : {}),
       ...(search.errors ? { errors: 'true' } : {}),
@@ -710,13 +779,12 @@ export default class ApiService extends Service {
     })
     return (await this.#call<{ models: AiModelUsage[] }>('GET', `/observe/ai?${q}`)).data.models
   }
-  /** The log records of the last `days` days, newest first, with text in the body. */
-  /** The log records of a search (FR-17): the text and the `trace:`, `span:` and `code:` fields. */
-  async searchLogs(env: string, search: LogSearchFields, days = 7) {
+  /** The log records of a search (FR-17): the text and the `trace:`, `span:` and `code:` fields. `from` replaces the start of the last `days` days. */
+  async searchLogs(env: string, search: LogSearchFields, days = 7, from?: string) {
     const to = Date.now()
     const q = new URLSearchParams({
       environment: env,
-      from: new Date(to - days * 86_400_000).toISOString(),
+      from: from ?? new Date(to - days * 86_400_000).toISOString(),
       to: new Date(to + 1).toISOString(),
       limit: '100',
       ...(search.q ? { q: search.q } : {}),
