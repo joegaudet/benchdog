@@ -5,6 +5,7 @@ import type { AlertCondition, AlertRule } from '@benchdog-ts/core'
 
 import DataGrid from '../components/data-grid.gts'
 import type { AlertsView } from '../services/api.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 type AlertChannelView = AlertsView['channels'][number]
 
@@ -44,16 +45,13 @@ const target = (c: AlertChannelView) => c.target
 const byId = (x: { id: string }) => x.id
 
 const AlertsPage: TOC<{ Args: { model: { alerts: AlertsView | null } } }> = <template>
-  <div class="bd-page-header">
-    <div>
-      <h1>Alerts</h1>
-      <p class="bd-subtitle">A rule sends an alert to its channels once for each new signal: a new or regressed issue, a threshold, or a harmful guardrail. Run POST /observe/alerts/check from cron.</p>
-    </div>
+  <PageToolbar @title="Alerts" @sub="one alert per new signal: a new or regressed issue, a threshold, or a harmful guardrail">
     {{#if @model.alerts}}
       <LinkTo @route="new-alert-channel" class="bd-button-link">New channel</LinkTo>
       <LinkTo @route="new-alert-rule" class="bd-button-link">New rule</LinkTo>
     {{/if}}
-  </div>
+  </PageToolbar>
+  <p class="bd-muted bd-page-note">Run POST /observe/alerts/check from cron.</p>
   {{#if @model.alerts}}
     <h2>Rules</h2>
     {{#if @model.alerts.rules.length}}

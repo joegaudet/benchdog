@@ -26,6 +26,19 @@ export interface NavItem {
   countLabel: string
   /** The `data-test-nav-<id>` of the link. */
   id: string
+  /** The saved views under the link (FR-10 of the console workspace PRD). Only the current page has them. */
+  views: NavView[]
+}
+
+/**
+ * A saved view: a link to the list of a page with a filter in its query parameters, and the count
+ * of the rows that the filter keeps. A view shows only when the dashboard can count its rows
+ * (NFR-5 of the console workspace PRD).
+ */
+export interface NavView {
+  label: string
+  query: Record<string, string>
+  count: number
 }
 
 /** A group of the sidebar. */
@@ -170,11 +183,14 @@ export function navGroups({
   authz = false,
   current,
   counts,
+  views = [],
 }: {
   observe: boolean
   authz?: boolean
   current: string
   counts: NavCounts
+  /** The saved views of the current page. */
+  views?: NavView[]
 }): NavGroup[] {
   const section = sectionOf(current)
   return GROUPS.map(group => {
@@ -182,16 +198,29 @@ export function navGroups({
       .filter(page => (observe || !page.observe) && (authz || !page.authz))
       .map(page => {
         const count = page.count ? counts[page.count.of] : 0
+        const active = sectionOf(page.route) === section
         return {
           route: page.route,
           label: page.label,
           icon: page.icon,
-          active: sectionOf(page.route) === section,
+          active,
           count,
           countLabel: page.count && count > 0 ? `${count} ${page.count.noun}` : '',
           id: page.id ?? (page.route === 'index' ? 'flags' : page.route),
+          // Only the list itself: the views are filters of its list, not of a page under it.
+          views: active && page.route === current ? views : [],
         }
       })
     return { id: group.id, label: group.label, current: items.some(i => i.active), items }
   }).filter(group => group.items.length > 0)
+}
+
+/**
+ * The line of the live banner (FR-10 of the console workspace PRD): a protected environment sends
+ * each change to Approvals; another live environment changes at once.
+ */
+export function liveLine(isProtected: boolean): string {
+  return isProtected
+    ? 'Protected. Changes go to Approvals first.'
+    : 'Live. Changes reach users at once.'
 }

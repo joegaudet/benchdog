@@ -11,6 +11,7 @@ import RedactRulesControl from '../components/redact-rules-control.gts'
 import { PrivacySettings, validatePrivacy } from '../observe.ts'
 import type ApiService from '../services/api.ts'
 import type SessionService from '../services/session.ts'
+import PageToolbar from '../components/page-toolbar.gts'
 
 export default class PrivacyPage extends Component<{ Args: { model: { config: ObserveConfig | null } } }> {
   @service declare api: ApiService
@@ -32,12 +33,7 @@ export default class PrivacyPage extends Component<{ Args: { model: { config: Ob
   }
 
   <template>
-    <div class="bd-page-header">
-      <div>
-        <h1>Privacy</h1>
-        <p class="bd-subtitle">The redaction rules, the replay unmask list and the capture rules of the replay in {{this.session.environment}}. The SDKs and the Collector apply the rules.</p>
-      </div>
-    </div>
+    <PageToolbar @title="Privacy" @sub="the SDKs and the Collector apply these rules" />
     {{#if this.error}}
       <Alert @variant="destructive" data-test-error as |a|><a.Description>{{this.error}}</a.Description></Alert>
     {{/if}}

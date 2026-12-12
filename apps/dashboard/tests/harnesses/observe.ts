@@ -11,6 +11,7 @@ import {
 import type { EnvConfig, Selector } from '@harnessed-ts/core'
 import { GridHarness } from '@ember-lattice/test-support'
 import { click, currentURL, settled, visit, waitUntil } from '@ember/test-helpers'
+import { ListInspectorHarness } from './inspector.ts'
 
 // The dashboard uses `data-test-*` attributes, as Formwright does (`data-test-fw-error`).
 configure({ testIdAttribute: 'data-test-*' })
@@ -427,15 +428,22 @@ host(role('region', { name: 'Experiment results' }))(ExperimentResultsHarness)
 
 /** `<IssueList>`: a region named "Issues", with a table of issues. */
 export class IssueListHarness extends GridHostHarness {
-  /** Each issue row as its text, with the time of the last event as `<time>`. */
+  /** Each issue row as its text, with the age of the last event (`2 min`) as `<time>`. */
   async rows(): Promise<string[]> {
     return (await this.grid('Issues').rowTexts()).map(row =>
-      row.replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, '<time>'),
+      row.replace(/\b(now|\d+ (min|h|d|w))\b/, '<time>'),
     )
   }
 
-  async open(type: string): Promise<void> {
+  /** Clicks the issue with the error type `type`: it shows in the inspector (FR-1 of the console PRD). */
+  async select(type: string): Promise<void> {
     await this.elementBy(role('link', { name: new RegExp(`^${type} `) })).click()
+  }
+
+  /** Selects the issue, then opens its full page from the inspector. */
+  async open(type: string): Promise<void> {
+    await this.select(type)
+    await new ListInspectorHarness(this._env).clickInPane('Open the issue page')
   }
 }
 host(role('region', { name: 'Issues' }))(IssueListHarness)
