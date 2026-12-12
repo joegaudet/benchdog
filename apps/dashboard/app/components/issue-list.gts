@@ -5,7 +5,7 @@ import type { TOC } from '@ember/component/template-only'
 import type { AuditEntry } from '@benchdog-ts/core'
 
 import type { Issue } from '../services/api.ts'
-import { AUDIT_UNKNOWN } from '../suspect-changes.ts'
+import { AUDIT_UNKNOWN } from './flag-list.gts'
 import DataGrid from './data-grid.gts'
 import RelativeTime from './relative-time.gts'
 const eq = (a: unknown, b: unknown) => a === b

@@ -3,6 +3,7 @@ import { array } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
 import type { AuditEntry } from '@benchdog-ts/core'
 
+import { AUDIT_UNKNOWN } from '../components/flag-list.gts'
 import IssueList from '../components/issue-list.gts'
 import IssueResolve from '../components/issue-resolve.gts'
 import IssueTopFrame from '../components/issue-top-frame.gts'
@@ -14,7 +15,7 @@ import RelativeTime from '../components/relative-time.gts'
 import TurnOffFlag from '../components/turn-off-flag.gts'
 import type IssuesController from '../controllers/issues.ts'
 import type { Issue } from '../services/api.ts'
-import { AUDIT_UNKNOWN, changeText } from '../suspect-changes.ts'
+import { changeText } from '../suspect-changes.ts'
 
 const ids = (issues: Issue[]) => issues.map(i => i.fingerprint)
 const find = (issues: Issue[], fingerprint: string) => issues.find(i => i.fingerprint === fingerprint)

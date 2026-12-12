@@ -15,8 +15,8 @@ interface Signature {
     /** The flags to show, in order: the page filters them. */
     flags: Flag[]
     usage: Record<string, FlagUsage>
-    /** The time of the last change of each flag, from the audit log. */
-    changed?: Record<string, string>
+    /** The time of the last change of each flag, from the audit log. `null`: it could not be read. */
+    changed?: Record<string, string> | null
     /** The count of the changes of each flag that wait in Approvals. */
     pending?: Record<string, number>
     /** The key of the flag in the inspector, or `''`. */
@@ -27,7 +27,11 @@ interface Signature {
 
 const DAY = 86_400_000
 const eq = (a: unknown, b: unknown) => a === b
-const changedAt = (map: Record<string, string> | undefined, key: string) => map?.[key]
+const isNull = (value: unknown) => value === null
+const changedAt = (map: Record<string, string> | null | undefined, key: string) => map?.[key]
+
+/** The title of "Not known" when the dashboard could not read the audit log. */
+export const AUDIT_UNKNOWN = 'The audit log could not be read.'
 const pendingOf = (map: Record<string, number> | undefined, key: string) => map?.[key]
 
 /** "today", "1 day ago", "12 days ago", or "never". */
@@ -110,7 +114,13 @@ export default class FlagList extends Component<Signature> {
                   <Badge @variant="outline" title={{row.usage.staleReason}} data-test-stale>Stale</Badge>
                 {{/if}}
               </t.Cell>
-              <t.Cell class="bd-muted" data-test-changed><RelativeTime @iso={{changedAt @changed row.flag.key}} /></t.Cell>
+              <t.Cell class="bd-muted" data-test-changed>
+                {{#if (isNull @changed)}}
+                  <span title={{AUDIT_UNKNOWN}} data-test-changed-unknown>Not known</span>
+                {{else}}
+                  <RelativeTime @iso={{changedAt @changed row.flag.key}} />
+                {{/if}}
+              </t.Cell>
               <t.Cell class="bd-muted bd-flag-tags">{{#each row.flag.tags as |tag i|}}{{if i ", "}}{{tag}}{{/each}}</t.Cell>
             </t.Row>
           {{/each}}
