@@ -493,7 +493,7 @@ module('Acceptance | Observe', function (hooks) {
     await page().sourceMapForm().fill('Source map', '{"version":3,"mappings":""}')
     await page().sourceMapForm().fill('Reason', 'Release 1.4.2')
     await page().sourceMapForm().submit()
-    await page().tableRows('Releases').should.eql([`1.4.2 assets/app.js <time>`])
+    await page().tableRows('Releases').should.eql([`1.4.2 1 now 0 new`])
     await StoredHarness.of(backend()).audit().should.eql(['observe.sourcemap Release 1.4.2'])
   })
 
@@ -745,7 +745,7 @@ module('Acceptance | Observe', function (hooks) {
     })
 
     await visit('/replays')
-    await page().tableRows('Replays').should.eql(['▶ Play user:7 <time> 00:03 1'])
+    await page().tableRows('Replays').should.eql(['▶ Play user:7 00:03 1 1 h'])
     await page().follow(/^Play the replay of user:7/)
     await page().player().ready().should.be.true()
     await page().player().time().should.equal('00:00.0 / 00:03.2')
