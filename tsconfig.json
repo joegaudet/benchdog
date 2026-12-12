@@ -132,6 +132,9 @@
     },
     {
       "path": "./packages/migrate-mcp"
+    },
+    {
+      "path": "./packages/migrate-salesforce"
     }
   ]
 }
