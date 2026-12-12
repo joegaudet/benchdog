@@ -184,7 +184,7 @@ abstract class GridHostHarness extends ComponentHarness {
 
 /** `<EventsSummary>`: a region named "Event summary", with a table of events and of rejects. */
 export class EventsSummaryHarness extends GridHostHarness {
-  /** Each event as `<name> <count> <schema>`. No grid (the empty state) gives `[]`. */
+  /** Each event as `<name> <count> <users> <schema>`, with no users with no Users column. No grid (the empty state) gives `[]`. */
   async events(): Promise<string[]> {
     return this.gridRows('Events')
   }
@@ -199,6 +199,20 @@ export class EventsSummaryHarness extends GridHostHarness {
   /** Each rejected event as `<name> <reason> <count>`. */
   async rejects(): Promise<string[]> {
     return this.gridRows('Rejected events')
+  }
+
+  /** The text of each Users cell, in row order. `[]` when the grid has no Users column. */
+  async users(): Promise<string[]> {
+    if ((await this.elementBy(role('grid', { name: 'Events' })).count()) === 0) return []
+    const grid = this.grid('Events')
+    return (await grid.columnIds()).includes('users') ? grid.column('users') : []
+  }
+
+  /** The title of each Users cell with no count (—), in row order. */
+  async unknownUsers(): Promise<string[]> {
+    return this.elementBy(testId('event-users-unknown')).map(
+      async s => (await s.attribute('title')) ?? '',
+    )
   }
 
   /** Clicks the event `name`: it shows in the inspector (the console workspace PRD, FR-1). */

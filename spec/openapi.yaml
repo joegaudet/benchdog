@@ -698,6 +698,11 @@ paths:
           in: query
           description: Only this event name.
           schema: { type: string }
+        - name: users
+          in: query
+          description: >-
+            `true` to add `users`. The range must then be 7 days or less, else 422.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: The counts, sorted by bucket and then by name
@@ -710,6 +715,13 @@ paths:
                   counts:
                     type: array
                     items: { $ref: '#/components/schemas/EventCount' }
+                  users:
+                    type: object
+                    description: >-
+                      Only with `users=true`: the distinct identities (`user.id`, else
+                      `benchdog.anonymous_id`) of each event name in the range, at most 500
+                      names. `null` for a name with no identity.
+                    additionalProperties: { type: [integer, 'null'], minimum: 1 }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }

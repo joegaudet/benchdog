@@ -4,13 +4,16 @@ import { visit } from '@ember/test-helpers'
 
 import { auditA11y, setupBackend } from '../helpers.ts'
 import type { Backend } from '../helpers.ts'
+import { DashboardPageHarness } from '../harnesses/observe.ts'
 import { DashboardShellHarness } from '../harnesses/shell.ts'
 import { HourBarsHarness } from '../harnesses/hour-bars.ts'
 import { WorkspaceHarness } from '../harnesses/workspace.ts'
+import { ember } from '@harnessed-ts/ember'
 
 const shell = () => new DashboardShellHarness()
 const page = () => new WorkspaceHarness()
 const chart = () => new HourBarsHarness()
+const observePage = () => new DashboardPageHarness(ember())
 
 const HOUR = 3_600_000
 const attribute = (key: string, value: string) => ({ key, value: { stringValue: value } })
@@ -145,5 +148,38 @@ module('Acceptance | console API data: exposures on Flags', function (hooks) {
       .pageTabs()
       .should.eql(['[Targeting]', 'Variations', 'Schedule', 'Code references', 'History'])
     await chart().bars('exposures').should.eql([])
+  })
+})
+
+// The console API data PRD (2026-12-09), WI-2: FR-3, with NFR-1.
+module('Acceptance | console API data: users on Events', function (hooks) {
+  setupApplicationTest(hooks)
+  const backend = setupBackend(hooks)
+
+  test('FR-3: the Users column counts the identities of each event name', async function (assert) {
+    seedEvents(backend(), 'development', [
+      [HOUR, 'checkout_started', { 'user.id': 'user:1' }],
+      [HOUR, 'checkout_started', { 'user.id': 'user:1' }],
+      [HOUR, 'checkout_started', { 'user.id': 'user:2' }],
+      [HOUR, 'checkout_started', { 'benchdog.anonymous_id': 'anon-3' }],
+      [HOUR, 'checkout_started', { 'benchdog.anonymous_id': 'anon-3' }],
+      // Cookieless mode: no identity, so the count of users is not known.
+      [2 * HOUR, 'page_view', {}],
+    ])
+    await visit('/events')
+    await observePage().events().users().should.eql(['3', '—'])
+    await observePage()
+      .events()
+      .unknownUsers()
+      .should.eql(['No event of this name has a user id or an anonymous id'])
+    await auditA11y(assert)
+  })
+
+  test('NFR-1: with no users in the response, the Events list has no Users column', async function () {
+    seedEvents(backend(), 'development', [[HOUR, 'checkout_started', { 'user.id': 'user:1' }]])
+    backend().noEventUsers = true
+    await visit('/events')
+    await observePage().events().events().should.eql(['checkout_started 1 No events file'])
+    await observePage().events().users().should.eql([])
   })
 })

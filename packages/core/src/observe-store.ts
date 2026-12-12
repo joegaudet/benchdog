@@ -73,6 +73,19 @@ export interface ExposureCount extends HourCount {
 /** The most flags that {@link ObserveStore.exposureCounts} gives: the flags with the most exposures. */
 export const MAX_EXPOSURE_FLAGS = 500
 
+/**
+ * The distinct identities of the events of one name (DEC-3 of the console API data PRD). The
+ * identity of a record is its `user.id`, else its `benchdog.anonymous_id`. `users` is `null` when
+ * no event of the name has an identity.
+ */
+export interface EventUsers {
+  name: string
+  users: number | null
+}
+
+/** The most event names that {@link ObserveStore.eventUsers} gives: the names with the most events. */
+export const MAX_EVENT_USER_NAMES = 500
+
 /** The count of the rejected events of one name and reason (OBSERVE.md section 8.1). */
 export interface RejectCount {
   name: string
@@ -386,6 +399,11 @@ export interface ObserveStore {
    * {@link MAX_EXPOSURE_FLAGS} flags.
    */
   exposureCounts(environment: string, range: TimeRange): Promise<ExposureCount[]>
+  /**
+   * The distinct identities of the events of each name in the range, sorted by name. At most
+   * {@link MAX_EVENT_USER_NAMES} names.
+   */
+  eventUsers(environment: string, range: TimeRange): Promise<EventUsers[]>
   /** The rejected events, counted by name and reason, sorted by name and then by reason. */
   rejectCounts(environment: string, range: TimeRange): Promise<RejectCount[]>
   /** The spans of one trace, sorted by start time. An unknown trace gives `[]`. */

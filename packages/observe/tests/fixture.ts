@@ -365,6 +365,8 @@ export function contractData(run: string, base: number) {
               { ...exposure(0, 'user:e', 'on'), attributes: [] },
               // An exposure of another flag, in the next hour (the exposure counts).
               exposure(3_600_000, 'user:f', 'on', 'user.id', 'search'),
+              // An event with no identity (cookieless mode): its name has no user count.
+              { timeUnixNano: ns(240_000), eventName: 'page.viewed', attributes: [] },
               purchase(300_000, 'user:a', 10),
               purchase(-3_600_000, 'user:a', 5),
               purchase(360_000, 'user:b', 20),

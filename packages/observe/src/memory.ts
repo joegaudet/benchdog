@@ -6,6 +6,7 @@ import {
   FRAMES_ATTRIBUTE,
   MAX_CODE_FILES,
   MAX_CODE_LINES,
+  MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
   REPLAY_ID_ATTRIBUTE,
   codeOrigin,
@@ -20,6 +21,7 @@ import type {
   TraceFacets,
   EventCount,
   EventCountQuery,
+  EventUsers,
   ExposureCount,
   LogQuery,
   LogRecord,
@@ -211,6 +213,24 @@ export class MemoryObserveStore implements ObserveStore, PrivacyStore, SourceMap
     return [...counts.values()].sort((a, b) =>
       a.bucket === b.bucket ? (a.name < b.name ? -1 : 1) : a.bucket < b.bucket ? -1 : 1,
     )
+  }
+
+  async eventUsers(environment: string, range: TimeRange): Promise<EventUsers[]> {
+    const names = new Map<string, { events: number; ids: Set<string> }>()
+    for (const { environment: env, nanos, record } of this.logRecords) {
+      if (env !== environment || !record.eventName || !inRange(nanos, range)) continue
+      const name = names.get(record.eventName) ?? { events: 0, ids: new Set<string>() }
+      names.set(record.eventName, name)
+      name.events += 1
+      const id = record.attributes['user.id'] || record.attributes['benchdog.anonymous_id']
+      if (id) name.ids.add(id)
+    }
+    // The names with the most events, then by name (as the ClickHouse store).
+    return [...names]
+      .sort(([a, x], [b, y]) => y.events - x.events || (a < b ? -1 : 1))
+      .slice(0, MAX_EVENT_USER_NAMES)
+      .map(([name, { ids }]) => ({ name, users: ids.size || null }))
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
   }
 
   async exposureCounts(environment: string, range: TimeRange): Promise<ExposureCount[]> {

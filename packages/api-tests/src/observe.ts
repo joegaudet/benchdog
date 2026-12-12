@@ -1371,6 +1371,51 @@ export function observeApiContract(
       }),
     )
 
+    // The console API data PRD, FR-3: GET /observe/events?users=true.
+    it(
+      'counts the users of each event name',
+      withHost(true, async host => {
+        const api = as(host, 'val')
+        const day = 'from=2026-12-05T00:00:00Z&to=2026-12-06T00:00:00Z'
+        await api
+          .body(`/observe/events?environment=production&${day}&interval=day&users=true`)
+          .should.eql({
+            counts: [
+              { name: 'error.shown', bucket: '2026-12-05T00:00:00.000Z', count: 3 },
+              { name: 'feature_flag.evaluation', bucket: '2026-12-05T00:00:00.000Z', count: 6 },
+              { name: 'page.opened', bucket: '2026-12-05T00:00:00.000Z', count: 1 },
+              { name: 'purchase', bucket: '2026-12-05T00:00:00.000Z', count: 6 },
+              { name: 'signup.completed', bucket: '2026-12-05T00:00:00.000Z', count: 1 },
+            ],
+            users: {
+              'error.shown': 3,
+              'feature_flag.evaluation': 6,
+              'page.opened': 1,
+              purchase: 6,
+              'signup.completed': 1,
+            },
+          })
+        // The events of 2026-12-03 have no user.id and no benchdog.anonymous_id.
+        await api
+          .body(`/observe/events?environment=production&${RANGE}&interval=day&users=true`)
+          .should.eql({
+            counts: [
+              { name: 'cart.viewed', bucket: '2026-12-03T00:00:00.000Z', count: 1 },
+              { name: 'checkout.completed', bucket: '2026-12-03T00:00:00.000Z', count: 2 },
+            ],
+            users: { 'cart.viewed': null, 'checkout.completed': null },
+          })
+        // Without users=true, the response is the same as before, and a long range is valid.
+        const week = 'from=2026-12-01T00:00:00Z&to=2026-12-09T00:00:00Z'
+        await api
+          .status(`/observe/events?environment=production&${week}&interval=day`)
+          .should.equal('200')
+        await api
+          .status(`/observe/events?environment=production&${week}&interval=day&users=true`)
+          .should.equal('422 INVALID')
+      }),
+    )
+
     it(
       'gives the spans of a trace, and 404 for an unknown trace',
       withHost(true, async host => {

@@ -5,6 +5,7 @@ import {
   FRAMES_ATTRIBUTE,
   MAX_CODE_FILES,
   MAX_CODE_LINES,
+  MAX_EVENT_USER_NAMES,
   MAX_EXPOSURE_FLAGS,
   MAX_FACET_DURATIONS,
   REPLAY_ID_ATTRIBUTE,
@@ -19,6 +20,7 @@ import type {
   CodeQuery,
   TraceFacets,
   EventCount,
+  EventUsers,
   ExposureCount,
   EventCountQuery,
   LogQuery,
@@ -403,6 +405,24 @@ export class ClickHouseObserveStore implements ObserveStore, PrivacyStore, Sourc
       bucket: new Date(r.bucket * 1000).toISOString(),
       count: Number(r.count),
     }))
+  }
+
+  async eventUsers(environment: string, range: TimeRange): Promise<EventUsers[]> {
+    // uniqExact, not uniq: the memory store gives the same number (DEC-10).
+    const rows = await this.client.query<{ name: string; users: string }>(
+      `SELECT name, users FROM (
+         SELECT EventName AS name,
+                uniqExactIf(if(ActorId != '', ActorId, AnonymousId),
+                            ActorId != '' OR AnonymousId != '') AS users
+         FROM ${this.db}.bd_events
+         WHERE Environment = {env:String} AND ${RANGE}
+         GROUP BY name
+         ORDER BY count() DESC, name
+         LIMIT ${MAX_EVENT_USER_NAMES})
+       ORDER BY name`,
+      { env: environment, ...rangeParams(range) },
+    )
+    return rows.map(r => ({ name: r.name, users: Number(r.users) || null }))
   }
 
   async exposureCounts(environment: string, range: TimeRange): Promise<ExposureCount[]> {

@@ -518,6 +518,20 @@ export default class ApiService extends Service {
     const q = new URLSearchParams({ environment: env, from, to, interval })
     return (await this.#call<{ counts: EventCount[] }>('GET', `/observe/events?${q}`)).data.counts
   }
+  /**
+   * The counts of each event name by day, and the users of each name (`users=true`, WI-2 of the
+   * console API data PRD). The range must be 7 days or less. `users` is `undefined` when the host
+   * does not give it.
+   */
+  async eventCountsWithUsers(env: string, from: string, to: string) {
+    const q = new URLSearchParams({ environment: env, from, to, interval: 'day', users: 'true' })
+    return (
+      await this.#call<{ counts: EventCount[]; users?: Record<string, number | null> }>(
+        'GET',
+        `/observe/events?${q}`,
+      )
+    ).data
+  }
   /** The exposures of each flag by hour (`GET /observe/exposures`, WI-1 of the console API data PRD). */
   async exposures(env: string, from: string, to: string, flag?: string) {
     const q = new URLSearchParams({ environment: env, from, to, ...(flag ? { flag } : {}) })

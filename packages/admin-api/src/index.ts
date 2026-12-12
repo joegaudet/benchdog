@@ -2213,18 +2213,23 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
       /^\/observe\/events$/,
       async (request, _params, url) => {
         const { observe, env } = await observeQuery(request, url)
-        const range = readRange(url)
+        // With users=true, the distinct count needs a range of 7 days or less (NFR-2, FR-3).
+        const users = url.searchParams.get('users') === 'true'
+        const range = users ? readAggregateRange(url) : readRange(url)
         const interval = url.searchParams.get('interval') ?? 'day'
         if (interval !== 'hour' && interval !== 'day')
           throw invalid('"interval" must be hour or day')
         const name = url.searchParams.get('name')
-        return json({
-          counts: await observe.eventCounts(env, {
-            ...range,
-            interval,
-            ...(name ? { name } : {}),
-          }),
+        const counts = await observe.eventCounts(env, {
+          ...range,
+          interval,
+          ...(name ? { name } : {}),
         })
+        if (!users) return json({ counts })
+        // The console API data PRD, FR-3 (WI-2): `null` for a name with no identity.
+        const byName: Record<string, number | null> = {}
+        for (const u of await observe.eventUsers(env, range)) byName[u.name] = u.users
+        return json({ counts, users: byName })
       },
     ],
     // The console API data PRD, FR-1 and FR-2 (WI-1): the exposures of each flag by hour.
