@@ -6234,3 +6234,128 @@ h3.bd-sechead {
   flex-direction: column;
   gap: 1rem;
 }
+
+/* WI-7: suspect change and approval health to the boards */
+.bd-callout[data-tone='danger'] {
+  border-color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 6%, var(--background));
+}
+
+.bd-suspect-title {
+  margin: 0;
+  color: var(--bd-amber-text);
+}
+
+.bd-suspect-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.bd-suspect-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.bd-suspect-row > :last-child {
+  white-space: nowrap;
+}
+
+.bd-related-issue {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.bd-related-issue p {
+  margin: 0;
+}
+
+.bd-related-link {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+
+/* WI-8: the tools of FR-9 (A-R3-Segments, A-T1-Privacy, A-O7-Logs) */
+.bd-segment-test,
+.bd-redact-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+
+.bd-segment-test .bd-eyebrow,
+.bd-redact-sample .bd-eyebrow,
+.bd-segment-test p,
+.bd-redact-sample p {
+  margin: 0;
+}
+
+.bd-segment-test-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-segment-test-results:empty {
+  display: none;
+}
+
+.bd-redact-sample textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--background);
+}
+
+.bd-redact-sample-result {
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius);
+  background: var(--background);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.bd-tail-state {
+  font-size: 0.78125rem;
+}
+
+/* Console polish: board style */
+
+/* The heads of each Lattice grid, as the tables of the boards (and `.bd-card .jn-table-head`). */
+.bd-grid .lt-header-label {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The issue of a row is the row name, not a green link, as on the Issues board. */
+[aria-label='Issues'] .bd-grid a {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/*
+ * The heading of the trace beside the replay keeps the width of its text. The inspector title rule
+ * gives it `flex: 1` (a basis of 0), so the long trace id took the line and "Trace" broke after
+ * each letter. The id takes the rest of the line and ends with an ellipsis.
+ */
+.bd-trace-panel-head .bd-inspector-title {
+  flex: none;
+}
+
+.bd-trace-panel-id {
+  flex: 1 1 0;
+}

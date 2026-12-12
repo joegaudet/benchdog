@@ -5,6 +5,7 @@ import type { Approval, AuditEntry, Flag, FlagUsage } from '@benchdog-ts/core'
 
 import { subjectOf } from '../approval-diff.ts'
 import SelectionController from '../selection.ts'
+import type { Issue } from '../services/api.ts'
 import { FLAG_CHIPS, type FlagChip, inFlagChip } from '../summary.ts'
 
 /**
@@ -19,6 +20,8 @@ export default class IndexController extends SelectionController {
     usage: Record<string, FlagUsage>
     entries: AuditEntry[]
     approvals: Approval[]
+    issues: Issue[] | null
+    auditRead: boolean
   }
 
   queryParams = ['q', 'chip', 'sel', 'tab']
@@ -50,8 +53,12 @@ export default class IndexController extends SelectionController {
     )
   }
 
-  /** The time of the last change of each flag: the audit log is newest first. */
-  get changed(): Record<string, string> {
+  /**
+   * The time of the last change of each flag: the audit log is newest first. `null` when the
+   * audit log could not be read.
+   */
+  get changed(): Record<string, string> | null {
+    if (!this.model.auditRead) return null
     const changed: Record<string, string> = {}
     for (const e of this.model.entries) if (e.flag && !changed[e.flag]) changed[e.flag] = e.at
     return changed

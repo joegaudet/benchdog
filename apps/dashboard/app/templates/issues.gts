@@ -1,6 +1,9 @@
 import type { TOC } from '@ember/component/template-only'
+import { array } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
+import type { AuditEntry } from '@benchdog-ts/core'
 
+import { AUDIT_UNKNOWN } from '../components/flag-list.gts'
 import IssueList from '../components/issue-list.gts'
 import IssueResolve from '../components/issue-resolve.gts'
 import IssueTopFrame from '../components/issue-top-frame.gts'
@@ -9,13 +12,18 @@ import ListInspector from '../components/list-inspector.gts'
 import PageToolbar from '../components/page-toolbar.gts'
 import QueryBar from '../components/query-bar.gts'
 import RelativeTime from '../components/relative-time.gts'
+import TurnOffFlag from '../components/turn-off-flag.gts'
 import type IssuesController from '../controllers/issues.ts'
 import type { Issue } from '../services/api.ts'
+import { changeText } from '../suspect-changes.ts'
 
 const ids = (issues: Issue[]) => issues.map(i => i.fingerprint)
 const find = (issues: Issue[], fingerprint: string) => issues.find(i => i.fingerprint === fingerprint)
 const releases = (i: Issue) => i.releases.map(r => r.release).join(', ')
 const eq = (a: unknown, b: unknown) => a === b
+const newestFlag = (changes: AuditEntry[]) => changes[0]?.flag ?? ''
+const get = <T,>(record: Record<string, T> | null, key: string) => record?.[key]
+const isNull = (value: unknown) => value === null
 const tabs = (i: Issue) => [
   { id: 'overview', label: 'Overview' },
   { id: 'releases', label: `Releases · ${i.releases.length}` },
@@ -27,7 +35,7 @@ const tabs = (i: Issue) => [
  * its events, its stack and its state.
  */
 const IssuesPage: TOC<{
-  Args: { model: { issues: Issue[] }; controller: IssuesController }
+  Args: { model: IssuesController['model']; controller: IssuesController }
 }> = <template>
   <ListInspector
     @label="Issue"
@@ -51,7 +59,7 @@ const IssuesPage: TOC<{
         @onChip={{@controller.setState}}
       />
       {{#if @controller.issues.length}}
-        <IssueList @issues={{@controller.issues}} @selected={{@controller.sel}} @onSelect={{@controller.select}} />
+        <IssueList @issues={{@controller.issues}} @suspects={{@controller.suspects}} @selected={{@controller.sel}} @onSelect={{@controller.select}} />
       {{else}}
         <p class="bd-muted bd-list-empty" data-test-no-issues>No issues.</p>
       {{/if}}
@@ -60,6 +68,7 @@ const IssuesPage: TOC<{
     <:pane as |pane Header|>
       {{#let (find @model.issues @controller.sel) as |issue|}}
         {{#if issue}}
+          {{#let (get @controller.suspects issue.fingerprint) as |suspects|}}
           <Header
             @badge={{issue.state}}
             @tone={{if (isOpen issue) "on" "off"}}
@@ -70,6 +79,11 @@ const IssuesPage: TOC<{
             <:title><span class="bd-mono">{{issue.type}}</span> {{issue.message}}</:title>
             <:actions>
               <IssueResolve @issue={{issue}} />
+              {{! The newest suspect change only, as on the board. The each makes a new form for each
+                  issue, so a reason does not go to the flag of another issue. }}
+              {{#if suspects.length}}
+                {{#each (array issue.fingerprint) as |_|}}<TurnOffFlag @flag={{newestFlag suspects}} />{{/each}}
+              {{/if}}
               <LinkTo @route="issue" @model={{issue.fingerprint}} class="bd-button-link">Open the issue page</LinkTo>
             </:actions>
             <:tab as |tab|>
@@ -81,6 +95,24 @@ const IssuesPage: TOC<{
                   {{/each}}
                 </dl>
               {{else}}
+                {{#if (isNull @controller.suspects)}}
+                  <section class="bd-callout" aria-labelledby="bd-suspect-title" data-test-suspect-change-unknown>
+                    <h3 class="bd-eyebrow bd-suspect-title" id="bd-suspect-title">Suspect change</h3>
+                    <p><span class="bd-muted" title={{AUDIT_UNKNOWN}}>Not known</span></p>
+                  </section>
+                {{else if suspects.length}}
+                  <section class="bd-callout" aria-labelledby="bd-suspect-title" data-test-suspect-change>
+                    <h3 class="bd-eyebrow bd-suspect-title" id="bd-suspect-title">Suspect change</h3>
+                    {{#each suspects as |change|}}
+                      <p class="bd-suspect-row">
+                        <span class="bd-mono">{{change.flag}} {{changeText change}}</span>
+                        <span class="bd-muted"><RelativeTime @iso={{change.at}} /></span>
+                      </p>
+                      <LinkTo @route="flag" @model={{change.flag}}>Open the flag</LinkTo>
+                    {{/each}}
+                    <p class="bd-muted">A flag change in the 60 minutes before the first event. It is a lead, not a cause.</p>
+                  </section>
+                {{/if}}
                 <dl class="bd-kv" data-test-issue-summary>
                   <dt>State</dt><dd><span class="bd-pill" data-tone={{if (isOpen issue) "on" "off"}}>{{issue.state}}</span></dd>
                   <dt>Events</dt><dd>{{issue.count}}</dd>
@@ -92,6 +124,7 @@ const IssuesPage: TOC<{
               {{/if}}
             </:tab>
           </Header>
+          {{/let}}
         {{else}}
           <Header @title="Issue" />
           <pane.Body><p class="bd-muted" data-test-no-selection>This issue is not in the list.</p></pane.Body>

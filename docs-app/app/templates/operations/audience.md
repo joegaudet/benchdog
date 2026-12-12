@@ -38,10 +38,16 @@ createAdminApi({
 In the example, `usersByActorId` and `searchUsers` are your own functions. Each part of `audience`
 is optional. Without `lookupActors`, the dashboard shows that actors take ids only.
 
-The function gets the query and the signed-in user. The query has `q` (a text search) or `ids`
-(exact actor ids), and never both. If a request has both, `ids` has priority. The query also has an
-optional `type` and a `limit` from 1 to 50. The function returns objects. Each object has an `id` (a
-full actor id, for example `user:42`) and an optional `name` and `note`.
+The function gets the query and the signed-in user. It returns objects. Each object has an `id` (a
+full actor id, for example `user:42`) and an optional `name` and `note`. The table shows the fields
+of the query.
+
+| Query field | Value                                                             |
+| ----------- | ----------------------------------------------------------------- |
+| `q`         | A text search. Not with `ids`.                                    |
+| `ids`       | Exact actor ids. Not with `q`. If a request has both, `ids` wins. |
+| `type`      | Optional. An actor type.                                          |
+| `limit`     | Optional. From 1 to 50.                                           |
 
 ## The actor check
 

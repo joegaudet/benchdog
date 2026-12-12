@@ -222,6 +222,15 @@ export class ExperimentListHarness extends GridHostHarness {
 }
 host(role('region', { name: 'Experiments' }))(ExperimentListHarness)
 
+/** `<GuardHealth>`: the guards of the rollouts and their state (Kiln Tracker WI-17). */
+export class GuardHealthHarness extends GridHostHarness {
+  /** Each guard as `<id> <flag> <metric> <state> <variations> <control> <action>`. */
+  async guards(): Promise<string[]> {
+    return this.gridRows('Guards')
+  }
+}
+host(role('region', { name: 'Guard health' }))(GuardHealthHarness)
+
 /** A form in a region of its own: the Releases page has two forms with the same labels. */
 abstract class RegionFormHarness extends ComponentHarness {
   protected abstract readonly button: string
@@ -1269,6 +1278,20 @@ export class TracePanelHarness extends ComponentHarness {
   async traceId(): Promise<string> {
     const id = this.elementBy(testId('trace-panel-id'))
     return (await id.count()) ? (await id.text()).trim() : ''
+  }
+
+  /** The layout width of the panel in CSS pixels (the test root is scaled, the layout is not). */
+  async width(): Promise<number> {
+    return document.querySelector<HTMLElement>('[data-test-trace-panel]')?.offsetWidth ?? 0
+  }
+
+  /** The number of lines of the heading "Trace": 1 when it has the width of its text. */
+  async headingLines(): Promise<number> {
+    const heading = document.querySelector<HTMLElement>('[data-test-trace-panel] h2')
+    if (!heading) throw new Error('No heading in the trace panel')
+    const style = getComputedStyle(heading)
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+    return Math.round((heading.offsetHeight - padding) / parseFloat(style.lineHeight))
   }
 
   /** The note of the panel when it has no trace, or `''`. */

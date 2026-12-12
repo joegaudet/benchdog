@@ -78,7 +78,7 @@ test('the stories build from the Ember test app, as in the siblings', () => {
 
 test('the landing page has an Authz section that links the Authz guide', () => {
   const html = readFileSync(new URL('index.html', site), 'utf8')
-  assert.match(html, /<h2 id="authz-title">Authz/)
+  assert.match(html, /<h2 id="authz-title">\s*Authz/)
   assert.match(html, /href="guide\/authz\/concepts\.md"/)
   for (const engine of ['Casbin', 'OPA', 'Cerbos', 'OpenFGA'])
     assert.match(html, new RegExp(engine))
@@ -132,6 +132,7 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'rails',
       'django',
       'prisma',
+      'kysely',
       'redis',
     ],
     'front-ends': ['ember', 'browser-client', 'react', 'vue', 'svelte', 'openfeature'],
@@ -149,7 +150,15 @@ test('the guide is a docs-app with a page for each topic, in sections', () => {
       'testing',
       'vectors',
     ],
-    operations: ['dashboard', 'audience', 'segments', 'audit-log', 'lifecycle', 'testing'],
+    operations: [
+      'dashboard',
+      'audience',
+      'segments',
+      'audit-log',
+      'lifecycle',
+      'guarded-rollouts',
+      'testing',
+    ],
     observe: [
       'overview',
       'self-host',

@@ -20,6 +20,10 @@ export class MemberListHarness extends ComponentHarness {
   get members(): Query {
     return this.elementBy(testId('member'))
   }
+  /** The name of each member: `Name (id)`, or the id. */
+  names(): Promise<string[]> {
+    return this.elementBy(testId('member-name')).texts()
+  }
   rolePicker(subject: string): Query {
     return this.elementBy(testId(`role-picker-${subject}`))
   }
