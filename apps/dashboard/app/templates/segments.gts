@@ -404,7 +404,7 @@ export default class SegmentsPage extends Component<Signature> {
             <:title>{{#if draft.isNew}}New segment{{else}}<span class="bd-mono">{{draft.name}}</span>{{/if}}</:title>
             <:tab as |tab|>
               {{#if (eq tab "history")}}
-                <ol class="bd-timeline" data-test-segment-history>
+                <ol class="bd-change-history" data-test-segment-history>
                   {{#each (this.historyOf draft.name) as |e|}}
                     <li>
                       <strong>{{e.action}}</strong>

@@ -4669,8 +4669,8 @@ h1.bd-page-toolbar-title {
   margin-bottom: 1rem;
 }
 
-/* The history of a flag in the inspector. */
-.bd-timeline {
+/* The history of a flag or a segment in the inspector. */
+.bd-change-history {
   display: grid;
   gap: 0.625rem;
   margin: 0 0 1rem;
@@ -4679,7 +4679,7 @@ h1.bd-page-toolbar-title {
   font-size: 0.8125rem;
 }
 
-.bd-timeline li {
+.bd-change-history li {
   display: grid;
   gap: 0.125rem;
   padding-inline-start: 1rem;
@@ -5017,12 +5017,6 @@ a.bd-dot-pill {
   font-variant-numeric: tabular-nums;
 }
 
-.bd-inspector-sub {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-}
-
 .bd-stat-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -5305,9 +5299,9 @@ a.bd-dot-pill {
   background: color-mix(in srgb, var(--bd-amber) 6%, var(--background));
 }
 
-.bd-inspector-sub {
+/* The first line in the body of the pane (the sub line of the header is in WI-10). */
+.bd-inspector-body > .bd-inspector-sub {
   margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
 }
 
 .bd-page-loads,
@@ -5586,11 +5580,6 @@ a.bd-dot-pill {
 }
 
 /* The inspector parts of the boards: the sub line, the section heads and the meters. */
-.bd-inspector-sub {
-  margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
-}
-
 h3.bd-sechead {
   margin: 1rem 0 0.5rem;
   color: var(--muted-foreground);

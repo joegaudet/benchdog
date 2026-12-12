@@ -43,7 +43,8 @@ const formState = (issue: Issue): IssueState => (issue.state === 'regressed' ? '
 const time = (e: IssueEventDetail) => e.timestamp.slice(0, 19).replace('T', ' ')
 const release = (e: IssueEventDetail) => e.release
 const serviceOf = (e: IssueEventDetail) => e.serviceName
-const path = (e: IssueEventDetail) => e.path
+// Not `path`: in a template, a value in scope with the name of an element (`<path>`) replaces that element.
+const pathOf = (e: IssueEventDetail) => e.path
 const traceOf = (e: IssueEventDetail) => e.traceId
 const ids = (events: IssueEventDetail[]) => events.map(eventId)
 const find = (events: IssueEventDetail[], id: string) => events.find(e => eventId(e) === id)
@@ -164,7 +165,7 @@ export default class IssuePage extends Component<{
               <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
             </g.Column>
             <g.Column @id="service" @label="Service" @value={{serviceOf}} @sortable={{true}} @minSize={{120}} />
-            <g.Column @id="path" @label="Path" @value={{path}} @sortable={{true}} @flex={{2}} @minSize={{160}} @cellKind="cheap">
+            <g.Column @id="path" @label="Path" @value={{pathOf}} @sortable={{true}} @flex={{2}} @minSize={{160}} @cellKind="cheap">
               <:cell as |c|><span class="bd-mono">{{c.text}}</span></:cell>
             </g.Column>
             <g.Column @id="links" @label="Links" @value={{traceOf}} @minSize={{128}}>
@@ -182,15 +183,15 @@ export default class IssuePage extends Component<{
           {{#if event}}
             <Header @title={{concat "Event " (time event)}} @tabs={{EVENT_TABS}} @tab={{@controller.tab}} @onTabChange={{@controller.setTab}}>
               <:actions>
-                {{! Links: they change "sel", as a click on a row does. A text chevron, not an SVG: an SVG in this block made the events grid render with no end. }}
+                {{! Links: they change "sel", as a click on a row does. }}
                 {{#if this.previous}}
                   <LinkTo @route="issue" @model={{@model.issue.fingerprint}} @query={{hash sel=this.previous}} class="bd-icon-button" aria-label="Previous event" title="Previous event (K)">
-                    <span aria-hidden="true">‹</span>
+                    <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
                   </LinkTo>
                 {{/if}}
                 {{#if this.next}}
                   <LinkTo @route="issue" @model={{@model.issue.fingerprint}} @query={{hash sel=this.next}} class="bd-icon-button" aria-label="Next event" title="Next event (J)">
-                    <span aria-hidden="true">›</span>
+                    <svg class="bd-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
                   </LinkTo>
                 {{/if}}
               </:actions>

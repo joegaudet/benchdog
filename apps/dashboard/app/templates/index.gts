@@ -170,7 +170,7 @@ export default class FlagsPage extends Component<{ Args: { model: FlagsModel; co
                   {{#if (eq tab "targeting")}}
                     <TargetingEditor @flag={{flag}} @segments={{@model.segments}} @readonly={{true}} @onSave={{noSave}} />
                   {{else if (eq tab "history")}}
-                    <ol class="bd-timeline" data-test-flag-history>
+                    <ol class="bd-change-history" data-test-flag-history>
                       {{#each history as |e|}}
                         <li>
                           <strong>{{e.action}}</strong>
