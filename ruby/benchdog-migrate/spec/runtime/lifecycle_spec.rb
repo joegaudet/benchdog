@@ -229,7 +229,7 @@ RSpec.describe "the runtime on PostgreSQL", skip: RuntimeSupport::SKIP do
       expect(phase(id)).to eq(%w[reads_ramping active])
     end
 
-    it "does not write the new side when the migration is paused before the dual write" do
+    it "keeps the dual write and refuses an advance while the migration is paused" do
       expect(phase(id)).to eq(%w[dual_writing active])
       control.change("pause", actor: ana)
       expect(user.create!(email: "X@y.z").email_normalized).to eq("x@y.z")

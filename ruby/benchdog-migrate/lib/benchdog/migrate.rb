@@ -19,3 +19,6 @@ module Benchdog
     SPEC_VERSION = "1"
   end
 end
+
+# In a Rails app, Bundler loads this file. The runtime for ActiveRecord comes with it.
+require_relative "migrate/rails" if defined?(Rails::Railtie)

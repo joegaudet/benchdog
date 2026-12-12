@@ -40,6 +40,12 @@ module Benchdog
       def deadline = data["deadline"]
       def model_name = data.fetch("host", {})["model"]
 
+      # The statements that make and remove the sync triggers, or nil.
+      def triggers = data["triggers"]
+
+      # True when the triggers do the dual write, and the app does not.
+      def trigger_sync? = sync["mode"] == "trigger"
+
       def statement?(name) = data.fetch("statements").key?(name)
 
       # The SQL and the parameter names of a statement.

@@ -29,19 +29,37 @@ module RuntimeSupport
 
   module_function
 
-  def connect
-    # The tables are in a schema of their own. The spec does not change the other tables.
-    ActiveRecord::Base.establish_connection(url: URL, schema_search_path: SCHEMA)
+  # The databases that the engine specs can use. SQLite needs no server.
+  ENGINES = {
+    "postgres" => URL.empty? ? nil : { url: URL, schema_search_path: SCHEMA },
+    "sqlite" => { adapter: "sqlite3", database: ":memory:" },
+    "mysql" => ENV.fetch("BENCHDOG_TEST_MYSQL_URL", "").then do |url|
+      url.empty? ? nil : { url: url.sub(/\Amysql:/, "trilogy:") }
+    end
+  }.freeze
+
+  def connect(engine = "postgres")
+    ActiveRecord::Base.establish_connection(ENGINES.fetch(engine))
     ActiveRecord::Migration.verbose = false
     connection = ActiveRecord::Base.connection
-    connection.execute("DROP SCHEMA IF EXISTS #{SCHEMA} CASCADE")
-    connection.execute("CREATE SCHEMA #{SCHEMA}")
+    clean(connection, engine)
     connection.create_table(:customers) { |t| t.text :name }
     connection.create_table(:users) { |t| t.string :email }
     migrate("init/rails/db/migrate/20261212070000_create_benchdog_migrate_ledger.rb")
     [Customer, User].each do |model|
       model.ignored_columns = []
       model.reset_column_information
+    end
+  end
+
+  def clean(connection, engine)
+    if engine == "postgres"
+      # The tables are in a schema of their own. The spec does not change the other tables.
+      connection.execute("DROP SCHEMA IF EXISTS #{SCHEMA} CASCADE")
+      connection.execute("CREATE SCHEMA #{SCHEMA}")
+    else
+      ours = connection.tables.select { |t| t.start_with?("benchdog_migration") || %w[customers users].include?(t) }
+      ours.each { |table| connection.drop_table(table) }
     end
   end
 

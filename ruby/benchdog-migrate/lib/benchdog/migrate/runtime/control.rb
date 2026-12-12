@@ -69,6 +69,60 @@ module Benchdog
         commit(row, { "action" => action, "actor" => actor }, reason)
       end
 
+      # Asks for the approval of the next phase. A second person approves it.
+      def request(actor:, reason: nil)
+        current = row
+        to = Migrate.next_phase(current["phase"])
+        raise Refused, { "code" => "person_required" } unless actor["kind"] == "person"
+        raise Refused, { "code" => "terminal" } if TERMINAL.include?(current["phase"])
+        raise Refused, { "code" => "no_approval_needed" } unless APPROVAL.include?(to)
+        raise Refused, { "code" => "not_active" } unless current["status"] == "active"
+
+        ledger.note(id, "request", current, to, actor, reason:)
+      end
+
+      def withdraw(actor:, reason: nil)
+        current = row
+        pending = pending_request(current) or raise Refused, { "code" => "no_request" }
+        ledger.note(id, "withdraw", current, pending["to_phase"], actor, reason:)
+      end
+
+      # The second person approves the request: the migration goes to the next phase. The
+      # person who asked is the actor of the event.
+      def approve(actor:, attest: {}, reason: nil)
+        current = row
+        pending = pending_request(current) or raise Refused, { "code" => "no_request" }
+        requester = { "kind" => "person", "id" => pending["actor_id"] }
+        request = { "action" => "advance", "to" => pending["to_phase"], "actor" => requester,
+                    "approval" => { "by" => actor["id"] }, "facts" => facts(current, attest) }
+        commit(current, request, reason || pending["reason"])
+      end
+
+      # The request for the next phase that has no answer, or nil.
+      def pending_request(current = row)
+        pending = nil
+        ledger.events(id).each do |event|
+          case event["action"]
+          when "request" then pending = event
+          when "withdraw" then pending = nil
+          else pending = nil if event["from_phase"] != event["to_phase"]
+          end
+        end
+        pending && pending["from_phase"] == current["phase"] ? pending : nil
+      end
+
+      # The guard of the reads. Automation moves the reads back to the old side when the new
+      # side is not safe: too many shadow mismatches, or harm from the Observe guard.
+      def guard_reads
+        current = row
+        return nil unless current["status"] == "active" && RETREATS.fetch(current["phase"], []).include?("verifying")
+
+        why = unsafe_reads(current) or return nil
+        commit(current, { "action" => "retreat", "to" => "verifying", "actor" => AUTOMATION }, "read guard: #{why}")
+      rescue Refused
+        nil
+      end
+
       # Sets the percent of the reads that use the new side, in the reads_ramping phase.
       def ramp(percent, actor:, reason: nil)
         current = row
@@ -142,14 +196,33 @@ module Benchdog
       end
 
       def effects(request, result)
+        # The shadow counters are for one visit to one phase. A new visit starts from zero.
+        if %w[verifying reads_ramping].include?(result["phase"]) && %w[advance retreat].include?(request["action"])
+          ledger.reset_counters(id, "shadow")
+        end
         if result["phase"] == "backfilling" && %w[advance retreat].include?(request["action"])
           ledger.cancel_jobs(id, "backfill")
           ledger.create_job(id, "backfill", batch_size: manifest.backfill["batch"])
           ledger.finalized_by(id, nil)
+        elsif request["action"] == "rollback"
+          # The app uses only the old side now. The sync triggers must not write it.
+          (manifest.triggers || {}).fetch("drop", []).each { |sql| db.connection.execute(sql) }
         elsif request["action"] == "retry"
           db.exec("UPDATE #{Ledger::JOBS} SET status = 'pending', attempts = 0, updated_at = ? " \
                   "WHERE migration_id = ? AND status = 'failed'", [ledger.now, id])
         end
+      end
+
+      def unsafe_reads(current)
+        return "observe_guard" if @runtime.signals(manifest)["observeGuard"] == "harm"
+        return nil unless current["phase"] == "reads_ramping" && manifest.policy["shadowReads"]
+
+        shadow = ledger.counter(id, kind: "shadow", direction: "forward",
+                                    since: Ledger.time(current["phase_entered_at"]))
+        return nil if shadow["compared"] < manifest.policy["minSamples"]
+
+        rate = shadow["mismatches"].fdiv(shadow["compared"])
+        rate > manifest.policy["shadowRate"] ? "shadow mismatch rate #{rate.round(5)}" : nil
       end
 
       def writer_facts

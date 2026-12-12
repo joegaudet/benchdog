@@ -124,3 +124,33 @@ Limits of this version:
   hook transforms and to shadow reads.
 
 The runtime specs need PostgreSQL: `BENCHDOG_TEST_POSTGRES_URL=postgresql://... bundle exec rspec`.
+
+### The admin API and approvals
+
+The Rails engine of Benchdog mounts the admin API at `/benchdog/api/migrate` when the app has
+this gem. The dashboard uses it. It uses the `authenticate` and `role_for` settings of the engine.
+
+| Request                           | Role     | Result                                         |
+| --------------------------------- | -------- | ---------------------------------------------- |
+| `GET /migrations`                 | viewer   | The migrations, with phase, status and percent |
+| `GET /migrations/:id`             | viewer   | Gates, checks, jobs, writers, events           |
+| `POST /migrations/:id/actions`    | editor   | Runs one action                                |
+| The action `approve`              | approver | Approves the request of a different person     |
+
+The actions are `advance`, `retreat`, `rollback`, `pause`, `resume`, `retry`, `ramp`, `request`,
+`withdraw`, `approve`, `verify` and `backfill`. A refused action gives status 409 with the code
+`REFUSED`, the refusal code and the gates that are missing.
+
+The cut over and the cleanup need two persons. The first person sends `request`. A different
+person with the approver role sends `approve`. The ledger keeps both events.
+
+The guard of the reads runs with the heartbeat. It moves the migration back to `verifying` when
+the shadow mismatch rate is above the policy. To send the shadow counts to Benchdog Observe:
+
+```ruby
+Benchdog::Migrate.configure do |config|
+  config.on_shadow = ->(id, compared, mismatches) {
+    tracker.track("migrate.shadow", "migration" => id, "compared" => compared, "mismatches" => mismatches)
+  }
+end
+```

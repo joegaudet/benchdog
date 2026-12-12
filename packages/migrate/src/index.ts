@@ -17,3 +17,15 @@ export { CAPABILITIES } from './capabilities.js'
 export { backfillConfig, sourceStore, targetStore, validatePlan, verifyPolicy } from './plan.js'
 export { nextBatch } from './backfill.js'
 export { compareValues } from './compare.js'
+export type {
+  MigrationAction,
+  MigrationActionInput,
+  MigrationAttest,
+  MigrationCheck,
+  MigrationDetail,
+  MigrationEvent,
+  MigrationGate,
+  MigrationJob,
+  MigrationRefusal,
+  MigrationSummary,
+} from './admin.js'

@@ -89,6 +89,10 @@ module Benchdog
         Control.new(@runtime, @runtime.manifest(id))
       end
 
+      def percent(text)
+        Integer(text, exception: false) or raise Error, "Give a percent from 0 to 100: ramp <id> <percent>."
+      end
+
       def dispatch(command, id, extra)
         reason = @options[:reason]
         case command
@@ -98,10 +102,12 @@ module Benchdog
         when "status" then id ? status(id) : @runtime.ledger.all.each { |row| show(row) }
         when "advance"
           moved(control(id).advance(actor:, approval: @options[:approval], attest: @options[:attest], reason:))
-        when "retreat" then moved(control(id).retreat(to: @options.fetch(:to), actor:, reason:))
+        when "retreat"
+          to = @options[:to] or raise Error, "Give the phase to go back to: retreat <id> --to PHASE."
+          moved(control(id).retreat(to:, actor:, reason:))
         when "rollback" then moved(control(id).rollback(actor:, reason:))
         when "pause", "resume", "retry", "fail" then moved(control(id).change(command, actor:, reason:))
-        when "ramp" then @out.puts("#{id}: read percent #{control(id).ramp(Integer(extra), actor:, reason:)}")
+        when "ramp" then @out.puts("#{id}: read percent #{control(id).ramp(percent(extra), actor:, reason:)}")
         when "backfill" then backfill(id)
         when "verify" then verify(id)
         when "events" then events(id)

@@ -87,6 +87,13 @@ module Benchdog
         end
       end
 
+      # An event that does not change the phase or the status: a request or its withdrawal.
+      def note(id, action, row, to_phase, actor, reason: nil)
+        db.transaction do
+          event(id, action, [row["phase"], to_phase], [row["status"], row["status"]], actor, reason:)
+        end
+      end
+
       def finalized_by(id, who)
         db.exec("UPDATE #{MIGRATIONS} SET finalized_by = ?, updated_at = ? WHERE id = ?", [who, now, id.to_s])
       end
@@ -107,18 +114,12 @@ module Benchdog
 
       def heartbeat(id, service, build, ready:)
         at = now
-        changed = db.exec(
-          "UPDATE #{WRITERS} SET dual_write_ready = ?, last_seen_at = ? WHERE migration_id = ? AND service = ? AND build = ?",
-          [ready, at, id.to_s, service, build]
+        upsert(
+          ["UPDATE #{WRITERS} SET dual_write_ready = ?, last_seen_at = ? WHERE migration_id = ? AND service = ? AND build = ?",
+           [ready, at, id.to_s, service, build]],
+          ["INSERT INTO #{WRITERS} (migration_id, service, build, dual_write_ready, last_seen_at) VALUES (?, ?, ?, ?, ?)",
+           [id.to_s, service, build, ready, at]]
         )
-        return unless changed.zero?
-
-        db.exec(
-          "INSERT INTO #{WRITERS} (migration_id, service, build, dual_write_ready, last_seen_at) VALUES (?, ?, ?, ?, ?)",
-          [id.to_s, service, build, ready, at]
-        )
-      rescue ::ActiveRecord::RecordNotUnique
-        retry
       end
 
       def writers(id, since:)
@@ -170,6 +171,11 @@ module Benchdog
         )
       end
 
+      # The newest checks of a migration.
+      def checks(id, limit)
+        db.select("SELECT * FROM #{CHECKS} WHERE migration_id = ? ORDER BY id DESC LIMIT #{Integer(limit)}", [id.to_s])
+      end
+
       # The last check of each name, for a kind and a direction, that ran at or after `since`.
       def latest_checks(id, kind:, direction:, since: nil)
         rows = db.select(
@@ -184,18 +190,31 @@ module Benchdog
       def bump(id, kind:, direction:, compared:, mismatches:)
         bucket = Time.at((now.to_i / 3600) * 3600).utc
         keys = [id.to_s, kind, direction, bucket]
-        changed = db.exec(
-          "UPDATE #{COUNTERS} SET compared = compared + ?, mismatches = mismatches + ? " \
-          "WHERE migration_id = ? AND kind = ? AND direction = ? AND bucket_at = ?", [compared, mismatches] + keys
+        upsert(
+          ["UPDATE #{COUNTERS} SET compared = compared + ?, mismatches = mismatches + ? " \
+           "WHERE migration_id = ? AND kind = ? AND direction = ? AND bucket_at = ?", [compared, mismatches] + keys],
+          ["INSERT INTO #{COUNTERS} (migration_id, kind, direction, bucket_at, compared, mismatches) " \
+           "VALUES (?, ?, ?, ?, ?, ?)", keys + [compared, mismatches]]
         )
-        return unless changed.zero?
+      end
 
-        db.exec(
-          "INSERT INTO #{COUNTERS} (migration_id, kind, direction, bucket_at, compared, mismatches) " \
-          "VALUES (?, ?, ?, ?, ?, ?)", keys + [compared, mismatches]
-        )
-      rescue ::ActiveRecord::RecordNotUnique
-        retry
+      # Updates the row, or inserts it when there is none. Each try is in a savepoint: a
+      # unique violation from a concurrent insert does not abort the transaction of the caller.
+      def upsert(update, insert)
+        tries = 0
+        begin
+          db.transaction do
+            db.exec(*insert) if db.exec(*update).zero?
+          end
+        rescue ::ActiveRecord::RecordNotUnique
+          raise if (tries += 1) > 3
+
+          retry
+        end
+      end
+
+      def reset_counters(id, kind)
+        db.exec("DELETE FROM #{COUNTERS} WHERE migration_id = ? AND kind = ?", [id.to_s, kind])
       end
 
       # The sum of the counters from the hour of `since`.

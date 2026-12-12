@@ -12,8 +12,13 @@ module Benchdog
       # writer_ttl: how long, in seconds, a writer row counts as a live process.
       # signals: a callable. It gets the manifest and gives the throttle signals of SPEC backfill.
       # variant: a callable. It gets (manifest, state, key) and gives "old", "shadow", "new" or nil.
+      # on_shadow: a callable. It gets (id, compared, mismatches) after each batch of shadow
+      #   reads. Use it to send the mismatch count to Benchdog Observe:
+      #   config.on_shadow = ->(id, compared, mismatches) {
+      #     tracker.track("migrate.shadow", "migration" => id, "compared" => compared, "mismatches" => mismatches)
+      #   }
       attr_accessor :manifest_dir, :service, :build, :cache_ttl, :writer_ttl, :heartbeat_every,
-                    :signals, :variant, :clock, :logger, :connection
+                    :signals, :variant, :clock, :logger, :connection, :on_shadow
 
       def initialize
         @cache_ttl = 5
@@ -128,6 +133,7 @@ module Benchdog
         end
         counts.each do |id, (compared, mismatches)|
           ledger.bump(id, kind: "shadow", direction: "forward", compared:, mismatches:)
+          config.on_shadow&.call(id, compared, mismatches)
         end
       end
 
@@ -143,6 +149,14 @@ module Benchdog
           ledger.heartbeat(row["id"], config.service, config.build, ready:)
         end
         flush_shadow!
+        guard_reads
+      end
+
+      # Runs the guard of the reads for each migration that this process has.
+      def guard_reads
+        @manifests.each_value do |manifest|
+          Control.new(self, manifest).guard_reads if ledger.find(manifest.id)
+        end
       end
 
       def start_heartbeat
@@ -214,9 +228,15 @@ module Benchdog
       def read(db)
         return {} unless db.numbered?
 
-        lag = db.value("SELECT max(extract(epoch FROM replay_lag) * 1000) FROM pg_stat_replication")
-        waits = db.value("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
-        { "replicationLagMs" => lag&.to_f, "lockWaits" => waits.to_i }.compact
+        # A savepoint: a failure here does not abort the transaction of the caller.
+        db.transaction do
+          lag = db.value("SELECT max(extract(epoch FROM replay_lag) * 1000) FROM pg_stat_replication")
+          waits = db.value("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+          # The load is the part of the connection limit that runs a statement now.
+          load = db.value("SELECT (SELECT count(*) FROM pg_stat_activity WHERE state = 'active')::float8 / " \
+                          "current_setting('max_connections')::float8")
+          { "replicationLagMs" => lag&.to_f, "lockWaits" => waits.to_i, "load" => load&.to_f }.compact
+        end
       rescue StandardError
         {}
       end
