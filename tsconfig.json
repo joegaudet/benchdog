@@ -126,6 +126,9 @@
     },
     {
       "path": "./packages/migrate"
+    },
+    {
+      "path": "./packages/migrate-node"
     }
   ]
 }

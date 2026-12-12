@@ -78,7 +78,8 @@ describe('spec/vectors/migrate/compile', () => {
     ['kysely', 'postgres'],
     ['alembic', 'postgres'],
   ] as const)('init writes the ledger migration of %s', (name, store) => {
-    const migrator = name.startsWith('sql') ? 'sql' : name
+    const migrator = (name.startsWith('sql') ? 'sql' : name) as
+      'sql' | 'prisma' | 'drizzle' | 'kysely' | 'alembic'
     const files = initFiles({ migrator, store, now: NOW })
     expect(files).toHaveLength(1)
     const want = readFileSync(join(compileDir, 'init', name, files[0]!.path), 'utf8')
