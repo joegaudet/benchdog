@@ -29,6 +29,7 @@ import type {
   ReleaseCodeRecord,
   Actor,
   Approval,
+  ApprovalState,
   ApprovalStore,
   UsageStore,
   AuditAction,
@@ -346,6 +347,14 @@ const problem = (p: Problem) =>
   )
 
 const invalid = (message: string) => new Problem(422, 'INVALID', message)
+
+/** The `state` of `GET /environments/:env/approvals`, and the stored states of each. */
+const APPROVAL_STATES = new Map<string, ApprovalState[]>([
+  ['pending', ['pending']],
+  ['applied', ['applied']],
+  ['rejected', ['rejected']],
+  ['decided', ['applied', 'rejected']],
+])
 
 const readReason = (value: unknown): string => {
   if (typeof value !== 'string' || value.trim() === '' || value.length > 1000) {
@@ -1484,11 +1493,24 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
     [
       'GET',
       /^\/environments\/([^/]+)\/approvals$/,
-      async (request, [name]) => {
+      async (request, [name], url) => {
         const user = await signedIn(request)
         const env = environment(name!)
         await need(user, env, 'viewer', 'flag.read')
-        return json({ approvals: await approvals.list(env, 'pending') })
+        const state = url.searchParams.get('state') ?? 'pending'
+        const states = APPROVAL_STATES.get(state)
+        if (!states) throw invalid('"state" must be pending, applied, rejected or decided')
+        const found = (await approvals.list(env)).filter(a => states.includes(a.state))
+        // The decided requests: newest decision first, at most 200 (console API data PRD, FR-7).
+        const list =
+          state === 'pending'
+            ? found
+            : found
+                .sort((a, b) =>
+                  (b.decidedAt ?? b.requestedAt).localeCompare(a.decidedAt ?? a.requestedAt),
+                )
+                .slice(0, 200)
+        return json({ approvals: list.map(a => ({ ...a, decidedAt: a.decidedAt ?? null })) })
       },
     ],
     [
@@ -1508,6 +1530,7 @@ export function createAdminApi(options: AdminApiOptions): (request: Request) => 
           state: decision === 'approve' ? 'approved' : 'rejected',
           decidedBy: user.id,
           decisionReason: reason,
+          decidedAt: new Date().toISOString(),
         })
         if (!decided) throw new Problem(409, 'CONFLICT', `The request is already ${approval.state}`)
         if (decision === 'reject') return json(decided)

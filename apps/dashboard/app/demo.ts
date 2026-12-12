@@ -299,6 +299,23 @@ export async function demoFetch(
       },
     },
   })
+  // One request that Bo rejected, for the Rejected chip of Approvals (console API data, FR-7).
+  await approvals.create({
+    id: 'demo-dark-mode-production',
+    environment: 'production',
+    state: 'pending',
+    requestedBy: 'cara',
+    requestedAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+    reason: 'Turn dark mode off until the contrast fix ships.',
+    decidedBy: null,
+    change: { kind: 'putFlag', flag: { key: 'dark-mode', gates: {} } },
+  })
+  await approvals.decide('production', 'demo-dark-mode-production', {
+    state: 'rejected',
+    decidedBy: 'bo',
+    decisionReason: 'The fix is in review. Keep dark mode on.',
+    decidedAt: new Date(Date.now() - 25 * 3_600_000).toISOString(),
+  })
   // Authz for the Access pages: the roles of a sample invoicing app, and two grants.
   const grants = new MemoryGrantStore()
   const seed = { actor: { id: 'seed' }, source: 'code' as const, reason: 'Demo data' }

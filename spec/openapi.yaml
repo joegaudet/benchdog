@@ -327,7 +327,14 @@ paths:
     get:
       tags: [approvals]
       operationId: listApprovals
-      summary: Open approval requests
+      summary: Approval requests by state
+      description: |
+        With no `state`, the pending requests, oldest first. A decided state gives the newest
+        decisions first, at most 200. `decided` is `applied` and `rejected` together.
+      parameters:
+        - name: state
+          in: query
+          schema: { enum: [pending, applied, rejected, decided], default: pending }
       responses:
         '200':
           description: The requests
@@ -340,6 +347,7 @@ paths:
                   approvals:
                     type: array
                     items: { $ref: '#/components/schemas/Approval' }
+        '422': { $ref: '#/components/responses/Problem' }
   /environments/{env}/approvals/{id}/{decision}:
     parameters:
       - $ref: '#/components/parameters/env'
@@ -2258,7 +2266,13 @@ components:
         environment: { type: string }
         state: { enum: [pending, approved, rejected, applied, expired] }
         requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
         decidedBy: { type: [string, 'null'] }
+        decisionReason: { type: string }
+        decidedAt:
+          type: [string, 'null']
+          format: date-time
+          description: The time of the decision. `null` for a pending request, and for a request decided before this field existed.
         reason: { type: string }
         change:
           type: object
