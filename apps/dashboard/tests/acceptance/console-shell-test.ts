@@ -170,7 +170,7 @@ module('Acceptance | console shell', function (hooks) {
     await inspector().title().should.equal('TypeError No user')
     await inspector()
       .headerControls()
-      .should.eql(['Open as a page', 'Close the inspector', 'Open the issue page'])
+      .should.eql(['Open as a page', 'Close the inspector', 'Resolve', 'Open the issue page'])
     await inspector().tabs().should.eql(['[Overview]', 'Releases · 1'])
     await inspector().selectTab('Releases · 1')
     assert.strictEqual(currentURL(), `/issues?sel=${A}&tab=releases`)
