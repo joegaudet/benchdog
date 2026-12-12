@@ -34,6 +34,46 @@ await rum.track('checkout.completed', { total: 42 })
 - The Collector must allow the page origin (CORS): `benchdog collector-config --cors
 https://shop.example`.
 
+## The official OpenTelemetry web SDK
+
+`@benchdog-ts/rum/web-sdk` is an opt-in entry. It starts the official OpenTelemetry web SDK as
+the tracer provider of the page, for the spans that libraries make with `@opentelemetry/api`.
+Use it when the app needs a sampler, span processors of its own or OpenTelemetry
+instrumentations. It is about 19 kB gzip (a test checks it), and it is not in the 15 kB budget.
+The main entry does not import it.
+
+The SDK packages are optional peer dependencies. `@opentelemetry/sdk-trace-web` 2 needs
+`@opentelemetry/api` below 1.10:
+
+```bash
+npm install @opentelemetry/api@1.9.0 @opentelemetry/sdk-trace-web@2 \
+  @opentelemetry/resources@2 @opentelemetry/exporter-trace-otlp-http@0.212.0
+```
+
+```ts
+import { startWebSdk } from '@benchdog-ts/rum/web-sdk'
+
+const sdk = startWebSdk({
+  endpoint: 'https://otel.shop.example',
+  service: 'shop-web',
+  environment: 'production',
+  release: '1.4.0',
+  consent,
+  rules: payload.rules,
+})
+```
+
+- The spans go to `/v1/traces` of the same Collector, with the same service, environment and
+  release as the core.
+- A Benchdog span processor reads the consent decision when a span ends, and drops the span
+  with no analytics consent. A span that ended with consent stays in the batch.
+- The same processor redacts the attributes of the span, of its events and of its links with
+  the Observe rules. It drops a span that the rules cannot redact.
+- `benchdogSpanProcessor(options)` and `benchdogResource(options)` give the same processor and
+  resource to a `WebTracerProvider` that the app makes itself.
+- A page has one tracer provider. `startWebSdk` throws when the page has one. Use the core as
+  the provider (the `otel` option of `createRum`), or this entry. Do not use the two together.
+
 ## Session replay
 
 Replay is a second entry, `@benchdog-ts/rum/replay`, with `@rrweb/record` 2.3 as an optional
